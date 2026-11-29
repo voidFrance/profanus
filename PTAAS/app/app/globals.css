@@ -286,6 +286,54 @@
   }
 }
 
+/*
+ * Feixe perimetral (border-beam): um arco de brasa percorre a borda.
+ * Só ::after com máscara; o ângulo é uma custom property registada.
+ * Uma superfície com feixe por ecrã, no máximo (PLANO-DESIGN §2b).
+ */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes profanus-beam {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+@utility beam {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--beam-angle),
+      transparent 0deg,
+      transparent 250deg,
+      color-mix(in srgb, var(--color-ember) 55%, transparent) 310deg,
+      var(--color-ember-hot) 352deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: profanus-beam 6s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beam::after {
+    animation: none;
+    display: none;
+  }
+}
+
 /* Entrada de dialog: só transform + opacity, dur-3 */
 @keyframes pro-fanus-dialog-in {
   from {

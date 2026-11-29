@@ -23,14 +23,47 @@ const SEVERITY_LABEL: Record<FindingSeverity, string> = {
   low: "Baixa",
 };
 
+/** Varredura em curso: eos-icons `loading` (MIT, via ThinkUI), SMIL — zero JS. */
+function RunningSpinner() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1.5 inline-block size-3 align-[-2px]">
+      <path
+        fill="currentColor"
+        opacity=".35"
+        d="M12 2A10 10 0 1 0 22 12A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8A8 8 0 0 1 12 20Z"
+      />
+      <path fill="currentColor" d="M20 12h2A10 10 0 0 0 12 2V4A8 8 0 0 1 20 12Z">
+        <animateTransform
+          attributeName="transform"
+          dur="1s"
+          from="0 12 12"
+          repeatCount="indefinite"
+          to="360 12 12"
+          type="rotate"
+        />
+      </path>
+    </svg>
+  );
+}
+
 export function RunStatus({ state }: { state: RunState }) {
   const meta = RUN_META[state];
-  return <Badge severity={meta.severity}>{meta.label}</Badge>;
+  return (
+    <Badge severity={meta.severity}>
+      {state === "running" ? <RunningSpinner /> : null}
+      {meta.label}
+    </Badge>
+  );
 }
 
 export function PhaseStatus({ state }: { state: RunState }) {
   const meta = PHASE_META[state];
-  return <Badge severity={meta.severity}>{meta.label}</Badge>;
+  return (
+    <Badge severity={meta.severity}>
+      {state === "running" ? <RunningSpinner /> : null}
+      {meta.label}
+    </Badge>
+  );
 }
 
 export function SeverityBadge({ severity }: { severity: FindingSeverity }) {

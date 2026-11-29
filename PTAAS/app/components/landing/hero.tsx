@@ -7,6 +7,7 @@ import { motion, useInView, useReducedMotion, useScroll, useTransform } from "mo
 import { HalftoneField } from "@/components/halftone-field";
 import { ConsoleFrame } from "@/components/landing/console-frame";
 import { Magnetic } from "@/components/landing/motion-primitives";
+import { SplitWords } from "@/components/landing/motion-kit";
 import { Icon } from "@/components/ui/icon";
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
@@ -51,19 +52,27 @@ export function Hero() {
 
       <div className="mx-auto grid w-full max-w-[1180px] items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-12">
         <div className="relative z-10">
-          <motion.h1
+          <h1
             id="hero-title"
-            {...enter(Boolean(reduced), 0)}
-            className="text-balance text-[clamp(2.25rem,4vw,3.5rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-alabaster-100"
+            className="text-balance text-[length:clamp(2.5rem,4.6vw,4rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-alabaster-100"
           >
-            <span className="block">A superfície muda.</span>
-            <span className="mt-1 block font-serif font-semibold italic tracking-[-0.02em] text-ember-hot">
-              A prova acompanha.
-            </span>
-          </motion.h1>
+            <SplitWords
+              onView={false}
+              lineBreaks
+              stagger={0.07}
+              segments={[
+                { text: "A superfície muda." },
+                {
+                  text: "A prova acompanha.",
+                  className:
+                    "mt-1 pb-1 font-serif font-semibold italic tracking-[-0.02em] text-ember-hot",
+                },
+              ]}
+            />
+          </h1>
 
           <motion.p
-            {...enter(Boolean(reduced), 0.12, { opacity: 0, y: 18 })}
+            {...enter(Boolean(reduced), 0.45, { opacity: 0, y: 18 })}
             className="mt-6 max-w-[34rem] text-pretty text-base leading-relaxed text-alabaster-300"
           >
             Verificação contínua da superfície de ataque. Cada achado chega com o
@@ -71,7 +80,7 @@ export function Hero() {
           </motion.p>
 
           <motion.div
-            {...enter(Boolean(reduced), 0.22, { opacity: 0, y: 18 })}
+            {...enter(Boolean(reduced), 0.55, { opacity: 0, y: 18 })}
             className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6"
           >
             <Magnetic className="inline-flex">
@@ -95,7 +104,7 @@ export function Hero() {
           </motion.div>
 
           <motion.p
-            {...enter(Boolean(reduced), 0.32, { opacity: 0 })}
+            {...enter(Boolean(reduced), 0.7, { opacity: 0 })}
             className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400"
           >
             posse confirmada · somente leitura · prova com sha-256

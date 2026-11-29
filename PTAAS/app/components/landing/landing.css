@@ -182,6 +182,252 @@ details[open] .faq-plus {
 }
 
 /* ------------------------------------------------------------------ */
+/* v2.2 — kit de movimento (motion-kit.tsx)                            */
+/* ------------------------------------------------------------------ */
+
+/* TypeLines: o bloco imprime linha a linha. Sem JS fica `static`. */
+.type-lines[data-state="armed"] .tl {
+  opacity: 0;
+}
+.type-lines[data-state="play"] .tl {
+  animation: pf-tl-in 360ms var(--ease-out) both;
+  animation-delay: var(--tl-d, 0ms);
+}
+@keyframes pf-tl-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* A linha que prova o achado: marca de brasa à esquerda, texto aceso. */
+.tl-hot {
+  position: relative;
+  color: var(--color-alabaster-100);
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-ember) 16%, transparent),
+    transparent 85%
+  );
+  box-shadow: inset 2px 0 0 var(--color-ember);
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+}
+
+/* DrawMark: ✓/✗ traçados por stroke-dashoffset (SVG, não layout). */
+.draw-mark {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.draw-mark path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.draw-mark[data-in="false"] path {
+  stroke-dashoffset: 1;
+}
+.draw-mark[data-in="true"] path {
+  animation: pf-draw 520ms var(--ease-out) both;
+  animation-delay: calc(var(--dm-d, 0ms) + var(--dm-d2, 0ms));
+}
+@keyframes pf-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* PointerGlow: luz de brasa sob o ponteiro, só em ponteiro fino. */
+.pointer-glow {
+  position: relative;
+  isolation: isolate;
+}
+.pointer-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    340px circle at var(--gx, 50%) var(--gy, 0%),
+    color-mix(in srgb, var(--color-ember) 14%, transparent),
+    transparent 62%
+  );
+  transition: opacity var(--motion-dur-3) var(--ease-out);
+}
+.pointer-glow > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pointer-glow:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Passos: linha de progresso ligada ao scroll (scaleX via motion). */
+.steps-track {
+  transform-origin: 0 50%;
+}
+
+/* Ícone de passo que acende quando a linha chega. */
+.step-node {
+  transition:
+    border-color var(--motion-dur-4) var(--ease-out),
+    color var(--motion-dur-4) var(--ease-out),
+    background-color var(--motion-dur-4) var(--ease-out);
+}
+.step-node[data-lit="true"] {
+  border-color: color-mix(in srgb, var(--color-ember) 60%, transparent);
+  color: var(--color-ember-hot);
+  background-color: color-mix(in srgb, var(--color-ember) 10%, var(--color-void-900));
+}
+
+/* Consola do herói: varrimento que desce pelos alvos. */
+.console-scan {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 42%;
+  pointer-events: none;
+  background-image: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--color-ember) 9%, transparent) 70%,
+    color-mix(in srgb, var(--color-ember) 32%, transparent) 99%,
+    transparent 100%
+  );
+  animation: pf-console-scan 4.2s var(--ease-in-out) infinite;
+}
+[data-paused="true"] .console-scan {
+  animation-play-state: paused;
+}
+@keyframes pf-console-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(240%);
+    opacity: 0;
+  }
+}
+
+/* Linha nova a entrar na lista da consola. */
+.console-row-in {
+  animation: pf-row-in 520ms var(--ease-out) both;
+}
+@keyframes pf-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Barra de progresso de varredura (scaleX, nunca width). */
+.console-progress {
+  transform-origin: 0 50%;
+  transition: transform 400ms linear;
+}
+
+/* CTA final: anéis de radar a partir do botão. */
+.radar-rings {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.radar-rings span {
+  position: absolute;
+  left: -260px;
+  top: -260px;
+  width: 520px;
+  height: 520px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-ember) 38%, transparent);
+  opacity: 0;
+  transform: scale(0.12);
+  animation: pf-ring 6s var(--ease-out) infinite;
+}
+.radar-rings span:nth-child(2) {
+  animation-delay: 2s;
+}
+.radar-rings span:nth-child(3) {
+  animation-delay: 4s;
+}
+@keyframes pf-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* FAQ: abre com altura animada onde o browser deixa (progressive). */
+@supports (interpolate-size: allow-keywords) {
+  .faq-list {
+    interpolate-size: allow-keywords;
+  }
+  .faq-list details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size var(--motion-dur-4) var(--ease-out),
+      content-visibility var(--motion-dur-4) allow-discrete;
+  }
+  .faq-list details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Rodapé: letreiro gigante que sobe do chão. */
+.footer-giant {
+  font-size: clamp(4.5rem, 19.5vw, 18.5rem);
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  font-weight: 700;
+  color: transparent;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-alabaster-100) 16%, transparent) 0%,
+    color-mix(in srgb, var(--color-ember) 22%, transparent) 55%,
+    transparent 92%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--color-alabaster-100) 10%, transparent);
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ */
 /* Reduced motion: estado final, sem loops                             */
 /* ------------------------------------------------------------------ */
 
@@ -195,4 +441,31 @@ details[open] .faq-plus {
   .faq-plus {
     transition: none;
   }
+
+  /* TypeLines e DrawMark nem armam em reduced (JS); aqui só os loops. */
+  .console-row-in {
+    animation: none;
+  }
+
+  .console-scan,
+  .radar-rings {
+    display: none;
+  }
+
+  .console-progress,
+  .step-node,
+  .pointer-glow::before {
+    transition: none;
+  }
+
+  .faq-list details::details-content {
+    transition: none;
+  }
+}
+
+/* CTA final: esfera halftone de fundo, dissolvida para o texto ler. */
+.cta-halftone {
+  opacity: 0.45;
+  -webkit-mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
 }
