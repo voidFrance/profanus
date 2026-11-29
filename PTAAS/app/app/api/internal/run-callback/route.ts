@@ -137,6 +137,20 @@ export async function POST(request: Request) {
       return { status: 'not_found' as const };
     }
 
+    const requestedState = data.state ?? runRow.state;
+    const isFinal =
+      data.final ??
+      (data.state === 'error' || data.stage === 'e5' || data.stage === 'worker');
+
+    // Guarda (achado 3 do Corvo, decisão do dono): 'error' final só se aceita
+    // vindo de pending/running. Fica ANTES de qualquer escrita: a transação do
+    // withTenant commita ao retornar (não faz rollback), então um 409 depois dos
+    // inserts gravaria coverage/phases/findings. Retry do 'error' num run 'error'
+    // é replay legítimo e segue (200, idempotente).
+    if (isFinal && requestedState === 'error' && runRow.state === 'done') {
+      return { status: 'state_conflict' as const };
+    }
+
     const existingCoverage = await tx
       .select({ id: coverage.id })
       .from(coverage)
@@ -160,10 +174,6 @@ export async function POST(request: Request) {
     // Sem hora de início explícita, deriva-a da duração que o motor mediu.
     const phaseSeconds = Number(data.counters?.[`${data.stage}.seconds`] ?? 0);
     const phaseStartedAt = new Date(Date.now() - (Number.isFinite(phaseSeconds) ? phaseSeconds : 0) * 1000);
-    const isFinal =
-      data.final ??
-      (data.state === 'error' || data.stage === 'e5' || data.stage === 'worker');
-
     await tx.execute(sql`
       INSERT INTO phases (org_id, run_id, name, ordinal, state, started_at, finished_at, counters)
       VALUES (
@@ -202,7 +212,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const requestedState = data.state ?? runRow.state;
     // O run só termina no callback final; fases intermédias deixam-no 'running'.
     let nextState: string;
     if (runRow.state === 'done' || runRow.state === 'error') {
@@ -213,13 +222,6 @@ export async function POST(request: Request) {
       nextState = requestedState === 'error' ? 'error' : 'done';
     }
 
-    // Guarda (achado 3 do Corvo, decisão do dono): 'error' final só se aceita
-    // vindo de pending/running — nunca de um run que o callback já fechou 'done'
-    // (prova de refund: close devolve 0 se a reserva já fechou). Retry do
-    // 'error' num run 'error' é replay legítimo e segue (200, idempotente).
-    if (isFinal && requestedState === 'error' && runRow.state === 'done') {
-      return { status: 'state_conflict' as const };
-    }
     const baseCounters =
       typeof runRow.counters === 'object' && runRow.counters !== null ? runRow.counters : {};
     const mergedCounters: Record<string, number> = {
