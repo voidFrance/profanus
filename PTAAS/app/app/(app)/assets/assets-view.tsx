@@ -215,7 +215,7 @@ export function AssetsView({
           action={<Button onClick={() => setDialogOpen(true)}>Registar alvo</Button>}
         />
       ) : (
-        <RowKeyboard className="overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated">
+        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated">
           <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-[13px] text-alabaster-100">
             <thead className="border-b border-border-hairline bg-surface-elevated">
               <tr>

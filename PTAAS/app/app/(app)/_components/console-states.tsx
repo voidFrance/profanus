@@ -18,7 +18,7 @@ export function TableSkeleton({ label, columns, rows = 4, minWidth = 760 }: Tabl
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated"
+      className="relative overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated"
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" style={{ minWidth }}>

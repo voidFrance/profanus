@@ -57,7 +57,7 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
         <h2 id="last-run-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
           Última varredura
         </h2>
-        {run ? <ArrowLink href={`/runs/${run.id}` as Route}>Abrir run</ArrowLink> : null}
+        {run ? <ArrowLink href={`/runs/${run.id}` as Route}>Abrir varredura</ArrowLink> : null}
       </header>
 
       {run ? (
@@ -124,7 +124,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
       href: "/runs" as Route,
       label: "Varreduras em curso",
       value: runningNow,
-      note: "Conta só a última varredura",
+      note: runningNow > 0 ? "A mais recente está a correr" : "Nenhuma a correr agora",
       tone: runningNow > 0 ? "text-state-running" : undefined,
     },
   ];

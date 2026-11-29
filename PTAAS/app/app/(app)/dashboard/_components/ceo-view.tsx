@@ -3,6 +3,14 @@ import type { Route } from "next";
 import { ArrowLink } from "@/app/(app)/_components/actions";
 import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
 import type { DashboardData } from "../data";
+import type { SeverityCounts } from "@/lib/queries/shared";
+
+const SEGMENTS = [
+  { key: "crit", label: "Crítica", bar: "bg-sev-critical" },
+  { key: "high", label: "Alta", bar: "bg-sev-high" },
+  { key: "med", label: "Média", bar: "bg-sev-medium" },
+  { key: "low", label: "Baixa", bar: "bg-sev-low" },
+] as const;
 
 function percent(part: number, total: number): number {
   if (total <= 0) return 0;
@@ -32,10 +40,8 @@ function buildSummary(data: DashboardData, criticalAssets: number): string {
   return `${data.openFindings} ${plural(data.openFindings, "achado aberto", "achados abertos")}, nenhum crítico. Os restantes seguem para triagem.`;
 }
 
-export function CeoView({ data }: { data: DashboardData }) {
-  const total = data.openFindings;
-  const critical = data.critFindings;
-  const others = Math.max(0, total - critical);
+export function CeoView({ data, counts }: { data: DashboardData; counts: SeverityCounts }) {
+  const total = counts.total;
 
   const atRisk = data.assets.filter(
     (asset) => asset.maxSeverity === "crit" || asset.maxSeverity === "high",
@@ -64,46 +70,37 @@ export function CeoView({ data }: { data: DashboardData }) {
 
         <div
           role="img"
-          aria-label={`${critical} críticos e ${others} de outras severidades, ${total} achados abertos`}
-          className="mt-4 flex h-3 w-full overflow-hidden rounded-[4px] border border-border-hairline bg-surface-subtle"
+          aria-label={`${SEGMENTS.map((seg) => `${counts[seg.key]} ${seg.label.toLowerCase()}`).join(", ")}; ${total} achados abertos`}
+          className="mt-4 flex h-3 w-full gap-px overflow-hidden rounded-[4px] border border-border-hairline bg-surface-subtle"
         >
-          {total > 0 ? (
-            <>
+          {SEGMENTS.map((seg) =>
+            counts[seg.key] > 0 ? (
               <span
+                key={seg.key}
                 aria-hidden="true"
-                className="bg-sev-critical"
-                style={{ flexGrow: critical, flexBasis: 0 }}
+                className={seg.bar}
+                style={{ flexGrow: counts[seg.key], flexBasis: 0 }}
               />
-              <span
-                aria-hidden="true"
-                className="bg-sev-high/70"
-                style={{ flexGrow: others, flexBasis: 0 }}
-              />
-            </>
-          ) : null}
+            ) : null,
+          )}
         </div>
 
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          <li className="flex items-center justify-between gap-3 rounded-[6px] border border-border-hairline px-3 py-2.5">
-            <span className="flex items-center gap-2 text-[13px] text-alabaster-200">
-              <span aria-hidden="true" className="size-2 rounded-[1px] bg-sev-critical" />
-              Crítica
-            </span>
-            <span className="font-mono text-[13px] tabular-nums text-alabaster-100">
-              {critical}
-              <span className="text-alabaster-400"> · {percent(critical, total)}%</span>
-            </span>
-          </li>
-          <li className="flex items-center justify-between gap-3 rounded-[6px] border border-border-hairline px-3 py-2.5">
-            <span className="flex items-center gap-2 text-[13px] text-alabaster-200">
-              <span aria-hidden="true" className="size-2 rounded-[1px] bg-sev-high/70" />
-              Demais severidades
-            </span>
-            <span className="font-mono text-[13px] tabular-nums text-alabaster-100">
-              {others}
-              <span className="text-alabaster-400"> · {percent(others, total)}%</span>
-            </span>
-          </li>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {SEGMENTS.map((seg) => (
+            <li
+              key={seg.key}
+              className="flex items-center justify-between gap-3 rounded-[6px] border border-border-hairline px-3 py-2.5"
+            >
+              <span className="flex items-center gap-2 text-[13px] text-alabaster-100">
+                <span aria-hidden="true" className={`size-2 rounded-[1px] ${seg.bar}`} />
+                {seg.label}
+              </span>
+              <span className="font-mono text-[13px] tabular-nums text-alabaster-100">
+                {counts[seg.key]}
+                <span className="text-alabaster-400"> · {percent(counts[seg.key], total)}%</span>
+              </span>
+            </li>
+          ))}
         </ul>
       </section>
 
