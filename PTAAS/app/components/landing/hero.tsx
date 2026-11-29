@@ -121,7 +121,7 @@ export function Hero() {
             cell={10}
             scan={false}
             label="Orbe 3D em caracteres, a girar atrás da consola."
-            className="hero-halftone -z-10"
+            className="hero-orb -z-10"
           />
           <motion.div
             {...(reduced

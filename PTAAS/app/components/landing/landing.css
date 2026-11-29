@@ -469,3 +469,19 @@ details[open] .faq-plus {
   -webkit-mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
   mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
 }
+
+/* Herói: orbe ASCII 3D atrás da consola, contido e dissolvido nas bordas. */
+.hero-orb {
+  position: absolute;
+  inset: -42% -30% -42% -30%;
+  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 70%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 50% 50%, #000 70%, transparent 100%);
+  opacity: 0.85;
+}
+
+@media (max-width: 63.99rem) {
+  .hero-orb {
+    inset: -12% -8%;
+    opacity: 0.55;
+  }
+}

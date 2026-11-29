@@ -181,7 +181,7 @@ export default async function FindingDetailPage({
               href={`/runs/${run.id}`}
               className="inline-flex h-8 items-center rounded-[6px] border border-border-hairline bg-surface-elevated px-3 text-[13px] font-medium text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
             >
-              Ver run
+              Ver varredura
             </Link>
             <DownloadFinding
               finding={{
