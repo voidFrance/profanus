@@ -7,6 +7,7 @@ import { motion, useInView, useReducedMotion, useScroll, useTransform } from "mo
 import { AsciiStage } from "@/components/ascii/ascii-stage";
 import { Tilt3D } from "@/components/landing/tilt-3d";
 import { ConsoleFrame } from "@/components/landing/console-frame";
+import { HeroTerminal } from "@/components/landing/hero-terminal";
 import { Magnetic } from "@/components/landing/motion-primitives";
 import { SplitWords } from "@/components/landing/motion-kit";
 import { Icon } from "@/components/ui/icon";
@@ -104,12 +105,12 @@ export function Hero() {
             </Link>
           </motion.div>
 
-          <motion.p
-            {...enter(Boolean(reduced), 0.7, { opacity: 0 })}
-            className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400"
+          <motion.div
+            {...enter(Boolean(reduced), 0.7, { opacity: 0, y: 12 })}
+            className="mt-6"
           >
-            posse confirmada · somente leitura · prova com sha-256
-          </motion.p>
+            <HeroTerminal />
+          </motion.div>
         </div>
 
         <motion.div

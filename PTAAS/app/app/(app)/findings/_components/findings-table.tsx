@@ -100,7 +100,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
     <div className="space-y-3">
       <div
         ref={containerRef}
-        className="max-h-[70vh] overflow-auto rounded-[8px] border border-border-hairline bg-surface-base"
+        className="max-h-[70vh] overflow-auto rounded-none border border-border-hairline bg-surface-base"
       >
         <table className="w-full min-w-[920px] border-collapse text-[13px]">
           <caption className="sr-only">Lista de achados</caption>
@@ -154,7 +154,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                   <td className="max-w-[380px] px-3 py-0">
                     <Link
                       href={href as Route}
-                      className="block truncate rounded-[2px] text-[13.5px] font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                      className="block truncate rounded-sm text-[13.5px] font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
                     >
                       {row.title}
                     </Link>
@@ -175,7 +175,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                   <td className="max-w-[240px] px-3 py-0">
                     <div className="flex min-w-0 items-center gap-2">
                       {row.method ? (
-                        <span className="shrink-0 rounded-[4px] border border-border-hairline bg-surface-elevated px-1 py-px font-mono text-[10px] uppercase tracking-[0.06em] text-alabaster-300">
+                        <span className="shrink-0 rounded-sm border border-border-hairline bg-surface-elevated px-1 py-px font-mono text-[10px] uppercase tracking-[0.06em] text-alabaster-300">
                           {row.method}
                         </span>
                       ) : null}
