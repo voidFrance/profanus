@@ -131,14 +131,27 @@ function slotOf(ch: string): number {
   return code >= 32 && code <= 126 ? code - 32 : "?".charCodeAt(0) - 32;
 }
 
-function wrap(lines: string[], max: number): string[] {
-  const out: string[] = [];
+interface Line {
+  text: string;
+  hot: boolean[];
+}
+
+/** Quebra as linhas longas preservando a máscara do trecho que vaza dados. */
+function wrap(lines: string[], max: number): Line[] {
+  const out: Line[] = [];
   for (const line of lines) {
+    const mask = hotMask(line);
     if (line.length <= max) {
-      out.push(line);
+      out.push({ text: line, hot: mask });
       continue;
     }
-    for (let i = 0; i < line.length; i += max) out.push((i ? "  " : "") + line.slice(i, i + max));
+    for (let i = 0; i < line.length; i += max) {
+      const pad = i ? 2 : 0;
+      out.push({
+        text: " ".repeat(pad) + line.slice(i, i + max),
+        hot: [...new Array<boolean>(pad).fill(false), ...mask.slice(i, i + max)],
+      });
+    }
   }
   return out;
 }
@@ -170,8 +183,8 @@ function layout(request: string, response: string, w: number, h: number) {
   const pad = stacked ? 18 : 40;
   const maxCols = stacked ? 46 : 54;
   const blocks = [
-    ["pedido enviado", ...wrap(request.split("\n"), maxCols)],
-    ["resposta recebida", ...wrap(response.split("\n"), maxCols)],
+    [{ text: "pedido enviado", hot: [] }, ...wrap(request.split("\n"), maxCols)],
+    [{ text: "resposta recebida", hot: [] }, ...wrap(response.split("\n"), maxCols)],
   ];
   const colW = stacked ? w - pad * 2 : (w - pad * 3) / 2;
   const totalRows = stacked ? (blocks[0]?.length ?? 0) + (blocks[1]?.length ?? 0) + 1 : Math.max(blocks[0]?.length ?? 0, blocks[1]?.length ?? 0);
@@ -183,8 +196,7 @@ function layout(request: string, response: string, w: number, h: number) {
     const x0 = stacked ? -w / 2 + pad : -w / 2 + pad + b * (colW + pad);
     const rowOffset = stacked && b === 1 ? (blocks[0]?.length ?? 0) + 1 : 0;
     const y0 = (totalRows * ch) / 2 - 10;
-    lines.forEach((line, r) => {
-      const mask = hotMask(line);
+    lines.forEach(({ text: line, hot: mask }, r) => {
       for (let c = 0; c < line.length; c++) {
         const letter = line[c] as string;
         if (letter === " ") continue;
@@ -244,8 +256,9 @@ export interface ProofSceneOptions {
 
 export function mountProofScene(three: Three, options: ProofSceneOptions): ProofSceneHandle {
   const { canvas, request, response, hash, fontFamily, reducedMotion, onPhase } = options;
-  const renderer = new three.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
-  renderer.setClearColor(0x000000, 0);
+  // Fundo opaco igual ao da página: o brilho aditivo não lava o alfa.
+  const renderer = new three.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: "high-performance" });
+  renderer.setClearColor(0x050506, 1);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
   const scene = new three.Scene();
@@ -278,6 +291,8 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   let mesh: THREE.Mesh | null = null;
   let width = 0;
   let height = 0;
+  let builtW = 0;
+  let builtH = 0;
 
   const build = (w: number, h: number) => {
     if (mesh) {
@@ -361,14 +376,20 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
     const box = canvas.getBoundingClientRect();
     const w = Math.round(box.width);
     const h = Math.round(box.height);
-    if (!w || !h || (Math.abs(w - width) < 24 && Math.abs(h - height) < 24)) return;
+    if (!w || !h || (w === width && h === height)) return;
     width = w;
     height = h;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.position.set(0, 0, h / 2 / Math.tan((camera.fov * Math.PI) / 360));
     camera.updateProjectionMatrix();
-    build(w, h);
+    // Refaz o layout só quando a mudança é grande ou troca o arranjo (lado a lado / empilhado).
+    if (!mesh || Math.abs(w - builtW) >= 24 || Math.abs(h - builtH) >= 24 || w < 760 !== builtW < 760) {
+      builtW = w;
+      builtH = h;
+      build(w, h);
+    }
     if (!frame) render(performance.now());
   };
 
@@ -432,6 +453,7 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   };
 
   const onMove = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
     const box = canvas.getBoundingClientRect();
     pointer.tx = ((event.clientX - box.left) / box.width - 0.5) * 2;
     pointer.ty = -((event.clientY - box.top) / box.height - 0.5) * 2;
