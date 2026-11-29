@@ -430,10 +430,20 @@ limpo sem um unico achado. No alvo real o que se mediu:
 | aqueceai.pro (28/11, quick) | 4 (2 do crawl + 2 do gau) | 13 de 23 | 0 | 0 |
 | boca.agendapix.dev.br (quick) | 0 (SPA) | 1 de 23 | 0 | 0 |
 
-O que falta para o criterio inteiro: **um alvo real com uma injecção de facto**. O motor
-ja a sabe provar; o que nao houve foi superficie real onde morder. A peca que muda isso nao
-e mais codigo de sonda: e `arjun` nos endpoints sem parametros e um alvo de cliente com
-formulario.
+**Fechado num alvo real (29/11):** `profanus/params.py` — descoberta NATIVA de parâmetros
+(o tisme não tem arjun nem pip): linha de base duas vezes, `?nome=zqx<hex>` por nome, e um
+nome só conta se a resposta diferir **e o delta repetir** na segunda amostra; numa página
+que deriva sozinha, tamanho deixa de ser prova. Ligado ao E1 só no perfil deep, com tecto e
+prazo, e a cobertura diz o que ficou cortado.
+
+Medido em `public-firing-range.appspot.com` (30 min, perfil deep): 52 candidatos no E3 e **7
+achados com testemunho reexecutado**, incluindo **XSS refletido (high, 44 instâncias,
+verdict 2/2 com controlo 0/2)** e um open redirect. O relato completo, com o curl de
+reprodução, está em `docs/RUN-real-target-F1.md`. O OAST não subiu nesse run, portanto
+`ssrf`/`cmdi` ficaram **não testados** (e a cobertura diz isso, em vez de os dar por limpos).
+
+O que fica para o critério inteiro: o mesmo contra **um cliente com formulários reais** — é
+intake, não código.
 
 ### F2 — Acesso (1 semana) · **FEITO (29/11, 04:50Z)**
 

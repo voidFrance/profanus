@@ -359,7 +359,12 @@ def _metrics_dict(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
         "classes_testadas": tested,
         "classes_aplicaveis": applicable,
         "cobertura_das_classes": (round(tested / applicable, 3) if applicable else None),
-        "achados_com_evidencia": sum(1 for f in findings if (f.evidence or {}).get("path")),
+        # A mesma definicao do portao `reproduces`: qualquer dos tres nomes serve. Contar so
+        # `path` dava 1 de 7 num run real onde todos os achados tinham ficheiro (medido em
+        # public-firing-range, 29/11) — a metrica estava a mentir sobre o motor.
+        "achados_com_evidencia": sum(
+            1 for f in findings
+            if any((f.evidence or {}).get(k) for k in ("path", "response_path", "evidence_path"))),
         "pedidos_por_achado": None,
         "precisao_validada_a_mao": None,
         "falsos_negativos_por_instabilidade": None,
