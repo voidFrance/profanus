@@ -9,7 +9,9 @@ import { EmptyState } from "@/app/(app)/_components/console-states";
 import { PrimaryLink, ArrowLink } from "@/app/(app)/_components/actions";
 import { RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
+import { getFindingSeverityCounts } from "@/lib/queries/findings";
 import { loadDashboard, type DashboardRun } from "./data";
+import { SeverityBar } from "./severity-bar";
 
 export const metadata = { title: "Painel" };
 
@@ -109,7 +111,10 @@ export default async function DashboardPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const data = await loadDashboard(session.orgId);
+  const [data, severityCounts] = await Promise.all([
+    loadDashboard(session.orgId),
+    getFindingSeverityCounts(session.orgId),
+  ]);
   const recentAssets = data.assets.slice(0, 5);
 
   return (
@@ -153,6 +158,8 @@ export default async function DashboardPage() {
           tone={data.critFindings > 0 ? "text-crit" : undefined}
         />
       </section>
+
+      <SeverityBar counts={severityCounts} />
 
       {data.attention.length > 0 ? (
         <section

@@ -16,7 +16,7 @@ import {
 } from "@/app/(app)/_components/table";
 import { getSession } from "@/lib/auth";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
-import { listRuns } from "@/lib/queries/runs";
+import { getRunStateCounts, listRuns } from "@/lib/queries/runs";
 import { RUN_STATES, type RunState } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Runs" };
@@ -48,7 +48,10 @@ export default async function RunsPage({
 
   const params = await searchParams;
   const stateFilter = parseState(params.estado);
-  const runs = await listRuns(session.orgId, { state: stateFilter, limit: 100 });
+  const [runs, counts] = await Promise.all([
+    listRuns(session.orgId, { state: stateFilter, limit: 100 }),
+    getRunStateCounts(session.orgId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -78,6 +81,7 @@ export default async function RunsPage({
               ].join(" ")}
             >
               {filter.label}
+              <span className="ml-1.5 font-mono text-[11px] text-alabaster-400 tabular-nums">{filter.state ? counts[filter.state] : counts.total}</span>
             </Link>
           );
         })}

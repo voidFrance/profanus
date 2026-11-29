@@ -15,7 +15,7 @@ import {
   DataTr,
 } from "@/app/(app)/_components/table";
 import { getSession } from "@/lib/auth";
-import { listFindings } from "@/lib/queries/findings";
+import { getFindingSeverityCounts, listFindings } from "@/lib/queries/findings";
 import { SEVERITY_ORDER, type FindingSeverity } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Achados" };
@@ -56,10 +56,10 @@ export default async function FindingsPage({
 
   const params = await searchParams;
   const severityFilter = parseSeverity(params.severidade);
-  const page = await listFindings(session.orgId, {
-    severity: severityFilter,
-    limit: 100,
-  });
+  const [page, counts] = await Promise.all([
+    listFindings(session.orgId, { severity: severityFilter, limit: 100 }),
+    getFindingSeverityCounts(session.orgId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -85,6 +85,7 @@ export default async function FindingsPage({
           ].join(" ")}
         >
           Todas
+          <span className="ml-1.5 font-mono text-[11px] text-alabaster-400 tabular-nums">{counts.total}</span>
         </Link>
         {SEVERITY_ORDER.map((severity) => {
           const active = severityFilter === severity;
@@ -102,6 +103,7 @@ export default async function FindingsPage({
               ].join(" ")}
             >
               {SEVERITY_LABEL[severity]}
+              <span className="ml-1.5 font-mono text-[11px] text-alabaster-400 tabular-nums">{counts[severity]}</span>
             </Link>
           );
         })}

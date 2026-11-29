@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Wordmark } from "@/components/brand/wordmark";
+import { CommandPalette } from "./command-palette";
 
 const LINKS = [
   { href: "/dashboard", prefix: "/dashboard", label: "Painel" },
@@ -106,14 +107,17 @@ export function ConsoleNav({ orgName }: ConsoleNavProps) {
             })}
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-1.5 min-[860px]:flex">
-            <span
-              className="max-w-40 truncate px-2 text-[12px] text-alabaster-400"
-              title={orgName}
-            >
-              {orgName}
-            </span>
-            <LogoutButton />
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 min-[860px]:ml-0">
+            <CommandPalette />
+            <div className="hidden shrink-0 items-center gap-1.5 min-[860px]:flex">
+              <span
+                className="max-w-40 truncate px-2 text-[12px] text-alabaster-400"
+                title={orgName}
+              >
+                {orgName}
+              </span>
+              <LogoutButton />
+            </div>
           </div>
 
           <button
