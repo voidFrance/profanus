@@ -92,15 +92,15 @@ export function ProofScene() {
           </span>
         </div>
 
-        <figure className="relative mx-auto w-full max-w-[1180px] flex-1 px-5 pb-6 sm:px-6">
-          <div className="relative h-full min-h-[360px] overflow-hidden rounded-[10px] border border-void-700 bg-void-950">
+        <figure className="relative mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 flex-col px-5 pb-6 sm:px-6">
+          <div className="relative min-h-[360px] flex-1 overflow-hidden rounded-[10px] border border-void-700 bg-void-950">
             <canvas
               ref={canvasRef}
               aria-hidden="true"
               data-testid="proof-scene"
               data-state={state}
               data-phase={phase}
-              className="block h-full w-full cursor-crosshair"
+              className="absolute inset-0 block h-full w-full cursor-crosshair"
             />
             {state === "fallback" ? (
               <p className="absolute inset-0 grid place-items-center px-6 text-center font-mono text-sm text-ember-hot">
