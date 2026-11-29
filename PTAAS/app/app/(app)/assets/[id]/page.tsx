@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { ArrowLink } from "@/app/(app)/_components/actions";
-import { RunStatus } from "@/app/(app)/_components/status";
+import { OwnershipBadge, RunStatus } from "@/app/(app)/_components/status";
 import { DetailFx } from "@/components/fx/detail-fx";
 import {
   DataTable,
@@ -33,16 +33,48 @@ export default async function AssetDetailPage({
   const detail = await getAssetDetail(session.orgId, id);
   if (!detail) notFound();
 
-  const { asset, runs } = detail;
+  const { asset, runs, findingsCount, critCount } = detail;
   const verifiedAtLabel = asset.verifiedAt ? formatDetected(asset.verifiedAt) : null;
+  const kindLabel = KIND_LABEL[asset.kind] ?? asset.kind;
 
   return (
     <div className="fx-stagger space-y-6">
       <PageHeader
         back={{ href: "/assets", label: "Alvos" }}
-        title={asset.value}
-        description={`${KIND_LABEL[asset.kind] ?? asset.kind} · registado em ${formatDetected(asset.createdAt)}`}
+        title={<span className="break-all font-mono text-[24px] sm:text-[26px]">{asset.value}</span>}
+        description={`${kindLabel} · registado em ${formatDetected(asset.createdAt)}`}
       />
+
+      <dl
+        aria-label="Dados do alvo"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border-hairline bg-border-hairline sm:grid-cols-4"
+      >
+        <div className="bg-surface-elevated px-4 py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Tipo</dt>
+          <dd className="mt-1.5 text-sm text-alabaster-100">{kindLabel}</dd>
+        </div>
+        <div className="bg-surface-elevated px-4 py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Posse</dt>
+          <dd className="mt-1.5">
+            <OwnershipBadge verified={asset.verifiedAt !== null} />
+          </dd>
+        </div>
+        <div className="bg-surface-elevated px-4 py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Verificado em</dt>
+          <dd className="mt-1.5 font-mono text-xs tabular-nums text-alabaster-200">
+            {verifiedAtLabel ?? "—"}
+          </dd>
+        </div>
+        <div className="bg-surface-elevated px-4 py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Achados</dt>
+          <dd className="mt-1.5 font-mono text-xs tabular-nums">
+            <span className="text-alabaster-100">{findingsCount}</span>
+            {critCount > 0 ? (
+              <span className="text-sev-critical"> · {critCount} críticos</span>
+            ) : null}
+          </dd>
+        </div>
+      </dl>
 
       <AssetActions
         assetId={asset.id}
@@ -53,19 +85,17 @@ export default async function AssetDetailPage({
 
       <section
         aria-labelledby="asset-runs-title"
-        className="overflow-hidden rounded-[10px] border border-void-700 bg-void-900"
+        className="overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-void-700 px-5 py-3.5">
-          <h2 id="asset-runs-title" className="text-sm font-medium text-alabaster-100">
+        <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
+          <h2 id="asset-runs-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
             Varreduras
           </h2>
-          <span className="font-mono text-[10.5px] text-alabaster-400 tabular-nums">
-            {runs.length}
-          </span>
+          <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">{runs.length}</span>
         </header>
 
         {runs.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-alabaster-400">
+          <p className="px-4 py-8 text-sm text-alabaster-400">
             Sem varreduras registadas para este alvo.
           </p>
         ) : (
@@ -87,26 +117,23 @@ export default async function AssetDetailPage({
                   <DataTd>
                     <RunStatus state={run.state} />
                   </DataTd>
-                  <DataTd className="whitespace-nowrap text-xs text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-xs text-alabaster-300 tabular-nums">
                     {formatDetected(run.startedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap text-xs text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-xs text-alabaster-300 tabular-nums">
                     {formatDuration(run.startedAt, run.finishedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap text-xs tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-xs tabular-nums">
                     <span className="text-alabaster-100">{run.findingsCount}</span>
                     {run.critCount > 0 ? (
                       <span className="text-alabaster-400">
                         <span aria-hidden="true"> · </span>
-                        <span className="text-crit">{run.critCount} críticos</span>
+                        <span className="text-sev-critical">{run.critCount} críticos</span>
                       </span>
                     ) : null}
                   </DataTd>
                   <DataTd className="text-right">
-                    <ArrowLink
-                      href={`/runs/${run.id}` as Route}
-                      className="active:scale-[0.98]"
-                    >
+                    <ArrowLink href={`/runs/${run.id}` as Route} className="active:scale-[0.98]">
                       Abrir
                     </ArrowLink>
                   </DataTd>

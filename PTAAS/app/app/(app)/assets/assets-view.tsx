@@ -1,23 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
-import { ArrowLink } from "@/app/(app)/_components/actions";
+import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
 import { OwnershipBadge, SeverityBadge } from "@/app/(app)/_components/status";
-import {
-  DataTable,
-  DataTbody,
-  DataTd,
-  DataTh,
-  DataThead,
-  DataTr,
-} from "@/app/(app)/_components/table";
 import { csrfHeaders } from "./csrf";
 import { KIND_LABEL, type AssetRow } from "./labels";
 import { txtRecord } from "./token";
@@ -76,6 +70,8 @@ function createErrorMessage(body: ApiBody | null, kind: AssetKind): string {
       return "Não foi possível registar o alvo. Tente novamente.";
   }
 }
+
+const TH = "whitespace-nowrap px-4 py-3 text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-alabaster-400";
 
 export function AssetsView({
   initialAssets,
@@ -219,100 +215,111 @@ export function AssetsView({
           action={<Button onClick={() => setDialogOpen(true)}>Registar alvo</Button>}
         />
       ) : (
-        <DataTable aria-label="Tabela de alvos" minWidth={860}>
-          <DataThead>
-            <DataTr>
-              <DataTh>Alvo</DataTh>
-              <DataTh>Tipo</DataTh>
-              <DataTh>Posse</DataTh>
-              <DataTh>Último run</DataTh>
-              <DataTh>Severidade</DataTh>
-              <DataTh>
-                <span className="sr-only">Ação</span>
-              </DataTh>
-            </DataTr>
-          </DataThead>
-          <DataTbody>
+        <RowKeyboard className="overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated">
+          <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-[13px] text-alabaster-100">
+            <thead className="border-b border-border-hairline bg-surface-elevated">
+              <tr>
+                <th scope="col" className={TH}>Alvo</th>
+                <th scope="col" className={TH}>Tipo</th>
+                <th scope="col" className={TH}>Posse</th>
+                <th scope="col" className={TH}>Último run</th>
+                <th scope="col" className={TH}>Severidade máx.</th>
+                <th scope="col" className="w-10 px-4 py-3">
+                  <span className="sr-only">Abrir</span>
+                </th>
+              </tr>
+            </thead>
             {assets.map((asset) => {
               const copyStatus = copy?.id === asset.id ? copy.status : "idle";
               const verified = asset.verifiedAtIso !== null;
 
               return (
-                <DataTr key={asset.id}>
-                  <DataTd className="max-w-64">
-                    <span
-                      className="block truncate text-[13.5px] font-medium text-alabaster-100"
-                      title={asset.value}
-                    >
-                      {asset.value}
-                    </span>
-                  </DataTd>
-                  <DataTd>
-                    <span className="whitespace-nowrap text-xs text-alabaster-400">
-                      {KIND_LABEL[asset.kind] ?? asset.kind}
-                    </span>
-                  </DataTd>
-                  <DataTd>
-                    {verified ? (
-                      <span title={asset.verifiedAtLabel ?? undefined}>
-                        <OwnershipBadge verified />
-                      </span>
-                    ) : (
-                      <div className="flex flex-col items-start gap-1.5">
-                        <OwnershipBadge verified={false} />
-                        <div className="flex items-center gap-1.5">
-                          <code
-                            className="max-w-48 truncate rounded-sm border border-void-700 bg-void-950 px-1.5 py-0.5 font-mono text-[10.5px] text-alabaster-300"
-                            style={{ userSelect: "all" }}
-                            title={`Publicar no registo TXT: ${txtRecord(asset.verifyToken)}`}
-                          >
-                            {txtRecord(asset.verifyToken)}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyToken(asset)}
-                            aria-label={`Copiar token TXT de ${asset.value}`}
-                            className="inline-flex h-6 shrink-0 items-center rounded-sm px-1.5 font-mono text-[10.5px] text-alabaster-400 transition-[color,background-color,transform] duration-(--motion-dur-1) ease-out active:scale-[0.98] hover-fine:bg-void-800 hover-fine:text-alabaster-100"
-                          >
-                            {copyStatus === "copied"
-                              ? "Copiado"
-                              : copyStatus === "failed"
-                                ? "Falhou"
-                                : "Copiar"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </DataTd>
-                  <DataTd>
-                    {asset.lastRun ? (
-                      <span className="flex flex-col gap-0.5">
-                        <span className="whitespace-nowrap text-xs text-alabaster-300">
-                          {RUN_STATE_LABEL[asset.lastRun.state] ?? asset.lastRun.state}
+                <Fragment key={asset.id}>
+                  <tbody className="border-b border-border-hairline/70 last:border-b-0">
+                    <tr className="group transition-colors duration-(--motion-dur-1) ease-out hover-fine:bg-surface-subtle has-[a:focus-visible]:bg-surface-subtle">
+                      <td className="relative max-w-72 px-4 py-3.5 align-middle">
+                        <Link
+                          data-row-link
+                          href={`/assets/${asset.id}` as Route}
+                          title={asset.value}
+                          className="block truncate font-mono text-[13px] text-alabaster-100 after:absolute after:inset-0 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ember focus-visible:underline-offset-4"
+                        >
+                          {asset.value}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <span className="whitespace-nowrap rounded-[4px] border border-border-hairline px-1.5 py-[3px] font-mono text-[10.5px] uppercase tracking-[0.08em] text-alabaster-300">
+                          {KIND_LABEL[asset.kind] ?? asset.kind}
                         </span>
-                        <span className="whitespace-nowrap font-mono text-[10.5px] text-alabaster-400 tabular-nums">
-                          {asset.lastRun.startedAtLabel}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-xs text-alabaster-400">—</span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <OwnershipBadge verified={verified} />
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        {asset.lastRun ? (
+                          <span className="flex flex-col gap-0.5">
+                            <span className="whitespace-nowrap text-xs text-alabaster-200">
+                              {RUN_STATE_LABEL[asset.lastRun.state] ?? asset.lastRun.state}
+                            </span>
+                            <span className="whitespace-nowrap font-mono text-[10.5px] tabular-nums text-alabaster-400">
+                              {asset.lastRun.startedAtLabel}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-alabaster-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        {asset.maxSeverity ? (
+                          <SeverityBadge severity={asset.maxSeverity} />
+                        ) : (
+                          <span className="text-xs text-alabaster-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-middle">
+                        <Icon
+                          name="arrow-right"
+                          aria-hidden="true"
+                          className="ml-auto size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
+                        />
+                      </td>
+                    </tr>
+
+                    {verified ? null : (
+                      <tr>
+                        <td colSpan={6} className="px-4 pb-3.5 pt-0">
+                          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border-hairline bg-surface-base px-3 py-2">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">
+                              Registo TXT
+                            </span>
+                            <code
+                              className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-alabaster-200 select-all"
+                              title={txtRecord(asset.verifyToken)}
+                            >
+                              {txtRecord(asset.verifyToken)}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyToken(asset)}
+                              aria-label={`Copiar token TXT de ${asset.value}`}
+                              className="inline-flex h-7 shrink-0 items-center rounded-[4px] border border-border-hairline px-2.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-alabaster-300 transition-[color,background-color,transform] duration-(--motion-dur-1) ease-out active:scale-[0.98] hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                            >
+                              {copyStatus === "copied"
+                                ? "Copiado"
+                                : copyStatus === "failed"
+                                  ? "Falhou"
+                                  : "Copiar"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </DataTd>
-                  <DataTd>
-                    {asset.maxSeverity ? (
-                      <SeverityBadge severity={asset.maxSeverity} />
-                    ) : (
-                      <span className="text-xs text-alabaster-400">—</span>
-                    )}
-                  </DataTd>
-                  <DataTd className="text-right">
-                    <ArrowLink href={`/assets/${asset.id}` as Route}>Abrir</ArrowLink>
-                  </DataTd>
-                </DataTr>
+                  </tbody>
+                </Fragment>
               );
             })}
-          </DataTbody>
-        </DataTable>
+          </table>
+        </RowKeyboard>
       )}
 
       <Dialog
@@ -335,7 +342,7 @@ export function AssetsView({
                 setKindInput(event.target.value === "ip" ? "ip" : "domain");
                 if (formError) setFormError(undefined);
               }}
-              className="h-10 w-full rounded-md border border-void-700 bg-void-850 px-3 font-sans text-sm text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-void-600 focus-visible:border-ember"
+              className="h-10 w-full rounded-md border border-border-hairline bg-surface-subtle px-3 font-sans text-sm text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-border-strong focus-visible:border-ember focus-visible:outline-none"
             >
               <option value="domain">Domínio</option>
               <option value="ip">Endereço IP</option>
@@ -355,7 +362,7 @@ export function AssetsView({
             required
           />
 
-          <div className="flex items-center justify-end gap-2 border-t border-void-700 pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border-hairline pt-4">
             <Button variant="ghost" onClick={() => closeDialog()}>
               Cancelar
             </Button>

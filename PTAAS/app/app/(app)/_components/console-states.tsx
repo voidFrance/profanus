@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { DataTable, DataTbody, DataTd, DataTh, DataThead, DataTr } from "./table";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface TableSkeletonProps {
   /** Nome acessível do que está a carregar. */
@@ -10,41 +11,33 @@ interface TableSkeletonProps {
   minWidth?: number;
 }
 
-/** Esqueleto de tabela com a grelha real do console; pulso só de opacidade. */
-export function TableSkeleton({
-  label,
-  columns,
-  rows = 4,
-  minWidth = 760,
-}: TableSkeletonProps) {
+/** Esqueleto denso com a grelha da tabela real; só o pulso de opacidade. */
+export function TableSkeleton({ label, columns, rows = 4, minWidth = 760 }: TableSkeletonProps) {
   return (
-    <div role="status" aria-live="polite" aria-busy="true">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      className="overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated"
+    >
       <span className="sr-only">{label}</span>
-      <DataTable aria-hidden="true" minWidth={minWidth}>
-        <DataThead>
-          <DataTr>
-            {Array.from({ length: columns }, (_, i) => (
-              <DataTh key={i}>
-                <span className="block h-2.5 w-16 animate-pulse rounded-sm bg-void-800 motion-reduce:animate-none" />
-              </DataTh>
-            ))}
-          </DataTr>
-        </DataThead>
-        <DataTbody>
-          {Array.from({ length: rows }, (_, row) => (
-            <DataTr key={row}>
-              {Array.from({ length: columns }, (_, col) => (
-                <DataTd key={col}>
-                  <span
-                    className="block h-3 animate-pulse rounded-sm bg-void-800 motion-reduce:animate-none"
-                    style={{ width: `${46 + ((row + col) % 4) * 14}%` }}
-                  />
-                </DataTd>
-              ))}
-            </DataTr>
+      <div aria-hidden="true" style={{ minWidth }}>
+        <div className="flex gap-4 border-b border-border-hairline px-4 py-3">
+          {Array.from({ length: columns }, (_, i) => (
+            <Skeleton key={i} className="h-2.5 flex-1 rounded-[4px]" />
           ))}
-        </DataTbody>
-      </DataTable>
+        </div>
+        {Array.from({ length: rows }, (_, row) => (
+          <div
+            key={row}
+            className="flex items-center gap-4 border-b border-border-hairline/70 px-4 py-3.5 last:border-b-0"
+          >
+            {Array.from({ length: columns }, (_, col) => (
+              <Skeleton key={col} className="h-3 flex-1 rounded-[4px]" />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -58,17 +51,15 @@ interface EmptyStateProps {
 /** Vazio explícito: o que falta, porquê e uma saída. */
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <section className="dialog-in flex flex-col items-center justify-center rounded-[10px] border border-dashed border-void-700 bg-void-900/50 px-6 py-14 text-center">
+    <section className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-elevated px-6 py-14 text-center">
       <span
         aria-hidden="true"
-        className="mb-4 grid size-9 place-items-center rounded-md border border-void-700 bg-void-850"
+        className="mb-4 grid size-9 place-items-center rounded-[6px] border border-border-hairline bg-surface-subtle"
       >
         <span className="size-1.5 bg-ember" />
       </span>
       <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-alabaster-400">
-        {description}
-      </p>
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-alabaster-400">{description}</p>
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </section>
   );
@@ -78,26 +69,38 @@ interface ErrorNoticeProps {
   title: string;
   description: string;
   digest?: string | undefined;
+  /** Saída personalizada. Tem prioridade sobre `onRetry`. */
   action?: ReactNode;
+  /** Chama o reset/refresh do segmento (ex.: `reset` do error.tsx). */
+  onRetry?: (() => void) | undefined;
 }
 
 /** Falha de leitura: conteúdo vivo para leitores de ecrã e uma saída. */
-export function ErrorNotice({ title, description, digest, action }: ErrorNoticeProps) {
+export function ErrorNotice({ title, description, digest, action, onRetry }: ErrorNoticeProps) {
+  const cta =
+    action ??
+    (onRetry ? (
+      <Button variant="outline" onClick={onRetry}>
+        Tentar de novo
+      </Button>
+    ) : null);
+
   return (
     <section
       role="alert"
-      className="rounded-[10px] border border-crit/30 bg-void-900 px-5 py-6 sm:px-6"
+      className="rounded-lg border border-sev-critical/40 bg-surface-elevated px-5 py-6 sm:px-6"
     >
-      <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
-      <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-alabaster-300">
-        {description}
-      </p>
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden="true" className="size-1.5 bg-sev-critical" />
+        <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
+      </div>
+      <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-alabaster-300">{description}</p>
       {digest ? (
         <p className="mt-2 font-mono text-[10.5px] text-alabaster-400">
           Referência <span className="text-alabaster-300">{digest}</span>
         </p>
       ) : null}
-      {action ? <div className="mt-5 flex flex-wrap gap-2">{action}</div> : null}
+      {cta ? <div className="mt-5 flex flex-wrap gap-2">{cta}</div> : null}
     </section>
   );
 }
