@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeroBeams } from "@/components/landing/hero-beams";
+import { HudFrame } from "@/components/landing/hud-frame";
 import { ProofScene } from "@/components/landing/proof-scene";
 import { WordSwap } from "@/components/landing/word-swap";
 
@@ -10,7 +11,8 @@ export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       <HeroBeams />
-      <div className="mx-auto flex min-h-[min(92svh,860px)] w-full max-w-[1180px] flex-col items-center justify-center px-5 pb-16 pt-32 text-center sm:px-6">
+      <HudFrame />
+      <div className="relative z-10 mx-auto flex min-h-[min(92svh,860px)] w-full max-w-[1180px] flex-col items-center justify-center px-5 pb-16 pt-32 text-center sm:px-6">
         <h1
           id="hero-title"
           aria-label="Pentest que prova cada achado."
@@ -45,7 +47,7 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1180px] px-5 pb-24 sm:px-6">
+      <div className="relative z-10 mx-auto w-full max-w-[1180px] px-5 pb-24 sm:px-6">
         <ProofScene />
       </div>
     </section>

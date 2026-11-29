@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/wordmark";
+import { ScrollRuler } from "@/components/site/scroll-ruler";
 
 /** Secções que o nav pode marcar como activas. */
 export type NavDockActive = "como-funciona" | "planos";
@@ -68,6 +69,8 @@ export function NavDock({ active, className = "" }: NavDockProps) {
             );
           })}
         </nav>
+
+        <ScrollRuler />
 
         <div className="flex shrink-0 items-center gap-1.5">
           <Link

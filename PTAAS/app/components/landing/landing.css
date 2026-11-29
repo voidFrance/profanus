@@ -204,3 +204,21 @@ details[open] .faq-plus {
     background-size: 100% 1px !important;
   }
 }
+
+/* Moldura de instrumento (referência: interfaces de HUD) */
+.hud-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--color-ember);
+}
+
+.scroll-ruler > span {
+  width: 1px;
+  background-color: var(--color-void-600);
+  transition: background-color var(--motion-dur-2) var(--ease-out);
+}
+
+.scroll-ruler > span[data-lit="1"] {
+  background-color: var(--color-ember);
+}
