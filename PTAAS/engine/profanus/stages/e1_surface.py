@@ -668,6 +668,41 @@ def _from_guess(ctx: Context, base: str, seen: list[Observation], bucket: TokenB
     return out
 
 
+def _from_spa(ctx: Context, base: str, seen: list[Observation], bucket: TokenBucket | None,
+              http, timeout: int, deadline: float,
+              evidence: list[dict] | None = None) -> list[Observation]:
+    """O crawl que o katana nao faz: o DOM final e o bundle de uma SPA.
+
+    Numa SPA o HTML e um `<div id="root">`: as rotas e as chamadas nascem no JavaScript.
+    So no perfil deep e so com um browser (cada pagina custa um chrome). A `source` diz de
+    onde veio — `spa-dom` (um href que o JS montou) ou `spa-bundle` (um caminho que o
+    bundle chama) — porque as duas provas nao valem o mesmo.
+    """
+    from .. import browser, spa
+    profile = str(getattr(ctx.limits, "profile", "standard") or "standard")
+    if profile != "deep" or not browser.available():
+        return []
+    if deadline and time.time() > deadline:
+        return []
+    out: list[Observation] = []
+    try:
+        ends, ev = spa.endpoints(base, fetch=lambda u: _get_paced(u, timeout, bucket, http))
+    except Exception as e:                              # noqa: BLE001 — sem browser e sem SPA
+        ctx.state.setdefault("spa_errors", []).append(repr(e)[:120])
+        return []
+    known = {str(o.data.get("url") or "") for o in seen}
+    for e in ends:
+        url = str(e.get("url") or "")
+        if not url or url in known:
+            continue
+        known.add(url)
+        out.append(_endpoint(url, "GET", str(e.get("source") or "spa-dom")))
+    if evidence is not None:
+        evidence.append(write_evidence(ctx, "e1-spa-" + _safe_name(base) + ".json",
+                                       json.dumps(ev, ensure_ascii=False, indent=1)[:400_000]))
+    return out
+
+
 def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
     bases, e0_ran = _hosts(ctx)
     if not e0_ran:
@@ -721,6 +756,15 @@ def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
                     note="%d endpoints sem query ganharam parametros (%s)"
                          % (len(guessed), GUESS_NOTE)))
             collected += guessed
+
+            spied = _from_spa(ctx, base, collected, bucket, http, TIMEOUT_GET, deadline,
+                              res.evidence)
+            if spied:
+                res.coverage.append(Coverage(
+                    stage=STAGE, tool="spa", tested=len(spied),
+                    note="%d endpoints que so existem no JavaScript (dom final + bundle)"
+                         % len(spied)))
+                collected += spied
 
             extra = _discover_http(ctx, base, bucket, http, res.evidence, res.errors)
             collected += extra
