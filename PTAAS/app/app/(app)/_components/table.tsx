@@ -23,7 +23,7 @@ export function DataTable({
 }: DataTableProps) {
   return (
     <div className="surface-forged relative w-full rounded-[10px] border border-void-700">
-      <div className="overflow-x-auto rounded-[10px]">
+      <div className="relative overflow-x-auto rounded-[10px]">
         <table
           className={[
             "w-full border-collapse text-left text-[13px] text-alabaster-100",

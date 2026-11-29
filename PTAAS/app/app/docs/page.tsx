@@ -134,7 +134,7 @@ export default function DocsPage() {
             className="max-w-3xl text-balance text-[clamp(2.6rem,5.4vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.035em] text-alabaster-100"
           >
             Documentação.
-            <span className="mt-1 block font-serif text-[0.95em] font-semibold italic leading-[1.02] text-ember-hot">
+            <span className="mt-1 block type-whisper text-[0.95em] leading-[1.02] text-ember-hot">
               Do registo à prova.
             </span>
           </h1>

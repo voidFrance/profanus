@@ -1,11 +1,15 @@
+"use client";
+
 import { Reveal } from "@/components/landing/motion-primitives";
+import { DrawMark, SplitWords } from "@/components/landing/motion-kit";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
 
 const TESTED = [
-  "Superfície HTTP, rotas e parâmetros documentados.",
-  "Autenticação, sessão e autorização entre organizações.",
-  "Injeção e parsing: SQL, comandos, templates e XML.",
-  "Lógica de negócio, idempotência e corridas.",
-  "Dependências expostas e configuração de borda.",
+  { text: "Superfície HTTP, rotas e parâmetros documentados.", icon: "search" },
+  { text: "Autenticação, sessão e autorização entre organizações.", icon: "shield" },
+  { text: "Injeção e parsing: SQL, comandos, templates e XML.", icon: "alert" },
+  { text: "Lógica de negócio, idempotência e corridas.", icon: "link" },
+  { text: "Dependências expostas e configuração de borda.", icon: "cloud" },
 ] as const;
 
 const EXCLUDED = [
@@ -27,12 +31,17 @@ export function Coverage() {
         <Reveal>
           <h2
             id="cobertura-title"
-            className="max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
+            className="type-display max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
           >
-            O que testamos.{" "}
-            <span className="font-serif font-semibold italic text-blood">
-              E o que fica de fora.
-            </span>
+            <SplitWords
+              segments={[
+                { text: "O que testamos." },
+                {
+                  text: "E o que fica de fora.",
+                  className: "type-whisper text-blood",
+                },
+              ]}
+            />
           </h2>
           <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-paper-ink-2">
             A varredura cobre o que pode ser verificado sem escrever no seu
@@ -47,13 +56,10 @@ export function Coverage() {
                 Entra na varredura
               </h3>
               <ul className="mt-5 space-y-3.5">
-                {TESTED.map((item) => (
-                  <li key={item} className="flex gap-3 text-[15px] leading-relaxed">
-                    <span
-                      aria-hidden="true"
-                      className="mt-[0.55em] size-1 shrink-0 bg-ember"
-                    />
-                    <span className="text-paper-ink">{item}</span>
+                {TESTED.map((item, i) => (
+                  <li key={item.text} className="flex gap-3 text-[15px] leading-relaxed">
+                    <AnimatedIcon name={item.icon} delay={150 + i * 140} className="mt-[0.15em] size-5 shrink-0 text-blood" />
+                    <span className="text-paper-ink">{item.text}</span>
                   </li>
                 ))}
               </ul>
@@ -66,12 +72,9 @@ export function Coverage() {
                 Fica de fora
               </h3>
               <ul className="mt-5 space-y-3.5">
-                {EXCLUDED.map((item) => (
+                {EXCLUDED.map((item, i) => (
                   <li key={item} className="flex gap-3 text-[15px] leading-relaxed">
-                    <span
-                      aria-hidden="true"
-                      className="mt-[0.55em] size-1 shrink-0 bg-paper-ink-2/50"
-                    />
+                    <DrawMark kind="cross" delay={300 + i * 110} className="mt-[0.3em] size-4 shrink-0 text-paper-ink-2/70" />
                     <span className="text-paper-ink-2">{item}</span>
                   </li>
                 ))}

@@ -15,10 +15,7 @@ export interface PageHeaderProps {
   className?: string | undefined;
 }
 
-/**
- * Cabeçalho do console v2: título, uma linha e uma acção. Sem eyebrow,
- * sem códigos de fase, sem contadores decorativos.
- */
+/** Cabeçalho do console: título, uma linha de contexto e as acções à direita. */
 export function PageHeader({
   title,
   description,
@@ -30,7 +27,7 @@ export function PageHeader({
   return (
     <header
       className={[
-        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
         className,
       ].join(" ")}
     >
@@ -38,22 +35,22 @@ export function PageHeader({
         {back ? (
           <Link
             href={back.href}
-            className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400 transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100"
+            className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
           >
             <Icon name="arrow-left" className="size-3.5" />
             {back.label}
           </Link>
         ) : null}
-        <h1 className="text-balance text-2xl font-semibold tracking-[-0.025em] text-alabaster-100 sm:text-[30px] sm:leading-tight">
+        <h1 className="text-balance text-2xl font-semibold tracking-tight text-alabaster-100 sm:text-[28px] sm:leading-tight">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-alabaster-300">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-alabaster-400">
             {description}
           </p>
         ) : null}
         {meta ? (
-          <div className="mt-2 font-mono text-[10.5px] tracking-[0.04em] text-alabaster-400">
+          <div className="mt-2 font-mono text-[10.5px] tracking-[0.04em] text-alabaster-400 tabular-nums">
             {meta}
           </div>
         ) : null}

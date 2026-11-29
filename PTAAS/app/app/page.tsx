@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@/components/landing/landing.css";
 import { NavDock } from "@/components/site/nav-dock";
 import { Hero } from "@/components/landing/hero";
+import { ClientsMarquee } from "@/components/landing/clients-marquee";
 import { FindingArtifact } from "@/components/landing/finding-artifact";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Coverage } from "@/components/landing/coverage";
@@ -9,6 +10,7 @@ import { Plans } from "@/components/landing/plans";
 import { Faq } from "@/components/landing/faq";
 import { FinalCta } from "@/components/landing/final-cta";
 import { Footer } from "@/components/landing/footer";
+import { ScrollProgress, ScrollStatement } from "@/components/landing/scroll-reveal";
 
 export const metadata: Metadata = {
   title: {
@@ -29,12 +31,15 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <>
+      <ScrollProgress />
       <NavDock />
       <main className="overflow-x-clip bg-void-950 text-alabaster-100">
         <Hero />
+        <ClientsMarquee />
         <FindingArtifact />
         <HowItWorks />
         <Coverage />
+        <ScrollStatement text="Sem posse comprovada, nenhum pedido sai. Com posse, cada achado chega com o pedido, a resposta e o hash que o sela." />
         <Plans />
         <Faq />
         <FinalCta />

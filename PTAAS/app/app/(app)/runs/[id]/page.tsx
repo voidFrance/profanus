@@ -1,71 +1,34 @@
 import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { PageHeader } from "@/app/(app)/_components/page-header";
-import { ArrowLink } from "@/app/(app)/_components/actions";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
 import { PhaseStatus, RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
+import { Icon } from "@/components/ui/icon";
 import { DetailFx } from "@/components/fx/detail-fx";
+import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
+import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
+import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
+import { TelemetryPanel } from "@/app/(app)/runs/_components/telemetry-panel";
+import {
+  PHASE_STATE_LABEL,
+  buildTelemetry,
+  formatMs,
+  phaseDurationMs,
+  readablePhase,
+} from "@/app/(app)/runs/_components/run-model";
 import { getSession } from "@/lib/auth";
-import { formatDetected, formatDuration, shortId } from "@/lib/queries/format";
-import { getRunDetail, type RunPhaseItem } from "@/lib/queries/runs";
+import { formatDuration, formatUtc, shortId } from "@/lib/queries/format";
+import { getRunDetail } from "@/lib/queries/runs";
+import type { FindingSeverity } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Run" };
 
-const PHASE_LABEL: Record<string, string> = {
-  e0: "Coleta",
-  e1: "Superfície",
-  e2: "Dependências",
-  e3: "Classes",
-  e4: "Confirmação",
-  e5: "Relatório",
+const SEVERITY_BAR: Record<FindingSeverity, string> = {
+  crit: "bg-sev-critical",
+  high: "bg-sev-high",
+  med: "bg-sev-medium",
+  low: "bg-sev-low",
 };
-
-function readablePhase(name: string, ordinal: number | null): { label: string; code: string | null } {
-  const match = /^e([0-5])$/i.exec(name.trim());
-  const key = match
-    ? `e${match[1]}`
-    : ordinal !== null && ordinal >= 0 && ordinal <= 5
-      ? `e${ordinal}`
-      : null;
-
-  if (!key) return { label: name, code: null };
-  return {
-    label: PHASE_LABEL[key] ?? name,
-    code: key.toUpperCase(),
-  };
-}
-
-function counter(phase: RunPhaseItem, key: string): number | undefined {
-  const value = phase.counters[`${phase.name.toLowerCase()}.${key}`];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function phaseDuration(phase: RunPhaseItem): string {
-  if (phase.startedAt && phase.finishedAt) {
-    return formatDuration(phase.startedAt, phase.finishedAt);
-  }
-  const seconds = counter(phase, "seconds");
-  if (seconds === undefined) return "—";
-  return `${seconds.toFixed(2).replace(".", ",")}s`;
-}
-
-function Dot({ state }: { state: RunPhaseItem["state"] }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={[
-        "size-2.5 rounded-full",
-        state === "done"
-          ? "bg-ok"
-          : state === "running"
-            ? "bg-warn ring-4 ring-warn/15"
-            : state === "error"
-              ? "bg-crit"
-              : "border border-void-600 bg-void-900",
-      ].join(" ")}
-    />
-  );
-}
 
 export default async function RunDetailPage({
   params,
@@ -80,173 +43,170 @@ export default async function RunDetailPage({
   if (!detail) notFound();
 
   const { run, asset, phases, coverage, findings, findingsCount, critCount } = detail;
+  const now = Date.now();
   const donePhases = phases.filter((phase) => phase.state === "done").length;
+  const running = run.state === "running";
+
+  const chainSteps: ChainStep[] = [
+    {
+      id: "alvo",
+      label: "Alvo",
+      state: asset.verifiedAt ? "done" : "pending",
+      stateLabel: asset.verifiedAt ? "verificado" : "por verificar",
+      duration: null,
+    },
+    ...phases.map((phase) => ({
+      id: phase.id,
+      label: readablePhase(phase.name, phase.ordinal).label,
+      state: phase.state,
+      stateLabel: PHASE_STATE_LABEL[phase.state],
+      duration: formatMs(phaseDurationMs(phase, now)),
+    })),
+  ];
+
+  const telemetry = buildTelemetry(phases, now);
 
   return (
-    <div className="fx-stagger space-y-6">
-      <PageHeader
-        back={{ href: "/runs", label: "Runs" }}
-        title={asset.value}
-        description={`Início ${formatDetected(run.startedAt)} · ${formatDuration(run.startedAt, run.finishedAt)} · ${findingsCount} ${findingsCount === 1 ? "achado" : "achados"}`}
-        meta={`run ${shortId(run.id)}`}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <RunStatus state={run.state} />
-            <RefreshButton label="Atualizar detalhe do run" />
-          </div>
-        }
-      />
+    <div className="fx-stagger space-y-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <nav
+            aria-label="Caminho"
+            className="mb-3 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400"
+          >
+            <Link
+              href="/runs"
+              className="transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100"
+            >
+              Varreduras
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page" className="text-alabaster-300">
+              {shortId(run.id)}
+            </span>
+          </nav>
+          <h1 className="break-all text-balance text-2xl font-semibold tracking-[-0.025em] text-alabaster-100 sm:text-[30px] sm:leading-tight">
+            {asset.value}
+          </h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px] tabular-nums text-alabaster-400">
+            <span>
+              início <span className="text-alabaster-100">{formatUtc(run.startedAt)}</span>
+            </span>
+            <span>
+              duração{" "}
+              <span className="text-alabaster-100">
+                {formatDuration(run.startedAt, run.finishedAt)}
+              </span>
+            </span>
+            <span className="text-alabaster-100">
+              {findingsCount} {findingsCount === 1 ? "achado" : "achados"}
+              {critCount > 0 ? (
+                <span className="text-sev-critical"> · {critCount} críticos</span>
+              ) : null}
+            </span>
+            <LiveRefresh running={running} />
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <RunStatus state={run.state} />
+          <RefreshButton label="Atualizar detalhe do run" />
+        </div>
+      </div>
 
-      <section
-        aria-labelledby="phases-title"
-        className="overflow-hidden rounded-[10px] border border-void-700 bg-void-900"
-      >
-        <header className="flex items-center justify-between gap-4 border-b border-void-700 px-5 py-3.5">
+      <ChainStrip steps={chainSteps} />
+
+      <section aria-labelledby="phases-title" className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
           <h2 id="phases-title" className="text-sm font-medium text-alabaster-100">
             Fases
           </h2>
-          <span className="font-mono text-[10.5px] text-alabaster-400 tabular-nums">
+          <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">
             {donePhases}/{phases.length}
           </span>
-        </header>
-
+        </div>
         {phases.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-alabaster-400">
+          <p className="rounded-[8px] border border-border-hairline bg-surface-elevated px-5 py-8 text-sm text-alabaster-400">
             O motor ainda não reportou fases para esta varredura.
           </p>
         ) : (
-          <ol className="fx-stagger relative px-2 py-2 before:absolute before:bottom-5 before:left-[18px] before:top-5 before:w-px before:bg-void-700">
-            {phases.map((phase) => {
-              const meta = readablePhase(phase.name, phase.ordinal);
-              const observations = counter(phase, "observations");
-              const covered = counter(phase, "coverage");
-              const errors = counter(phase, "errors");
-              const running = phase.state === "running";
-
-              return (
-                <li
-                  key={phase.id}
-                  className={[
-                    "relative grid grid-cols-[20px_minmax(0,1fr)] items-start gap-3 rounded-lg px-2 py-3",
-                    running ? "bg-void-850/70" : "",
-                  ].join(" ")}
-                >
-                  <span className="relative z-10 mt-1 grid size-5 place-items-center">
-                    <Dot state={phase.state} />
-                  </span>
-
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <span className="text-sm font-medium text-alabaster-100">
-                        {meta.label}
-                      </span>
-                      {meta.code ? (
-                        <span className="font-mono text-[10px] tracking-[0.08em] text-alabaster-400">
-                          {meta.code}
-                        </span>
-                      ) : null}
-                      <span className="ml-auto">
-                        <PhaseStatus state={phase.state} />
-                      </span>
-                    </div>
-
-                    {phase.state !== "pending" ? (
-                      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-alabaster-400 tabular-nums">
-                        <span>{phaseDuration(phase)}</span>
-                        {observations !== undefined ? (
-                          <span>{observations} observações</span>
-                        ) : null}
-                        {covered !== undefined ? <span>{covered} cobertos</span> : null}
-                        {errors !== undefined && errors > 0 ? (
-                          <span className="text-crit">
-                            {errors} {errors === 1 ? "erro" : "erros"}
-                          </span>
-                        ) : null}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <PhaseTimeline phases={phases} now={now} />
         )}
       </section>
 
-      <section
-        aria-labelledby="run-findings-title"
-        className="overflow-hidden rounded-[10px] border border-void-700 bg-void-900"
-      >
-        <header className="flex items-center justify-between gap-4 border-b border-void-700 px-5 py-3.5">
+      <TelemetryPanel lines={telemetry} />
+
+      <section aria-labelledby="run-findings-title" className="space-y-3">
+        <div className="flex items-center justify-between gap-4">
           <h2 id="run-findings-title" className="text-sm font-medium text-alabaster-100">
             Achados
           </h2>
-          <span className="text-xs text-alabaster-400 tabular-nums">
+          <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">
             {findingsCount}
             {critCount > 0 ? (
               <>
                 <span aria-hidden="true"> · </span>
-                <span className="text-crit">{critCount} críticos</span>
+                <span className="text-sev-critical">{critCount} críticos</span>
               </>
             ) : null}
           </span>
-        </header>
+        </div>
 
         {findings.length === 0 ? (
-          <p className="px-5 py-8 text-sm text-alabaster-400">
+          <p className="rounded-[8px] border border-border-hairline bg-surface-elevated px-5 py-8 text-sm text-alabaster-400">
             Esta varredura não produziu achados confirmados.
           </p>
         ) : (
-          <ul className="fx-stagger divide-y divide-void-700/70">
+          <ul className="fx-stagger divide-y divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated">
             {findings.map((finding) => (
-              <li
-                key={finding.id}
-                className="row-sweep flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <SeverityBadge severity={finding.severity} />
-                  <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-medium text-alabaster-100">
-                      {finding.title}
-                    </p>
-                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-alabaster-400">
-                      {finding.endpoint}
-                    </p>
-                  </div>
-                </div>
-                <ArrowLink
+              <li key={finding.id}>
+                <Link
                   href={`/findings/${finding.id}` as Route}
-                  className="active:scale-[0.98]"
+                  className="group flex items-center gap-3 px-4 py-2.5 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-surface-interactive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember"
                 >
-                  Abrir
-                </ArrowLink>
+                  <span
+                    aria-hidden="true"
+                    className={`h-8 w-[3px] shrink-0 rounded-full ${SEVERITY_BAR[finding.severity]}`}
+                  />
+                  <SeverityBadge severity={finding.severity} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-alabaster-100">
+                      {finding.title}
+                    </span>
+                    <span className="block truncate font-mono text-[10.5px] text-alabaster-400">
+                      {finding.endpoint}
+                    </span>
+                  </span>
+                  <Icon
+                    name="arrow-right"
+                    className="size-3.5 shrink-0 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
+                  />
+                </Link>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <details className="group overflow-hidden rounded-[10px] border border-void-700 bg-void-900">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-void-850/40 [&::-webkit-details-marker]:hidden">
-          <span className="text-sm font-medium text-alabaster-100">
-            Cobertura por estágio
-          </span>
-          <span className="flex items-center gap-2 font-mono text-[10.5px] text-alabaster-400 tabular-nums">
+      <details className="group overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3.5 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-surface-interactive/40 [&::-webkit-details-marker]:hidden">
+          <span className="text-sm font-medium text-alabaster-100">Cobertura por estágio</span>
+          <span className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-alabaster-400">
             {coverage.length} {coverage.length === 1 ? "estágio" : "estágios"}
             <span
               aria-hidden="true"
               className="inline-block transition-transform duration-(--motion-dur-2) group-open:rotate-180"
             >
-              ▾
+              <Icon name="chevron-down" className="size-3.5" />
             </span>
           </span>
         </summary>
 
         {coverage.length === 0 ? (
-          <p className="fx-open border-t border-void-700 px-5 py-5 text-sm text-alabaster-400">
+          <p className="fx-open border-t border-border-hairline px-5 py-5 text-sm text-alabaster-400">
             Sem registo de cobertura para esta varredura.
           </p>
         ) : (
-          <ul className="fx-open divide-y divide-void-700/70 border-t border-void-700">
+          <ul className="fx-open divide-y divide-border-hairline border-t border-border-hairline">
             {coverage.map((row) => {
               const label = readablePhase(row.stage, null).label;
               return (
@@ -255,17 +215,15 @@ export default async function RunDetailPage({
                   className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2.5"
                 >
                   <span className="text-xs text-alabaster-300">{label}</span>
-                  <span className="text-xs text-alabaster-400 tabular-nums">
+                  <span className="text-xs tabular-nums text-alabaster-400">
                     {row.tested} testados
                     {row.skipped > 0 ? (
                       <>
                         <span aria-hidden="true"> · </span>
-                        <span className="text-warn">{row.skipped} saltados</span>
+                        <span className="text-state-running">{row.skipped} saltados</span>
                       </>
                     ) : null}
-                    {row.note ? (
-                      <span className="ml-2 text-alabaster-400">{row.note}</span>
-                    ) : null}
+                    {row.note ? <span className="ml-2 text-alabaster-400">{row.note}</span> : null}
                   </span>
                 </li>
               );
@@ -276,7 +234,7 @@ export default async function RunDetailPage({
 
       <p className="font-mono text-[10px] tracking-[0.04em] text-alabaster-400">
         run {shortId(run.id)}
-        {run.finishedAt ? ` · fim ${formatDetected(run.finishedAt)}` : ""}
+        {run.finishedAt ? ` · fim ${formatUtc(run.finishedAt)}` : ""}
       </p>
 
       <DetailFx />

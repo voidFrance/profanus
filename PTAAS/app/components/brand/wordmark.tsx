@@ -22,10 +22,11 @@ export function Wordmark({ className = "", size = 168 }: WordmarkProps) {
       <text
         x="0"
         y="21.5"
-        fontFamily="var(--font-geist), ui-sans-serif, system-ui, sans-serif"
+        fontFamily="var(--font-mona), ui-sans-serif, system-ui, sans-serif"
         fontSize="20"
-        fontWeight="500"
-        letterSpacing="4.4"
+        textLength="138"
+        lengthAdjust="spacing"
+        style={{ fontVariationSettings: '"wdth" 118, "wght" 560' }}
         fill="var(--color-alabaster-100)"
       >
         PROFANUS

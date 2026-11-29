@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "thinkui": {
+      "type": "http",
+      "url": "https://thinkui.xyz/mcp"
+    },
+    "magicui": {
+      "command": "npx",
+      "args": ["-y", "@magicuidesign/mcp@2.1.1"],
+      "env": {
+        "NODE_USE_ENV_PROXY": "1"
+      }
+    }
+  }
+}

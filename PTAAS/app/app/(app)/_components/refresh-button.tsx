@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { BtnIcon, Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 
 interface RefreshButtonProps {
@@ -19,12 +19,12 @@ export function RefreshButton({ label, children = "Atualizar" }: RefreshButtonPr
   return (
     <Button
       variant="outline"
-      size="sm"
+      size="md"
       loading={pending}
       aria-label={label}
       onClick={() => startTransition(() => router.refresh())}
     >
-      <Icon name="refresh-cw" className={`size-3.5${pending ? " animate-spin motion-reduce:animate-none" : ""}`} />
+      {pending ? null : <BtnIcon name="refresh" />}
       {children}
     </Button>
   );
