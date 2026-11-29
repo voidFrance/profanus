@@ -37,3 +37,9 @@ venv/
 Thumbs.db
 *.swp
 *~
+
+# Lighthouse CI (gates de perf/a11y)
+.lighthouseci/
+
+# Artefatos de sessão do Playwright MCP (snapshots/console de QA)
+.playwright-mcp/
