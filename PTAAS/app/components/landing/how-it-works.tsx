@@ -288,7 +288,7 @@ export function HowItWorks() {
       <div className={reduced ? "" : "sticky top-0 flex h-dvh items-center pt-20 lg:pt-0"}>
         <div className="mx-auto grid w-full max-w-[1180px] items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
           <div className="order-2 lg:order-1">
-            <h2 id="como-title" className="type-display text-[1.75rem] font-semibold tracking-[-0.03em] text-alabaster-100 sm:text-h2">
+            <h2 id="como-title" className="type-display text-[1.75rem] text-alabaster-100 sm:text-h2">
               Como funciona.
             </h2>
             {/* trilho de progresso da história */}

@@ -36,7 +36,7 @@ export function Faq() {
         <Reveal>
           <h2
             id="perguntas-title"
-            className="type-display text-h2 font-semibold text-alabaster-100"
+            className="type-display text-h2 text-alabaster-100"
           >
             Perguntas.{" "}
             <span className="type-whisper text-ember-hot">

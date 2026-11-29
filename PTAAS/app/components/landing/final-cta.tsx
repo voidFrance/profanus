@@ -29,7 +29,7 @@ export function FinalCta() {
         <Reveal>
           <h2
             id="pedido-title"
-            className="type-display text-balance text-h2 font-semibold text-alabaster-100"
+            className="type-display text-balance text-h2 text-alabaster-100"
           >
             <SplitWords
               segments={[
@@ -48,7 +48,7 @@ export function FinalCta() {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className="mt-8 flex flex-col items-center gap-4">
+          <div className="mt-8 flex flex-col items-center gap-6">
             <Magnetic className="inline-flex">
               <Link
                 href="/registro"
