@@ -44,6 +44,9 @@ attribute float aSeed;
 attribute float aKind;
 
 uniform float uTime;
+uniform float uReal;
+uniform vec2 uClick;
+uniform float uClickT;
 uniform vec2 uCell;
 uniform vec2 uHashCell;
 uniform float uScanX;
@@ -83,6 +86,18 @@ void main() {
   p = mix(p, aS3, t3);
   p.y += (1.0 - isHash) * t3 * sin(uTime * 0.45 + aSeed * 20.0) * 7.0;
 
+  // Clique: onda de choque que empurra os glifos para fora e volta.
+  float age = uReal - uClickT;
+  float shock = 0.0;
+  if (age > 0.0 && age < 1.4) {
+    vec2 dir = p.xy - uClick;
+    float dist = length(dir) + 0.001;
+    float front = age * 520.0;
+    shock = exp(-pow((dist - front) / 70.0, 2.0)) * (1.0 - age / 1.4);
+    p.xy += dir / dist * shock * 46.0;
+    p.z += shock * 60.0;
+  }
+
   vec2 size = mix(uCell, mix(uCell * 0.75, uHashCell, isHash), t3);
 
   float scr = floor(rnd(aSeed * 91.0 + floor(uTime * 16.0)) * 16.0);
@@ -102,6 +117,7 @@ void main() {
   base += vec3(1.0, 0.5, 0.3) * band * 0.9 * (1.0 - t2);
   base = mix(base, uColHot, t2 * 0.75);
   base = mix(base, uColHash, isHash * t3);
+  base = mix(base, vec3(1.0, 0.62, 0.42), clamp(shock * 1.4, 0.0, 1.0));
   vColor = base;
 
   float fadeIn = easeOut(uTime / 0.6);
@@ -241,6 +257,8 @@ function buildAtlas(three: Three, fontFamily: string): THREE.CanvasTexture {
 
 export interface ProofSceneHandle {
   replay: () => void;
+  /** Alvo de tempo da cena no modo controlado pela rolagem. */
+  seek: (t: number) => void;
   dispose: () => void;
 }
 
@@ -251,11 +269,17 @@ export interface ProofSceneOptions {
   hash: string;
   fontFamily: string;
   reducedMotion: boolean;
+  /** Quando definido, o tempo da cena vem da rolagem (0..SCENE_END) e não do relógio. */
+  controlled?: boolean;
   onPhase: (index: number) => void;
 }
 
 export function mountProofScene(three: Three, options: ProofSceneOptions): ProofSceneHandle {
   const { canvas, request, response, hash, fontFamily, reducedMotion, onPhase } = options;
+  const controlled = Boolean(options.controlled);
+  let target = 0;
+  let current = 0;
+  const born = performance.now();
   // Fundo opaco igual ao da página: o brilho aditivo não lava o alfa.
   const renderer = new three.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: "high-performance" });
   renderer.setClearColor(0x050506, 1);
@@ -266,6 +290,9 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   const atlas = buildAtlas(three, fontFamily);
   const uniforms = {
     uTime: { value: 0 },
+    uReal: { value: 0 },
+    uClick: { value: new three.Vector2(0, 0) },
+    uClickT: { value: -10 },
     uCell: { value: new three.Vector2(8, 14) },
     uHashCell: { value: new three.Vector2(24, 42) },
     uScanX: { value: -9999 },
@@ -402,8 +429,14 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   let pausedAt = 0;
 
   const render = (now: number) => {
-    const t = reducedMotion ? 9 : (now - start) / 1000;
+    let t: number;
+    if (reducedMotion) t = 9;
+    else if (controlled) {
+      current += (target - current) * 0.12;
+      t = current;
+    } else t = (now - start) / 1000;
     uniforms.uTime.value = t;
+    uniforms.uReal.value = (now - born) / 1000;
     const scan = (t - 1.9) / 1.5;
     uniforms.uScanX.value = scan < 0 ? -9999 : -width / 2 - 80 + Math.min(scan, 2) * (width + 160);
     uniforms.uScanOn.value = scan > 0 && scan < 1.08 ? 1 : 0;
@@ -427,7 +460,7 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     // Depois da selagem só resta a deriva da poeira: 24 fps bastam.
-    const fps = (now - start) / 1000 > SCENE_END ? 24 : 60;
+    const fps = !controlled && (now - start) / 1000 > SCENE_END ? 24 : 60;
     if (now - lastDraw < 1000 / fps - 2) return;
     lastDraw = now;
     render(now);
@@ -458,6 +491,12 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
     pointer.tx = ((event.clientX - box.left) / box.width - 0.5) * 2;
     pointer.ty = -((event.clientY - box.top) / box.height - 0.5) * 2;
   };
+  const onDown = (event: PointerEvent) => {
+    if (reducedMotion) return;
+    const box = canvas.getBoundingClientRect();
+    uniforms.uClick.value.set(event.clientX - box.left - box.width / 2, -(event.clientY - box.top - box.height / 2));
+    uniforms.uClickT.value = (performance.now() - born) / 1000;
+  };
   const onLeave = () => {
     pointer.tx = 0;
     pointer.ty = 0;
@@ -471,12 +510,16 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   });
   seen.observe(canvas);
   window.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerdown", onDown);
   document.documentElement.addEventListener("pointerleave", onLeave);
   document.addEventListener("visibilitychange", run);
   resize();
   run();
 
   return {
+    seek: (t: number) => {
+      target = Math.max(0, Math.min(SCENE_END + 1, t));
+    },
     replay: () => {
       start = performance.now();
       pausedAt = 0;
@@ -488,6 +531,7 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
       sizes.disconnect();
       seen.disconnect();
       window.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerdown", onDown);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", run);
       mesh?.geometry.dispose();

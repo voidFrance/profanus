@@ -6,7 +6,8 @@ import { Statement } from "@/components/landing/statement";
 import { ProcessStrip } from "@/components/landing/process-strip";
 import { FindingPath } from "@/components/landing/finding-path";
 import { Comparison } from "@/components/landing/comparison";
-import { AttackSection } from "@/components/landing/attack-section";
+import { ProofScene } from "@/components/landing/proof-scene";
+import { ClickBurst } from "@/components/landing/click-burst";
 import { Coverage } from "@/components/landing/coverage";
 import { Plans } from "@/components/landing/plans";
 import { Faq } from "@/components/landing/faq";
@@ -35,17 +36,18 @@ export default function Home() {
       <NavDock />
       <main className="overflow-x-clip bg-void-950 text-alabaster-100">
         <Hero />
+        <ProofScene />
         <Statement />
         <ProcessStrip />
         <FindingPath />
         <Comparison />
-        <AttackSection />
         <Coverage />
         <Plans />
         <Faq />
         <FinalCta />
       </main>
       <Footer />
+      <ClickBurst />
     </>
   );
 }

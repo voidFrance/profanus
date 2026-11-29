@@ -222,3 +222,72 @@ details[open] .faq-plus {
 .scroll-ruler > span[data-lit="1"] {
   background-color: var(--color-ember);
 }
+
+/* Clique: anel + bits hexadecimais (só transform e opacity) */
+.click-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 80;
+  overflow: hidden;
+}
+
+.click-burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.click-ring {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--color-ember);
+  border-radius: 999px;
+  animation: profanus-ring 520ms var(--ease-out) both;
+}
+
+.click-bit {
+  position: absolute;
+  left: -0.3em;
+  top: -0.6em;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-ember-hot);
+  animation: profanus-bit 620ms var(--ease-out) both;
+}
+
+@keyframes profanus-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes profanus-bit {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+}
+
+/* Botões afundam um pouco ao serem pressionados. */
+main a,
+main button {
+  transition-property: transform, color, background-color, border-color;
+}
+
+main a:active,
+main button:active {
+  transform: scale(0.97);
+}

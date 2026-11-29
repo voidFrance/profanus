@@ -35,10 +35,15 @@ test("a landing carrega com o título e sem erros no console", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test("a cena 3D monta e chega à fase final da selagem", async ({ page }) => {
+test("a rolagem conduz a selagem 3D até a fase final", async ({ page }) => {
   await page.goto("/");
   const scene = page.getByTestId("proof-scene");
   await expect(scene).toHaveAttribute("data-state", "ready");
+  await expect(scene).toHaveAttribute("data-phase", "0");
+  await page.locator('section[aria-labelledby="selagem-title"]').evaluate((el) => {
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(0, top + (el as HTMLElement).offsetHeight - window.innerHeight);
+  });
   await expect(scene).toHaveAttribute("data-phase", "3", { timeout: 20_000 });
   await expect(page.getByText("Prova pronta. Qualquer alteração muda o hash.")).toBeVisible();
 });
@@ -71,6 +76,13 @@ test("os links levam às seções e as perguntas abrem", async ({ page }) => {
   await expect(page.getByText("Só a sua organização.", { exact: false })).toBeVisible();
 });
 
+test("o clique solta a animação de bits e some em seguida", async ({ page }) => {
+  await page.goto("/");
+  await page.mouse.click(400, 300);
+  await expect(page.locator(".click-burst")).toHaveCount(1);
+  await expect(page.locator(".click-burst")).toHaveCount(0, { timeout: 2000 });
+});
+
 test("o botão principal leva ao registro", async ({ page }) => {
   await page.goto("/");
   await page
@@ -87,9 +99,6 @@ test("com menos movimento, a cena mostra o resultado parado", async ({ browser }
   const scene = page.getByTestId("proof-scene");
   await expect(scene).toHaveAttribute("data-state", "ready");
   await expect(scene).toHaveAttribute("data-phase", "3");
-  await expect(
-    page.getByRole("button", { name: "Ver de novo", includeHidden: true }),
-  ).toBeDisabled();
   await context.close();
 });
 

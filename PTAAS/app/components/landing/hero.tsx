@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { HeroBeams } from "@/components/landing/hero-beams";
 import { HudFrame } from "@/components/landing/hud-frame";
-import { ProofScene } from "@/components/landing/proof-scene";
+import { ScrollFade } from "@/components/landing/scroll-fade";
 import { WordSwap } from "@/components/landing/word-swap";
 
 const WORDS = ["achado.", "endpoint.", "deploy.", "token."] as const;
 
-/** Topo: título enorme sobre feixes de brasa; a selagem 3D logo abaixo. */
+/** Topo: título enorme sobre feixes de brasa; afunda e some quando a rolagem começa. */
 export function Hero() {
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       <HeroBeams />
       <HudFrame />
-      <div className="relative z-10 mx-auto flex min-h-[min(92svh,860px)] w-full max-w-[1180px] flex-col items-center justify-center px-5 pb-16 pt-32 text-center sm:px-6">
+      <ScrollFade className="relative z-10 mx-auto flex min-h-[min(92svh,860px)] w-full max-w-[1180px] flex-col items-center justify-center px-5 pb-16 pt-32 text-center sm:px-6">
         <h1
           id="hero-title"
           aria-label="Pentest que prova cada achado."
@@ -45,11 +45,7 @@ export function Hero() {
             </span>
           </a>
         </div>
-      </div>
-
-      <div className="relative z-10 mx-auto w-full max-w-[1180px] px-5 pb-24 sm:px-6">
-        <ProofScene />
-      </div>
+      </ScrollFade>
     </section>
   );
 }
