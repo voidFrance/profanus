@@ -35,7 +35,7 @@ derrubado no fim e a porta fica livre (verificado com `ss`).
 Este documento não tem campos por preencher.
 
 Ambiente: Node 26.12.0, npm 12.2.1, Python 3.14.8, Postgres 16 em
-`127.0.0.1:5433` (role `rls`, BD `profanus`), `PROFANUS_ENGINE_REMOTE=offline`
+`127.0.0.1:5433` (role `rls`, BD `profanus`; **atualizado 29/11/2026: o role `rls` é LOGIN NOBYPASSRLS, senha `profanus`** — as políticas RLS aplicam-se de facto, por isso os resultados de `tests/rls.test.ts` e `tests/credits.test.ts` podem mudar face ao registo acima, que assumia superuser/BYPASSRLS; `app/scripts/e2e.sh` corre `app/db/grants.sql` como `profanus` antes do E2E), `PROFANUS_ENGINE_REMOTE=offline`
 (fixtures; sem rede externa).
 
 Estado da BD **no arranque**: 4 orgs, 0 assets, 0 runs, 0 findings. Os runs/achados
@@ -146,7 +146,10 @@ Sessão visual usada para os screenshots: run
 Multi-tenant (curl com sessão `demo@profanus.test`): `/api/assets` e
 `/api/findings` devolvem listas vazias; run, finding e relatório do e2e devolvem
 **404**. Isto prova o isolamento ao nível da rota. O RLS ao nível da BD **não**
-foi provado nesta máquina: o role `rls` é superuser/BYPASSRLS (§5).
+foi provado nesta máquina: o role `rls` é superuser/BYPASSRLS (§5) — estado de
+28/11; **atualizado 29/11/2026**: o role `rls` passou a LOGIN NOBYPASSRLS, senha
+`profanus` (§1), pelo que a prova de RLS em dev voltou a ser possível (reexecução
+pendente da subida da BD).
 
 ---
 
@@ -186,13 +189,15 @@ nome acessível (§6); a landing não tem skip link; o foco pós-skip cai no `bo
 | Ficheiro | Observação | Ação |
 |---|---|---|
 | `tests/auth.test.ts:215` | Registo duplicado usa o limite persistente `register:ip` (10/h). Ao 3.º run do CI deu `429 !== 201`; também deixou 5 orgs “Duplicate Test Org” na BD. | CI limpa `register:%`/`login:%` antes da etapa 2. Teste não foi reescrito. |
-| `tests/rls.test.ts` | Assumia orgs `1111…`/`2222…` e fixtures pré-semeados; na BD atual não existem. Além disso, o role `rls` é **superuser com BYPASSRLS**: o Postgres ignora FORCE RLS e qualquer “verde” seria falso. | O teste deteta o role e faz skip com a razão impressa (8 skips). Prova de RLS real continua a ser a de `security/R04-rls.md` com `pf_app NOSUPERUSER NOBYPASSRLS`. |
+| `tests/rls.test.ts` | Assumia orgs `1111…`/`2222…` e fixtures pré-semeados; na BD atual não existem. Além disso, o role `rls` é **superuser com BYPASSRLS**: o Postgres ignora FORCE RLS e qualquer “verde” seria falso. | O teste deteta o role e faz skip com a razão impressa (8 skips). Prova de RLS real continua a ser a de `security/R04-rls.md` com `pf_app NOSUPERUSER NOBYPASSRLS`. **Atualizado 29/11/2026:** o role `rls` é agora LOGIN NOBYPASSRLS (senha `profanus`) — a razão de skip por BYPASSRLS deixou de existir; a ausência de fixtures (orgs `1111…`/`2222…`) continua; reexecutar `tests/rls.test.ts` quando a BD de dev subir. |
 | `tests/routes-hardening.test.ts:33` | O teste de CSP espera ausência de `unsafe-eval`, mas em `NODE_ENV=development` o middleware injeta-o para o React Refresh. | CI corre testes com `NODE_ENV=test`; em produção a CSP é estrita. Não é bug do middleware. |
 | `tests/e2e.flow.test.ts` (novo) | Sem `BASE_URL` faz skip impresso na 1.ª fase; corre de verdade no smoke. | É o único skip esperado além dos 8 de RLS. |
 | Restantes 11 ficheiros | Sem `assert.ok(true)`, sem sleeps cegos; integração HMAC/ratelimit/callback corre contra Postgres. | Sem alterações. |
 
 Resumo dos 9 skips: 1 e2e (`BASE_URL` ausente na fase 1) + 8 RLS
 (`role rls é superuser/BYPASSRLS`). Todos imprimem a razão no reporter.
+[Estado de 28/11 — **atualizado 29/11/2026**: `rls` agora LOGIN NOBYPASSRLS,
+senha `profanus` (§1); recontar os skips na próxima execução.]
 
 ---
 
@@ -231,3 +236,9 @@ trabalho foram de teste/ambiente (registo 429 e CSP em dev), tratadas acima.
 5. W10/landing: `app/not-found.tsx` em pt-BR (#6).
 6. Ops: provar RLS com `pf_app NOSUPERUSER NOBYPASSRLS`; o role de dev `rls` é
    superuser e invalida os testes de RLS (skip impresso).
+   **Atualizado 29/11/2026:** `rls` é LOGIN NOBYPASSRLS (senha `profanus`); a
+   conexão admin é `PROFANUS_ADMIN_DATABASE_URL`, fallback
+   `postgres://profanus:profanus@127.0.0.1:5433/profanus` (superuser `profanus`,
+   BD `profanus` — confirmado pelo dono; é o que `app/scripts/e2e.sh:22` usa para
+   aplicar `app/db/grants.sql`). Reexecução dos testes de RLS pendente da subida
+   da BD.
