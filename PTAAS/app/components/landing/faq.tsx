@@ -29,7 +29,7 @@ export function Faq() {
     <section
       id="perguntas"
       aria-labelledby="perguntas-title"
-      className="landing-section border-t border-void-700/60 px-5 sm:px-6"
+      className="scroll-mt-24 px-5 pb-24 pt-12 sm:px-6"
     >
       <div className="mx-auto grid max-w-[1180px] gap-10 lg:grid-cols-[0.8fr_2fr] lg:gap-16">
         <h2

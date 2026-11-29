@@ -48,7 +48,7 @@ export function Plans() {
   const plan = PLANS[selected] ?? PLANS[1];
 
   return (
-    <section id="planos" aria-labelledby="planos-title" className="landing-section border-t border-void-700/60 px-5 sm:px-6">
+    <section id="planos" aria-labelledby="planos-title" className="scroll-mt-24 px-5 pb-24 pt-32 sm:px-6">
       <div className="mx-auto max-w-[1180px]">
         <h2
           id="planos-title"
@@ -86,8 +86,8 @@ export function Plans() {
                     >
                       {item.name}
                     </span>
-                    <span className="mt-2 block font-mono text-[14px] text-alabaster-300">
-                      <span className="text-ember">R$</span>
+                    <span className="mt-2 block font-mono text-[15px] text-alabaster-300">
+                      <span className="text-ember-hot">R$</span>
                       {item.price} por mês
                     </span>
                   </span>

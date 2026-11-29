@@ -40,7 +40,7 @@ export function HudFrame() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-3 z-0 hidden font-mono text-[11px] uppercase leading-[1.7] text-alabaster-400 lg:block">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-3 z-0 hidden font-mono text-[12px] uppercase leading-[1.7] text-alabaster-400 lg:block">
       <span className="hud-corner left-0 top-0 border-l border-t" />
       <span className="hud-corner right-0 top-0 border-r border-t" />
       <span className="hud-corner bottom-0 left-0 border-b border-l" />

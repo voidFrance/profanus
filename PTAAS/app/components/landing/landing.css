@@ -147,7 +147,7 @@ details[open] .faq-plus {
 }
 
 .tok-caret {
-  animation: profanus-caret 1s steps(1, end) infinite;
+  animation: profanus-caret 1s steps(1, end) 8;
 }
 
 @keyframes profanus-caret {

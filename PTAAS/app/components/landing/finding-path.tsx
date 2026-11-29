@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { buildFindingMarkdown, DEMO_FINDING } from "@/components/landing/finding-demo";
 import { useEvidenceHash } from "@/components/landing/use-evidence-hash";
+import { Bridge } from "@/components/landing/bridge";
 
 const STEP_MS = 5200;
 
@@ -69,7 +70,7 @@ export function FindingPath() {
       id="exemplo"
       ref={root}
       aria-labelledby="exemplo-title"
-      className="landing-section px-5 sm:px-6"
+      className="scroll-mt-24 px-5 pb-12 pt-32 sm:px-6"
     >
       <div className="mx-auto max-w-[1180px]">
         <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-end lg:gap-16">
@@ -89,7 +90,7 @@ export function FindingPath() {
               type="button"
               onClick={download}
               disabled={!hash}
-              className="mt-5 inline-flex items-center gap-2 border-b border-alabaster-400 pb-0.5 text-[15px] text-alabaster-100 transition-colors duration-(--motion-dur-2) ease-out hover-fine:border-ember disabled:cursor-wait disabled:opacity-60"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 border-b border-alabaster-400 text-[15px] text-alabaster-100 transition-colors duration-(--motion-dur-2) ease-out hover-fine:border-ember disabled:cursor-wait disabled:opacity-60"
             >
               Baixar {DEMO_FINDING.id}.md <span aria-hidden="true">→</span>
             </button>
@@ -177,6 +178,7 @@ export function FindingPath() {
             <span className="font-mono text-[12px] text-alabaster-400">{DEMO_FINDING.discoveredAt}</span>
           </div>
         </div>
+        <Bridge question="E o que chega quando não é o Profanus?" href="#comparar" />
       </div>
     </section>
   );

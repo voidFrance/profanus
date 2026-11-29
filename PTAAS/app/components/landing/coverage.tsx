@@ -1,4 +1,5 @@
 import { StrikeList } from "@/components/landing/strike-list";
+import { Bridge } from "@/components/landing/bridge";
 
 const TESTED = [
   "Rotas, parâmetros e superfície HTTP",
@@ -22,7 +23,7 @@ export function Coverage() {
     <section
       id="cobertura"
       aria-labelledby="cobertura-title"
-      className="landing-section border-t border-void-700/60 px-5 sm:px-6"
+      className="scroll-mt-24 px-5 pb-16 pt-28 sm:px-6"
     >
       <div className="mx-auto max-w-[1180px]">
         <h2
@@ -60,6 +61,7 @@ export function Coverage() {
             <StrikeList items={EXCLUDED} />
           </div>
         </div>
+        <Bridge question="Quanto custa manter isso vigiado?" href="#planos" />
       </div>
     </section>
   );

@@ -25,14 +25,14 @@ export function Footer() {
             <Link
               key={link.label}
               href={link.href}
-              className="text-[13px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
+              className="inline-flex min-h-11 items-center text-[14px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <p className="text-[13px] text-alabaster-400">
+        <p className="inline-flex min-h-11 items-center text-[14px] text-alabaster-400">
           © 2026 Profanus. Só testamos domínios com posse comprovada.
         </p>
       </div>

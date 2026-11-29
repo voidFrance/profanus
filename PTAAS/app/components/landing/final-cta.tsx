@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { HeroBeams } from "@/components/landing/hero-beams";
 
-/** Fecho: uma frase, uma ação. Âncora `#pedido` usada pelo menu. */
+/** Fecho: uma frase, uma ação. Rima com o topo: os mesmos feixes de brasa. */
 export function FinalCta() {
   return (
     <section
       id="pedido"
       aria-labelledby="pedido-title"
-      className="landing-section border-t border-void-700/60 px-5 sm:px-6"
+      className="relative isolate overflow-hidden px-5 py-40 sm:px-6"
     >
+      <HeroBeams />
       <div className="mx-auto flex max-w-[1180px] flex-col items-center gap-8 text-center">
         <div>
           <h2

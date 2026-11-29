@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Bridge } from "@/components/landing/bridge";
 
 const OTHERS = {
   scanner: {
@@ -76,7 +77,7 @@ function Terminal({
       </div>
       <pre className="min-h-[220px] overflow-x-auto p-5 font-mono text-[13px] leading-[1.8] text-alabaster-300">
         <code>
-          <span className="text-ember">operador@profanus</span>:~$ profanus scan loja.com.br{"\n\n"}
+          <span className="text-ember-hot">operador@profanus</span>:~$ profanus scan loja.com.br{"\n\n"}
           {lines.join("\n")}
         </code>
       </pre>
@@ -90,7 +91,7 @@ export function Comparison() {
   const current = OTHERS[other];
 
   return (
-    <section aria-labelledby="comparar-title" className="landing-section border-t border-void-700/60 px-5 sm:px-6">
+    <section aria-labelledby="comparar-title" id="comparar" className="scroll-mt-24 px-5 pb-28 pt-12 sm:px-6">
       <div className="mx-auto max-w-[1180px]">
         <h2
           id="comparar-title"
@@ -115,7 +116,7 @@ export function Comparison() {
                 role="radio"
                 aria-checked={other === key}
                 onClick={() => setOther(key)}
-                className={`rounded-full px-4 py-2 text-[14px] transition-colors duration-(--motion-dur-2) ease-out ${
+                className={`min-h-11 rounded-full px-4 text-[14px] transition-colors duration-(--motion-dur-2) ease-out ${
                   other === key ? "bg-alabaster-100 text-void-950" : "text-alabaster-300 hover-fine:text-alabaster-100"
                 }`}
               >
@@ -129,6 +130,7 @@ export function Comparison() {
           <Terminal name="Profanus" time="12 s" verdict="Comprovado" good lines={PROFANUS_LINES} />
           <Terminal key={other} name={current.name} time={current.time} verdict={current.verdict} good={false} lines={current.lines} />
         </div>
+        <Bridge question="O que exatamente a varredura testa?" href="#cobertura" />
       </div>
     </section>
   );
