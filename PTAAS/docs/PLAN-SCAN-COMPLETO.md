@@ -611,6 +611,11 @@ quota, descobriu que `/pay` é POST (levou um 405), pagou com `qty=-5`, viu
 primeira tentativa (prompt sem exemplo) o modelo propôs a coisa certa mas com um `expect`
 que não reexecutava: o E4 derrubou-a — o que é o desenho a funcionar.
 
+**O 429 da chave gratuita** (medido a 29/11): a conta gratuita do nodecode dá 30 pedidos
+por minuto e um orçamento `deep` (14 passos) passa-o. O adaptador espera 10 s e repete uma
+vez; sem isso, um 429 no fim do run deitava fora tudo o que o modelo tinha descoberto. O
+protocolo das frames tem teste com um `nodecode` falso (sem rede).
+
 **Falta:** sinks com interacção, fluxos com mais de dois passos, e um orçamento de tokens
 (o custo mede-se em passos e segundos, não em dinheiro).
 

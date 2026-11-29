@@ -114,6 +114,12 @@ quota, o fluxo que a matriz não tem onde testar.
   diferença entre um agente e um gerador de relatórios.
 - **Medido com o modelo real**: 29 s, 8 passos, 7 chamadas, 1 proposta, e o E4 provou-a
   (2/2 com controlo 0/2).
+- **O 429 da chave gratuita** (30 pedidos por minuto): um orçamento largo passa-o, e sem
+  espera um 429 no passo 12 deitava fora o trabalho todo. O adaptador espera (10 s por
+  omissão) e repete **uma** vez; qualquer outra falha continua fatal. O parser das frames
+  (`turn.assistant_message_completed` vs `turn.completed`) e o 429 têm teste próprio com um
+  executável `nodecode` falso em disco — sem rede, e a cair no teste se a forma das frames
+  mudar em vez de no meio de um pentest.
 
 Sem LLM na máquina (nem `nodecode`, nem `PROFANUS_LLM_KEY`) a etapa diz "sem LLM
 configurado" na cobertura e o scan segue — não inventa um explorador.
