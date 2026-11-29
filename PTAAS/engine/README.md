@@ -87,8 +87,8 @@ Um motor que não se mede não sabe se melhorou. O F4 dá-lhe um alvo com rótul
   `python3 -m profanus bench --out /tmp/b`.
 - **Medido:** tp=19, fp=0, fn=0 — precision 1,0 / recall 1,0, 17/17 classes plantadas.
 - **`tests/corpus/rules.json`** — as 33 regras do `RESEARCH-ANTI-FP.md` como fixtures: 12
-  executáveis, 21 com a lacuna escrita (r05, r20, …). `baseline.json` fixa o contrato:
-  `corpus_fp_allowed: 2` (r09, r24), precision/recall mínimos 1,0.
+  executáveis, 18 com a lacuna escrita (r05, r20, …). `baseline.json` fixa o contrato:
+  `corpus_fp_allowed: 1` (só r24), precision/recall mínimos 1,0.
   `tests/test_corpus.py` e `tests/test_bench.py` são o portão: um merge que suba FP, desça
   precision/recall ou promova achado sem `witness` falha.
 - **No relatório** — `report.md` tem a secção `## Métricas` e o `run.json` o campo `metrics`

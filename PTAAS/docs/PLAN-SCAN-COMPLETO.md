@@ -570,10 +570,11 @@ as duas amostras e o replay falhava (medido na suíte, não em teoria).
 - **Medido:** `tp=19 fp=0 fn=0`, **precision 1,0 / recall 1,0**, 17 de 17 classes
   plantadas achadas; o alvo curado dá zero. (`python3 -m profanus bench`, 2m40.)
 - **`tests/corpus/rules.json`** — as 33 regras do `RESEARCH-ANTI-FP.md §7`, uma a uma:
-  12 executáveis (`verifier`/`gate`, com o que um motor correto faz) e 21 `gap` com a razão
-  escrita (r05 SameSite em cookie de terceiros, r20 backport/VEX, …). Duas lacunas
-  conhecidas (r09 ACAO ecoado com ACAC falso, r24 dedup CVE+GHSA) estão pinadas como tal.
-- **`tests/corpus/baseline.json`** — o contrato do CI: `corpus_fp_allowed: 2`,
+  15 executáveis (`verifier`/`gate`, com o que um motor correto faz) e 18 `gap` com a razão
+  escrita (r05 SameSite em cookie de terceiros, r20 backport/VEX, …). r09 fechou a sério
+  (29/11: o `cors_reflect` passou a exigir ACAC `true`); r24 (dedup CVE+GHSA, sem mapa de
+  alias) fica a única lacuna tolerada.
+- **`tests/corpus/baseline.json`** — o contrato do CI: `corpus_fp_allowed: 1`,
   `bench_precision_min`/`bench_recall_min`: 1,0. `tests/test_corpus.py` e
   `tests/test_bench.py` falham se um merge subir FP, descer precision/recall, ou promover
   achado sem `witness`. Subir o baseline é mudar o ficheiro à mão, de propósito.
@@ -583,7 +584,7 @@ as duas amostras e o replay falhava (medido na suíte, não em teoria).
 
 **Falta:** os benchmarks em docker do plano (OWASP Benchmark 2.740 casos, XBOW 104) — o
 harness está feito e um terceiro alvo entra com `Target(...)`; o que não houve foi a corrida
-em docker. E o corpus tem 21 regras por pinar em código (cada uma precisa da sua resposta
+em docker. E o corpus tem 18 regras por pinar em código (cada uma precisa da sua resposta
 fixture; ficaram nomeadas para não parecerem feitas).
 
 ### F5 — Agente explorador (opcional, 3-5 dias) · **FEITO (29/11)**
