@@ -55,7 +55,7 @@ export function Hero() {
         <div className="relative z-10">
           <h1
             id="hero-title"
-            className="text-balance text-[length:clamp(2.5rem,4.6vw,4rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-alabaster-100"
+            className="type-display text-balance text-[length:clamp(2.5rem,4.6vw,4rem)] leading-[0.98] text-alabaster-100"
           >
             <SplitWords
               onView={false}
@@ -66,7 +66,7 @@ export function Hero() {
                 {
                   text: "A prova acompanha.",
                   className:
-                    "mt-1 pb-1 font-serif font-semibold italic tracking-[-0.02em] text-ember-hot",
+                    "mt-1 pb-1 type-whisper text-ember-hot",
                 },
               ]}
             />

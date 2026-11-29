@@ -41,7 +41,7 @@ export function ScrollStatement({ text }: { text: string }) {
     <section aria-label="Princípio" className="px-5 py-28 sm:px-6 sm:py-40">
       <p
         ref={ref}
-        className="mx-auto max-w-[24ch] text-balance text-[clamp(2rem,5vw,3.6rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-alabaster-100 sm:max-w-[26ch]"
+        className="mx-auto max-w-[24ch] text-balance type-display text-[clamp(2rem,5vw,3.6rem)] leading-[1.08] text-alabaster-100 sm:max-w-[26ch]"
       >
         {reduced
           ? text

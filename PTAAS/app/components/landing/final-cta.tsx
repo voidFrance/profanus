@@ -29,14 +29,14 @@ export function FinalCta() {
         <Reveal>
           <h2
             id="pedido-title"
-            className="text-balance text-h2 font-semibold text-alabaster-100"
+            className="type-display text-balance text-h2 font-semibold text-alabaster-100"
           >
             <SplitWords
               segments={[
                 { text: "Comece pela posse." },
                 {
                   text: "O resto é prova.",
-                  className: "font-serif font-semibold italic text-ember-hot",
+                  className: "type-whisper text-ember-hot",
                 },
               ]}
             />

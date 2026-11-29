@@ -1,26 +1,25 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Cormorant_Garamond, Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Mona_Sans } from "next/font/google";
 import tokens from "@/design/tokens.json";
 import "./globals.css";
 
-const geist = Geist({
+/**
+ * Tipografia: Mona Sans (variável em largura 75–125 e peso 200–900) para
+ * títulos e interface — a largura é usada como voz (títulos expandidos,
+ * contraponto condensado) e é animada nos títulos; JetBrains Mono para
+ * dados técnicos (CWE, hashes, horários, payloads), com números tabulares.
+ */
+const mona = Mona_Sans({
   subsets: ["latin"],
-  variable: "--font-geist",
+  axes: ["wdth"],
+  variable: "--font-mona",
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
-  display: "swap",
-});
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["600"],
-  style: ["italic"],
-  variable: "--font-cormorant",
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
@@ -79,7 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme="dark"
-      className={`${geist.variable} ${geistMono.variable} ${cormorant.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${mona.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased selection:bg-ember/30 selection:text-text">
         {children}

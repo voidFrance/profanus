@@ -68,16 +68,20 @@ export function SplitWords({
         const content = words.map((word, w) => {
           const i = index++;
           const last = w === words.length - 1;
-          const target = { opacity: 1, y: "0em", filter: "blur(0px)" };
+          // eixos finais da palavra (Mona Sans variável): título expandido e
+          // pesado; contraponto (type-whisper) condensado e leve
+          const whisper = (segment.className ?? "").includes("type-whisper");
+          const axes = whisper ? { wdth: 76, wght: 330 } : { wdth: 112, wght: 680 };
+          const target = { opacity: 1, y: "0em", "--wdth": axes.wdth, "--wght": axes.wght };
           return (
             <Fragment key={w}>
               <motion.span
-                className="inline-block will-change-transform"
-                initial={reduced ? false : { opacity: 0, y: "0.42em", filter: "blur(8px)" }}
+                className="split-word inline-block"
+                initial={reduced ? false : { opacity: 0, y: "0.32em", "--wdth": 125, "--wght": 220 }}
                 {...(onView
                   ? { whileInView: target, viewport: { once: true, margin: "0px 0px -10% 0px" } }
                   : { animate: target })}
-                transition={{ duration: 0.75, ease: EASE_OUT, delay: delay + i * stagger }}
+                transition={{ duration: 1.05, ease: EASE_OUT, delay: delay + i * stagger }}
               >
                 {word}
               </motion.span>

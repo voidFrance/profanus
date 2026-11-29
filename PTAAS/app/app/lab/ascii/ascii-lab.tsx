@@ -26,9 +26,9 @@ export function AsciiLab() {
     <main className="min-h-dvh bg-void-950 px-5 py-12 text-alabaster-100 sm:px-6">
       <div className="mx-auto max-w-[1180px]">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember">laboratório</p>
-        <h1 className="mt-3 text-h2 font-semibold">
+        <h1 className="type-display mt-3 text-h2 font-semibold">
           ASCII vetorial.{" "}
-          <span className="font-serif italic text-ember-hot">Forma em fórmula, imagem em glifo.</span>
+          <span className="type-whisper text-ember-hot">Forma em fórmula, imagem em glifo.</span>
         </h1>
         <p className="mt-4 max-w-2xl text-pretty text-alabaster-300">
           Cada forma é uma função de distância em 3D, iluminada e convertida em caracteres em

@@ -58,14 +58,14 @@ export function Plans() {
         <Reveal>
           <h2
             id="planos-title"
-            className="text-h2 font-semibold text-alabaster-100"
+            className="type-display text-h2 font-semibold text-alabaster-100"
           >
             <SplitWords
               segments={[
                 { text: "Planos." },
                 {
                   text: "Contínuo, não trimestral.",
-                  className: "font-serif font-semibold italic text-ember-hot",
+                  className: "type-whisper text-ember-hot",
                 },
               ]}
             />
