@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "thinkui": {
+        "type": "remote",
+        "url": "https://thinkui.xyz/mcp"
+      },
+      "magicui": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@magicuidesign/mcp@2.1.1"
+        ],
+        "environment": {
+          "NODE_USE_ENV_PROXY": "1"
+        }
+      }
+    }
+  }
+}
