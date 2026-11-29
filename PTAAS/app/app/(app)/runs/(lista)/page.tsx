@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
-import { ArrowLink, PrimaryLink } from "@/app/(app)/_components/actions";
+import { PrimaryLink } from "@/app/(app)/_components/actions";
 import { RunStatus } from "@/app/(app)/_components/status";
 import {
   DataTable,
@@ -14,12 +14,13 @@ import {
   DataThead,
   DataTr,
 } from "@/app/(app)/_components/table";
+import { RunsKeyboardNav } from "@/app/(app)/runs/_components/runs-keyboard-nav";
 import { getSession } from "@/lib/auth";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { listRuns } from "@/lib/queries/runs";
 import { RUN_STATES, type RunState } from "@/lib/queries/shared";
 
-export const metadata: Metadata = { title: "Runs" };
+export const metadata: Metadata = { title: "Varreduras" };
 
 const FILTERS: ReadonlyArray<{ state?: RunState; label: string }> = [
   { label: "Todos" },
@@ -53,14 +54,14 @@ export default async function RunsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Runs"
+        title="Varreduras"
         description="Execuções por alvo, com estado, duração e achados confirmados."
         action={<RefreshButton label="Atualizar lista de runs" />}
       />
 
       <nav
         aria-label="Filtrar runs por estado"
-        className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-void-700 bg-void-850 p-1"
+        className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border-hairline bg-surface-elevated p-1"
       >
         {FILTERS.map((filter) => {
           const active = filter.state === stateFilter;
@@ -73,8 +74,8 @@ export default async function RunsPage({
                 "min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium",
                 "transition-[color,background-color] duration-(--motion-dur-2) ease-out",
                 active
-                  ? "bg-void-700 text-alabaster-100"
-                  : "text-alabaster-300 hover-fine:bg-void-800/60 hover-fine:text-alabaster-100",
+                  ? "bg-surface-interactive text-alabaster-100"
+                  : "text-alabaster-300 hover-fine:bg-surface-subtle hover-fine:text-alabaster-100",
               ].join(" ")}
             >
               {filter.label}
@@ -100,56 +101,53 @@ export default async function RunsPage({
           }
         />
       ) : (
-        <DataTable aria-label="Lista de runs" minWidth={760}>
-          <DataThead>
-            <DataTr>
-              <DataTh>Estado</DataTh>
-              <DataTh>Alvo</DataTh>
-              <DataTh>Início</DataTh>
-              <DataTh>Duração</DataTh>
-              <DataTh>Achados</DataTh>
-              <DataTh>
-                <span className="sr-only">Ação</span>
-              </DataTh>
-            </DataTr>
-          </DataThead>
-          <DataTbody>
-            {runs.map((run) => (
-              <DataTr key={run.id}>
-                <DataTd>
-                  <RunStatus state={run.state} />
-                </DataTd>
-                <DataTd className="max-w-64">
-                  <span
-                    className="block truncate text-[13.5px] font-medium text-alabaster-100"
-                    title={run.assetValue}
-                  >
-                    {run.assetValue}
-                  </span>
-                </DataTd>
-                <DataTd className="whitespace-nowrap text-xs text-alabaster-300 tabular-nums">
-                  {formatDetected(run.startedAt)}
-                </DataTd>
-                <DataTd className="whitespace-nowrap text-xs text-alabaster-300 tabular-nums">
-                  {formatDuration(run.startedAt, run.finishedAt)}
-                </DataTd>
-                <DataTd
-                  className="text-xs text-alabaster-100 tabular-nums"
-                  title={
-                    run.critCount > 0
-                      ? `${run.critCount} ${run.critCount === 1 ? "crítico" : "críticos"}`
-                      : undefined
-                  }
-                >
-                  {run.findingsCount}
-                </DataTd>
-                <DataTd className="text-right">
-                  <ArrowLink href={`/runs/${run.id}` as Route}>Abrir</ArrowLink>
-                </DataTd>
+        <RunsKeyboardNav>
+          <DataTable aria-label="Lista de runs" minWidth={760}>
+            <DataThead>
+              <DataTr>
+                <DataTh>Estado</DataTh>
+                <DataTh>Alvo</DataTh>
+                <DataTh>Início</DataTh>
+                <DataTh>Duração</DataTh>
+                <DataTh>Achados</DataTh>
               </DataTr>
-            ))}
-          </DataTbody>
-        </DataTable>
+            </DataThead>
+            <DataTbody>
+              {runs.map((run) => (
+                <DataTr
+                  key={run.id}
+                  className="relative focus-within:bg-surface-interactive"
+                >
+                  <DataTd className="py-2.5">
+                    <RunStatus state={run.state} />
+                  </DataTd>
+                  <DataTd className="max-w-64 py-2.5">
+                    <Link
+                      href={`/runs/${run.id}` as Route}
+                      data-run-link
+                      title={run.assetValue}
+                      className="block truncate text-[13.5px] font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
+                    >
+                      {run.assetValue}
+                    </Link>
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
+                    {formatDetected(run.startedAt)}
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 font-mono text-xs text-alabaster-300 tabular-nums">
+                    {formatDuration(run.startedAt, run.finishedAt)}
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
+                    <span className="text-alabaster-100">{run.findingsCount}</span>
+                    {run.critCount > 0 ? (
+                      <span className="ml-2 text-sev-critical">{run.critCount} críticos</span>
+                    ) : null}
+                  </DataTd>
+                </DataTr>
+              ))}
+            </DataTbody>
+          </DataTable>
+        </RunsKeyboardNav>
       )}
     </div>
   );
