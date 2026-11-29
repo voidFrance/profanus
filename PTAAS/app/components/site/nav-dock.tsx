@@ -72,7 +72,7 @@ export function NavDock({ active, className = "" }: NavDockProps) {
         <div className="flex shrink-0 items-center gap-1.5">
           <Link
             href="/login"
-            className="hidden h-[34px] items-center rounded-md px-3 text-[13px] font-medium text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-void-850 hover-fine:text-alabaster-100 min-[700px]:inline-flex"
+            className="inline-flex h-[34px] items-center rounded-md px-3 text-[13px] font-medium text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-void-850 hover-fine:text-alabaster-100"
           >
             Entrar
           </Link>
