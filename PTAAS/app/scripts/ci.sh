@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# W09 — CI local do Profanus: tipos, testes, engine, build e smoke HTTP real.
+#
+#   bash app/scripts/ci.sh
+#
+# Requer Postgres de dev (app/.env), Node 22+ e Python 3. Sem rede externa:
+# o engine corre com fixtures (PROFANUS_ENGINE_REMOTE=offline) e o smoke usa
+# 127.0.0.1. O servidor de smoke sobe nesta porta e é derrubado no fim.
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_DIR="$(cd "$APP_DIR/.." && pwd)"
+PORT="${PROFANUS_SMOKE_PORT:-3210}"
+BASE_URL="http://127.0.0.1:${PORT}"
+EVIDENCE_DIR="${PROFANUS_EVIDENCE_DIR:-$REPO_DIR/ev/runs}"
+LOG_DIR="${PROFANUS_CI_LOG_DIR:-/tmp/opencode/w09-ci-$(date +%Y%m%d-%H%M%S)}"
+mkdir -p "$LOG_DIR"
+
+UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+SERVER_PID=""
+LISTEN_PID=""
+
+log() { printf '\n== %s ==\n' "$1"; }
+
+listener_pid() {
+  ss -ltnp "sport = :$PORT" 2>/dev/null \
+    | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -n 1
+}
+
+cleanup() {
+  # `next start` pode deixar o next-server num processo filho; matar só o PID do
+  # launcher deixa a porta presa. Mata-se o listener e o launcher.
+  for pid in "$LISTEN_PID" "$SERVER_PID"; do
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
+  wait "$SERVER_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+env_value() {
+  local key="$1"
+  [[ -f "$APP_DIR/.env" ]] || return 0
+  sed -n "s/^${key}=//p" "$APP_DIR/.env" | head -n 1
+}
+
+DATABASE_URL="${DATABASE_URL:-$(env_value DATABASE_URL)}"
+PROFANUS_HMAC="${PROFANUS_HMAC:-$(env_value PROFANUS_HMAC)}"
+if [[ -z "$DATABASE_URL" ]]; then
+  printf 'ERRO: DATABASE_URL ausente (exporta-a ou põe app/.env)\n' >&2
+  exit 2
+fi
+if [[ -z "$PROFANUS_HMAC" ]]; then
+  printf 'ERRO: PROFANUS_HMAC ausente (exporta-a ou põe app/.env)\n' >&2
+  exit 2
+fi
+export DATABASE_URL PROFANUS_HMAC
+export PROFANUS_SMOKE_PORT="$PORT" PROFANUS_SMOKE_BASE_URL="$BASE_URL"
+export PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR"
+export PROFANUS_ENGINE_REMOTE=offline
+mkdir -p "$EVIDENCE_DIR"
+
+echo "repo:   $REPO_DIR"
+echo "porta:  $PORT"
+echo "evid.:  $EVIDENCE_DIR"
+echo "logs:   $LOG_DIR"
+
+# 1. Tipos -------------------------------------------------------------------
+log '1/5 tsc --noEmit'
+( cd "$APP_DIR" && npx tsc --noEmit ) 2>&1 | tee "$LOG_DIR/1-typecheck.log"
+
+# 2. Testes do app (unitários + integração; o e2e faz skip sem BASE_URL) ------
+log '2/5 node --test tests/*.test.ts'
+# Os limites de registo/login por IP persistem na BD entre execuções do CI.
+# Limpar só essas chaves (tabela de rate limit, não dados de tenant) evita um
+# 429 espúrio no teste de registo duplicado; os testes de limite em memória
+# continuam a correr contra o seu próprio store.
+if command -v psql >/dev/null 2>&1; then
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+    -c "DELETE FROM rate_limits WHERE key LIKE 'register:%' OR key LIKE 'login:%'" \
+    >"$LOG_DIR/2-ratelimit-reset.log" 2>&1 \
+    || { echo 'ERRO: não foi possível limpar rate_limits de teste'; cat "$LOG_DIR/2-ratelimit-reset.log"; exit 1; }
+else
+  echo 'aviso: psql ausente; limites de registo/login podem acumular entre runs'
+fi
+( cd "$APP_DIR" && NODE_ENV=test node --test tests/*.test.ts ) 2>&1 | tee "$LOG_DIR/2-app-tests.log"
+
+# 3. Testes do engine --------------------------------------------------------
+log '3/5 engine pytest'
+( cd "$REPO_DIR/engine" && python3 -m pytest -q ) 2>&1 | tee "$LOG_DIR/3-engine-pytest.log"
+
+# 4. Build de produção -------------------------------------------------------
+log '4/5 next build'
+( cd "$APP_DIR" && NODE_ENV=production npx next build ) >"$LOG_DIR/4-next-build.log" 2>&1
+tail -n 12 "$LOG_DIR/4-next-build.log"
+
+# 5. Smoke HTTP + fluxo real -------------------------------------------------
+log '5/5 next start + smoke + e2e'
+if ss -ltn "sport = :$PORT" 2>/dev/null | grep -q LISTEN; then
+  printf 'ERRO: porta %s ocupada; fecha o processo que a usa\n' "$PORT" >&2
+  exit 1
+fi
+
+(
+  cd "$APP_DIR"
+  exec env NODE_ENV=production PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR" \
+    node node_modules/next/dist/bin/next start -p "$PORT" -H 127.0.0.1
+) >"$LOG_DIR/5-next-start.log" 2>&1 &
+SERVER_PID=$!
+
+ready=0
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 2 -A "$UA" \
+    -H 'Accept: application/json' -H 'Accept-Language: pt-BR' \
+    -H 'Sec-CH-UA: "Chromium";v="131"' \
+    "$BASE_URL/api/healthz" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo 'ERRO: next start morreu antes do healthz'
+    tail -n 40 "$LOG_DIR/5-next-start.log"
+    exit 1
+  fi
+  sleep 0.5
+done
+if [[ "$ready" -ne 1 ]]; then
+  echo 'ERRO: healthz não ficou pronto em 30s'
+  tail -n 40 "$LOG_DIR/5-next-start.log"
+  exit 1
+fi
+LISTEN_PID="$(listener_pid || true)"
+echo "next start pronto em $BASE_URL (launcher=${SERVER_PID} listener=${LISTEN_PID:-?})"
+
+# 5a. Matriz mínima de rotas. 200 público, 307 console sem sessão, 401 API sem sessão.
+http_check() {
+  local path="$1" expected="$2" accept="${3:-text/html}"
+  local code
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
+    -A "$UA" -H "Accept: $accept" -H 'Accept-Language: pt-BR' \
+    -H 'Sec-CH-UA: "Chromium";v="131"' "$BASE_URL$path")"
+  if [[ "$code" != "$expected" ]]; then
+    printf 'FALHA %-28s esperado %s obtido %s\n' "$path" "$expected" "$code" >&2
+    return 1
+  fi
+  printf 'ok  %-28s %s\n' "$path" "$code"
+}
+
+http_check / 200
+http_check /precos 200
+http_check /docs 200
+http_check /login 200
+http_check /registro 200
+http_check /robots.txt 200
+http_check /sitemap.xml 200
+http_check /nao-existe 404
+http_check /dashboard 307
+http_check /assets 307
+http_check /runs 307
+http_check /findings 307
+http_check /api/healthz 200 application/json
+http_check /api/ready 200 application/json
+http_check /api/assets 401 application/json
+http_check /api/runs 401 application/json
+http_check /api/findings 401 application/json
+
+redirect_to_login="$(curl -sS -o /dev/null -D - --max-time 5 -A "$UA" \
+  -H 'Accept: text/html' -H 'Accept-Language: pt-BR' \
+  -H 'Sec-CH-UA: "Chromium";v="131"' "$BASE_URL/dashboard" \
+  | tr -d '\r' | awk 'tolower($1)=="location:" {print $2}' | head -n 1)"
+if [[ "$redirect_to_login" != "/login" ]]; then
+  echo "FALHA /dashboard devia redireccionar para /login (obtido: ${redirect_to_login:-sem Location})" >&2
+  exit 1
+fi
+echo 'ok  /dashboard -> /login'
+
+# 5b. Fluxo real (registo -> ... -> .md). O próprio teste arranca o worker --once.
+(
+  cd "$APP_DIR"
+  BASE_URL="$BASE_URL" E2E_ARTIFACTS_DIR="$LOG_DIR" PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR" \
+    PROFANUS_ENGINE_REMOTE=offline node --test tests/e2e.flow.test.ts
+) 2>&1 | tee "$LOG_DIR/5-e2e.log"
+
+echo
+echo "CI OK — log completo em $LOG_DIR"

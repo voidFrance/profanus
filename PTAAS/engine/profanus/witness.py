@@ -1,0 +1,437 @@
+"""Witness — a prova reexecutavel de um achado.
+
+Um achado so existe quando o seu `Witness` volta a passar: o E4 reexecuta o pedido
+`expect` vezes, exige o mesmo veredicto em todas, e exige que o pedido de controlo
+(teste negativo) falhe o seu. E o mesmo pedido que aparece no relatorio como
+"Reproduzir", o que impede o relatorio de dizer uma coisa e o codigo outra.
+
+Sem controlo negativo, uma comparacao entre duas respostas nao prova nada: a pagina
+catch-all do servidor passa por tudo. E a licao do RedAmon e da Haxset.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any, Callable
+
+from .contract import Verdict, Witness
+
+UA = "Profanus/0.2 (verificacao autorizada)"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Sem seguir redirects: o Location e a prova, nao o destino."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def http_full(url: str, timeout: int = 20, origin: str | None = None) -> tuple[int, dict, bytes]:
+    """Transporte real: (status, headers, corpo) sem seguir redirects."""
+    headers = {"User-Agent": UA}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with _OPENER.open(req, timeout=timeout) as r:
+            return r.status, dict(r.headers), r.read(200_000)
+    except urllib.error.HTTPError as e:                 # 3xx/4xx/5xx sao resposta valida
+        return e.code, dict(e.headers), e.read(200_000)
+    except Exception:                                    # noqa: BLE001 — timeout/DNS
+        return 0, {}, b""
+
+
+def fetch(request: dict[str, Any], http: Callable | None = None,
+          timeout: int = 20) -> dict[str, Any]:
+    """Executa o pedido do testemunho e devolve a resposta normalizada."""
+    fn = http or http_full
+    url = str(request.get("url") or "")
+    origin = request.get("origin")
+    hdrs = request.get("headers") or {}
+    if not origin:
+        for name, value in hdrs.items():
+            if str(name).lower() == "origin":
+                origin = value
+    t0 = time.monotonic()
+    try:
+        status, headers, body = fn(url, timeout=timeout, origin=origin)
+    except Exception as e:                               # noqa: BLE001
+        return {"status": 0, "headers": {}, "body": b"", "error": repr(e)[:120],
+                "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                "elapsed": round(time.monotonic() - t0, 3)}
+    elapsed = round(time.monotonic() - t0, 3)
+    if isinstance(body, str):
+        body = body.encode("utf-8", "replace")
+    text = body.decode("utf-8", "replace")
+    cookies: list[str] = []
+    if hasattr(headers, "get_all"):
+        cookies = [str(c) for c in (headers.get_all("set-cookie") or [])]
+    elif (headers or {}).get("set-cookie"):
+        cookies = [str((headers or {}).get("set-cookie"))]
+    return {"status": int(status or 0),
+            "cookies": cookies,
+            "headers": {str(k).lower(): str(v) for k, v in (headers or {}).items()},
+            "body": body, "text": text,
+            "sha": hashlib.sha256(body).hexdigest()[:16],
+            "excerpt": " ".join(text.split())[:300],
+            "len": len(body), "elapsed": elapsed}
+
+
+def _text(resp: dict) -> str:
+    return resp.get("text") or ""
+
+
+# --- verificadores ---------------------------------------------------------
+# Cada um devolve (ok, razao). `expect` vem do Witness; `resp` e a resposta.
+
+def _v_header_absent(expect: dict, resp: dict) -> tuple[bool, str]:
+    name = str(expect.get("header") or "").lower()
+    if resp["status"] == 0:
+        return False, "sem resposta (status 0)"
+    if name in resp["headers"]:
+        return False, "header presente: " + name + "=" + resp["headers"][name][:80]
+    return True, "header ausente: " + name
+
+
+def _v_header_value(expect: dict, resp: dict) -> tuple[bool, str]:
+    name = str(expect.get("header") or "").lower()
+    want = str(expect.get("value") or "")
+    got = resp["headers"].get(name, "")
+    if not got:
+        return False, "header ausente: " + name
+    if expect.get("equals"):
+        return (got.strip() == want, name + "=" + got[:80])
+    return (want.lower() in got.lower(), name + "=" + got[:80])
+
+
+def _v_cors_reflect(expect: dict, resp: dict) -> tuple[bool, str]:
+    origin = str(expect.get("origin") or "")
+    acao = resp["headers"].get("access-control-allow-origin", "")
+    acac = resp["headers"].get("access-control-allow-credentials", "").lower()
+    if expect.get("wildcard_with_credentials"):
+        ok = acao == "*" and acac == "true"
+        return ok, "acao=" + (acao or "-") + " acac=" + (acac or "-")
+    ok = acao == origin or (acao == "*" and acac == "true")
+    return ok, "acao=" + (acao or "-") + " acac=" + (acac or "-")
+
+
+def _v_location_host(expect: dict, resp: dict) -> tuple[bool, str]:
+    loc = resp["headers"].get("location", "")
+    host = str(expect.get("host") or "").lower()
+    if not loc:
+        return False, "sem Location (status " + str(resp["status"]) + ")"
+    try:
+        got = (urllib.parse.urlsplit(loc).hostname or "").lower()
+    except ValueError:
+        got = ""
+    return got == host, "Location=" + loc[:120]
+
+
+def _v_marker_echo(expect: dict, resp: dict) -> tuple[bool, str]:
+    marker = str(expect.get("marker") or "")
+    body = _text(resp)
+    if not marker:
+        return False, "sem marcador"
+    if marker not in body:
+        return False, "marcador ausente na resposta"
+    if expect.get("raw"):
+        escaped = (marker.replace("&", "&amp;").replace("<", "&lt;")
+                   .replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#"))
+        if escaped != marker and escaped in body and marker not in body.replace(escaped, ""):
+            return False, "marcador so aparece codificado (HTML-escaped)"
+    return True, "marcador ecoado" + (" sem escape" if expect.get("raw") else "")
+
+
+def _v_header_regex(expect: dict, resp: dict) -> tuple[bool, str]:
+    name = str(expect.get("header") or "").lower()
+    got = resp["headers"].get(name, "")
+    pattern = str(expect.get("regex") or "")
+    if not got:
+        return False, "header ausente: " + name
+    m = re.search(pattern, got)
+    return bool(m), name + "=" + got[:80]
+
+
+def _v_max_age_lt(expect: dict, resp: dict) -> tuple[bool, str]:
+    got = resp["headers"].get(str(expect.get("header") or "strict-transport-security").lower(), "")
+    if not got:
+        return False, "header ausente"
+    m = re.search(r"max-age=([0-9]+)", got)
+    if not m:
+        return False, "sem max-age: " + got[:80]
+    lt = int(expect.get("lt") or 15552000)
+    value = int(m.group(1))
+    return value < lt, "max-age=" + str(value) + (" < " if value < lt else " >= ") + str(lt)
+
+
+def _v_header_weak(expect: dict, resp: dict) -> tuple[bool, str]:
+    """Vale quando o header falta OU quando o valor casa a regex (ex.: nao comeca por nosniff)."""
+    name = str(expect.get("header") or "").lower()
+    got = resp["headers"].get(name, "")
+    if not got:
+        return True, "header ausente: " + name
+    pattern = str(expect.get("regex") or "")
+    if pattern and re.search(pattern, got):
+        return True, name + "=" + got[:80]
+    return False, name + "=" + got[:80]
+
+
+def _v_framing(expect: dict, resp: dict) -> tuple[bool, str]:
+    """Sem X-Frame-Options util e sem frame-ancestors no CSP: a pagina e emolduravel."""
+    xfo = resp["headers"].get("x-frame-options", "").strip().lower()
+    csp = resp["headers"].get("content-security-policy", "").lower()
+    if xfo in ("deny", "sameorigin"):
+        return False, "x-frame-options=" + xfo
+    if "frame-ancestors" in csp and "frame-ancestors 'none'" in csp:
+        return False, "csp frame-ancestors 'none'"
+    if "frame-ancestors" in csp and "frame-ancestors *" not in csp:
+        return False, "csp com frame-ancestors restrito"
+    return True, "xfo=" + (xfo or "-") + " csp_frame_ancestors=" + ("sim" if "frame-ancestors" in csp else "nao")
+
+
+def _v_cookie_flag(expect: dict, resp: dict) -> tuple[bool, str]:
+    name = str(expect.get("cookie") or "").lower()
+    flag = str(expect.get("flag") or "secure").lower()
+    want = bool(expect.get("present", True))
+    found = [c for c in resp.get("cookies") or [] if c.split("=", 1)[0].strip().lower() == name]
+    if not found:
+        return False, "cookie ausente na resposta: " + name
+    raw = found[-1]
+    has = flag in raw.lower()
+    return has == want, "cookie " + name + (" tem " if has else " sem ") + flag
+
+
+def _v_status(expect: dict, resp: dict) -> tuple[bool, str]:
+    want = expect.get("status")
+    wants = want if isinstance(want, list) else [want]
+    return resp["status"] in [int(w) for w in wants if w is not None], "status " + str(resp["status"])
+
+
+def _v_body_contains(expect: dict, resp: dict) -> tuple[bool, str]:
+    needle = str(expect.get("contains") or "")
+    return (needle in _text(resp)), ("contem " if needle in _text(resp) else "nao contem ") + needle[:60]
+
+
+def _v_catchall(expect: dict, resp: dict) -> tuple[bool, str]:
+    """Só interessa quando a resposta NAO e igual ao caminho impossivel (o controlo)."""
+    ctrl = str(expect.get("control_sha") or "")
+    return resp["sha"] != ctrl, "sha=" + resp["sha"] + " controlo=" + (ctrl or "-")
+
+
+# --- verificadores de injectcao (F1) -------------------------------------
+# Os de comparacao recebem tambem o pedido irmao (`other`) e a linha de base (`base`),
+# que o `verify` busca lado a lado com o testemunho: um unico pedido nao prova uma diferenca.
+
+DB_ERRORS = [
+    r"you have an error in your sql syntax", r"warning: mysqli?_",
+    r"unclosed quotation mark after the character string", r"quoted string not properly terminated",
+    r"pg_query\(\)|pg_exec\(\)|postgresql.{0,40}error",
+    r"ora-0\d{4}", r"microsoft ole db provider for (sql server|odbc)",
+    r"sqlite3?\.(operationalerror|programmingerror)", r"syntax error at or near",
+    r"sqlstate\[", r"odbc sql server driver", r"near \".*\": syntax error",
+]
+
+
+def _v_verbatim(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """O payload aparece tal e qual, sem escape: a prova estatica de que quebra o contexto."""
+    needle = str(expect.get("needle") or "")
+    if not needle:
+        return False, "sem agulha"
+    text = _text(resp)
+    if needle in text:
+        return True, "payload verbatim: " + needle[:60]
+    esc = (needle.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+           .replace('"', "&quot;").replace("'", "&#039;"))
+    if esc in text:
+        return False, "payload so aparece escapado"
+    return False, "payload ausente da resposta"
+
+
+def _v_error_signature(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """Assinatura de erro de SGBD no corpo. O controlo benigno nao a pode ter."""
+    pats = list(expect.get("patterns") or DB_ERRORS)
+    text = _text(resp)
+    for p in pats:
+        m = re.search(p, text, re.I)
+        if m:
+            return True, "erro de SGBD: " + " ".join(m.group(0).split())[:60]
+    return False, "sem assinatura de erro de SGBD"
+
+
+def _v_bool_diff(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """`true` responde como a base e `false` diverge dela: diferenca estavel, nao ruido."""
+    other = other or {}
+    if resp.get("status") == 0 or other.get("status", 0) == 0:
+        return False, "sem resposta (status 0)"
+    delta = abs(resp.get("len", 0) - other.get("len", 0))
+    need = int(expect.get("min_delta") or 20)
+    base_ok, base_why = True, "sem base"
+    if base and base.get("len"):
+        tol = max(10, int(float(expect.get("tol") or 0.02) * base["len"]))
+        base_ok = abs(resp["len"] - base["len"]) <= tol
+        base_why = "base=%d tol=%d" % (base["len"], tol)
+    ok = bool(delta >= need and resp.get("sha") != other.get("sha") and base_ok)
+    return ok, "len(%d vs %d) delta=%d >= %d; %s" % (resp.get("len", 0), other.get("len", 0),
+                                                      delta, need, base_why)
+
+
+def _v_time_delta(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """O payload atrasou e o controlo nao: tempo como canal (SQLi/CMDi cega)."""
+    other = other or {}
+    need = float(expect.get("min_seconds") or 4.0)
+    ceiling = float(expect.get("control_max") or 2.5)
+    got = float(resp.get("elapsed") or 0.0)
+    ctrl = float(other.get("elapsed") or 0.0)
+    ok = got >= need and ctrl <= ceiling
+    return ok, "payload=%.2fs (>=%.1f) controlo=%.2fs (<=%.1f)" % (got, need, ctrl, ceiling)
+
+
+def _v_oast_hit(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """Marcador: o `verify` preenche `resp['hit']` com o resultado da poll o OAST."""
+    if resp.get("hit"):
+        return True, str(resp.get("hit_why") or "call-back recebido")
+    return False, str(resp.get("hit_why") or "sem call-back")
+
+
+def _v_len_lt(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
+    """Resposta muito menor que a base (ex.: extracao que falha em silencio)."""
+    if not (base and base.get("len")):
+        return False, "sem base"
+    ratio = float(resp.get("len", 0)) / float(base["len"] or 1)
+    lim = float(expect.get("max_ratio") or 0.5)
+    return ratio <= lim, "len=%d base=%d razao=%.2f" % (resp.get("len", 0), base["len"], ratio)
+
+
+VERIFIERS: dict[str, Callable[..., tuple[bool, str]]] = {
+    "header_absent": _v_header_absent,
+    "header_value": _v_header_value,
+    "cors_reflect": _v_cors_reflect,
+    "location_host": _v_location_host,
+    "marker_echo": _v_marker_echo,
+    "header_regex": _v_header_regex,
+    "max_age_lt": _v_max_age_lt,
+    "cookie_flag": _v_cookie_flag,
+    "header_weak": _v_header_weak,
+    "framing": _v_framing,
+    "status": _v_status,
+    "body_contains": _v_body_contains,
+    "catchall": _v_catchall,
+    "verbatim": _v_verbatim,
+    "error_signature": _v_error_signature,
+    "bool_diff": _v_bool_diff,
+    "time_delta": _v_time_delta,
+    "oast_hit": _v_oast_hit,
+    "len_lt": _v_len_lt,
+}
+
+
+import inspect
+
+_ARITY: dict[str, int] = {}
+
+
+def _arity(verifier: str) -> int:
+    """Quantos argumentos posicionais o verificador aceita (2 = classico, 4 = com comparacao)."""
+    if verifier not in _ARITY:
+        fn = VERIFIERS.get(verifier)
+        try:
+            _ARITY[verifier] = len([p for p in inspect.signature(fn).parameters.values()
+                                    if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)])
+        except (TypeError, ValueError):
+            _ARITY[verifier] = 2
+    return _ARITY[verifier]
+
+
+def check(verifier: str, expect: dict, resp: dict, other: dict | None = None,
+          base: dict | None = None) -> tuple[bool, str]:
+    fn = VERIFIERS.get(verifier)
+    if fn is None:
+        return False, "verificador desconhecido: " + str(verifier)
+    try:
+        if _arity(verifier) >= 4:
+            return fn(expect or {}, resp, other, base)
+        return fn(expect or {}, resp)
+    except Exception as e:                               # noqa: BLE001
+        return False, "verificador caiu: " + repr(e)[:80]
+
+
+def replace_param(url: str, name: str, value: str) -> str:
+    """Troca (ou acrescenta) um parametro na query, sem duplicar e sem estragar o resto."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        q = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)]
+        if any(k == name for k, _ in q):
+            q = [(k, value if k == name else v) for k, v in q]
+        else:
+            q.append((name, value))
+        return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path,
+                                        urllib.parse.urlencode(q), parts.fragment))
+    except Exception:                                    # noqa: BLE001
+        return url
+
+
+def _one(w: Witness, http: Callable | None, timeout: int, oast=None) -> dict:
+    """Uma amostra do testemunho, com o irmao e a base que a prova exigir."""
+    exp = w.expect or {}
+    if w.verifier == "oast_hit" and oast is not None:
+        token = str(exp.get("token") or "")
+        before = oast.count(token)
+        t0 = time.monotonic()
+        r = fetch(w.request, http, timeout)
+        hits = oast.wait_for(token, before + 1, float(exp.get("wait") or 20))
+        last = (hits[-1] if hits else {}) or {}
+        r["hit"] = len(hits) > before
+        r["hit_why"] = (("call-back %d->%d via %s de %s em %.1fs"
+                          % (before, len(hits), last.get("protocol", "?"),
+                             last.get("remote-address", "?"), time.monotonic() - t0))
+                         if r["hit"] else "sem call-back para " + token)
+        ok, why = check(w.verifier, exp, r)
+        return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
+                "excerpt": r["excerpt"], "elapsed": r.get("elapsed"), "hit": bool(r["hit"])}
+    r = fetch(w.request, http, timeout)
+    other = fetch(w.compare.get("request") or {}, http, timeout) if w.compare else None
+    base = None
+    if exp.get("baseline_url"):
+        base = fetch({"method": "GET", "url": str(exp["baseline_url"])}, http, timeout)
+    ok, why = check(w.verifier, exp, r, other, base)
+    return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
+            "excerpt": r["excerpt"], "elapsed": r.get("elapsed"),
+            "other_status": (other or {}).get("status"),
+            "other_elapsed": (other or {}).get("elapsed")}
+
+
+def verify(w: Witness, http: Callable | None = None, timeout: int = 20,
+           samples: int | None = None, oast=None) -> Verdict:
+    """Reexecuta o testemunho N vezes e o controlo N vezes. Passa so se for 2/2 e 0/2."""
+    from .contract import _now
+    n = max(1, int(samples or w.samples or 2))
+    runs: list[dict] = [_one(w, http, timeout, oast) for _ in range(n)]
+    ctrl_runs: list[dict] = []
+    ctrl = w.control or None
+    if ctrl:
+        cw = Witness(kind=w.kind, verifier=w.verifier, request=ctrl.get("request") or {},
+                     expect=ctrl.get("expect") or {}, compare=ctrl.get("compare"),
+                     control=None, samples=1)
+        for _ in range(n):
+            # no controlo, ok=True significa "o controlo tambem passou" => o teste nao morde.
+            ctrl_runs.append(_one(cw, http, timeout, oast))
+    witness_ok = bool(runs) and all(r["ok"] for r in runs)
+    control_ok = (not ctrl_runs) or all(not r["ok"] for r in ctrl_runs)
+    if not witness_ok:
+        reason = "testemunho falhou: " + (runs[-1]["why"] if runs else "sem execucao")
+    elif not control_ok:
+        reason = "controlo negativo tambem passou (catch-all): " + ctrl_runs[-1]["why"]
+    else:
+        reason = "testemunho " + str(sum(1 for r in runs if r["ok"])) + "/" + str(n)
+        reason += (" e controlo 0/" + str(n)) if ctrl_runs else " (sem pedido de controlo)"
+        if runs and runs[-1].get("why"):
+            reason += ": " + runs[-1]["why"]
+    return Verdict(ok=witness_ok and control_ok, verifier=w.verifier, reason=reason,
+                   runs=runs, control_runs=ctrl_runs, samples=n, at=_now())

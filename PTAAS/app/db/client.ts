@@ -1,0 +1,31 @@
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import * as schema from './schema.ts';
+
+const connectionString =
+  process.env.DATABASE_URL ?? 'postgres://profanus:profanus@127.0.0.1:5433/profanus';
+
+export const pool = new Pool({ connectionString });
+export const db = drizzle(pool, { schema });
+
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Runs a callback inside a Postgres transaction with `app.org_id` scoped locally
+ * for Row Level Security (RLS).
+ */
+export async function withTenant<T>(
+  orgId: string,
+  fn: (tx: DbTransaction) => Promise<T>,
+): Promise<T> {
+  if (!UUID_RE.test(orgId)) {
+    throw new Error('Invalid tenant orgId');
+  }
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.org_id', ${orgId}, true)`);
+    return fn(tx);
+  });
+}

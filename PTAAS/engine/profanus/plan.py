@@ -1,0 +1,190 @@
+"""E1.5 — o plano de ataque.
+
+O E1 descobre entre centenas e milhares de endpoints; o E3 antigo testava tres URLs.
+Aqui o que foi descoberto vira trabalho: uma unidade por (endpoint, param, classe), com
+pontuacao e orcamento. O perfil decide quantas unidades cabem, para o scan ser barato,
+previsivel e retomavel.
+
+Tambem e aqui que vive a honestidade do relatorio: a lista de classes conhecidas, com a
+fase que ainda a nao implementa, para o cliente ver "Nao testado" em vez de "Passou".
+"""
+from __future__ import annotations
+
+import re
+
+from .contract import AttackUnit, CoverageRow
+
+PROFILES: dict[str, dict[str, int]] = {
+    "quick": {
+        "endpoints": 30, "params_per_endpoint": 2, "reflect": 40, "redirect": 10,
+        "xss": 20, "sqli_error": 20, "sqli_bool": 15, "sqli_time": 4, "ssti": 20,
+        "lfi": 10, "crlf": 10, "ssrf": 10, "cmdi": 10,
+    },
+    "standard": {
+        "endpoints": 200, "params_per_endpoint": 10, "reflect": 300, "redirect": 40,
+        "xss": 80, "sqli_error": 60, "sqli_bool": 50, "sqli_time": 15, "ssti": 60,
+        "lfi": 30, "crlf": 40, "ssrf": 30, "cmdi": 30,
+    },
+    "deep": {
+        "endpoints": 2000, "params_per_endpoint": 50, "reflect": 3000, "redirect": 300,
+        "xss": 600, "sqli_error": 400, "sqli_bool": 300, "sqli_time": 80, "ssti": 400,
+        "lfi": 200, "crlf": 300, "ssrf": 200, "cmdi": 200,
+    },
+}
+
+# nomes de parametros que apontam para um destino (a classe com melhor razao esforco/prova)
+REDIRECT_HINT = re.compile(
+    r"(?i)^(url|uri|link|next|nexturl|return|returnurl|ret|returl|redirect|redirect_uri|redir|"
+    r"dest|destination|target|continue|goto|out|callback|cb|r|to|from|view|path|ref|referer)$")
+
+# (classe, fase, nota quando ainda nao esta implementada)
+CLASSES: list[tuple[str, str, str]] = [
+    ("headers", "F0", ""),
+    ("cors", "F0", ""),
+    ("cookies", "F0", ""),
+    ("reflect", "F0", ""),
+    ("redirect", "F0", ""),
+    ("xss", "F1", ""),
+    ("sqli", "F1", ""),
+    ("ssti", "F1", ""),
+    ("lfi", "F1", ""),
+    ("crlf", "F1", ""),
+    ("ssrf", "F1", ""),
+    ("xxe", "F1", "fase F1 (precisa de upload/XML; sem formulario observado)"),
+    ("cmdi", "F1", ""),
+    ("nosqli", "F1", "fase F1 (precisa de corpo JSON; sem endpoint JSON observado)"),
+    ("upload", "F1", "fase F1 (precisa de formulario multipart)"),
+    ("idor", "F2", "fase F2 (precisa de 2 contas)"),
+    ("bfla", "F2", "fase F2 (precisa de 2 contas)"),
+    ("jwt", "F2", "fase F2 (jwt_tool)"),
+    ("csrf", "F2", "fase F2"),
+    ("bypass403", "F2", "fase F2"),
+    ("graphql", "F2", "fase F2 (graphw00f)"),
+    ("domxss", "F3", "fase F3 (browser)"),
+    ("logic", "F3", "fase F3 (browser + contas)"),
+]
+
+
+def profile_of(ctx) -> dict[str, int]:
+    name = str(getattr(ctx.limits, "profile", "standard") or "standard").lower()
+    return PROFILES.get(name, PROFILES["standard"])
+
+
+# nomes de parametros que apontam para um URL (SSRF) e para um ficheiro (LFI)
+SSRF_HINT = re.compile(
+    r"(?i)^(url|uri|url2|link|target|host|hostname|domain|dest|destination|redirect|redirect_uri|"
+    r"redir|next|path|image|img|fetch|feed|src|source|webhook|proxy|site|page|return|"
+    r"endpoint|api|callback|cb|server|remote|load|open|resource|ref|from)$")
+LFI_HINT = re.compile(r"(?i)^(file|filename|path|filepath|page|pageurl|template|view|doc|document|"
+                      r"dir|folder|include|lang|language|load|read|show|download|img|image|src)$")
+
+
+def ssrf_param(name: str) -> bool:
+    return bool(SSRF_HINT.match((name or "").strip()))
+
+
+def lfi_param(name: str) -> bool:
+    return bool(LFI_HINT.match((name or "").strip()))
+
+
+def redirect_param(name: str) -> bool:
+    return bool(REDIRECT_HINT.match((name or "").strip()))
+
+
+def _params(obs) -> list[str]:
+    return [p for p in (obs.data.get("params") or []) if isinstance(p, str) and p]
+
+
+def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
+    """Materializa o plano: reflect para todos os params, redirect para os que apontam a destino."""
+    conf = profile_of(ctx)
+    units: list[AttackUnit] = []
+    # config: uma unidade por host (headers/cors/cookies saem do mesmo GET)
+    for base in bases:
+        for cls in ("headers", "cors", "cookies"):
+            units.append(AttackUnit(endpoint=base, cls=cls, score=1.0, source="e0", budget=2))
+
+    budget = int(getattr(ctx.limits, "units_max", 0) or 0)
+    usable = [e for e in endpoints if _params(e)]
+    # um endpoint que o E1 ja viu 404/410 nao gasta pedido; um 200 tem prioridade
+    live = [e for e in usable if int(e.data.get("status") or 0) not in (404, 410)]
+    usable = live or usable
+    usable.sort(key=lambda e: (0 if int(e.data.get("status") or 0) == 200 else 1,
+                               -len(_params(e)), str(e.data.get("url") or "")))
+    if budget <= 0:
+        usable = usable[: int(conf["endpoints"])]
+    n_reflect = n_redirect = 0
+    used: dict[str, int] = {}
+
+    def add(url: str, source: str, cls: str, flavor: str, param: str, score: float,
+            budget: int) -> None:
+        cap = int(conf.get(flavor, 0) or 0)
+        if used.get(flavor, 0) >= cap:
+            return
+        units.append(AttackUnit(endpoint=url, cls=cls, flavor=flavor, param=param,
+                                score=round(score, 3), source=source, budget=budget))
+        used[flavor] = used.get(flavor, 0) + 1
+
+    for ep in usable:
+        url = str(ep.data.get("url") or "")
+        if not url:
+            continue
+        source = str(ep.data.get("source") or "")
+        params = _params(ep)[: int(conf["params_per_endpoint"])]
+        for i, p in enumerate(params):
+            rank = 0.5 - i * 0.01
+            if n_reflect < int(conf["reflect"]):
+                add(url, source, "reflect", "reflect", p, rank, 1)
+                n_reflect += 1
+            if redirect_param(p) and n_redirect < int(conf["redirect"]):
+                add(url, source, "redirect", "redirect", p, 0.9, 3)
+                n_redirect += 1
+            # F1: as classes de injectcao. Cada uma com o seu orcamento e o seu cap por perfil.
+            add(url, source, "xss", "xss", p, rank + 0.2, 3)
+            add(url, source, "sqli", "sqli_error", p, rank + 0.1, 4)
+            add(url, source, "sqli", "sqli_bool", p, rank, 6)
+            add(url, source, "sqli", "sqli_time", p, rank - 0.2, 6)
+            add(url, source, "ssti", "ssti", p, rank + 0.05, 5)
+            add(url, source, "cmdi", "cmdi", p, rank, 4)
+            add(url, source, "crlf", "crlf", p, rank - 0.1, 2)
+            if ssrf_param(p):
+                add(url, source, "ssrf", "ssrf", p, rank + 0.3, 2)
+            if lfi_param(p):
+                add(url, source, "lfi", "lfi", p, rank + 0.25, 4)
+    if budget > 0:
+        # Orcamento: as classes de configuracao sao de graca, e o resto e repartido por classe
+        # (round-robin pela melhor pontuacao). Um orcamento pequeno tem de testar muitas
+        # classes, nao gastar tudo na primeira — a matriz de cobertura depende disso.
+        groups = ("headers", "cors", "cookies")
+        head = [u for u in units if u.cls in groups]
+        by_cls: dict[str, list[AttackUnit]] = {}
+        for u in sorted([u for u in units if u.cls not in groups], key=lambda u: -u.score):
+            by_cls.setdefault(u.cls, []).append(u)
+        keep: list[AttackUnit] = []
+        while len(keep) < budget and any(by_cls.values()):
+            for cls in list(by_cls):
+                if len(keep) >= budget:
+                    break
+                if by_cls[cls]:
+                    keep.append(by_cls[cls].pop(0))
+        units = head + keep
+    return units
+
+
+def rows(units: list[AttackUnit], executed: dict[str, int], failed: dict[str, int],
+         notes: dict[str, str] | None = None) -> list[CoverageRow]:
+    """Matriz de cobertura: por classe, quantas unidades havia, quantas correram, quantas acharam."""
+    notes = notes or {}
+    applicable = {cls: 0 for cls, _phase, _na in CLASSES}
+    for u in units:
+        applicable[u.cls] = applicable.get(u.cls, 0) + 1
+    out: list[CoverageRow] = []
+    for cls, phase, na in CLASSES:
+        app = applicable.get(cls, 0)
+        tested = int(executed.get(cls, 0))
+        if na and tested == 0 and app == 0:
+            out.append(CoverageRow(cls=cls, applicable=0, tested=0, failed=0, na=na))
+            continue
+        out.append(CoverageRow(cls=cls, applicable=app, tested=tested,
+                               failed=int(failed.get(cls, 0)), note=notes.get(cls, "")))
+    return out

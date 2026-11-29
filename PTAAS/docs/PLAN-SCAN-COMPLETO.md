@@ -1,0 +1,487 @@
+# Plano — Profanus: de "scan de homepage" a "varredura completa de uma URL"
+
+Pesquisa e plano, 28/11/2026. Complementa `RESEARCH-ANTI-FP.md` (que trata de *não mentir*);
+este trata de **fazer de facto**. Regra que atravessa tudo: **um achado só existe quando há
+testemunho reexecutável** — o pedido, a resposta, o controlo negativo e duas amostras.
+
+---
+
+## 0. Veredicto em dez linhas
+
+1. O motor hoje descobre ~155 endpoints e testa **3** (`urls[:3]`, `urls[:2]`). Não é um problema
+   de portões: é de **cobertura**. Nenhum portão salva uma máquina que só olha a homepage.
+2. Quem entrega a sério (XBOW, Shannon, Strix, PentAGI, Haxset) converge em três coisas:
+   **um ambiente real** (browser + terminal + ferramentas), **um objectivo por agente**, e
+   **validação por reexecução** do PoC — código reenvia, modelo só lê os bytes.
+3. O que a indústria chama "sem falsos positivos" é, medido: XBOW resolveu 85/104 benchmark em 28 min
+   (um sénior: 85% em 40 h); a Doyensec validou à mão **cada achado** de dois produtos comerciais e
+   mediu 96% de TP (XBOW) e 89% (Aikido) na app Fider — não é zero FP. A meta honesta é **≥90% de
+   precisão com testemunho**, não 100%.
+4. O maior salto de qualidade por euro gasto **não** é um agente: é **ligar o E1 ao E3** e dar a cada
+   classe um testemunho + controlo negativo. O agente vem depois, como explorador, nunca como juiz.
+5. Temos no tisme **14.065 templates nuclei** (v3.11.1), 16 cores, 31 GB, Docker — e **falta**
+   a camada de campo: gf, gau/waybackurls, kxss, qsreplace, arjun (temos), commix, ghauri, sstimap,
+   kiterunner, graphw00f, um browser. A lista medida está no §3.3.
+6. "Varredura completa" de uma URL tem de significar **uma matriz de classes com estado**
+   (testada / falhou / não aplicável), não "o nuclei correu".
+7. O que hoje não testamos é exactamente o que paga: XSS armazenado, SQLi, SSTI, SSRF, LFI, IDOR/BOLA,
+   JWT, CSRF, upload, lógica de negócio. Cabeçalhos são o que sobra quando não se ataca nada.
+8. Sem contas de teste o produto nunca verá IDOR/BOLA — a classe mais valiosa de um PTaaS. Tem de ser
+   pedida ao cliente no intake (2 contas, 2 papéis), tal como Shannon e Strix fazem.
+9. O relatório tem de distinguir **Falhou** de **Não aplicável** de **Não testado**. Hoje diria "ok"
+   para metade da aplicação sem lhe ter tocado (APTS-RP: um Pass só existe se um teste correu).
+10. Uma pessoa, quatro semanas: F0 funil+testemunho, F1 injecção, F2 acesso, F3 browser+lógica.
+    Cada fase é demonstrável num alvo real no fim.
+
+---
+
+## 1. O que os sistemas que entregam a sério fazem (pesquisa)
+
+### 1.1 XBOW — o validador é o produto
+
+Arquitectura em quatro fases: descoberta → exploração (agentes de vida curta, **um objectivo por
+agente**, contexto fresco, aposentados depois de cada missão "para evitar enviesamento") → validação
+(reproduzir o exploit em ambiente controlado) → relatório com instruções de reprodução. Números
+publicados pela própria: 85% dos 104 benchmarks em 28 minutos, contra 85% de um sénior em 40 horas;
+topo do HackerOne em 2025. No HN, a equipa descreve **validators** — "revisores automáticos que
+confirmam cada vulnerabilidade" — como o que os impediu de inundar clientes com ruído.
+
+Lições que nos servem: (a) um agente sem objectivo claro vagueia; (b) sem validador, a velocidade é
+uma fábrica de FP; (c) o relatório mostra o exploit, não a opinião.
+
+### 1.2 Shannon — "No exploit, no report"
+
+Pipeline de seis estágios: análise do código-fonte para *candidatos* → recon do alvo a correr →
+reconciliação (merge+dedup) → agentes de exploração → **validação que descarta tudo o que não
+demonstrou** → relatório PDF/Markdown + SARIF. Cinco classes no OSS: autenticação, autorização,
+injecção, XSS, SSRF. O `status: exploited` é o que conta para o gate de severidade no CI. O próprio
+README diz duas coisas que devemos copiar para o produto: **um scan incompleto tem de se distinguir de
+um scan terminado sem achados**, e o resultado precisa de revisão humana.
+
+### 1.3 Strix, PentAGI, Cairn — o ambiente é a ferramenta
+
+Strix: contêiner Kali com **proxy de intercepção HTTP, browser automatizado, terminal, Python** e dezenas
+de ferramentas; agentes em grafo que partilham descobertas; três modos (quick/minutos, standard/30-60
+min, deep/1-4 h) com tecto de orçamento e limite de turnos por agente. PentAGI: stack Docker, 20+
+ferramentas, Postgres+pgvector para memória, Neo4j para o grafo de alvos. Cairn: um quadro negro de
+factos e intenções.
+
+Lição: o que separa um agente útil de um chatbot é o **sandbox com ferramentas reais e um browser**.
+Para nós, o equivalente já existe: tisme. O que falta é o **browser** e o **cérebro de plano**.
+
+### 1.4 A validação, ao detalhe: Haxset (o melhor texto de engenharia que li hoje)
+
+- Código extrai até três pedidos HTTP de cada PoC, **verifica o escopo**, e **reenvia-os**; um
+  *evidence ledger* append-only guarda pedido+resposta com hash.
+- O validador (um modelo) **lê o ledger**, não o resumo do agente. "Código envia o pedido; o modelo
+  julga bytes que não escreveu."
+- Prova válida: marcador não adivinhável ecoado; **comparação entre duas respostas só conta com
+  controlo negativo** — desfaz a causa e mostra que o efeito desaparece. A página catch-all falha
+  esse teste.
+- A severidade está **travada ao tipo de prova**: prova de versão/banner → tecto Low; comparação fraca
+  (ex. comprimento da resposta) → tecto Medium; High/Critical só com reprodução funcional.
+- Cobertura: OWASP Top 10 **Pass só se um teste correu**; categoria não testada imprime **N/A**;
+  código recusa qualquer mudança que limpe um Fail.
+
+Isto é, palavra por palavra, o que o nosso `RESEARCH-ANTI-FP.md` pede — com uma diferença: eles têm
+o ledger e o replay. É o nosso `Witness`.
+
+### 1.5 RedAmon — o pipeline que já pensa como um produto
+
+Pipeline em grupos com paralelismo por grupo, grafo de conhecimento como produto, filtros de escopo
+(Public Suffix List, RoE, DNS de posse), sessão autenticada com regra "tudo ou nada" para onde o
+cookie pode ir, *circuit breakers* por fornecedor, e — o capítulo que nos interessa — **"Why a finding
+is believed"**: 33 verificações próprias + uma sempre ligada, o **controlo catch-all** (pede um
+caminho que não pode existir ao lado do hit e compara), prova de bypass de WAF (assinatura bloqueada na
+borda + origem 2xx + ≥80% de tokens iguais) e o filtro de nuclei (resposta com rate-limit ou página de
+bloqueio → descartado).
+
+### 1.6 reconFTW — o que "completo" quer dizer para o campo
+
+Fases: OSINT → subdomínios → análise web → vulnerabilidades. Cada função tem checkpoint
+(`.called_fn/`), há retry com backoff, circuit breaker por ferramenta, modo DEEP (wordlists 100k+,
+4-24 h) e DIFF (só o que é novo). A fase de vulnerabilidades é literalmente `nuclei → xss → sqli →
+ssrf → cors → lfi → ssti → ...` — **uma classe por módulo**, cada uma com o seu binário.
+
+### 1.7 O padrão que se repete
+
+| Componente | XBOW | Shannon | Strix | Haxset | RedAmon | reconFTW | Nós (hoje) |
+|---|---|---|---|---|---|---|---|
+| Inventário + superfície | sim | sim | sim | sim | sim | sim | **sim** |
+| Browser real | sim | sim | sim | sim | não | não | **não** |
+| Matriz de classes de injecção | sim | 5 classes | sim | sim | parcial | sim | **não** (3 URLs) |
+| Contas/papéis (IDOR/BOLA) | sim | sim | sim | sim | sessão única | não | **não** |
+| OAST (SSRF/XXE/blind) | sim | sim | sim | — | — | opcional | cliente instalado, **nunca ligado** |
+| Validador por replay | sim | sim | sim | sim (código) | catch-all | não | **falso** (só existe o ficheiro) |
+| Cobertura honesta no relatório | parcial | sim (incompleto≠limpo) | — | sim (N/A) | parcial | não | **não** |
+| Custo por run | alto | alto | médio-alto | alto | baixo | baixo | baixo |
+| Determinismo | baixo | baixo | baixo | médio | alto | alto | **alto** |
+
+A coluna "Nós" é a razão deste plano: temos o inventário e nada do resto.
+
+### 1.8 O que a literatura diz que não devemos esperar de um agente
+
+- **CVE-Bench** (arXiv 2503.17332, mar/2025): o melhor framework avaliado resolveu até **13%** de CVEs
+  web reais. Um agente não é uma varredura.
+- Estudo em rede viva de ~8.000 hosts (arXiv 2512.09882): agentes tiveram **mais FP que profissionais**,
+  e o melhor framework ficou em 2º com 9 vulnerabilidades válidas e 82% de submissões válidas.
+- O benchmark da XBOW **saturou** (≈100% em meados de 2026; o próprio repo diz que já não discrimina).
+  Medir-nos contra ele serve para "não estamos quebrados", não para marketing.
+- **Doyensec (27/5/2026, estudo independente, patrocinado pela Aikido)** — dois produtos comerciais
+  (Aikido e XBOW) sobre duas apps sorteadas de 442; **cada achado validado à mão** por um pentester.
+  App Fider: **XBOW 96% TP (24/25, 1 FP)** e **Aikido 89% TP (17/19, 2 FP)**; Photoview: **Aikido
+  32/32 TP, 0 FP**. Achados reais de ambos: RCE, SSTI, SSRF, path traversal, mass assignment, race
+  condition, open redirect, lógica, info disclosure. Lições exactas:
+  (a) **a fasquia realista é 89-96% de precisão**, com validação humana, e o que separa os produtos é
+  *quais classes apanham* — não o ruído;
+  (b) os FP foram de **coisas que não se reproduziram** (Host-header poisoning inventado, race condition
+  sem impacto) — a mesma lição do replay;
+  (c) **o XBOW não suporta multi-utilizador** (só um conjunto de credenciais), logo IDOR/BOLA ficam por
+  testar — fazer contas/papéis é uma vantagem nossa, não um detalhe;
+  (d) relatórios sem **IDs de achado** e com contagens inconsistentes são um defeito de produto
+  (o estudo teve de inventar os IDs); nós já temos `dedup_key` — usar como ID estável;
+  (e) **inflação de severidade**: 5 médios deviam ser baixos, 2 informativos. O tecto por tipo de prova
+  (§4.5) corrige isto por construção.
+
+---
+
+## 2. O "pessoal da darkweb" (e os caçadores de topo) — a stack que dá dinheiro
+
+Não é magia, é **mineração de parâmetros + histórico + reflexão + um payload por classe**. A cadeia
+canónica que qualquer caçador corre:
+
+```
+subfinder -d alvo | httpx -td            # inventário + tecnologias
+katana -u https://alvo -jc -kf all        # crawl + endpoints de JS
+waybackurls alvo | gau alvo               # URLs históricas (o que existia e voltou)
+| anew urls.txt | gf xss                  # padrões: params que interessam
+| qsreplace '"><svg onload=alert(1)>'     # payload
+| dalfox pipe                              # execução
+kxss  (quais params reflectem)  →  arjun -u (params escondidos)  →  x8
+interactsh-client  (OAST para SSRF/XXE/blind)
+sqlmap/ghauri (SQLi) · sstimap (SSTI) · commix (cmd) · jwt_tool · graphw00f · kiterunner (API)
+```
+
+O que isto ensina ao nosso motor:
+
+1. **Histórico** (`gau`, `waybackurls`, Common Crawl) encontra endpoints que o crawl nunca vê — é
+   gratuito e é a maior fonte de params em alvos reais.
+2. **Reflexão primeiro** (`kxss`): um pedido por parâmetro com um marcador benigno diz em que params
+   vale a pena gastar payloads. É o filtro mais barato que existe.
+3. **Parâmetros escondidos** (`arjun`, `x8`): muitos bugs vivem em params que a app aceita e não anuncia.
+4. **JS é superfície** (`katana -jc`, source maps, `semgrep`/`trufflehog` em bundles): endpoints e
+   segredos.
+5. **Uma classe por ferramenta**, nunca "um scanner que faz tudo".
+
+---
+
+## 3. Diagnóstico do nosso motor (medido)
+
+### 3.1 O funil
+
+| Estágio | Produz | Consome |
+|---|---|---|
+| E0 | 7 hosts, tech, componentes | — |
+| E1 | **155 endpoints**, 23 de robots/sitemap/openapi, 3 de ffuf | — |
+| E3 | — | **3 URLs** (cabeçalhos/CORS/cookies) + **2 URLs** (nuclei) |
+| E4 | confirma | ficheiro de evidência (não reenvia) |
+| E5 | relatório | 6 achados, todos higiene |
+
+### 3.2 O que falta, por peça
+
+| Peça | Estado | Efeito |
+|---|---|---|
+| Browser (Playwright/Chromium) | ausente | SPA não é crawlada; DOM XSS impossível; login com JS impossível |
+| OAST activo (`interactsh-client -o`) | instalado, nunca ligado | SSRF/XXE/blind/CMD nunca provados |
+| Contas/papéis | ausente | IDOR/BOLA/BFLA/critérios de autorização nunca testados |
+| Mineração de params (arjun) | instalado, não usado | ataca-se só o que o crawl trouxe na query |
+| Histórico (gau/wayback) | ausente | perde-se a maior fonte de params |
+| Reflexão (kxss) | ausente | gasta-se payload em params que escapam |
+| Classes além de headers | ausentes | relatório = higiene |
+| `Witness` | ausente (§4.2) | não há prova reexecutável nem bloco "Reproduzir" |
+| Cobertura no relatório | ausente | "não testado" parece "limpo" |
+
+### 3.3 Inventário real do tisme (medido hoje, com PATH correcto)
+
+**Presente:** subfinder, httpx, naabu, dnsx, tlsx, katana, nuclei (**v3.11.1, 14.065 templates**,
+incl. `dast/`, `headless/`, `javascript/`), ffuf, dalfox, hakrawler, interactsh-client, arjun (Python),
+jwt_tool, semgrep, testssl.sh, sqlmap, syft. 16 cores, 31 GB, Docker 29.10, Go 1.24.
+
+**Ausente e necessário:** `gf`, `gau`/`waybackurls`, `anew`, `kxss`, `qsreplace`, `commix`, `ghauri`,
+`sstimap`, `kiterunner`, `graphw00f`, `whatweb`, `nmap` (naabu cobre portas, mas nmap dá serviço/versão),
+`trufflehog`/`gitleaks`, `nomore403`, `corsy`, `alterx`, `puredns`, wordlists grandes (assetnote/seclists),
+**Chromium/Playwright** e um **servidor interactsh** próprio (ou aceitar o público, com o custo de escopo).
+
+---
+
+## 4. A arquitectura proposta
+
+### 4.1 Princípios
+
+1. **Um plano de ataque explícito**: nada se "perde" entre descobrir e atacar.
+2. **Uma classe = um teste com pré-condição, testemunho e controlo negativo.**
+3. **Prova antes de severidade**: a severidade máxima depende do tipo de testemunho.
+4. **Cobertura dita o relatório**: Falhou / Passou / N/A / Não testado, com contagem.
+5. **O agente propõe, o código prova.** Um LLM pode sugerir um candidato; para virar achado, tem de
+   sobreviver ao replay de um pedido seu.
+
+### 4.2 O contrato (novos tipos em `contract.py`)
+
+```python
+AttackUnit(endpoint, param, location, cls, score, source)   # o que atacar, porquê, com que prioridade
+Witness(kind, request, expect, control, samples=2, verifier) # como se prova
+Verdict(pass_, reason, sample_runs[], response_sha, excerpt, latency_ms)
+CoverageRow(cls, applicable, tested_units, passed, failed, na_reason)
+```
+
+- `request`: método, URL, headers, corpo **e o curl equivalente** (o relatório mostra-o tal e qual).
+- `expect`: `contains|regex|status|header_absent|location_host|callback|timing_gt`.
+- `control`: um pedido irmão que **tem de não** satisfazer `expect` (o catch-all ou o valor benigno).
+- `verifier`: id de função no E4 (`header_absent`, `marker_echo`, `oast_hit`, `bool_delta`,
+  `time_delta`, `browser_dialog`, `idor_object`, …).
+- `samples=2`: estabilidade; um achado que aparece 1× em 2 não é achado.
+
+### 4.3 O pipeline (E0→E5, revisto)
+
+```
+E0  inventário      subfinder·dnsx·tlsx·naabu·httpx -td·whatweb·cdncheck     → hosts, portas, tech
+E1  superfície      katana -jc -kf all · hakrawler · robots/sitemap/openapi
+                    · gau/waybackurls · JS (jsluice/semgrep) · arjun · alterx · ffuf
+                                                                              → endpoints+params+auth
+E1.5 plano          materializa AttackUnits: (endpoint × param × classe), com score
+                    (nome do param via padrões gf, reflexão, tech, tipo de página) e orçamento por perfil
+E2  CVE             componentes (SBOM/tech) × secrag; VEX/backports; sem versão→"dependency-only"
+E3  ataque          executa o plano, classe a classe; cada unidade devolve Candidate+Witness
+E4  confirmação     replay(witness) ∧ ¬replay(controlo) ∧ 2/2 estável → Finding
+                    catch-all, WAF-block, rate-limit, challenge-page → drop
+                    dedup por (classe, causa, forma do param) com instances[]
+E5  relatório       achado com curl+resposta, "como se provou", CWE/CVSS, correcção;
+                    matriz de cobertura; SARIF com fingerprints e baselineState
+```
+
+### 4.4 A matriz de classes (o coração)
+
+Colunas: **pré-condição** (quando se aplica), **ferramenta/sonda**, **testemunho** (o que tem de ser
+verdade), **controlo negativo**, **tecto de severidade sem prova funcional**.
+
+#### A. Configuração e exposição (sem injecção — barato, alto volume, baixo valor)
+
+| Classe | Pré-condição | Sonda | Testemunho | Controlo | Tecto |
+|---|---|---|---|---|---|
+| CSP/HSTS/XFO/XCTO/Referrer | resposta `text/html` | 1 GET | header ausente/ fraco 2× | outra URL do mesmo host | low-medium |
+| TLS | porta 443 | testssl.sh | protocolo/cifra/cert | — | low-medium |
+| CORS | qualquer | 2 origens + `null` + `ACAC` | `ACAO` reflecte origem arbitrária **e** `ACAC: true` | origem legítima do próprio site | medium |
+| Cookies | `Set-Cookie` | parser por mensagem | falta Secure/HttpOnly/SameSite em cookie de sessão | cookie não-sessão | low |
+| Ficheiros/segredos | qualquer | ffuf + lista curta; `.git/HEAD`, `.env`, source maps | conteúdo característico (não catch-all) | caminho aleatório | medium |
+| Páginas default / listing / stack trace | qualquer | GET em `/`, `/server-status`, paths | assinatura | catch-all | low |
+| Métodos (PUT/DELETE/TRACE) | `OPTIONS` | 1 pedido | 200/201 real | GET | medium (só em safe mode off) |
+
+#### B. Injecção com marcador (o valor)
+
+| Classe | Pré-condição | Sonda | Testemunho | Controlo | Tecto |
+|---|---|---|---|---|---|
+| Reflexão (pré-teste) | param | 1 pedido com `zqx<rand>` | marcador ecoado no corpo/header | param aleatório inexistente | — (guia) |
+| XSS reflectido | reflexão não escapada | dalfox + contexto HTML/attr/JS | marcador **executável** no contexto; browser: `dialog` aberto | valor benigno | high |
+| XSS armazenado | formulário/escrita | POST + GET da listagem | marcador aparece noutro pedido | texto benigno | high |
+| DOM XSS | browser | Playwright, hash/param → sink | `dialog` ou `window.__profanus` | URL sem payload | high |
+| SQLi erro | param/JSON | `'`, `"`, `)` e variantes | assinatura de erro do SGBD **estável** | valor benigno | medium |
+| SQLi booleano | param | `AND 1=1` vs `AND 1=2` ×3 | diferença estável (>3σ) com o mesmo comprimento | par verdadeiro/verdadeiro | medium |
+| SQLi tempo | param | `SLEEP(5)`/`pg_sleep` ×3 | delta ≥4 s replicado; melhor: extracção (`version()`) | `SLEEP(0)` | high (com extracção) |
+| NoSQLi | JSON | `{"$ne":null}`, `{"$gt":""}` | bypass de login / erro Mongo | valor literal | high |
+| SSTI | param | `{{7*7}}`, `${7*7}`, `<%= 7*7 %>` | `49` avaliado; ideal: `{{7*'7'}}`=7777777 | literal `{{7*7}}` noutro param | high |
+| LFI/traversal | param de ficheiro | `../../etc/passwd`, `php://filter` | conteúdo de ficheiro conhecido **ou canary nosso** | path normal | high |
+| Command injection | param | `;sleep 5`, `$(id)`, OAST | output `uid=` / timing / callback | `;true` | critical |
+| SSRF | param de URL | interactsh + metadata + redirect | **callback com token único** (e IP de origem) | URL benigna | high |
+| XXE | upload/XML | entidade externa + OAST | callback ou conteúdo de ficheiro | XML sem entidade | high |
+| Open redirect | param de retorno | `//alvo.tld`, `/\`, `?next=` | `Location` para host nosso | valor benigno | medium |
+| CRLF | param em header/redirect | `%0d%0aSet-Cookie:` | header novo presente | valor benigno | medium |
+| Mass assignment | JSON de user | `role`, `isAdmin`, `verified` | efeito observável (role muda) | mesmo corpo sem campo | high |
+| GraphQL | endpoint `/graphql` | graphw00f + introspection + alias batching | campo proibido devolvido / introspection ligada | query mínima | medium-high |
+| Upload | multipart | extensão, content-type, magic bytes, `../` | ficheiro servido/executado | .txt benigno | high |
+
+#### C. Acesso e sessão (o que paga as contas de teste)
+
+| Classe | Pré-condição | Sonda | Testemunho | Controlo | Tecto |
+|---|---|---|---|---|---|
+| IDOR/BOLA | ≥2 contas | ids do crawl (ints, uuids) trocados entre contas | objecto de B legível por A (com dado de B) | próprio objecto | high |
+| BFLA | conta normal | endpoints de admin do crawl | 200 + conteúdo admin | próprio endpoint | high |
+| 401/403 bypass | endpoint protegido | `X-Original-URL`, `..;/`, case, `%2e`, trailing dot | 200 onde era 403 | mesmo path normal | high |
+| JWT | token | alg=none, chave fraca, claims | token forjado aceite / `exp` ignorado | token original | high |
+| OAuth/OIDC | fluxo | `redirect_uri`, `state`, `id_token` | código entregue a host nosso / state ausente | redirect legítimo | high |
+| CSRF | operação de escrita | sem token, `Origin` externo, `SameSite` | escrita aceite com Origin alheio | Origin próprio | medium-high |
+| Enumeração/rate-limit | login/OTP | 10-20 pedidos, mensagens/tempos | diferença estável / N tentativas sem bloqueio | utilizador inexistente | medium |
+| Session fixation/rotação | login | cookie antes/depois | mesmo ID de sessão | — | medium |
+| Reset poisoning | reset | `Host`/`X-Forwarded-Host` | link com host nosso (confirmado pelo cliente) | host legítimo | high |
+
+#### D. Lógica de negócio (mais difícil, mais valiosa — fase F3)
+
+| Classe | Testemunho |
+|---|---|
+| Parameter tampering (preço/qtd/desconto) | total aceite ≠ esperado, com recibo/estado |
+| Race condition (single-packet) | 2 usos de 1 cupão/saldo em 30 pedidos paralelos |
+| Salto de passos | passo 3 aceite sem 2 |
+| Quotas/limites | N+1 aceite |
+
+### 4.5 O funil de confirmação (E4 a sério)
+
+Ordem, e o que cada passo pode cortar:
+
+1. **Escopo**: host fora do escopo → drop (e registar).
+2. **Catch-all**: comparar com caminho impossível (mesmo status/classe de corpo) → drop.
+3. **WAF/bloqueio**: 403/406 com assinatura do WAF, challenge Cloudflare/Akamai → *não testado* (não "passou").
+4. **Replay do testemunho** 2× → tens de passar 2/2; senão, "instável" (guardar, não reportar).
+5. **Controlo negativo** 2× → tens de falhar 2/2. Se o controlo também "passa", é catch-all → drop.
+6. **Estabilidade**: corpo normalizado (nonce/csrf/timestamp/id removidos) — o que muda não conta.
+7. **Dedup por causa**: (classe, host, path, forma do param) → 1 achado, `instances[]`.
+8. **Severidade travada**: versão→Low; header→por classe; comparação→Medium; funcional→High/Critical.
+
+Regra de ouro, copiada do Haxset: **um candidato que o validador não conseguiu reproduzir é um falso
+positivo** — mas fica arquivado como "não adjudicado", nunca apagado. Um FP não é um erro de registo,
+é um erro de prova.
+
+### 4.6 Cobertura honesta (o que o cliente vê)
+
+Uma tabela por classe com quatro valores — **Falhou / Passou / N/A / Não testado** — e, por baixo,
+o número de unidades atacadas e o tempo. Regra: **Passou só existe se um teste correu**, e o relatório
+mostra quantos endpoints × params foram atacados por classe. Se o browser não correu, DOM XSS é
+"Não testado", não "Passou". É isto que separa um PTaaS de um scanner de cabeçalhos.
+
+### 4.7 Perfis de scan
+
+| Perfil | Tempo alvo | O que corre | O que fica de fora |
+|---|---|---|---|
+| Quick | ≤10 min | E0 + headers/TLS/CORS/cookies + nuclei (tech/cve/exposure) + reflexão na homepage + open redirect | crawl profundo, fuzz, param mining, OAST |
+| Standard (omissão) | 1-2 h | + katana -jc + histórico + arjun (top N) + injecção em params reflectidos + OAST + ficheiros comuns + IDOR se contas | fuzz grande, DOM, lógica |
+| Deep | 4-8 h | + fuzz grande + browser (SPA, DOM XSS, login) + todos os params + blind + race + lógica | nada (resumível) |
+
+Checkpoints por unidade (como o reconFTW) para o deep ser retomável; orçamento explícito de pedidos por
+unidade (ex. 40) e por run.
+
+### 4.8 Onde entra o agente (F5, opcional)
+
+Não como juiz. Como **explorador**: recebe o grafo (endpoints, params, reflexões, tech), um browser e
+um terminal, e devolve *candidatos* no formato `Witness`. Orçamento por run (ex. 20 min, 200k tokens),
+e um único trabalho: "encadeia o que já sabes". O que ele propõe passa pelo mesmo E4 que o resto. Se
+falhar, o scan não perde nada.
+
+---
+
+## 5. Fases, entregas e critério de saída
+
+### F0 — Funil e testemunho (3 dias) · **o mais rentável** — **FEITO (28/11, 22:20Z)**
+
+- `profanus/witness.py` — `Witness` + `verify()` (replay 2/2, controlo 0/2) + verificadores
+  (`header_absent`, `header_weak`, `header_regex`, `max_age_lt`, `cookie_flag`, `cors_reflect`,
+  `location_host`, `marker_echo`, `framing`, `status`, `body_contains`, `catchall`).
+- `profanus/plan.py` (E1.5) — `AttackUnit` por (endpoint × param × classe), perfis
+  quick/standard/deep, prioriza endpoints vivos (200) e descarta os que o E1 já viu 404/410;
+  `CoverageRow` por classe.
+- `e3_classes.py` — executa o plano: reflexão por parâmetro (marcador `<zqx…>` que distingue
+  eco cru de HTML-encoded), open redirect com controlo benigno, e cabeçalhos/CORS/cookies com
+  testemunho. **Dedup pela causa** (título), não pela URL: 5 hosts = 1 achado com instâncias.
+- `e4_confirm.py` — portão `witness` antes do baseline; **um achado que declara prova por
+  testemunho e não a traz é cortado**; em run real, `probe`/`http_full` passam a existir
+  (antes o "reproduz 2/2" era só o ficheiro existir).
+- `e5_report.py` — matriz por classe (*Testado / N/A / Não testado*), linha **Prova** por
+  achado, e `Reproduzir` = o `curl` do testemunho (o mesmo que o E4 reexecutou).
+- `cli.py` — `--profile quick|standard|deep`.
+
+**Medido em alvo-a.test (28/11, 22:07Z, perfil standard, 4 min):** 48 endpoints descobertos,
+11 unidades, 6 candidatos, **6 testemunhos reexecutados 2/2**, 5 achados (os CSP de dois hosts
+agora são **1 achado com 2 instâncias**), 0 cortes; **4 de 22 classes testadas — 18 declaradas
+"N/A: fase F1/F2/F3"**; 2 parâmetros em endpoints mortos (404) marcados como tal. Suite: **112
+pytest verdes** (eram 89). O funil já consome tudo o que as classes actuais sabem atacar; o que
+falta é *classe*, não ligação.
+
+### F1 — Injecção (1 semana)
+- Instalar: `gf`, `gau`, `waybackurls`, `anew`, `kxss`, `qsreplace`, `commix`, `ghauri`, `sstimap`, wordlists.
+- Reflexão (kxss próprio: 1 pedido/param), arjun nos top-N endpoints, histórico para params.
+- Classes: XSS, SQLi (erro/bool/tempo), SSTI, LFI, open redirect, CRLF, SSRF/XXE com **OAST ligado**
+  (interactsh, com token único por unidade e verificação do callback).
+- **Saída:** primeira vulnerabilidade de injecção provada num alvo nosso (lab) e num alvo real.
+
+### F2 — Acesso (1 semana)
+- Intake com 2 contas/2 papéis (contrato do produto); sessão aplicada a todas as sondas.
+- Classes: IDOR/BOLA, BFLA, 401/403 bypass, JWT, CSRF, enumeração/rate-limit, reset poisoning.
+- GraphQL (graphw00f) e mass assignment.
+- **Saída:** 1 IDOR e 1 BFLA provados num lab (2 contas), e o relatório a listar as instâncias.
+
+### F3 — Browser e lógica (1 semana)
+- Chromium headless em Docker no tisme (Playwright): crawl de SPA, DOM XSS, login com JS/TOTP.
+- Primitivas de lógica: parameter tampering, race (single-packet), salto de passos, quotas.
+- Perfis quick/standard/deep com orçamento e checkpoints.
+- **Saída:** 1 DOM XSS e 1 race provados; scan deep retomável.
+
+### F4 — Métricas e provas (4 dias)
+- Harness de benchmark (docker): OWASP Benchmark (Java, 2.740 casos, por CWE), XBOW validation (104,
+  sanidade), lab próprio (Juice Shop/DVWA/bWAPP/PortSwigger) — `precision`/`recall` no `run.json`.
+- Corpus de não-detecção (as 33 regras do `RESEARCH-ANTI-FP.md` como fixtures).
+- CI: nenhum merge aumenta FP no corpus; nenhum achado sem `witness`.
+
+### F5 — Agente explorador (opcional, 3-5 dias)
+- Ferramenta de candidatos com browser+terminal, orçamento por run, saída em `Witness`.
+- Nunca decide: só aumenta a superfície de hipóteses.
+
+**Calendário:** F0-F1 em duas semanas, F2-F3 na terceira/quarta, F4 a fechar. Uma pessoa.
+
+---
+
+## 6. Critérios de aceitação (o que "real" quer dizer, medido)
+
+| Métrica | Hoje | Meta F0 | Meta F4 |
+|---|---|---|---|
+| Endpoints descobertos atacados | 3/155 (2%) | ≥60% | ≥90% (com orçamento) |
+| Achados com testemunho reexecutável | 0% | 100% | 100% |
+| Precisão (TP/[TP+FP]) em app real validada à mão | n/d | ≥85% | ≥90% |
+| Classes testadas / classes aplicáveis (relatório) | 3 | 12 | 25+ |
+| Vulnerabilidades de injecção provadas | 0 | ≥1 | ≥1 por classe no lab |
+| Tempo do perfil standard | ~5 min | ≤2 h | ≤2 h |
+| "Não testado" reportado como tal | não | sim | sim |
+
+O teste de fogo é um alvo com bug conhecido: **Juice Shop** (XSS, SQLi, IDOR, JWT, lógica) e
+**DVWA/bWAPP** (classes clássicas). Se não saírem lá, não saem num cliente.
+
+---
+
+## 7. Riscos e decisões abertas
+
+1. **Contas de teste** (F2 depende): sem 2 contas, IDOR/BOLA — a classe mais valiosa — fica fora. Tem de
+   entrar no intake do produto: "para autorização e IDOR, dê-nos 2 contas por papel".
+2. **OAST externo**: o interactsh público põe o domínio do fornecedor no caminho; para clientes, um
+   servidor próprio (`interactsh-server` + domínio). O escopo do callback tem de ser declarado no RoE.
+3. **Tests mutativos** (race, PUT, upload, mass assignment): `safe` por omissão; o deep avisa e pede
+   confirmação (ou corre em staging).
+4. **WAF/rate-limit**: têm de produzir *Não testado*, nunca *Passou*. Já é a regra da cobertura.
+5. **Browser vs 8 GB**: corre no tisme (16 cores/31 GB), em Docker com memória limitada; um browser por
+   host, apagado no fim.
+6. **Custo do deep**: orçamento de pedidos por unidade é o travão; sem ele, o deep come o alvo e o tempo.
+7. **Segredos do JS**: `trufflehog`/`gitleaks`/`semgrep` — validar sempre o segredo (ex. chamar o endpoint)
+   antes de reportar, senão é ruído.
+
+## 8. O que **não** fazer
+
+- Não pôr um LLM como portão (auto-correcção de LLM sem feedback externo é fraca — ICLR 2024).
+- Não reportar versão/banner como High (tecto: Low sem prova funcional).
+- Não contar "não testado" como limpo.
+- Não testar mutações sem `safe mode`.
+- Não crawl-ar sem orçamento ("deep" com 100k URLs sem tecto mata o scan e o alvo).
+- Não perseguir o benchmark saturado da XBOW como prova de qualidade.
+
+## 9. Fontes
+
+- XBOW — "Core Components of an AI Pentesting Framework" (xbow.com/blog), "AI Penetration Testing Platform"
+  (xbow.com/platform), benchmarks de validação (github.com/xbow-engineering/validation-benchmarks, saturação),
+  HN 44367548 (validators).
+- Shannon/Keygraph — README (pipeline de 6 estágios, "No exploit, no report", SARIF, cobertura).
+- Strix — README/site (sandbox Kali, browser+proxy, modos quick/standard/deep, limites por turno).
+- PentAGI / Cairn — comparativo Stingrai (13/11/2026), arquitectura, isolamento, limites.
+- Haxset — "AI Pentest False Positives: Inside Haxset's Validator" (29/9/2026): ledger, replay, controlo
+  negativo, tectos de severidade, N/A na cobertura.
+- OWASP APTS 0.1.0 — 173 requisitos, 8 domínios (SE, SC, HO, AL, AR, MR, TP, RP); RP-001 (evidência bruta).
+- OWASP WSTG v4.2 — 11 categorias (INFO, CONF, IDNT, ATHN, ATHZ, SESS, INPV, ERRH, CRYP, BUSL, CLNT).
+- RedAmon — "Inside the Recon Pipeline": catch-all, prova de bypass de WAF, filtro de nuclei, circuit breakers.
+- reconFTW — "Concepts & Architecture": fases, checkpoints, circuit breaker, DEEP/DIFF.
+- Doyensec — "Comparing AI Application Security Testing Platforms: Aikido vs XBOW" (27/5/2026).
+- arXiv 2503.17332 (CVE-Bench, ~13%), arXiv 2512.09882 (FP de agentes em rede viva), arXiv 2310.01798
+  (LLMs não se auto-corrigem sem feedback externo).
+- Inventário do tisme: medido nesta sessão (14.065 templates, ferramentas listadas no §3.3).

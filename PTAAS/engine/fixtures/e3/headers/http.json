@@ -1,0 +1,54 @@
+{
+ "/": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "server": "nginx/1.18.0",
+   "x-powered-by": "PHP/8.1.2",
+   "set-cookie": "sid=abc123; Path=/"
+  },
+  "cors_origin": "*",
+  "cors_credentials": true,
+  "body": "<html><body>painel</body></html>"
+ },
+ "https://short-hsts.test": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "strict-transport-security": "max-age=600",
+   "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx"
+  },
+  "body": "ok"
+ },
+ "https://weak-csp.test": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "strict-transport-security": "max-age=31536000",
+   "content-security-policy": "default-src 'self'; script-src 'unsafe-inline'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx"
+  },
+  "body": "ok"
+ },
+ "https://cors-reflect.test": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "strict-transport-security": "max-age=31536000",
+   "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx"
+  },
+  "cors_origin": "https://evil.example",
+  "body": "ok"
+ }
+}

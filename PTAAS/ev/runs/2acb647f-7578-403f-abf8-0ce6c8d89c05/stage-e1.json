@@ -1,0 +1,565 @@
+{
+ "candidates": [],
+ "coverage": [
+  {
+   "note": "crawl https://api.exemplo.pt",
+   "skipped": 6,
+   "stage": "e1",
+   "tested": 1,
+   "tool": "katana"
+  },
+  {
+   "note": "https://api.exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 5,
+   "tool": "robots/sitemap/openapi"
+  },
+  {
+   "note": "4 resultados em https://api.exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 41,
+   "tool": "ffuf"
+  },
+  {
+   "note": "crawl https://exemplo.pt",
+   "skipped": 2,
+   "stage": "e1",
+   "tested": 5,
+   "tool": "katana"
+  },
+  {
+   "note": "https://exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 8,
+   "tool": "robots/sitemap/openapi"
+  },
+  {
+   "note": "4 resultados em https://exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 41,
+   "tool": "ffuf"
+  },
+  {
+   "note": "crawl https://mail.exemplo.pt",
+   "skipped": 7,
+   "stage": "e1",
+   "tested": 0,
+   "tool": "katana"
+  },
+  {
+   "note": "https://mail.exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 5,
+   "tool": "robots/sitemap/openapi"
+  },
+  {
+   "note": "4 resultados em https://mail.exemplo.pt",
+   "skipped": 0,
+   "stage": "e1",
+   "tested": 41,
+   "tool": "ffuf"
+  },
+  {
+   "note": "estáticos filtrados",
+   "skipped": 4,
+   "stage": "e1",
+   "tested": 0,
+   "tool": "filter"
+  }
+ ],
+ "errors": [],
+ "evidence": [
+  {
+   "bytes": 500,
+   "file": "e1-katana-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-katana-api.exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 981,
+   "file": "e1-http-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-http-api.exemplo.pt.jsonl",
+   "sha256": "7729d98462519712ce98a0f11da93ddb11e44186ab49acabd8f8688f6d9b8331",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-api.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-ffuf-api.exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 500,
+   "file": "e1-katana-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-katana-exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 953,
+   "file": "e1-http-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-http-exemplo.pt.jsonl",
+   "sha256": "0b3c8080effacf90a980ec6258bde930f305fd53a3434693855c6f94f2fa7d48",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-ffuf-exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 500,
+   "file": "e1-katana-mail.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-katana-mail.exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 988,
+   "file": "e1-http-mail.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-http-mail.exemplo.pt.jsonl",
+   "sha256": "50a23b9afe7f25a35d15e90ab50d16784bc1e2edf36027988c40fafbb8b4af55",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-mail.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-ffuf-mail.exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 3325,
+   "file": "e1-endpoints.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/ev/e1-endpoints.jsonl",
+   "sha256": "e516465dcb595e0d652bf271ce5ab748f3abd7fb7147ab39f703661a1b82c7a5",
+   "stage": "e1"
+  }
+ ],
+ "observations": [
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "katana",
+    "status": 0,
+    "url": "https://api.exemplo.pt/v1/status"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/v1/status",
+   "tool": "katana"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://api.exemplo.pt/private"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/private",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://api.exemplo.pt/public"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/public",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [
+     "q"
+    ],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://api.exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "DELETE",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://api.exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "POST",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://api.exemplo.pt/login"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/login",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 403,
+    "url": "https://api.exemplo.pt/admin"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/admin",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 200,
+    "url": "https://api.exemplo.pt/api/health"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/api/health",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 404,
+    "url": "https://api.exemplo.pt/.env"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://api.exemplo.pt/.env",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "katana",
+    "status": 0,
+    "url": "https://exemplo.pt/"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/",
+   "tool": "katana"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [
+     "q"
+    ],
+    "source": "katana",
+    "status": 0,
+    "url": "https://exemplo.pt/search?q=1"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/search?q=1",
+   "tool": "katana"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [
+     "id"
+    ],
+    "source": "katana",
+    "status": 0,
+    "url": "https://exemplo.pt/api/v1/items?id=1"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/api/v1/items?id=1",
+   "tool": "katana"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "katana",
+    "status": 0,
+    "url": "https://exemplo.pt/login"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/login",
+   "tool": "katana"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://exemplo.pt/private"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/private",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://exemplo.pt/public"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/public",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "sitemap",
+    "status": 0,
+    "url": "https://exemplo.pt/sobre"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/sobre",
+   "tool": "sitemap"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "sitemap",
+    "status": 0,
+    "url": "https://exemplo.pt/blog/1"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/blog/1",
+   "tool": "sitemap"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [
+     "q"
+    ],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "DELETE",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "POST",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://exemplo.pt/login"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/login",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 403,
+    "url": "https://exemplo.pt/admin"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/admin",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 200,
+    "url": "https://exemplo.pt/api/health"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/api/health",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 404,
+    "url": "https://exemplo.pt/.env"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://exemplo.pt/.env",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://mail.exemplo.pt/private"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/private",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "robots",
+    "status": 0,
+    "url": "https://mail.exemplo.pt/public"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/public",
+   "tool": "robots"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [
+     "q"
+    ],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://mail.exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "DELETE",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://mail.exemplo.pt/api/v1/items/{id}"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/api/v1/items/{id}",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "POST",
+    "params": [],
+    "source": "openapi",
+    "status": 0,
+    "url": "https://mail.exemplo.pt/login"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/login",
+   "tool": "openapi"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 403,
+    "url": "https://mail.exemplo.pt/admin"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/admin",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 200,
+    "url": "https://mail.exemplo.pt/api/health"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/api/health",
+   "tool": "ffuf"
+  },
+  {
+   "data": {
+    "method": "GET",
+    "params": [],
+    "source": "ffuf",
+    "status": 404,
+    "url": "https://mail.exemplo.pt/.env"
+   },
+   "kind": "endpoint",
+   "stage": "e1",
+   "target": "https://mail.exemplo.pt/.env",
+   "tool": "ffuf"
+  }
+ ],
+ "seconds": 5.98,
+ "stage": "e1"
+}

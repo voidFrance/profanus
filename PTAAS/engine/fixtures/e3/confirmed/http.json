@@ -1,0 +1,16 @@
+{
+ "/": {
+  "status": 200,
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "strict-transport-security": "max-age=31536000; includeSubDomains",
+   "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx",
+   "set-cookie": "sess=abc123; Secure; HttpOnly; SameSite=Lax"
+  },
+  "body": "{\"ok\":true}"
+ }
+}

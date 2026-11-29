@@ -1,0 +1,14 @@
+{
+ "openapi": "3.0.0",
+ "info": {"title": "alvo", "version": "1"},
+ "paths": {
+  "/api/items/{id}": {
+   "parameters": [{"name": "token", "in": "query"}],
+   "get": {"parameters": [{"name": "q", "in": "query"}]},
+   "delete": {}
+  },
+  "/login": {"post": {}},
+  "//evil": {"get": {}},
+  "/abs": {"get": {"parameters": [{"name": "x", "in": "header"}]}}
+ }
+}

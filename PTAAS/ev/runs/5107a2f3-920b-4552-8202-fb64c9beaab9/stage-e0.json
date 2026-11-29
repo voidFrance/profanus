@@ -1,0 +1,235 @@
+{
+ "candidates": [],
+ "coverage": [
+  {
+   "note": "passivo",
+   "skipped": 0,
+   "stage": "e0",
+   "tested": 4,
+   "tool": "subfinder"
+  },
+  {
+   "note": "missing",
+   "skipped": 0,
+   "stage": "e0",
+   "tested": 0,
+   "tool": "tlsx"
+  },
+  {
+   "note": "missing",
+   "skipped": 0,
+   "stage": "e0",
+   "tested": 0,
+   "tool": "dnsx"
+  },
+  {
+   "note": "jsonl",
+   "skipped": 0,
+   "stage": "e0",
+   "tested": 4,
+   "tool": "httpx"
+  }
+ ],
+ "errors": [],
+ "evidence": [
+  {
+   "bytes": 57,
+   "file": "e0-subfinder.txt",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e0-subfinder.txt",
+   "sha256": "bed12659fded483f4625eb82641dfafe51d8a61e1d100deb0fcbb53bff1204a5",
+   "stage": "e0"
+  },
+  {
+   "bytes": 1235,
+   "file": "e0-httpx.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e0-httpx.jsonl",
+   "sha256": "324432adea36ba856331693da5447990fafe2a357ed2e3f0c9e9983182560a85",
+   "stage": "e0"
+  }
+ ],
+ "observations": [
+  {
+   "data": {
+    "cdn": "",
+    "host": "api.exemplo.pt",
+    "ip": "203.0.113.11",
+    "ports": [],
+    "status": 200,
+    "tech": [
+     "PHP:7.4.3",
+     "HSTS"
+    ],
+    "title": "Exemplo API",
+    "tls": {
+     "issuer": "Let's Encrypt",
+     "near_expiry": false,
+     "not_after": "2027-03-01T00:00:00Z",
+     "version": "tls12",
+     "wildcard": false
+    },
+    "webserver": "nginx/1.18.0"
+   },
+   "kind": "host",
+   "stage": "e0",
+   "target": "api.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "cdn": "",
+    "host": "exemplo.pt",
+    "ip": "203.0.113.10",
+    "ports": [],
+    "status": 200,
+    "tech": [
+     "nginx:1.18.0",
+     "HSTS",
+     "HTTP/3"
+    ],
+    "title": "Exemplo — portal",
+    "tls": {
+     "issuer": "Let's Encrypt",
+     "near_expiry": false,
+     "not_after": "2027-03-01T00:00:00Z",
+     "version": "tls13",
+     "wildcard": false
+    },
+    "webserver": "nginx/1.18.0"
+   },
+   "kind": "host",
+   "stage": "e0",
+   "target": "exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "cdn": "",
+    "host": "mail.exemplo.pt",
+    "ip": "203.0.113.12",
+    "ports": [],
+    "status": 200,
+    "tech": [
+     "Apache:2.4.49"
+    ],
+    "title": "Webmail",
+    "tls": {
+     "issuer": "DigiCert Inc",
+     "near_expiry": false,
+     "not_after": "2027-01-15T00:00:00Z",
+     "version": "tls12",
+     "wildcard": false
+    },
+    "webserver": "Apache/2.4.49"
+   },
+   "kind": "host",
+   "stage": "e0",
+   "target": "mail.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "cdn": "",
+    "host": "www.exemplo.pt",
+    "ip": "203.0.113.10",
+    "ports": [],
+    "status": 200,
+    "tech": [
+     "Caddy"
+    ],
+    "title": "Exemplo",
+    "tls": {
+     "issuer": "Let's Encrypt",
+     "near_expiry": false,
+     "not_after": "2027-03-01T00:00:00Z",
+     "version": "tls13",
+     "wildcard": false
+    },
+    "webserver": "Caddy"
+   },
+   "kind": "host",
+   "stage": "e0",
+   "target": "www.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "api.exemplo.pt",
+    "name": "PHP",
+    "version": "7.4.3",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "api.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "api.exemplo.pt",
+    "name": "HSTS",
+    "version": "",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "api.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "exemplo.pt",
+    "name": "nginx",
+    "version": "1.18.0",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "exemplo.pt",
+    "name": "HTTP/3",
+    "version": "",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "mail.exemplo.pt",
+    "name": "Apache",
+    "version": "2.4.49",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "mail.exemplo.pt",
+   "tool": "httpx"
+  },
+  {
+   "data": {
+    "ecosystem": "",
+    "host": "www.exemplo.pt",
+    "name": "Caddy",
+    "version": "",
+    "via": "header"
+   },
+   "kind": "component",
+   "stage": "e0",
+   "target": "www.exemplo.pt",
+   "tool": "httpx"
+  }
+ ],
+ "seconds": 0.21,
+ "stage": "e0"
+}

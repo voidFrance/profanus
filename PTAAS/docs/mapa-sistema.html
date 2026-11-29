@@ -1,0 +1,119 @@
+<!doctype html><html lang="pt"><head><meta charset="utf-8">
+<style>
+  :root{--ink:#08090a;--ink2:#0d0f11;--ink3:#131618;--line:#22282b;--text:#d7dad6;--dim:#7d858a;--volt:#d4ff00;--crit:#ff5c33;--warn:#ffb020;--ok:#39d98a}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--ink);color:var(--text);font-family:"JetBrains Mono",ui-monospace,"IBM Plex Mono",monospace;
+       font-size:13px;line-height:1.45;padding:34px 40px;width:1600px;height:800px;position:relative;overflow:hidden}
+  body:before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+       background-size:40px 40px;opacity:.28;pointer-events:none}
+  h1{font-size:19px;letter-spacing:.16em;font-weight:600;text-transform:uppercase}
+  h1 em{color:var(--volt);font-style:normal}
+  .sub{color:var(--dim);font-size:11.5px;letter-spacing:.06em;margin-top:5px}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:16px}
+  .tag{border:1px solid var(--line);color:var(--dim);font-size:10px;letter-spacing:.14em;padding:4px 8px;text-transform:uppercase}
+  .tag.on{border-color:var(--volt);color:var(--volt)}
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:26px;position:relative;z-index:1}
+  .col{border:1px solid var(--line);background:linear-gradient(180deg,rgba(19,22,24,.85),rgba(13,15,17,.85));padding:14px 15px 16px;position:relative}
+  .col.on{border-color:#3a4326;box-shadow:0 0 0 1px rgba(212,255,0,.05) inset}
+  .n{font-size:10px;color:var(--dim);letter-spacing:.16em}
+  .t{font-size:12.5px;text-transform:uppercase;letter-spacing:.1em;margin:5px 0 10px;color:#e9ece7}
+  .t span{color:var(--volt)}
+  .li{display:flex;gap:7px;align-items:baseline;font-size:11.5px;color:var(--dim);padding:2.5px 0}
+  .li b{color:var(--text);font-weight:400}
+  .li i{color:var(--volt);font-style:normal;font-size:10px}
+  .arrow{position:absolute;top:50%;right:-13px;color:var(--volt);font-size:14px;z-index:2}
+  .band{margin-top:18px;border:1px solid var(--line);border-top:1px solid var(--volt);background:rgba(212,255,0,.03);padding:11px 14px;
+        display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+  .band .k{font-size:10px;letter-spacing:.16em;color:var(--volt)}
+  .band .v{font-size:11.5px;color:#cfd3ce}
+  .band .v b{color:#fff;font-weight:500}
+  .screens{display:grid;grid-template-columns:1.15fr 1fr .95fr;gap:14px;margin-top:20px;position:relative;z-index:1}
+  .frame{border:1px solid var(--line);background:var(--ink2);overflow:hidden}
+  .bar{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:9.5px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+  .bar span{color:var(--volt)}
+  .body{padding:10px 11px}
+  .kv{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);padding:2px 0;border-bottom:1px dotted #1b1f22}
+  .kv b{color:var(--text);font-weight:400}
+  .row{display:flex;gap:6px;align-items:center;font-size:10.5px;padding:3px 0;border-bottom:1px dotted #1b1f22}
+  .sev{font-size:8.5px;letter-spacing:.1em;padding:1px 4px;border:1px solid}
+  .s-m{color:var(--warn);border-color:#4a3a12} .s-l{color:var(--dim);border-color:#2a2f32} .s-h{color:var(--crit);border-color:#4a231a}
+  .delta{font-size:10.5px;color:var(--ok)} .up{color:var(--crit)} .same{color:var(--dim)}
+  .foot{position:absolute;bottom:22px;left:40px;right:40px;display:flex;justify-content:space-between;font-size:10px;color:#4d5457;letter-spacing:.1em;border-top:1px solid var(--line);padding-top:10px}
+  .pipe{display:flex;gap:5px;margin-top:8px}
+  .pipe div{flex:1;height:20px;border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--dim);letter-spacing:.08em}
+  .pipe div.done{border-color:#2f3a1e;color:var(--volt);background:rgba(212,255,0,.05)}
+  .pipe div.run{border-color:var(--volt);color:#08090a;background:var(--volt)}
+</style></head><body>
+<div class="head">
+  <div>
+    <h1>profanus <em>·</em> mapa do sistema</h1>
+    <div class="sub">operado: eu testo com o meu agente · o cliente recebe, lê e pede re-teste · 28.11.2026</div>
+  </div>
+  <div style="display:flex;gap:8px"><div class="tag on">v0 · mvp</div><div class="tag">1 operador</div><div class="tag">n ativos</div></div>
+</div>
+
+<div class="flow">
+  <div class="col on"><div class="n">01 · cliente</div><div class="t">intake <span>/i/token</span></div>
+    <div class="li"><i>›</i><b>domínio</b> ou ip</div>
+    <div class="li"><i>›</i>prova de posse <b>dns txt</b></div>
+    <div class="li"><i>›</i>plano + pagamento <b>pix</b></div>
+    <div class="li"><i>›</i>escopo: hosts / janela</div>
+    <div class="arrow">▸</div></div>
+
+  <div class="col on"><div class="n">02 · operador</div><div class="t">agente <span>mcp</span></div>
+    <div class="li"><i>›</i><b>scan</b> org asset plan</div>
+    <div class="li"><i>›</i><b>deliver</b> run → portal</div>
+    <div class="li"><i>›</i><b>diff</b> run a · run b</div>
+    <div class="li"><i>›</i><b>followup</b> e-mail</div>
+    <div class="arrow">▸</div></div>
+
+  <div class="col"><div class="n">03 · motor · tisme</div><div class="t">e0 … e5</div>
+    <div class="pipe"><div class="done">e0</div><div class="done">e1</div><div class="done">e2</div><div class="done">e3</div><div class="done">e4</div><div class="run">e5</div></div>
+    <div class="li" style="margin-top:8px"><i>›</i>recon · superfície · cve</div>
+    <div class="li"><i>›</i>classes · <b>7 portões</b> · relatório</div>
+    <div class="li"><i>›</i>nuclei · naabu · dalfox · osv</div>
+    <div class="arrow">▸</div></div>
+
+  <div class="col"><div class="n">04 · entrega</div><div class="t">portal <span>/p/token</span></div>
+    <div class="li"><i>›</i>link mágico <b>30 d</b></div>
+    <div class="li"><i>›</i>relatório <b>assinado</b></div>
+    <div class="li"><i>›</i>achados + <b>.md</b> ai-ready</div>
+    <div class="li"><i>›</i>pedido de re-teste → fila</div></div>
+</div>
+
+<div class="band">
+  <div class="k">evidência</div>
+  <div class="v">cada achado entregue com <b>request/response guardados</b>, <b>confiança explícita</b> (provado vs. por versão) e <b>comando para reproduzir</b> — zero achado sem prova, zero falso positivo inventado</div>
+  <div class="k" style="border:1px solid var(--volt);padding:4px 8px">sha256 · run_id</div>
+</div>
+
+<div class="screens">
+  <div class="frame"><div class="bar"><span>portal</span><div>resumo · pt-br</div></div><div class="body">
+      <div style="font-size:10px;color:var(--dim);letter-spacing:.1em">SUPERFÍCIE · AQUECEAI.PRO</div>
+      <div style="font-size:26px;letter-spacing:.02em;margin:2px 0 8px">score <b style="color:var(--volt)">68</b><span style="color:var(--ok);font-size:12px"> ▲ +11</span></div>
+      <div class="kv"><span>achados abertos</span><b>7 → 4</b></div>
+      <div class="kv"><span>fechados desde o último run</span><b style="color:var(--ok)">3</b></div>
+      <div class="kv"><span>críticos</span><b style="color:var(--crit)">0</b></div>
+      <div class="kv"><span>último run</span><b>28/11 · 13:20z</b></div>
+  </div></div>
+
+  <div class="frame"><div class="bar"><span>achados</span><div>f-01 … f-07</div></div><div class="body">
+      <div class="row"><span class="sev s-h">HIGH</span> cors: origem curinga + credenciais <span style="color:var(--dim)">cwe-942</span></div>
+      <div class="row"><span class="sev s-m">MED</span> csp ausente <span style="color:var(--dim)">cwe-693</span></div>
+      <div class="row"><span class="sev s-m">MED</span> hsts max-age curto <span style="color:var(--dim)">cwe-319</span></div>
+      <div class="row"><span class="sev s-l">LOW</span> cookie sem samesite <span style="color:var(--dim)">cwe-1275</span></div>
+      <div class="row" style="color:var(--ok)"><span class="sev s-l" style="color:var(--ok);border-color:#1e3a2a">FIX</span> next 14.2.3 → 15.5.29 <span style="color:var(--dim)">cve-2025-29927</span></div>
+  </div></div>
+
+  <div class="frame"><div class="bar"><span>diff</span><div>run 12 · run 14</div></div><div class="body">
+      <div class="row"><span class="delta">+3</span> fechados</div>
+      <div class="row"><span class="up">−1</span> reaberto · hsts</div>
+      <div class="row"><span class="same">=4</span> persistem</div>
+      <div style="margin-top:9px;font-size:10px;color:var(--dim)">o que faz renovar: o score a descer, run após run</div>
+      <div style="margin-top:9px;border:1px solid var(--line);padding:6px;font-size:9.5px;color:var(--dim)">
+        report.md · sha256 9f3c…a41e<br>run_id 20261128-1320 · assinado</div>
+  </div></div>
+</div>
+
+<div class="foot"><div>profanus · ptaas operado · cliente não dispara nada · motor é do operador</div><div>e0 recon · e1 superfície · e2 cve · e3 classes · e4 confirmação · e5 relatório</div></div>
+</body></html>

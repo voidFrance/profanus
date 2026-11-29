@@ -1,0 +1,14 @@
+{
+ "url": "https://mail.exemplo.pt",
+ "status": 200,
+ "headers": {
+  "content-type": "text/html; charset=utf-8",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "server": "nginx",
+  "set-cookie": "sid=abc; Secure; HttpOnly; SameSite=Lax"
+ }
+}

@@ -1,0 +1,51 @@
+#!/usr/sbin/nft -f
+# Profanus — resposta ativa. Tabela SEPARADA (inet profanus_response) da firewall principal
+# (inet profanus): recarregar a firewall não apaga banimentos, e vice-versa.
+# Prioridade -10: corre antes do filter principal e só DROPA o que está nos sets.
+#
+# Instalar em /etc/profanus/response.nft (root:root 0644). O systemd (ExecStartPre de
+# profanus-respond.service) recarrega este ficheiro no arranque.
+#   validar: sudo nft -c -f deploy/response.nft
+#   aplicar: sudo nft -f deploy/response.nft
+# Recarregar apaga os banimentos atuais (são efémeros, TTL 1h) — é intencional.
+
+destroy table inet profanus_response
+
+table inet profanus_response {
+	set banned_ip {
+		type ipv4_addr
+		flags timeout
+		timeout 1h
+		size 65536
+		comment "IPs banidos pelo motor de resposta (TTL 1h)"
+	}
+	set banned_ip6 {
+		type ipv6_addr
+		flags timeout
+		timeout 1h
+		size 65536
+		comment "IPv6 banidos pelo motor de resposta (TTL 1h)"
+	}
+	set banned_mac {
+		type ether_addr
+		flags timeout
+		timeout 1h
+		size 65536
+		comment "MACs banidos (só visíveis na LAN)"
+	}
+
+	chain input {
+		type filter hook input priority -10; policy accept;
+
+		# loopback nunca é banido (primeiro, para um IP do set não matar o próprio host)
+		iif "lo" accept
+
+		# quem está no set morre antes de chegar a qualquer serviço
+		ip saddr @banned_ip drop
+		ip6 saddr @banned_ip6 drop
+		ether saddr @banned_mac drop
+
+		# anti-flood grosseiro: mais de 100 pacotes/s da mesma origem, drop
+		ip protocol tcp meter flood { ip saddr limit rate over 100/second } drop
+	}
+}

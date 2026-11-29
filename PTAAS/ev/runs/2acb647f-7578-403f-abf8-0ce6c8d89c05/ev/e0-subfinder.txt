@@ -1,0 +1,4 @@
+exemplo.pt
+www.exemplo.pt
+api.exemplo.pt
+mail.exemplo.pt

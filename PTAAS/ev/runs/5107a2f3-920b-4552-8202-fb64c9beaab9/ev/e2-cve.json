@@ -1,0 +1,94 @@
+{
+ "asset": "w09-mx10x5r2.invalid",
+ "db": "cve-db.json",
+ "components": [
+  {
+   "name": "PHP",
+   "version": "7.4.3",
+   "host": "api.exemplo.pt",
+   "via": "header"
+  },
+  {
+   "name": "HSTS",
+   "version": "",
+   "host": "api.exemplo.pt",
+   "via": "header"
+  },
+  {
+   "name": "nginx",
+   "version": "1.18.0",
+   "host": "exemplo.pt",
+   "via": "header"
+  },
+  {
+   "name": "HTTP/3",
+   "version": "",
+   "host": "exemplo.pt",
+   "via": "header"
+  },
+  {
+   "name": "Apache",
+   "version": "2.4.49",
+   "host": "mail.exemplo.pt",
+   "via": "header"
+  },
+  {
+   "name": "Caddy",
+   "version": "",
+   "host": "www.exemplo.pt",
+   "via": "header"
+  }
+ ],
+ "rows": [
+  {
+   "cve": "CVE-2021-23017",
+   "product_key": "nginx",
+   "versionStartIncluding": "1.18.0",
+   "versionEndExcluding": "1.21.0"
+  },
+  {
+   "cve": "CVE-2021-41773",
+   "product_key": "http_server",
+   "versionStartIncluding": "2.4.49",
+   "versionEndExcluding": "2.4.51"
+  },
+  {
+   "cve": "CVE-2021-21707",
+   "product_key": "php",
+   "versionStartIncluding": "7.4.0",
+   "versionEndExcluding": "7.4.27"
+  }
+ ],
+ "matches": [
+  {
+   "title": "PHP special character in URL parsing",
+   "cve": [
+    "CVE-2021-21707"
+   ],
+   "cvss": 5.3,
+   "severity": "medium",
+   "fixed_version": "7.4.27",
+   "reachability": "exposed"
+  },
+  {
+   "title": "nginx resolver off-by-one (DNS response)",
+   "cve": [
+    "CVE-2021-23017"
+   ],
+   "cvss": 7.7,
+   "severity": "high",
+   "fixed_version": "1.21.0",
+   "reachability": "exposed"
+  },
+  {
+   "title": "Apache HTTP Server path traversal e RCE",
+   "cve": [
+    "CVE-2021-41773"
+   ],
+   "cvss": 9.8,
+   "severity": "critical",
+   "fixed_version": "2.4.51",
+   "reachability": "exposed"
+  }
+ ]
+}

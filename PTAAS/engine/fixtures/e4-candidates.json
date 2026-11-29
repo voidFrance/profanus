@@ -1,0 +1,19 @@
+[
+ {"stage": "e3", "title": "XSS refletido no parâmetro q", "cwe": ["CWE-79"], "endpoint": "https://x.test/search?q=1",
+  "payload": "q=<script>alert(1)</script>", "confidence": "proved", "severity": "medium", "cvss": 6.1,
+  "reachability": "proved", "evidence": {"request": "GET /search?q=<script>", "response_path": "/tmp/profanus-fixture-resp.txt"}},
+ {"stage": "e3", "title": "Header X-Frame-Options ausente", "cwe": ["CWE-1021"], "endpoint": "https://x.test/",
+  "payload": "Origin: https://evil.example", "confidence": "proved", "severity": "low", "cvss": 3.1,
+  "reachability": "proved", "evidence": {"request": "GET /", "response_path": "/tmp/profanus-fixture-resp.txt"}},
+ {"stage": "e3", "title": "SQLi no parâmetro id", "cwe": ["CWE-89"], "endpoint": "https://x.test/item?id=1",
+  "payload": "id=1' AND 1=1--", "confidence": "proved", "severity": "high", "cvss": 8.2,
+  "reachability": "proved", "evidence": {}},
+ {"stage": "e3", "title": "XSS refletido (mesma instância, outro path)", "cwe": ["CWE-79"],
+  "endpoint": "https://x.test/search?q=1", "payload": "q=<script>alert(1)</script>", "confidence": "proved",
+  "severity": "medium", "cvss": 6.1, "reachability": "proved",
+  "evidence": {"request": "GET /search?q=<script>", "response_path": "/tmp/profanus-fixture-resp.txt"}},
+ {"stage": "e2", "title": "CVE-2024-0001 no nginx 1.18.0", "cwe": ["CWE-416"], "cve": ["CVE-2024-0001"],
+  "endpoint": "https://x.test/", "payload": "", "confidence": "version", "severity": "high", "cvss": 7.5,
+  "reachability": "exposed", "evidence": {"response_path": "/tmp/profanus-fixture-resp.txt"},
+  "dedup_key": "suppressed-one"}
+]

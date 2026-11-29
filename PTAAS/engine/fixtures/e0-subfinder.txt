@@ -1,0 +1,5 @@
+webmail.alvo-a.test
+storage.alvo-a.test
+mail.alvo-a.test
+vulto.alvo-a.test
+www.alvo-a.test

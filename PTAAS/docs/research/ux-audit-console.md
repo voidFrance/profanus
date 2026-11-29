@@ -1,0 +1,42 @@
+# Auditoria de UX — console autenticado
+
+Data: 2026-11-28. Âmbito: `/dashboard`, `/assets`, `/runs`, `/findings` e um detalhe de achado.
+Sessão `conselho@profanus.test`, servidor `http://localhost:3100`, viewports 1440×900 e 390×844.
+Somente leitura; nenhum ficheiro de código alterado.
+
+## Resumo
+
+1. A base é sólida: hierarquia título → uma linha → conteúdo, uma ação por linha no desktop, zero códigos E0–E5/CWE no topo das listas e contraste AA em todo o texto medido (mínimo 6,06:1 no secundário).
+2. O detalhe de achado é o melhor ecrã: prova em dois painéis, correção abaixo, `.md` sempre visível e o detalhe técnico (CWE, hashes) atrás de um disclosure. Está de acordo com o brief.
+3. O problema mais grave é a 390 px: as tabelas de achados, alvos e runs escondem severidade e a ação ("Abrir"/"Ver run") fora do ecrã, sem qualquer indicação de scroll; em achados o título é cortado a meio da palavra.
+4. O painel responde "existe algo crítico" (2), mas não "o quê": nenhum achado é nomeado, e a 390 os três cartões de métrica ocupam o primeiro ecrã inteiro.
+5. Restam ruídos pequenos mas visíveis: ID de run na lista de achados, token TXT cru na tabela de alvos, loading "[...]" com salto de layout, datas em dois formatos e um "1 pendentes" gramatical.
+
+## Problemas priorizados
+
+| # | Tela | Problema | Evidência | Severidade | Correção sugerida | Ficheiro provável |
+|---|---|---|---|---|---|---|
+| 1 | Achados, Alvos, Runs (390) | Tabelas com largura mínima 860–1119 px dentro de 356 px visíveis: severidade e a única ação ficam fora do ecrã, sem fade/seta/“arraste” a indicar scroll; em achados o título é cortado sem reticências e o utilizador não vê "Abrir". | `/tmp/opencode/ux-audit/console/findings-390.png`, `assets-390.png`, `runs-390.png` | alta | Abaixo de 640 px trocar a tabela por linhas-cartão (título + severidade + ação na mesma linha) ou fixar a coluna de ação e adicionar gradiente/seta de overflow. | `app/(app)/_components/table.tsx` + `findings/(lista)/page.tsx`, `assets/assets-view.tsx`, `runs/(lista)/page.tsx` |
+| 2 | Painel | Não nomeia o que exige atenção: "CRÍTICOS 2" é só um número; nenhum título, alvo ou link direto para os dois achados. A 390 os três cartões (≈150 px cada) enchem o primeiro ecrã e empurram a lista de alvos para baixo da dobra. "ALVOS 4" é volume e repete a tabela seguinte. | `/tmp/opencode/ux-audit/console/dashboard-1440.png`, `dashboard-390.png` | alta | Bloco "Precisa de atenção" com os 2–3 achados críticos (título, alvo, "Abrir") acima da lista; a 390 compactar as métricas numa faixa de 3 colunas pequenas. | `app/(app)/dashboard/page.tsx`, `dashboard/data.ts` |
+| 3 | Achados (lista e detalhe) | `071fbd34` aparece como coluna "RUN" e outra vez como `run 071fbd34` no meta do título. É um ID interno que não muda nenhuma decisão — viola o orçamento de ruído (DESIGN §0.1) e o brief ("IDs técnicos ficam no detalhe e no `.md`"). | `/tmp/opencode/ux-audit/console/findings-1440.png`, `finding-detail-1440.png` | média | Remover a coluna RUN da lista e o `run {shortId}` do meta; manter "Ver run" e o ID dentro do "Detalhe técnico". | `app/(app)/findings/(lista)/page.tsx:135,171`; `findings/[id]/page.tsx:99` |
+| 4 | Alvos | O token TXT cru (`profanus-verify=364a4d40…`, 80+ caracteres) vive na célula: duplica a altura da primeira linha, aparece truncado sem explicação de onde publicar e o "Copiar" não tem próximo passo visível. A tabela perde o ritmo das restantes linhas. | `/tmp/opencode/ux-audit/console/assets-1440.png` | média | Linha "Pendente" + ação "Como verificar" (dialog com o registo TXT e instruções); o token só se mostra a pedido. | `app/(app)/assets/assets-view.tsx:261-285` |
+| 5 | Runs / Achados (Atualizar) | O estado de carregamento é o literal `[...]` antes do rótulo e o botão cresce ~40 px e desloca-se para a esquerda; o texto visível continua "Atualizar", sem "a atualizar". | `/tmp/opencode/ux-audit/console/runs-refresh-state.png` | média | Largura mínima fixa e troca do rótulo por "A atualizar…" (ou spinner inline), sem inserir caracteres antes do texto. | `components/ui/button.tsx:62`, `app/(app)/_components/refresh-button.tsx` |
+| 6 | Runs vs Alvos | Duas convenções de data no mesmo console: "28 nov 2026, 23:40 UTC" (runs/painel) e "27/11 21:49 UTC" (alvos). Tudo em UTC, sem fuso do utilizador nem "há X". | `/tmp/opencode/ux-audit/console/runs-1440.png`, `assets-1440.png` | média | Um único formatter (data local curta + relativo, com UTC no `title`); alinhar alvos com runs. | `lib/queries/format.ts`, `app/(app)/assets/data.ts` |
+| 7 | Achados | Títulos limitados a 420 px com `truncate` e tooltip nativo (`title`): "SSRF em pré-visualização de webhook sem bloqu…". O tooltip não existe em toque, e o título é o que decide qual achado abrir. | `/tmp/opencode/ux-audit/console/findings-1440.png` | média | Permitir 2 linhas (`line-clamp-2`) e mais largura; manter o texto completo acessível sem hover. | `app/(app)/findings/(lista)/page.tsx:147-153` |
+| 8 | Painel | Concordância errada em "3 verificados · 1 pendentes". | `/tmp/opencode/ux-audit/console/dashboard-1440.png` | baixa | Pluralizar: `1 pendente` / `n pendentes`. | `app/(app)/dashboard/page.tsx:131` |
+| 9 | Painel | O painel da última varredura usa chrome decorativo ("•••" e eyebrow `profanus / runs`) no console, e a duração é calculada no servidor — mostrou 17m59s, 18m35s e 20m19s em visitas sucessivas, sempre "congelada" até refresh. | `/tmp/opencode/ux-audit/console/dashboard-1440.png`, `dashboard-390.png` | baixa | Título "Varredura em curso", remover os pontos; duração relativa no cliente ou apenas hora de início. | `app/(app)/dashboard/page.tsx:57-69,80-92` |
+| 10 | Achados | Filtros de severidade sem contagem e sem total ("Todas" não diz 8): para saber se vale a pena clicar em "Crítica" é preciso entrar. | `/tmp/opencode/ux-audit/console/findings-1440.png` | baixa | Acrescentar contagem por severidade ("Crítica 2") a partir da mesma query. | `app/(app)/findings/(lista)/page.tsx:90-108` |
+| 11 | 404 | Dois títulos a dizer o mesmo: "Rota não encontrada" e, no cartão, "Nada para mostrar aqui". O menu continua a marcar "Achados". | `/tmp/opencode/ux-audit/console/finding-404-1440.png` | baixa | Manter um só título e uma linha; o cartão fica só com a ação. | `app/(app)/not-found.tsx` |
+| 12 | Runs | Não há ação primária para iniciar uma varredura; o único botão do cabeçalho é o utilitário "Atualizar" (estilo `outline`), e "EM CURSO … 0 achados" não distingue "ainda sem resultados" de "sem achados". | `/tmp/opencode/ux-audit/console/runs-1440.png` | baixa | CTA "Nova varredura" (escolher alvo verificado) e texto "sem achados até agora" enquanto decorre. | `app/(app)/runs/(lista)/page.tsx` |
+| 13 | Achados / Alvos | "ALTA" (#FF7A45) e "MÉDIA" (#F59E0B) ficam quase indistintos à distância; a cor não ordena a leitura, só o texto. | `/tmp/opencode/ux-audit/console/findings-1440.png` | baixa | Separar matiz/luminância entre alta e média (ou usar posição/ícone), mantendo o texto. | `app/(app)/_components/status.tsx`, `design/tokens.json` |
+
+## O que está bom e deve ficar
+
+- **Detalhe do achado** (`finding-detail-1440.png`, `finding-detail-390.png`): severidade + título no topo, prova em dois painéis (pedido | resposta), impacto e correção abaixo, "Descarregar .md" sempre visível. Exatamente o contrato do brief.
+- **Revelação progressiva** (`finding-detail-tech-1440.png`): CWE, CVE, run, caminho e hash do ficheiro de evidência só dentro de "Detalhe técnico". O código técnico está no sítio certo.
+- **Estado vazio de runs** (`runs-empty-1440.png`): explica por que está vazio, mantém o filtro ativo visível e oferece uma única saída ("Ver todos os runs"). Modelo a copiar para as outras listas.
+- **Navegação e orientação**: item ativo em pílula cheia com `aria-current="page"`; a 390 o menu mostra a página atual e "Sair" (`findings-nav-390.png`); o detalhe tem "← ACHADOS".
+- **Foco e contraste**: foco visível 2 px ember (`assets-focus-1440.png`); todos os textos medidos passam AA (secundário 6,06:1, badges 5,57:1, títulos 17,7:1).
+- **Sem overflow de página a 390**: o scroll horizontal fica dentro do cartão da tabela (página sempre 390 px), como pedido; o problema é a falta de sinalização, não o overflow.
+- **Uma ação por linha no desktop** e ausência de E0–E5, CWE ou CVSS no topo de `/dashboard`, `/assets`, `/runs` e `/findings`.
+- **Estados de carregamento e erro existem** (`loading.tsx` com skeletons e `aria-busy`, `error.tsx` por rota); a 404 tem caminho de volta claro.

@@ -1,0 +1,10 @@
+{
+ "commandline": "ffuf -u https://alvo.test/FUZZ -w /tmp/pf-dirs.txt -mc 200,204,301,302,401,403 -ac -X GET -of json",
+ "results": [
+  {"input": {"FUZZ": "/robots.txt"}, "status": 200, "url": "https://alvo.test//robots.txt", "length": 1248},
+  {"input": {"FUZZ": "/logo.svg"}, "status": 200, "url": "https://alvo.test/logo.svg", "length": 88},
+  {"input": {"FUZZ": "/admin"}, "status": 403, "url": "https://alvo.test/admin", "length": 12},
+  {"input": {"FUZZ": "/graphql"}, "status": 200, "url": "", "length": 2}
+ ],
+ "config": {"autocalibration": true, "rate": 5}
+}

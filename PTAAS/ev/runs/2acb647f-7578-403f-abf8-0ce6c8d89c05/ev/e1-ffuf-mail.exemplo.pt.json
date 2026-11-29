@@ -1,0 +1,11 @@
+{
+ "commandline": "ffuf -u https://exemplo.pt/FUZZ -w /tmp/pf-dirs.txt -mc 200,204,301,302,401,403 -ac -rate 5 -of json -o /tmp/pf-ffuf.json",
+ "time": "2026-11-28T15:00:00-03:00",
+ "results": [
+  {"input": {"FUZZ": "/admin"}, "status": 403, "length": 153, "words": 3, "lines": 1},
+  {"input": {"FUZZ": "//api/health"}, "status": 200, "length": 21, "words": 2, "lines": 1},
+  {"input": {"FUZZ": "/logo.svg"}, "status": 200, "length": 812, "words": 1, "lines": 4},
+  {"input": {"FUZZ": "/.env"}, "status": 404, "length": 0, "words": 0, "lines": 0}
+ ],
+ "config": {"url": "https://exemplo.pt/FUZZ"}
+}

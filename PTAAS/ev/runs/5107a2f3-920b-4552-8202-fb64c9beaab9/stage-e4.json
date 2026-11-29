@@ -1,0 +1,37 @@
+{
+ "candidates": [],
+ "coverage": [
+  {
+   "note": "4 promovidos de 5",
+   "skipped": 1,
+   "stage": "e4",
+   "tested": 5,
+   "tool": "gates"
+  }
+ ],
+ "errors": [],
+ "evidence": [
+  {
+   "bytes": 5555,
+   "file": "e4-gates.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e4-gates.json",
+   "sha256": "5c302924dda93c5bb5311a519a452bed72aa1d58f2b7602a426b69f75808c3e4",
+   "stage": "e4"
+  }
+ ],
+ "observations": [
+  {
+   "data": {
+    "dropped_at": "dedup",
+    "reason": "duplicado de xss-reflected|https://exemplo.pt/search?q=1",
+    "title": "XSS refletido no parâmetro q"
+   },
+   "kind": "signal",
+   "stage": "e4",
+   "target": "https://exemplo.pt/search?q=1",
+   "tool": "gates"
+  }
+ ],
+ "seconds": 0.0,
+ "stage": "e4"
+}

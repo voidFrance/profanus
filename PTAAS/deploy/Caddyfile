@@ -1,0 +1,114 @@
+# Profanus — proxy único na frente. O Next escuta SÓ em 127.0.0.1:3100 (nunca exposto).
+#
+# Requer Caddy 2.8+ COMPILADO com o plugin de rate limit:
+#   xcaddy build v2.10.2 --with github.com/mholt/caddy-ratelimit
+# Sem o plugin, o `caddy validate` falha em "rate_limit" e o processo não arranca.
+# Não uses o binário oficial (não traz o módulo).
+#
+# CSP: NÃO se põe aqui. A app emite uma CSP por nonce (app/lib/csp.ts) a cada resposta;
+# uma CSP estática no Caddy juntar-se-ia à da app e bloquearia os scripts (interseção de
+# políticas). Verifica-se no fim com `curl -sI` (ver docs/OPERACAO.md).
+#
+# Caddy 2.10: um só bloco global `servers`. Dois blocos sem endereço distinto dão
+# "cannot have 'servers' global options with duplicate listener addresses".
+
+{
+	email admin@profanus.security
+
+	servers {
+		protocols h1 h2 h3
+		strict_sni_host on
+		# Só saltos privados (LAN/loopback). Se houver Cloudflare/proxy público à frente,
+		# trusted_proxies tem de listar os ranges desse proxy; caso contrário {client_ip}
+		# resolve para o IP do proxy e o rate limit passa a ser global.
+		trusted_proxies static private_ranges
+		max_header_size 16KB
+		timeouts {
+			read_body 15s
+			read_header 10s
+			write 30s
+			idle 60s
+		}
+	}
+}
+
+profanus.security, www.profanus.security {
+	encode zstd gzip
+
+	# Acesso com rotação nativa (não depende de logrotate para este ficheiro).
+	log {
+		output file /var/log/caddy/profanus.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format json
+	}
+
+	# corpo coerente com a ronda 05 (rotas pedem 8 KiB / 16 KiB / 4 MiB)
+	request_body {
+		max_size 5MB
+	}
+
+	# métodos permitidos
+	@badmethod not method GET POST PUT PATCH DELETE HEAD OPTIONS
+	respond @badmethod 405
+
+	# segunda barreira de rate limit: 120 pedidos / 10 s por IP; login 20 / 60 s.
+	# {client_ip} respeita trusted_proxies (atrás de Cloudflare é o IP real, não o da CF).
+	# ipv6_prefix 64 impede rotação dentro de um /64.
+	rate_limit {
+		zone per_ip {
+			key {client_ip}
+			events 120
+			window 10s
+			ipv6_prefix 64
+		}
+		zone auth {
+			key {client_ip}
+			match {
+				path /api/auth/*
+			}
+			events 20
+			window 60s
+			ipv6_prefix 64
+		}
+	}
+
+	# vivacidade do proxy (não prova a app; a prontidão vê-se em /robots.txt)
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
+		Cross-Origin-Resource-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), fullscreen=(), interest-cohort=()"
+		-Server
+		-X-Powered-By
+	}
+
+	reverse_proxy 127.0.0.1:3100 {
+		transport http {
+			read_timeout 30s
+			write_timeout 30s
+			dial_timeout 5s
+			keepalive 30s
+		}
+		# O processo confia em X-Real-IP; tem de ser o IP resolvido, nunca o saltado.
+		header_up X-Real-IP {client_ip}
+		header_up X-Forwarded-For {client_ip}
+		header_up -X-Forwarded-Host
+	}
+}
+
+# Host desconhecido em HTTP: 421, sem redirect para um certificado que não existe.
+# Em :443 NÃO há catch-all: sem certificado para o SNI, o handshake falha e nada é servido.
+:80 {
+	respond 421
+}

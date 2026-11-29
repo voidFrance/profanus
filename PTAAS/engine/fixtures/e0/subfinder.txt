@@ -1,0 +1,4 @@
+www.alvo-fixture.test
+mail.alvo-fixture.test
+api.alvo-fixture.test
+dev.alvo-fixture.test

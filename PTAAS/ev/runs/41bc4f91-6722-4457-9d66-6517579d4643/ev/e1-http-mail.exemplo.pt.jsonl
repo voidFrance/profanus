@@ -1,0 +1,7 @@
+{"url": "https://mail.exemplo.pt/robots.txt", "status": 200, "bytes": 48, "body": "User-agent: *\nDisallow: /private\nAllow: /public\n"}
+{"url": "https://mail.exemplo.pt/sitemap.xml", "status": 200, "bytes": 159, "body": "<urlset><url><loc>https://exemplo.pt/sobre</loc></url><url><loc>https://exemplo.pt/blog/1</loc></url><url><loc>https://exemplo.pt/logo.svg</loc></url></urlset>"}
+{"url": "https://mail.exemplo.pt/.well-known/openapi.json", "status": 200, "bytes": 134, "body": "{\"openapi\":\"3.0.0\",\"paths\":{\"/api/v1/items/{id}\":{\"get\":{\"parameters\":[{\"name\":\"q\",\"in\":\"query\"}]},\"delete\":{}},\"/login\":{\"post\":{}}}}"}
+{"url": "https://mail.exemplo.pt/openapi.json", "status": 404, "bytes": 0, "body": ""}
+{"url": "https://mail.exemplo.pt/swagger.json", "status": 404, "bytes": 0, "body": ""}
+{"url": "https://mail.exemplo.pt/api-docs", "status": 404, "bytes": 0, "body": ""}
+{"url": "https://mail.exemplo.pt/v3/api-docs", "status": 404, "bytes": 0, "body": ""}

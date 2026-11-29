@@ -1,0 +1,30 @@
+3 UI elements for 'loader'
+
+1. mean yak 69  [loaders]
+   From Uiverse.io by pradipkaityuiux
+   Behaviour: animates on its own (CSS keyframes)
+   Touches CSS: animation, background, border, border-radius, border-right, border-top, box-shadow, color, content, display
+   Tags: loading, loader, circle loader, click animation, line loader, loading animation, bounce animation
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/pradipkaityuiux/mean-yak-69
+   Markup: 1594 bytes, not attached — call again with slug='pradipkaityuiux_mean-yak-69' and include_source=true
+
+2. white rat 90  [loaders]
+   From Uiverse.io by ChaudaryHammad
+   Behaviour: animates on its own (CSS keyframes)
+   Touches CSS: --s, animation, aspect-ratio, background, content, inset, loader, position, transform, transform-origin
+   Tags: loading, loader, cool loader
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/ChaudaryHammad/white-rat-90
+   Markup: 973 bytes, not attached — call again with slug='ChaudaryHammad_white-rat-90' and include_source=true
+
+3. lazy lion 40  [loaders]
+   From Uiverse.io by JaydipPrajapati1910
+   Behaviour: animates on its own (CSS keyframes)
+   Touches CSS: animation, animation-delay, background, background-position, background-repeat, background-size, color, content, display, grid-area
+   Tags: loading, loader, square
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/JaydipPrajapati1910/lazy-lion-40
+   Markup: 1218 bytes, not attached — call again with slug='JaydipPrajapati1910_lazy-lion-40' and include_source=true
+
+These are digests. Choose one, then call again with its slug and include_source=true to get its markup.

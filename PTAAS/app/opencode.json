@@ -1,0 +1,137 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": {
+    "providerID": "opencode-go",
+    "model": "deepseek-v4.1-flash"
+  },
+  "permissions": [
+    {
+      "action": "skill",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "animate",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "animation-performance",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "animation-vocabulary",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "anti-ui-slop",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "break-ui",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "choreograph",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "design-stack-playbook",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "design-system",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "design-taste-frontend",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "emil-design-eng",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "find-animation-opportunities",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "gestures",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "improve-animations",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "learn-taste",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "prototype",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "react-bits-gradient-waves",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "review-animations",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "transitions-dev",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "ui-styling",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "web-design-guidelines",
+      "effect": "allow"
+    }
+  ],
+  "mcp": {
+    "servers": {
+      "thinkui": {
+        "type": "remote",
+        "url": "https://thinkui.xyz/mcp",
+        "headers": {
+          "Authorization": "Bearer tk_tLsgNY1h6F2PWIh0yllypel3lybWaMsZCSGxA"
+        }
+      },
+      "magicui": {
+        "type": "local",
+        "command": [
+          "/home/teteu/.local/share/mcp-node/node_modules/.bin/mcp"
+        ]
+      }
+    }
+  },
+  "small_model": {
+    "providerID": "opencode-go",
+    "model": "glm-5.3-flash",
+    "variant": "low"
+  },
+  "default_agent": "work"
+}

@@ -1,0 +1,42 @@
+3 references for 'pricing page with tiered plans and a recommended tier'  (partial — the requested state is not vision-confirmed)
+Presentation: show each screenshot once — named, with what it helps with and a link to its page. Do not reproduce a reference's design.
+
+1. Card (plan / tier card)
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   pricing · commerce · web
+   daisyUI 5 ships no dedicated pricing component, so a plan grid is assembled from card parts: card-title for the plan name, card-body for price and feature list, card-actions for the CTA and badge to mark the recommended tier. card-side and image-full change the same card into a comparison column or a full-bleed hero tier, which is the honest way to mix a highlighted plan into a row of identical ones without a separate component.
+   Patterns: card body, card actions, card title, badge marker, side-by-side layout, image-full hero
+   Metrics: 1 screens
+   Open: https://daisyui.com/components/card/
+
+2. Vercel — Pricing (Hobby tier)
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   paywall · web
+   Partial pricing page; one tier visible, no toggle
+   Patterns: pricing
+   Metrics: 1 screens
+   Open: https://vercel.com/pricing
+
+3. Pricing — across apps
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   pricing · iOS
+   A pricing page presents tiered subscription options in a side-by-side comparison format, with the recommended plan visually distinguished through elevation, color, or a badge. The monthly/annual toggle is a near-universal pattern, as is the feature checklist that lets users quickly scan differences. Enterprise tiers defer to a 'Contact Sales' flow, while consumer tiers use direct CTAs. An FAQ section below addresses common pre-purchase questions.
+   Patterns: tiered-pricing, comparison, billing-toggle, discount, faq, enterprise, currency
+
+References are evidence, not templates. Use one to settle the decision it answers, then design for this product.
+Screenshots attached (2) — these are evidence, not files to copy:
+  1. daisyUI — card
+     wide/landscape screen (800x418) · components: cta button · palette 7, mostly #dbdee6 (light) at 61%
+     Shown at 800×418 — a display copy; the archive original is larger.
+     Licence: MIT — daisyUI
+     Reuse: redistributable under the licence above
+     https://github.com/saadeghi/daisyui/blob/master/LICENSE
+     https://img.daisyui.com/images/components/card.webp
+  2. Vercel — Vercel — Pricing (Hobby tier)
+     wide/landscape screen (764x429) · components: card, cta button · palette 3, mostly #000000 (dark) at 92%
+     Licence: proprietary (live site UI; study only)
+     Reuse: NOT redistributable — study reference only, do not ship or republish
+     https://vercel.com/pricing
