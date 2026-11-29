@@ -201,5 +201,12 @@ export CHROME_PATH="${CHROME_PATH:-/usr/bin/chromium}"
     && npx lhci assert
 ) 2>&1 | tee "$LOG_DIR/6-lhci.log"
 
+# 6c. Screenshots da landing (evidência visual por execução; viewports 1440x900
+# e 390x844, página completa, após passe de scroll p/ disparar reveals).
+(
+  cd "$APP_DIR"
+  node scripts/previews.mjs "$BASE_URL" "$LOG_DIR/previews" previews
+) 2>&1 | tee "$LOG_DIR/6-previews.log"
+
 echo
 echo "CI OK — log completo em $LOG_DIR"
