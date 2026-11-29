@@ -10,6 +10,7 @@ export const NAV_SEQUENCES: Readonly<Record<string, Route>> = {
   a: "/assets" as Route,
   r: "/runs" as Route,
   f: "/findings" as Route,
+  c: "/creditos" as Route,
 };
 
 const SEQUENCE_WINDOW_MS = 1200;
