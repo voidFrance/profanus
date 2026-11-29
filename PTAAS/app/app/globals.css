@@ -59,13 +59,20 @@
   --color-med: #ffc53d;
   --color-low: #5cdbd3;
 
-  /* Redesign — superfícies e bordas */
+  /* Semânticos — DESIGN.md v2 §2.2 (primitivo → semântico → componente;
+     componentes não leem primitivo diretamente) */
   --color-surface-base: #050506;
-  --color-surface-elevated: #0b0b0e;
-  --color-surface-subtle: #111116;
+  --color-surface-panel: #0b0b0e;
+  --color-surface-elevated: #111116;
   --color-surface-interactive: #18181f;
+  --color-surface-subtle: #111116; /* LEGADO — alias de surface-elevated; 18 usos a migrar */
   --color-border-hairline: #23232b;
   --color-border-strong: #353542;
+  --color-border-active: color-mix(in srgb, var(--color-ember) 48%, transparent);
+  --color-text-primary: #f4f3ee;
+  --color-text-secondary: #a1a1aa;
+  --color-text-meta: #8e8e98;
+  --color-text-accent: #ff4d61;
 
   /* Redesign — severidade (só severidade usa estas cores) */
   --color-sev-critical: #ef4444;
@@ -122,12 +129,14 @@
   --text-h2--line-height: 1.06;
   --text-h2--letter-spacing: -0.03em;
 
-  /* 4 chips · 8 botões/inputs · 10 cards · 12 nav/planos */
+  /* 0 defeito · 2 código/diff/chips · 4 inputs · 6 dialogs — DESIGN.md v2 §2.6.
+     Nada acima de 6px; xl/full abaixo são aliases de migração (código vivo). */
   --radius-none: 0px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;      /* LEGADO — era 12px; migrar rounded-xl → rounded-lg */
+  --radius-full: 9999px; /* LEGADO — 18 usos (pílulas); v2 não tem pill; migrar fase 2/3 */
 
   --shadow-none: none;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
@@ -268,6 +277,34 @@
 @utility ring-ember {
   outline: 2px solid var(--color-ember);
   outline-offset: 2px;
+}
+
+/* Cursor de terminal: bloco mono que pisca em passos secos. Um por contexto
+   visível. Consumido por components/fx/terminal-cursor.tsx (classe local
+   .pf-cursor + CursorFx em (app)/layout.tsx; trocar para cursor-blink quando
+   esta utility entrar). */
+@utility cursor-blink {
+  display: inline-block;
+  width: 0.6ch;
+  height: 1em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  animation: pf-blink 1s linear infinite;
+}
+@keyframes pf-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor-blink { animation: none; }
+}
+
+/* Glow de texto — a única "luz" de texto do site; nunca animado.
+   Uso com parcimónia: headline hero, palavra-chave, sev-critical, erro. */
+@utility text-glow-ember {
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--color-ember) 50%, transparent),
+    0 0 32px color-mix(in srgb, var(--color-ember) 18%, transparent);
 }
 
 /* Glare sweep — só no hover de ponteiro fino, 700ms ease-out */
