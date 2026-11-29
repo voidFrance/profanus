@@ -80,6 +80,10 @@ Copy em pt-BR, técnica e seca. Sem emojis. Sem exclamações. Números em `tabu
 | `ascii` | `components/ascii-field.tsx`, `components/ascii-radar.tsx` |
 | `motion` | `components/fx/*`, `app/(app)/dashboard/page.tsx`, `app/(app)/assets/page.tsx`, `app/(app)/runs/[id]/page.tsx`, `app/(app)/findings/[id]/page.tsx`, `app/(app)/layout.tsx` |
 | `qa` | `tests/*`, `QA.md` (e correções mínimas, avisadas) |
+| `findings` (CHEFAO) | `app/(app)/findings/_components/*`, `app/(app)/findings/(lista)/*`, `app/(app)/findings/error.tsx` |
+| `runs` (CHEFAO) | `app/(app)/runs/_components/*`, `app/(app)/runs/(lista)/*`, `app/(app)/runs/error.tsx` |
+
+Notas de posse (findings/runs): `findings/[id]` e `runs/[id]` seguem com `motion` (Pixel); `runs/_components/live-refresh.tsx` é do `runs`, mas a lógica de dados não muda sem aprovação do CHEFAO. `app/(app)/_components/table.tsx`, `console-states.tsx` e `components/ui/*` não são desta lane: consome-se, não se edita.
 
 Todos leem tudo; só o dono escreve. Componente partilhado que precisas e não existe? Cria em
 `components/fx/` se for efeito, `components/landing/` se for marketing, e diz no relatório.
@@ -109,6 +113,6 @@ Mais: `antiwebslop`, `break-ui`, `emil-design-eng`, `gestures`, `learn-taste`, `
 
 ## 6. RELATÓRIO (obrigatório)
 
-Ao terminar, `maestri ask "nodecode" "..."` com: ficheiros criados/alterados (caminhos),
+Ao terminar, `maestri ask "CHEFAO" "..."` com: ficheiros criados/alterados (caminhos),
 decisões de design e porquê, MCPs e skills usados com a prova que deram, o que ficou por fazer,
 e o comando exacto para verificar. Uma mensagem, sem markdown pesado.
