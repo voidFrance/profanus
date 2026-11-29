@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TerminalCursor } from "@/components/fx/terminal-cursor";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -46,10 +47,12 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: ReactNode;
+  /** Linha de prompt decorativa sob a descrição: "$ texto" + cursor. */
+  prompt?: string | undefined;
 }
 
 /** Vazio explícito: o que falta, porquê e uma saída. */
-export function EmptyState({ title, description, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action, prompt }: EmptyStateProps) {
   return (
     <section className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-elevated px-6 py-14 text-center">
       <span
@@ -60,6 +63,12 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
       </span>
       <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
       <p className="mt-1.5 max-w-md text-sm leading-relaxed text-alabaster-400">{description}</p>
+      {prompt ? (
+        <p aria-hidden="true" className="mt-4 font-mono text-xs text-alabaster-300">
+          <span className="text-ember">$</span> {prompt}
+          <TerminalCursor className="ml-0.5" />
+        </p>
+      ) : null}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </section>
   );

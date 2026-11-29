@@ -15,6 +15,7 @@ import {
   DataTr,
 } from "@/app/(app)/_components/table";
 import { RunsKeyboardNav } from "@/app/(app)/runs/_components/runs-keyboard-nav";
+import { ExitChip, runExitCode } from "@/components/fx/exit-chip";
 import { getSession } from "@/lib/auth";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { listRuns } from "@/lib/queries/runs";
@@ -92,6 +93,7 @@ export default async function RunsPage({
               ? "O filtro atual não devolve execuções. Volte a todos os runs para ver o histórico completo."
               : "Um run arranca depois de a posse do alvo estar confirmada por registo TXT."
           }
+          prompt={stateFilter ? undefined : "aguardando posse do alvo"}
           action={
             stateFilter ? (
               <PrimaryLink href="/runs">Ver todos os runs</PrimaryLink>
@@ -113,38 +115,52 @@ export default async function RunsPage({
               </DataTr>
             </DataThead>
             <DataTbody>
-              {runs.map((run) => (
-                <DataTr
-                  key={run.id}
-                  className="relative focus-within:bg-surface-interactive"
-                >
-                  <DataTd className="py-2.5">
-                    <RunStatus state={run.state} />
-                  </DataTd>
-                  <DataTd className="max-w-64 py-2.5">
-                    <Link
-                      href={`/runs/${run.id}` as Route}
-                      data-run-link
-                      title={run.assetValue}
-                      className="block truncate text-[13.5px] font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
-                    >
-                      {run.assetValue}
-                    </Link>
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
-                    {formatDetected(run.startedAt)}
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 font-mono text-xs text-alabaster-300 tabular-nums">
-                    {formatDuration(run.startedAt, run.finishedAt)}
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
-                    <span className="text-alabaster-100">{run.findingsCount}</span>
-                    {run.critCount > 0 ? (
-                      <span className="ml-2 text-sev-critical">{run.critCount} críticos</span>
-                    ) : null}
-                  </DataTd>
-                </DataTr>
-              ))}
+              {runs.map((run) => {
+                const exitCode = runExitCode(run.state);
+                return (
+                  <DataTr
+                    key={run.id}
+                    className="group relative hover-fine:bg-surface-interactive focus-within:bg-surface-interactive"
+                  >
+                    <DataTd className="py-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="mr-1.5 inline-block font-mono text-ember opacity-0 transition-opacity duration-(--motion-dur-1) ease-out group-hover:opacity-100 group-focus-within:opacity-100"
+                      >
+                        $
+                      </span>
+                      <RunStatus state={run.state} />
+                      {exitCode === null ? null : (
+                        <span className="ml-2.5">
+                          <ExitChip code={exitCode} ok={run.state === "done"} />
+                        </span>
+                      )}
+                    </DataTd>
+                    <DataTd className="max-w-64 py-2.5">
+                      <Link
+                        href={`/runs/${run.id}` as Route}
+                        data-run-link
+                        title={run.assetValue}
+                        className="block truncate text-[13.5px] font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
+                      >
+                        {run.assetValue}
+                      </Link>
+                    </DataTd>
+                    <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
+                      {formatDetected(run.startedAt)}
+                    </DataTd>
+                    <DataTd className="whitespace-nowrap py-2.5 font-mono text-xs text-alabaster-300 tabular-nums">
+                      {formatDuration(run.startedAt, run.finishedAt)}
+                    </DataTd>
+                    <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
+                      <span className="text-alabaster-100">{run.findingsCount}</span>
+                      {run.critCount > 0 ? (
+                        <span className="ml-2 text-sev-critical">{run.critCount} críticos</span>
+                      ) : null}
+                    </DataTd>
+                    </DataTr>
+                  );
+                })}
             </DataTbody>
           </DataTable>
         </RunsKeyboardNav>
