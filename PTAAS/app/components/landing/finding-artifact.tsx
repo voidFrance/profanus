@@ -130,7 +130,7 @@ export function FindingArtifact() {
         <Reveal>
           <h2
             id="exemplo-title"
-            className="type-display max-w-3xl text-balance text-h2 font-semibold text-alabaster-100"
+            className="type-display max-w-3xl text-balance text-h2 text-alabaster-100"
           >
             <SplitWords
               segments={[

@@ -31,7 +31,7 @@ export function Coverage() {
         <Reveal>
           <h2
             id="cobertura-title"
-            className="type-display max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
+            className="type-display max-w-3xl text-balance text-h2 text-paper-ink"
           >
             <SplitWords
               segments={[

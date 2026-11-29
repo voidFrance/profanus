@@ -58,7 +58,7 @@ export function Plans() {
         <Reveal>
           <h2
             id="planos-title"
-            className="type-display text-h2 font-semibold text-alabaster-100"
+            className="type-display text-h2 text-alabaster-100"
           >
             <SplitWords
               segments={[
@@ -80,9 +80,9 @@ export function Plans() {
         <div className="mt-10 grid gap-4 lg:grid-cols-3">
           {PLANS.map((plan, index) => (
             <Reveal key={plan.code} as="div" delay={index * 0.08}>
-              <PointerGlow className="h-full rounded-xl">
+              <PointerGlow className="h-full rounded-md">
               <article
-                className={`relative isolate flex h-full flex-col overflow-hidden rounded-xl border bg-void-900/80 p-6 transition-[transform,border-color] duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-1 ${
+                className={`relative isolate flex h-full flex-col overflow-hidden rounded-md border bg-void-900/80 p-6 transition-[transform,border-color] duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-1 ${
                   plan.featured ? "beam border-ember/50" : "border-void-700 hover-fine:border-void-600"
                 }`}
               >

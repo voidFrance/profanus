@@ -34,10 +34,11 @@
   --color-alabaster-300: #a1a1aa;
   --color-alabaster-400: #8e8e98;
 
-  /* Acento único */
+  /* acento — carmesim (o único) */
   --color-ember: #e0241f;
   --color-ember-hot: #ff7a45;
   --color-blood: #b41612;
+  --color-ember-text: #ff4d61;
   --color-on-ember: #ffffff;
 
   /* Aliases de migração (não usar em código novo) */
@@ -475,10 +476,10 @@
   }
 }
 @utility rv {
-  animation: profanus-rv 700ms var(--ease-out) both;
+  animation: profanus-rv 450ms var(--ease-out) both;
 }
 @utility rv-blur {
-  animation: profanus-rv-blur 800ms var(--ease-out) both;
+  animation: profanus-rv-blur 550ms var(--ease-out) both;
 }
 
 /* CRT decomposto — a landing compõe estas camadas no hero. */
@@ -771,11 +772,13 @@ body {
 /* Tipografia variável (Mona Sans: wdth 75–125, wght 200–900)          */
 /* ------------------------------------------------------------------ */
 /* Título: expandido e pesado. Contraponto: condensado e leve.         */
+/* Fase 3 (DESIGN.md §2.4): display mono. JetBrains Mono variável, peso 700. */
 .type-display {
-  --wdth: 112;
-  --wght: 680;
-  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
-  letter-spacing: -0.03em;
+  --wght: 700;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variation-settings: normal;
+  letter-spacing: -0.04em;
 }
 .type-whisper {
   --wdth: 76;

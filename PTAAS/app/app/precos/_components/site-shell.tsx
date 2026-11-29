@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Wordmark } from "@/components/brand/wordmark";
 import { PublicFooter } from "@/components/auth/public-footer";
 
 /**
@@ -22,20 +21,17 @@ export interface SiteShellProps {
 export function SiteShell({ current, children }: SiteShellProps) {
   return (
     <div className="relative flex min-h-dvh flex-col bg-void-950 text-alabaster-100">
-      <header className="fixed inset-x-0 top-3.5 z-40 px-4">
-        <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 rounded-xl border border-void-700/80 bg-void-900/75 px-2.5 backdrop-blur-[6px] max-[1023px]:backdrop-blur-none">
+      <header className="sticky top-0 z-40 border-b border-void-700 bg-void-950">
+        <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-4">
+          {/* Prompt-line (DESIGN.md §5.2): `profanus@dev:~$ █` — sem pílula */}
           <Link
             href="/"
             aria-label="Profanus — início"
-            className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85"
+            className="flex shrink-0 items-center gap-1.5 rounded-sm font-mono text-[13px] text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
           >
-            <span
-              aria-hidden="true"
-              className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember"
-            >
-              P
-            </span>
-            <Wordmark size={104} className="hidden min-[700px]:block" />
+            <span className="text-ember-text">profanus@dev</span>
+            <span aria-hidden="true">:~$</span>
+            <span aria-hidden="true" className="cursor-blink text-alabaster-100" />
           </Link>
 
           <nav aria-label="Principal" className="hidden items-center gap-1 min-[700px]:flex">
