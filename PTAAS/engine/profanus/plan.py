@@ -64,7 +64,7 @@ CLASSES: list[tuple[str, str, str]] = [
     ("reset", "F2", ""),
     ("ratelimit", "F2", ""),
     ("enum", "F2", ""),
-    ("domxss", "F3", "fase F3 (browser)"),
+    ("domxss", "F3", "fase F3 (etapa e3c; opt-in no plano)"),
     ("logic", "F3", "fase F3 (browser + contas)"),
 ]
 

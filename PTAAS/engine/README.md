@@ -1,4 +1,4 @@
-# profanus engine (F0 + F1 + F2)
+# profanus engine (F0 + F1 + F2 + F3)
 
 Motor de pentest do Profanus PTaaS. Plano: `../PLANO-ENGINE.md` e, para a varredura
 completa, `../docs/PLAN-SCAN-COMPLETO.md`.
@@ -54,6 +54,46 @@ Os dois controlos que o F2 aprendeu por medição: no bypass de 403, o **cabeça
 não vai no controlo** (senão o controlo passa por construção); no mass assignment, o
 controlo é o perfil de **outra** conta (o segundo POST já encontrava o valor que o primeiro
 tinha gravado).
+
+## O que mudou no F3 (browser e retoma)
+
+O F1 prova o XSS que vem no HTML do servidor. O F3 prova o que só existe depois de o
+JavaScript correr — e para isso a prova deixa de ser um pedido e passa a ser um CALL-BACK.
+
+- **`profanus/browser.py`** — Chromium headless (`google-chrome`/`chromium`), local ou no
+  tisme por ssh (`PROFANUS_CHROME=local|tisme`). Cada chamada cria o seu `--user-data-dir` e
+  mata o que criou (processo, grupo e pasta) — um Chromium órfão come um núcleo para sempre.
+- **`profanus/stages/e3c_browser.py`** — a classe `domxss`: análise estática (fonte +
+  sink) → injecção no `#` ou no parâmetro que o JS lê → **call-back OAST** → controlo no
+  mesmo payload num parâmetro que a página não lê. Sem call-back não há achado.
+- **`witness.verify(..., driver=)`** — o E4 reexecuta um testemunho `kind="browser"` num
+  browser, não com `urllib` (que não corre JavaScript). O E4 passa `ctx.state["browser"]`.
+- **`tests/lab3.py`** — a app onde o XSS só existe depois do JS (`/dom`, `/search`, `/safe`,
+  `/hit`). `tests/test_browser.py` prova o achado (2/2, controlo 0/2) e que a página com a
+  mesma fonte e sem sink não dá nada.
+- **`--resume`** — cada etapa concluída fica em `progress/<etapa>.pkl` com uma impressão
+  digital (alvo, perfil, contas); uma segunda corrida reaproveita o prefixo feito.
+  `tests/test_checkpoint.py` conta as chamadas a `cli._load`: uma etapa paga não se repete.
+
+A etapa é opt-in (um browser por página custa): `--stages e0,e1,e3,e3c,e4,e5`.
+
+## O que mudou no F4 (métricas)
+
+Um motor que não se mede não sabe se melhorou. O F4 dá-lhe um alvo com rótulo e um portão.
+
+- **`profanus/bench.py`** — corre o funil contra `lab-injection` (8 falhas + `/bom`),
+  `lab2-access` (10 falhas) e `lab2-hardened` (a app curada) e conta TP/FP/FN por classe.
+  A higiene (cabeçalhos/cookies/CORS) fica fora do âmbito e é listada, não contada.
+  `python3 -m profanus bench --out /tmp/b`.
+- **Medido:** tp=19, fp=0, fn=0 — precision 1,0 / recall 1,0, 17/17 classes plantadas.
+- **`tests/corpus/rules.json`** — as 33 regras do `RESEARCH-ANTI-FP.md` como fixtures: 12
+  executáveis, 21 com a lacuna escrita (r05, r20, …). `baseline.json` fixa o contrato:
+  `corpus_fp_allowed: 2` (r09, r24), precision/recall mínimos 1,0.
+  `tests/test_corpus.py` e `tests/test_bench.py` são o portão: um merge que suba FP, desça
+  precision/recall ou promova achado sem `witness` falha.
+- **No relatório** — `report.md` tem a secção `## Métricas` e o `run.json` o campo `metrics`
+  (`Run.metrics`): achados por severidade, testemunhos OK/total, classes cobertas, achados
+  com evidência e o que ficou **n/d** (n/d ≠ 0).
 
 ## O que mudou no F0
 

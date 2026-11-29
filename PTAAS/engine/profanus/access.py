@@ -46,6 +46,8 @@ from . import witness
 ADMINISH = re.compile(r"(?i)^(admin|administrator|root|superuser|staff|owner|manager)$")
 TOKENS = re.compile(r"(?i)^(csrf|xsrf|_token|token|authenticity_token|__requestverificationtoken)$")
 PW = re.compile(r"(?i)(password|passwd|pwd|pass)=([^&\s]+)")
+# o mesmo segredo em JSON ({"password":"..."}) — o Juice Shop e muitos outros levam corpo JSON
+PW_JSON = re.compile(r"(?i)(\"(?:password|passwd|pwd|pass)\"\s*:\s*\")([^\"]*)(\")")
 
 
 def rank_of(role: str) -> int:
@@ -67,7 +69,9 @@ def subst(value: str, base: str = "", ident: str = "") -> str:
 
 
 def redact(text: str) -> str:
-    return PW.sub(lambda m: m.group(1) + "=***", text or "")
+    """Tira as passwords da evidencia, em query string e em JSON."""
+    out = PW.sub(lambda m: m.group(1) + "=***", text or "")
+    return PW_JSON.sub(lambda m: m.group(1) + "***" + m.group(3), out)
 
 
 @dataclass

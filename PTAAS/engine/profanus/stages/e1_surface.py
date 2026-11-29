@@ -49,6 +49,7 @@ SPEC_PATHS = ("/.well-known/openapi.json", "/openapi.json", "/swagger.json", "/a
 METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 
 UA = "profanus-engine/0.1 (+https://profanus.io)"
+TIMEOUT_GET = 15
 MAX_ENDPOINTS = 2000
 MAX_HOSTS = 3
 MAX_BODY = 2_000_000
@@ -626,6 +627,47 @@ def _from_gau(ctx: Context, base: str, bucket: TokenBucket | None = None,
     return out, errs, lines
 
 
+GUESS_NOTE = "adivinhados por diferenca de resposta"
+
+
+def _from_guess(ctx: Context, base: str, seen: list[Observation], bucket: TokenBucket | None,
+                http, timeout: int, deadline: float,
+                evidence: list[dict] | None = None) -> list[Observation]:
+    """Parametros adivinhados (params.py) nos endpoints que o crawl deixou sem query.
+
+    So no perfil deep: cada endpoint custa ~65 pedidos. O que ficar cortado pelo prazo sai
+    na cobertura, nao em silencio.
+    """
+    from .. import params as guess_mod
+    profile = str(getattr(ctx.limits, "profile", "standard") or "standard")
+    mine = [o for o in seen if str(o.data.get("url") or "").startswith(base)]
+    targets = guess_mod.targets(mine, profile)
+    out: list[Observation] = []
+    if not targets:
+        return out
+
+    def fetch(url: str) -> tuple[int, str]:
+        return _get_paced(url, timeout, bucket, http)
+
+    found: list[dict] = []
+    for url in targets:
+        if deadline and time.time() > deadline:
+            found.append({"url": url, "cut": "prazo do run"})
+            break
+        names, detail = guess_mod.discover(url, fetch, deadline=deadline)
+        found.append(detail)
+        if not names:
+            continue
+        obs = _endpoint(url, "GET", "guess", int(detail.get("base", {}).get("status") or 0))
+        obs.data["params"] = names
+        out.append(obs)
+    if evidence is not None and found:
+        evidence.append(write_evidence(
+            ctx, "e1-guess-" + _safe_name(base) + ".json",
+            json.dumps(found, ensure_ascii=False, indent=1)[:200_000], stage=STAGE))
+    return out
+
+
 def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
     bases, e0_ran = _hosts(ctx)
     if not e0_ran:
@@ -668,6 +710,17 @@ def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
                 collected += hist
             else:
                 _cov_missing(res, "gau")
+
+            # F1: crawl e historico esgotados, resta adivinhar — com delta que repete.
+            deadline = float(ctx.state.get("deadline") or 0)
+            guessed = _from_guess(ctx, base, collected, bucket, http, TIMEOUT_GET, deadline,
+                                  res.evidence)
+            if guessed:
+                res.coverage.append(Coverage(
+                    stage=STAGE, tool="guess", tested=len(guessed),
+                    note="%d endpoints sem query ganharam parametros (%s)"
+                         % (len(guessed), GUESS_NOTE)))
+            collected += guessed
 
             extra = _discover_http(ctx, base, bucket, http, res.evidence, res.errors)
             collected += extra

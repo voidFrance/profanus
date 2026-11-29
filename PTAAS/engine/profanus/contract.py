@@ -300,6 +300,8 @@ class Run:
     stages: dict[str, StageResult] = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
     suppressed: list[str] = field(default_factory=list)
+    # F4: as métricas do run (o que se mediu, e o que ficou n/d) vão no run.json.
+    metrics: dict[str, Any] = field(default_factory=dict)
 
 
 def to_json(obj: Any) -> Any:

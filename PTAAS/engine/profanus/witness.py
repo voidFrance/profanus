@@ -420,14 +420,24 @@ def replace_param(url: str, name: str, value: str) -> str:
         return url
 
 
-def _one(w: Witness, http: Callable | None, timeout: int, oast=None) -> dict:
+def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None) -> dict:
     """Uma amostra do testemunho, com o irmao e a base que a prova exigir."""
     exp = w.expect or {}
     if w.verifier == "oast_hit" and oast is not None:
         token = str(exp.get("token") or "")
         before = oast.count(token)
         t0 = time.monotonic()
-        r = fetch(w.request, http, timeout)
+        if w.kind == "browser" and driver is not None:
+            # F3: um DOM XSS so se reproduz num browser. O `fetch` nao executa JavaScript;
+            # reexecutar aqui com urllib provava o contrario do que o achado diz.
+            dom, status, secs, err = driver(str(w.request.get("url") or ""))
+            body = (dom or "").encode()
+            r = {"status": status, "headers": {}, "body": body, "text": dom or "",
+                 "sha": hashlib.sha256(body).hexdigest()[:16],
+                 "excerpt": " ".join((dom or "").split())[:300], "len": len(body),
+                 "elapsed": secs, "error": err}
+        else:
+            r = fetch(w.request, http, timeout)
         hits = oast.wait_for(token, before + 1, float(exp.get("wait") or 20))
         last = (hits[-1] if hits else {}) or {}
         r["hit"] = len(hits) > before
@@ -451,11 +461,11 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None) -> dict:
 
 
 def verify(w: Witness, http: Callable | None = None, timeout: int = 20,
-           samples: int | None = None, oast=None) -> Verdict:
+           samples: int | None = None, oast=None, driver=None) -> Verdict:
     """Reexecuta o testemunho N vezes e o controlo N vezes. Passa so se for 2/2 e 0/2."""
     from .contract import _now
     n = max(1, int(samples or w.samples or 2))
-    runs: list[dict] = [_one(w, http, timeout, oast) for _ in range(n)]
+    runs: list[dict] = [_one(w, http, timeout, oast, driver) for _ in range(n)]
     ctrl_runs: list[dict] = []
     ctrl = w.control or None
     if ctrl:
@@ -464,7 +474,7 @@ def verify(w: Witness, http: Callable | None = None, timeout: int = 20,
                      control=None, samples=1)
         for _ in range(n):
             # no controlo, ok=True significa "o controlo tambem passou" => o teste nao morde.
-            ctrl_runs.append(_one(cw, http, timeout, oast))
+            ctrl_runs.append(_one(cw, http, timeout, oast, driver))
     witness_ok = bool(runs) and all(r["ok"] for r in runs)
     control_ok = (not ctrl_runs) or all(not r["ok"] for r in ctrl_runs)
     if not witness_ok:

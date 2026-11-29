@@ -480,19 +480,85 @@ de quota (F3).
 
 O que falta para o critério inteiro num cliente: **um intake real com duas contas**. O motor
 sabe provar; o que não há é um alvo nosso com login. A peça que muda isso não é código: é um
-cliente (ou o Juice Shop, F4) com duas contas e a superfície declarada.
+cliente com duas contas e a superfície declarada.
 
-### F3 — Browser e lógica (1 semana)
-- Chromium headless em Docker no tisme (Playwright): crawl de SPA, DOM XSS, login com JS/TOTP.
-- Primitivas de lógica: parameter tampering, race (single-packet), salto de passos, quotas.
-- Perfis quick/standard/deep com orçamento e checkpoints.
-- **Saída:** 1 DOM XSS e 1 race provados; scan deep retomável.
+**Provado numa app real (29/11, OWASP Juice Shop 20.5.0 em Docker no tisme):**
 
-### F4 — Métricas e provas (4 dias)
-- Harness de benchmark (docker): OWASP Benchmark (Java, 2.740 casos, por CWE), XBOW validation (104,
-  sanidade), lab próprio (Juice Shop/DVWA/bWAPP/PortSwigger) — `precision`/`recall` no `run.json`.
-- Corpus de não-detecção (as 33 regras do `RESEARCH-ANTI-FP.md` como fixtures).
-- CI: nenhum merge aumenta FP no corpus; nenhum achado sem `witness`.
+| achado | classe | prova |
+|---|---|---|
+| `GET /api/Users` com Bearer de `customer` devolve a lista inteira (inclui `admin@juice-sh.op`); sem sessão → 401 | BFLA (high) | testemunho 2/2, controlo 0/2 |
+| `GET /rest/basket/{id}` devolve o carrinho de outra conta — 3 instâncias, incluindo o do admin | IDOR/BOLA (high) | testemunho 2/2, controlo 0/2 |
+
+O que o alvo real obrigou a mudar: a `redact` da evidência só conhecia `password=…` em query
+string e o Juice Shop manda `{"password":"…"}` em JSON — a password ficava na evidência.
+Passou a redigir as duas formas. Também ficou dito no doc do run: `--remote offline` usa o
+transporte de *fixtures* do sandbox, portanto o E3b precisa de `--remote tisme` para falar com
+um alvo real. Intake em `docs/accounts.juiceshop.json`, relato em `docs/RUN-real-target-F2.md`.
+
+**Cobertura honesta desse run:** 4 classes não testadas por falta de superfície declarada e 2
+sem mordida — o relatório diz quais, em vez de as dar por limpas.
+
+### F3 — Browser e lógica (1 semana) · **DOM XSS e retoma FEITOS (29/11); race/TOTP/SPA por fazer**
+
+- **`profanus/browser.py`** — Chromium headless (`google-chrome`/`chromium`), local ou no
+  tisme por ssh (`PROFANUS_CHROME` escolhe). Cada chamada leva o seu `--user-data-dir` e
+  mata o que criou: o processo (grupo, não só o pai), o `timeout -s KILL` do lado remoto, e
+  a pasta. Um Chromium órfão come um núcleo para sempre — já medido neste portátil.
+- **`profanus/stages/e3c_browser.py`** — DOM XSS em três passos: (1) análise estática da
+  página — tem uma FONTE (`location.hash`/`search`) e um SINK (`innerHTML`, `document.write`,
+  `eval`)? (2) injecção no `#` (se a página descodifica) ou no parâmetro que o
+  `URLSearchParams(...).get('x')` lê; (3) **prova por call-back OAST** — o único sinal que
+  separa "o servidor devolveu o payload" de "o browser executou o payload". O controlo é o
+  mesmo payload num parâmetro que a página não lê.
+- **O testemunho é `kind="browser"`**: o E4 reexecuta-o num browser, não com `urllib` (que
+  não corre JavaScript). `witness.verify` ganhou um `driver` opcional e o E4 passa-lhe
+  `ctx.state["browser"]`.
+- **O payload medido**: `<svg/onload=fetch('URL')>` — sem espaços e sem aspas duplas, para
+  sobreviver ao fragmento, à query e a uma página que não descodifica. O `<img src=x
+  onerror=...>` com `/` cola-se ao valor do atributo (`<img/src=x/onerror=...>` lê-se
+  `src="x/onerror=..."`) — foi preciso medir para o saber.
+- **`tests/lab3.py`** — a app onde o XSS só existe depois do JavaScript: `/dom` (hash →
+  innerHTML), `/search` (`URLSearchParams` → innerHTML), `/safe` (a mesma fonte, com
+  `textContent`) e `/hit` (o call-back). `tests/test_browser.py`: análise sem browser, o
+  payload, a execução de JS, o achado provado (2/2 com controlo 0/2), a página sem sink e o
+  funil E3c→E4.
+- **Retoma (`--resume`)** — o `run()` guarda cada `StageResult` em `progress/<etapa>.pkl`
+  com uma impressão digital (alvo, perfil, contas) e reaproveita o **prefixo** já feito. O
+  teste conta as chamadas a `cli._load`: uma segunda corrida não pode gastar uma etapa paga.
+  Limite dito por nome: os achados que vivem de um call-back OAST (ssrf, cmdi, DOM XSS) não
+  sobrevivem a uma retoma do E4 — o domínio interactsh da corrida anterior já morreu.
+
+**Saída cumprida a metade:** 1 DOM XSS provado (lab3, verdict ok) e o scan deep retomável.
+**Falta:** 1 race de single-packet, login com JS/TOTP, crawl de SPA (o E1 continua a usar
+katana sobre HTML), sinks que precisam de interacção (click/scroll), e o orçamento de browser
+por perfil afinado com um alvo real.
+
+### F4 — Métricas e provas (4 dias) · **FEITO no que mede (29/11)**
+
+- **`profanus/bench.py`** — alvos com rótulo, não alvos inventados: `lab-injection`
+  (`tests/lab.py`: 8 falhas plantadas + `/bom` limpo), `lab2-access` e `lab2-hardened`
+  (`tests/lab2.py`: 10 falhas + a app curada). TP = achado numa rota onde há falha; FP =
+  achado numa rota de controlo ou no alvo limpo; a higiene (cabeçalhos/cookies/CORS) fica
+  fora do âmbito e é listada, não contada. Recall conta por **classe** plantada. Escreve
+  `bench.json` (`by_class`, `totals`, `targets`).
+- **Medido:** `tp=19 fp=0 fn=0`, **precision 1,0 / recall 1,0**, 17 de 17 classes
+  plantadas achadas; o alvo curado dá zero. (`python3 -m profanus bench`, 2m40.)
+- **`tests/corpus/rules.json`** — as 33 regras do `RESEARCH-ANTI-FP.md §7`, uma a uma:
+  12 executáveis (`verifier`/`gate`, com o que um motor correto faz) e 21 `gap` com a razão
+  escrita (r05 SameSite em cookie de terceiros, r20 backport/VEX, …). Duas lacunas
+  conhecidas (r09 ACAO ecoado com ACAC falso, r24 dedup CVE+GHSA) estão pinadas como tal.
+- **`tests/corpus/baseline.json`** — o contrato do CI: `corpus_fp_allowed: 2`,
+  `bench_precision_min`/`bench_recall_min`: 1,0. `tests/test_corpus.py` e
+  `tests/test_bench.py` falham se um merge subir FP, descer precision/recall, ou promover
+  achado sem `witness`. Subir o baseline é mudar o ficheiro à mão, de propósito.
+- **Métricas no relatório** — `report.md` ganhou a secção `## Métricas` e o `run.json` um
+  campo `metrics` (`Run.metrics`): achados por severidade, testemunhos OK/total, classes
+  cobertas, achados com evidência, e o que ficou **n/d** (n/d ≠ 0).
+
+**Falta:** os benchmarks em docker do plano (OWASP Benchmark 2.740 casos, XBOW 104) — o
+harness está feito e um terceiro alvo entra com `Target(...)`; o que não houve foi a corrida
+em docker. E o corpus tem 21 regras por pinar em código (cada uma precisa da sua resposta
+fixture; ficaram nomeadas para não parecerem feitas).
 
 ### F5 — Agente explorador (opcional, 3-5 dias)
 - Ferramenta de candidatos com browser+terminal, orçamento por run, saída em `Witness`.

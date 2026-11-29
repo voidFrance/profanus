@@ -336,6 +336,59 @@ têm template público; o que não tem prova sai como "por versão" e está marc
 """
 
 
+def _metrics_dict(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
+    """As métricas do run, e as que não foram medidas (n/d ≠ 0).
+
+    O relatório não pode dizer "precisão 100%" quando nunca houve revisão humana: o que não
+    se mediu fica `n/d`, e é o cliente quem lê a diferença.
+    """
+    counts = _counts(findings)
+    proofs = dict(ctx.state.get("proof_counts") or {})
+    rows = list(ctx.state.get("coverage_rows") or [])
+    applicable = sum(1 for r in rows if r.applicable or r.tested)
+    tested = sum(1 for r in rows if r.tested)
+    replayed = [f for f in findings if getattr(f, "verdict", None) is not None]
+    ok = sum(1 for f in replayed if f.verdict is not None and f.verdict.ok)
+    return {
+        "achados": len(findings),
+        "por_severidade": {s: counts[s] for s in SEVERITIES},
+        "instancias": sum(len(f.instances or []) for f in findings),
+        "provas": {"witness": proofs.get("witness", 0), "template": proofs.get("template", 0),
+                   "version": proofs.get("version", 0)},
+        "testemunhos_reexecutados": {"ok": ok, "total": len(replayed)},
+        "classes_testadas": tested,
+        "classes_aplicaveis": applicable,
+        "cobertura_das_classes": (round(tested / applicable, 3) if applicable else None),
+        "achados_com_evidencia": sum(1 for f in findings if (f.evidence or {}).get("path")),
+        "pedidos_por_achado": None,
+        "precisao_validada_a_mao": None,
+        "falsos_negativos_por_instabilidade": None,
+        "nota": "n/d = não medido neste run (não é zero)",
+    }
+
+
+def _metrics(ctx: Context, findings: list[Finding]) -> str:
+    m = _metrics_dict(ctx, findings)
+    sev = "/".join(str(m["por_severidade"][s]) for s in SEVERITIES)
+    re = m["testemunhos_reexecutados"]
+    cob = m["cobertura_das_classes"]
+    rows = [
+        "| métrica | valor |",
+        "|---|---:|",
+        "| Achados (críticos/altos/médios/baixos/info) | " + str(m["achados"]) + " (" + sev + ") |",
+        "| Instâncias agrupadas | " + str(m["instancias"]) + " |",
+        "| Achados com testemunho reexecutado | " + str(m["provas"]["witness"]) + " |",
+        "| Testemunhos que reexecutaram OK | " + str(re["ok"]) + "/" + str(re["total"]) + " |",
+        "| Classes testadas / aplicáveis | " + str(m["classes_testadas"]) + "/"
+        + str(m["classes_aplicaveis"]) + (" (" + str(int(cob * 100)) + "%)" if cob is not None else "") + " |",
+        "| Achados com evidência em ficheiro | " + str(m["achados_com_evidencia"]) + " |",
+        "| Pedidos por achado confirmado | n/d |",
+        "| Precisão validada à mão | n/d |",
+        "| Falsos negativos por instabilidade | n/d |",
+    ]
+    return "\n".join(rows) + "\n\n*" + m["nota"] + "*\n"
+
+
 def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage="e5")
@@ -350,12 +403,15 @@ def run(ctx: Context) -> StageResult:
         "## Sumário", "",
         _severity_table(findings), "",
         _summary(ctx, findings), "",
+        "## Métricas", "",
+        _metrics(ctx, findings), "",
         "## Achados", "",
     ]
     md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])
     md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD]
     text = "\n".join(md)
 
+    ctx.state["metrics"] = _metrics_dict(ctx, findings)
     md_path = os.path.join(ctx.workdir, "report.md")
     with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)

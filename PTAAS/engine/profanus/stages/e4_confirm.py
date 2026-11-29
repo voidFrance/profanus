@@ -69,7 +69,7 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tu
     if getattr(c, "witness", None) is not None:
         v = witness.verify(c.witness, ctx.state.get("http_full"),
                            timeout=int(getattr(ctx.limits, "timeout", 20) or 20),
-                           oast=ctx.state.get("oast"))
+                           oast=ctx.state.get("oast"), driver=ctx.state.get("browser"))
         c.verdict = v
         c.proof = "witness"
         seq.append(("witness", (v.ok, v.reason)))
@@ -87,7 +87,7 @@ def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage="e4")
     pool: list[Candidate] = []
-    for name in ("e2", "e3", "e3b"):
+    for name in ("e2", "e3", "e3b", "e3c"):
         prev = ctx.state.get(name)
         pool.extend(list(getattr(prev, "candidates", None) or []))
 
