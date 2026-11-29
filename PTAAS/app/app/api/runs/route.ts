@@ -12,6 +12,7 @@ import {
   type RequestAuth,
 } from '@/lib/auth';
 import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
+import { InsufficientCreditsError, reserveForRun } from '@/lib/credits';
 import {
   getClientIp,
   limitApiKey,
@@ -32,6 +33,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 const createRunSchema = z.object({
   assetId: z.string().uuid(),
+  /** Orçamento do motor (e o custo em créditos): quick 5 / standard 15 / deep 40. */
+  profile: z.enum(['quick', 'standard', 'deep']).default('standard'),
 });
 
 const runColumns = {
@@ -157,9 +160,12 @@ export async function POST(request: Request) {
 
         const [run] = await tx
           .insert(runs)
-          .values({ orgId, assetId: asset.id, state: 'pending', counters: {} })
+          .values({ orgId, assetId: asset.id, state: 'pending', profile: parsed.data.profile, counters: {} })
           .returning(runColumns);
         if (!run) throw new Error('Failed to create run');
+
+        // Débito na reserva, na mesma transação: saldo insuficiente rola o run de volta.
+        const credit = await reserveForRun(tx, orgId, run.id, parsed.data.profile);
 
         await append(
           {
@@ -171,24 +177,41 @@ export async function POST(request: Request) {
               assetId: asset.id,
               assetValue: asset.value,
               verified: asset.verifiedAt !== null,
+              profile: parsed.data.profile,
             },
           },
           tx,
         );
 
-        return run;
+        await append(
+          {
+            orgId,
+            actorId,
+            action: 'credit.reserve',
+            payload: { runId: run.id, cost: credit.cost, balance: credit.balance },
+          },
+          tx,
+        );
+
+        return { run, credit };
       },
     });
 
     if (result.value === null) return notFound('Asset not found');
 
     return NextResponse.json(
-      { run: result.value },
+      { run: result.value.run, credits: result.value.credit },
       { status: result.replayed ? 200 : 201, headers: NO_STORE },
     );
   } catch (err) {
     if (err instanceof IdempotencyConflictError) {
       return apiError('idempotency_conflict', err.message, 409);
+    }
+    if (err instanceof InsufficientCreditsError) {
+      return apiError('insufficient_credits', 'Saldo de creditos insuficiente para este run', 402, {
+        required: err.required,
+        balance: err.balance,
+      });
     }
     return internalError();
   }

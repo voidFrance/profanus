@@ -233,6 +233,20 @@ export async function POST(request: Request) {
       })
       .where(and(eq(runs.id, data.runId), eq(runs.orgId, data.orgId)));
 
+    // Créditos: fechamento único na função SQL (settle em done, refund em error).
+    // Idempotente — reserva que já fechou devolve 0. Só corre na transição final.
+    let creditClosed: number | null = null;
+    if (nextState === 'done' || nextState === 'error') {
+      const closed = await tx.execute(sql`
+        SELECT credit_close_run(
+          ${data.runId}::uuid,
+          ${nextState},
+          ${data.orgId}::uuid
+        ) AS amount
+      `);
+      creditClosed = Number((closed.rows[0] as { amount: number }).amount);
+    }
+
     await append(
       {
         orgId: data.orgId,
@@ -247,6 +261,19 @@ export async function POST(request: Request) {
       },
       tx,
     );
+
+    // Mutação de saldo é mutação de negócio: vai para o audit_log com a cadeia de hash.
+    if (creditClosed !== null && creditClosed > 0) {
+      await append(
+        {
+          orgId: data.orgId,
+          actorId: null,
+          action: nextState === 'error' ? 'credit.refund' : 'credit.settle',
+          payload: { runId: data.runId, amount: creditClosed },
+        },
+        tx,
+      );
+    }
 
     return {
       status: 'updated' as const,

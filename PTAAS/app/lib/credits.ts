@@ -1,0 +1,94 @@
+/**
+ * Créditos — pivot de produto aprovado pelo dono (29/11/2026).
+ *
+ * Divisão de responsabilidade:
+ *   - Débito/reserva: AQUI, na transação do POST /api/runs. O UPDATE com
+ *     `balance >= custo` é atômico: saldo negativo é impossível sob concorrência.
+ *   - Settle/refund: no BANCO, função única `credit_close_run`
+ *     (db/migrations/0004_credits.sql) — chamada pelo callback do worker e pela
+ *     recuperação de runs órfãos. Não há segunda implementação.
+ */
+import { sql } from 'drizzle-orm';
+import type { DbTransaction } from '../db/client.ts';
+
+/** Saldo menor que o custo do run → 402. */
+export class InsufficientCreditsError extends Error {
+  readonly required: number;
+  readonly balance: number;
+
+  constructor(required: number, balance: number) {
+    super('Insufficient credits');
+    this.name = 'InsufficientCreditsError';
+    this.required = required;
+    this.balance = balance;
+  }
+}
+
+/** Chave sem preço em `credit_costs` — erro de deploy, não de cliente (500). */
+export class UnknownCostKeyError extends Error {
+  readonly key: string;
+
+  constructor(key: string) {
+    super(`Unknown credit cost key: ${key}`);
+    this.name = 'UnknownCostKeyError';
+    this.key = key;
+  }
+}
+
+export interface CreditReservation {
+  cost: number;
+  balance: number;
+}
+
+/** Lê o preço vivo de uma ação (`run.standard`, `stage.browser`, …) da config. */
+export async function costOf(tx: DbTransaction, key: string): Promise<number> {
+  const res = await tx.execute(sql`SELECT credits FROM credit_costs WHERE key = ${key}`);
+  const row = res.rows[0] as { credits: number } | undefined;
+  if (!row || !Number.isInteger(row.credits) || row.credits < 0) {
+    throw new UnknownCostKeyError(key);
+  }
+  return row.credits;
+}
+
+/**
+ * Reserva o custo do run: debita a carteira, grava a reserva (UNIQUE(run_id) —
+ * um run debita no máximo uma vez) e a linha do ledger. Tudo na transação do
+ * chamador: se qualquer passo falha, o débito e o run rolam juntos.
+ */
+export async function reserveForRun(
+  tx: DbTransaction,
+  orgId: string,
+  runId: string,
+  profile: string,
+): Promise<CreditReservation> {
+  const cost = await costOf(tx, `run.${profile}`);
+
+  const debited = await tx.execute(sql`
+    UPDATE credit_wallets
+       SET balance = balance - ${cost}, updated_at = now()
+     WHERE org_id = ${orgId}::uuid
+       AND balance >= ${cost}
+    RETURNING balance
+  `);
+  const wallet = debited.rows[0] as { balance: number } | undefined;
+  if (!wallet) {
+    const current = await tx.execute(
+      sql`SELECT balance FROM credit_wallets WHERE org_id = ${orgId}::uuid`,
+    );
+    const balance = (current.rows[0] as { balance: number } | undefined)?.balance ?? 0;
+    throw new InsufficientCreditsError(cost, balance);
+  }
+
+  await tx.execute(sql`
+    INSERT INTO credit_reservations (org_id, run_id, amount, state)
+    VALUES (${orgId}::uuid, ${runId}::uuid, ${cost}, 'reserved')
+    ON CONFLICT (run_id) DO NOTHING
+  `);
+
+  await tx.execute(sql`
+    INSERT INTO credit_transactions (org_id, kind, delta, balance_after, reference)
+    VALUES (${orgId}::uuid, 'reservation', ${-cost}, ${wallet.balance}, ${runId}::text)
+  `);
+
+  return { cost, balance: wallet.balance };
+}

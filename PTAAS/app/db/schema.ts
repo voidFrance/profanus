@@ -1,5 +1,6 @@
 import {
   bigserial,
+  boolean,
   customType,
   index,
   integer,
@@ -106,6 +107,8 @@ export const runs = pgTable('runs', {
     .notNull()
     .references(() => assets.id, { onDelete: 'cascade' }),
   state: text('state').notNull(),
+  /** Perfil do motor (orçamento de unidades): quick | standard | deep. Define o custo em créditos. */
+  profile: text('profile').notNull().default('standard'),
   startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   counters: jsonb('counters').$type<Record<string, number>>().default({}).notNull(),
@@ -268,4 +271,114 @@ export const rateLimits = pgTable(
     ts: timestamp('ts', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index('rate_limits_key_ts_idx').on(table.key, table.ts)],
+);
+
+/* ---------------------------------------------------------------- créditos */
+/* Pivot de produto aprovado pelo dono (29/11/2026): o sistema funciona por    */
+/* créditos. Débito na reserva (POST /api/runs), fechamento único na função    */
+/* SQL `credit_close_run` (db/migrations/0004_credits.sql) — chamada pelo      */
+/* callback do worker e pela recuperação de runs órfãos.                       */
+
+/** Carteira por org: 1 linha, saldo inteiro que nunca fica negativo. */
+export const creditWallets = pgTable('credit_wallets', {
+  orgId: uuid('org_id')
+    .primaryKey()
+    .references(() => orgs.id, { onDelete: 'cascade' }),
+  balance: integer('balance').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Ledger append-only. `balance_after` permite reconciliar qualquer estado passado. */
+export const creditTransactions = pgTable(
+  'credit_transactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    /** purchase | bonus | reservation | settlement | refund | adjustment */
+    kind: text('kind').notNull(),
+    delta: integer('delta').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    /** run_id, id do pagamento no gateway ou motivo do ajuste. */
+    reference: text('reference'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('credit_tx_org_created_idx').on(table.orgId, table.createdAt)],
+);
+
+/**
+ * Débito em aberto por run. UNIQUE(run_id) é a idempotência estrutural: um run
+ * debita no máximo uma vez, seja em retry do POST, seja em corrida de callbacks.
+ */
+export const creditReservations = pgTable(
+  'credit_reservations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    /** reserved | settled | refunded */
+    state: text('state').notNull().default('reserved'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('credit_reservations_run_id_idx').on(table.runId),
+    index('credit_reservations_org_state_idx').on(table.orgId, table.state),
+  ],
+);
+
+/** Pacote de créditos à venda. Global por desenho (como `plans`). */
+export const creditPackages = pgTable('credit_packages', {
+  code: text('code').primaryKey(),
+  name: text('name').notNull(),
+  priceCents: integer('price_cents').notNull(),
+  credits: integer('credits').notNull(),
+  bonusCredits: integer('bonus_credits').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  sort: integer('sort').notNull().default(0),
+});
+
+/**
+ * Custo em créditos por ação — config viva: muda sem deploy.
+ * Chaves: run.quick | run.standard | run.deep | stage.browser | stage.llm.
+ */
+export const creditCosts = pgTable('credit_costs', {
+  key: text('key').primaryKey(),
+  credits: integer('credits').notNull(),
+  note: text('note'),
+});
+
+/**
+ * Pagamento de pacote no gateway. UNIQUE(gateway, gateway_payment_id) torna o
+ * webhook idempotente: reentrega credita uma vez só.
+ */
+export const creditPayments = pgTable(
+  'credit_payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    /** mercadopago | stripe */
+    gateway: text('gateway').notNull(),
+    gatewayPaymentId: text('gateway_payment_id').notNull(),
+    packageCode: text('package_code').references(() => creditPackages.code),
+    amountCents: integer('amount_cents').notNull(),
+    creditsGranted: integer('credits_granted').notNull(),
+    /** pending | approved | failed | refunded */
+    status: text('status').notNull().default('pending'),
+    raw: jsonb('raw').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('credit_payments_gateway_id_idx').on(table.gateway, table.gatewayPaymentId),
+    index('credit_payments_org_created_idx').on(table.orgId, table.createdAt),
+  ],
 );

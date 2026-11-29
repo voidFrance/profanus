@@ -371,6 +371,7 @@ async function claimGlobal(pool) {
       SELECT r.id::text AS id,
              r.org_id::text AS org_id,
              r.asset_id::text AS asset_id,
+             r.profile,
              a.kind,
              a.value
         FROM runs r
@@ -416,6 +417,7 @@ async function claimOne(pool, getOrgIds, bypassRls) {
         SELECT r.id::text AS id,
                r.org_id::text AS org_id,
                r.asset_id::text AS asset_id,
+               r.profile,
                a.kind,
                a.value
           FROM runs r
@@ -470,6 +472,19 @@ async function recoverStale(pool, getOrgIds, staleSec, bypassRls) {
       [staleSec],
     );
     for (const row of res.rows) {
+      // Superuser (bypass RLS): devolve os créditos do run órfão. Falha isolada
+      // não derruba a recuperação dos restantes — fica no log para reconciliar.
+      try {
+        const closed = await pool.query(
+          "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
+          [row.id, row.org_id],
+        );
+        if (Number(closed.rows[0]?.amount) > 0) {
+          log('info', 'credit.refunded', { runId: row.id, amount: Number(closed.rows[0].amount) });
+        }
+      } catch (err) {
+        log('error', 'credit.refund_failed', { runId: row.id, error: err.message });
+      }
       log('warn', 'run.stale_recovered', { runId: row.id, orgId: row.org_id });
     }
     return res.rowCount ?? 0;
@@ -492,6 +507,13 @@ async function recoverStale(pool, getOrgIds, staleSec, bypassRls) {
           `,
           [orgId, staleSec],
         );
+        // Mesma transação: run não vira error sem os créditos devolvidos.
+        for (const row of res.rows) {
+          await client.query("SELECT credit_close_run($1::uuid, 'error', $2::uuid)", [
+            row.id,
+            orgId,
+          ]);
+        }
         return res.rows;
       });
       for (const row of rows) {
@@ -520,6 +542,18 @@ async function updateRunDirect(pool, orgId, runId, state, counters) {
       `,
       [runId, orgId, state, JSON.stringify(counters ?? {})],
     );
+    // Run terminou em error fora da rota do callback: devolve os créditos aqui,
+    // na mesma transação (credit_close_run é idempotente; 'done' não re-refunda).
+    if (state === 'error' && (res.rowCount ?? 0) > 0) {
+      const closed = await client.query(
+        "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
+        [runId, orgId],
+      );
+      const amount = Number(closed.rows[0]?.amount ?? 0);
+      if (amount > 0) {
+        log('info', 'credit.refunded', { runId, orgId, amount });
+      }
+    }
     return res.rowCount;
   });
 }
@@ -1008,6 +1042,7 @@ async function processRun(config, pool, row) {
     assetId: row.asset_id,
     assetKind: row.kind,
     assetValue: row.value,
+    profile: row.profile ?? 'standard',
     remote: config.remote,
     stages: config.stages,
     evidenceDir: runDir,
@@ -1041,6 +1076,10 @@ async function processRun(config, pool, row) {
     '--rps',
     String(config.rps),
   ];
+  // O perfil define o orçamento de unidades do motor — e foi o que o cliente pagou.
+  if (typeof row.profile === 'string' && row.profile !== '') {
+    args.push('--profile', row.profile);
+  }
 
   rlog.write('info', 'engine.spawn', {
     python: config.python,
