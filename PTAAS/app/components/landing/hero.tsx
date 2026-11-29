@@ -4,7 +4,8 @@ import { useRef } from "react";
 import Link from "next/link";
 import type { TargetAndTransition, Transition } from "motion/react";
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { HalftoneField } from "@/components/halftone-field";
+import { AsciiStage } from "@/components/ascii/ascii-stage";
+import { Tilt3D } from "@/components/landing/tilt-3d";
 import { ConsoleFrame } from "@/components/landing/console-frame";
 import { Magnetic } from "@/components/landing/motion-primitives";
 import { SplitWords } from "@/components/landing/motion-kit";
@@ -115,7 +116,13 @@ export function Hero() {
           {...enter(Boolean(reduced), 0.18, { opacity: 0, y: 34 })}
           className="relative z-10 lg:justify-self-end"
         >
-          <HalftoneField className="hero-halftone -z-10" />
+          <AsciiStage
+            scene="orb"
+            cell={10}
+            scan={false}
+            label="Orbe 3D em caracteres, a girar atrás da consola."
+            className="hero-halftone -z-10"
+          />
           <motion.div
             {...(reduced
               ? { style: { y: 0 } }
@@ -127,7 +134,9 @@ export function Hero() {
               className="console-float"
               data-paused={floatInView ? "false" : "true"}
             >
-              <ConsoleFrame />
+              <Tilt3D max={8}>
+                <ConsoleFrame />
+              </Tilt3D>
             </div>
             <p className="sr-only">
               Prévia da consola: doze alvos monitorados, um achado crítico e duas
