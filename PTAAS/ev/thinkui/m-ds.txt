@@ -1,0 +1,24 @@
+3 materials for 'design system'
+
+1. US Web Design System  [design_system]
+   Public-domain system built for accessibility and trust in high-stakes forms.
+   Roles: public-domain, accessibility, forms
+   Licence: MIT — https://github.com/uswds/uswds/blob/HEAD/LICENSE.md
+   Source: https://github.com/uswds/uswds
+   Activity: 7,198 stars · last push 2026-09-18
+
+2. Ant Design  [design_system]
+   Comprehensive enterprise system with an unusually large component inventory.
+   Roles: enterprise, large-inventory
+   Licence: MIT — https://github.com/ant-design/ant-design/blob/HEAD/LICENSE
+   Source: https://github.com/ant-design/ant-design
+   Activity: 99,583 stars · last push 2026-09-22
+
+3. GOV.UK Design System  [design_system]
+   Built and tested for the hardest accessibility and clarity cases in public services.
+   Roles: accessibility, public-service
+   Licence: MIT — https://github.com/alphagov/govuk-frontend/blob/HEAD/LICENSE.txt
+   Source: https://github.com/alphagov/govuk-frontend
+   Activity: 1,457 stars · last push 2026-09-19
+
+Report the licence when you use one.

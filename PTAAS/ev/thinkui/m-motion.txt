@@ -1,0 +1,38 @@
+5 materials for 'motion library'
+
+1. react-spring  [motion]
+   Spring-physics animation, so motion carries momentum instead of fixed durations.
+   Roles: spring, physics
+   Licence: MIT — https://github.com/pmndrs/react-spring/blob/HEAD/LICENSE
+   Source: https://github.com/pmndrs/react-spring
+   Activity: 29,157 stars · last push 2026-09-15
+
+2. Motion  [motion]
+   Declarative animation library for React and vanilla JS, with layout and gesture animation built in.
+   Roles: declarative, gesture, layout
+   Licence: MIT — https://github.com/motiondivision/motion/blob/HEAD/LICENSE.md
+   Source: https://github.com/motiondivision/motion
+   Activity: 33,693 stars · last push 2026-09-22
+
+3. LottieFiles Free  [motion]
+   Huge library of JSON animations; quality varies, so pick deliberately.
+   Roles: lottie, large-library
+   Licence: Varies per file — many are free, check each before shipping — https://lottiefiles.com/free-animations
+   Source: https://lottiefiles.com/free-animations
+
+4. Magic Animations  [motion]
+   CSS3 keyframe effects with a speciality in attention and perspective motion.
+   Roles: css, keyframes, attention
+   Licence: MIT — https://github.com/miniMAC/magic/blob/HEAD/LICENSE
+   Source: https://github.com/miniMAC/magic
+   Activity: 8,604 stars · last push 2022-08-23
+   CAUTION: no push since 2022-08-23 — unmaintained for 49 months; check it still fits before building on it
+
+5. Rive  [motion]
+   Runtime for interactive vector animation with state machines, so motion responds to input.
+   Roles: state-machine, interactive, vector
+   Licence: MIT — https://github.com/rive-app/rive-runtime/blob/HEAD/LICENSE
+   Source: https://github.com/rive-app/rive-runtime
+   Activity: 1,182 stars · last push 2026-09-22
+
+Report the licence when you use one.

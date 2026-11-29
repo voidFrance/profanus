@@ -1,0 +1,339 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { CopyButton } from "@/components/docs/copy-button";
+import { Icon } from "@/components/ui/icon";
+import { SiteShell } from "@/app/precos/_components/site-shell";
+import { publicBaseUrl } from "@/app/precos/_components/base-url";
+
+export const metadata: Metadata = {
+  metadataBase: publicBaseUrl(),
+  title: "Documentação",
+  description:
+    "Quickstart do Profanus em quatro passos: criar conta, registar alvo, provar posse e pedir varredura. Comandos curl, limites de taxa e perguntas frequentes.",
+  alternates: { canonical: "/docs" },
+  openGraph: {
+    title: "Documentação · Profanus",
+    description:
+      "Do registo à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
+    url: "/docs",
+  },
+};
+
+const LIMITS = [
+  { scope: "Registo", limit: "10 por IP / hora" },
+  { scope: "Login", limit: "20 por IP · 10 por email / 15 min" },
+  { scope: "Criar alvo", limit: "20 por utilizador · 60 por IP / hora" },
+  { scope: "Verificar posse", limit: "30 por utilizador · 60 por IP / hora" },
+  { scope: "Pedir varredura", limit: "6 por utilizador · 20 por IP / hora" },
+  {
+    scope: "Leituras (alvos, runs, achados, relatório)",
+    limit: "240 por minuto · 480 por IP",
+  },
+  { scope: "Chaves de API", limit: "10 criações / hora · 120 leituras / min" },
+  {
+    scope: "Borda da app",
+    limit: "120 páginas/min · 240 GET/min · 60 escritas/min",
+  },
+] as const;
+
+const FAQ = [
+  {
+    q: "O que é testado?",
+    a: "Reconhecimento passivo, superfície e endpoints, versões e CVEs por fingerprint, classes de falha (cabeçalhos, TLS, CORS, cookies) e confirmação. As fases correm por ordem e só publicam achados com prova reproduzida; a cobertura diz o que ficou de fora.",
+  },
+  {
+    q: "O que não é testado?",
+    a: "Carga e DoS, força bruta de credenciais, engenharia social ou física, redes internas e IPs privados, sistemas de terceiros sem autorização e alteração de dados. Fora do âmbito não significa limpo: significa não testado.",
+  },
+  {
+    q: "Quanto tempo demora uma varredura?",
+    a: "Depende do número de hosts e do ritmo do motor. A varredura fica em fila até o worker a pegar, passa a em curso e termina com sucesso ou com erro. Esta página não promete um SLA de execução.",
+  },
+  {
+    q: "Posso automatizar com uma chave de API?",
+    a: "Sim. Cria a chave em POST /api/keys com sessão; o token completo só aparece uma vez. Usa Authorization: Bearer <token>. Chamadas com Bearer não passam por CSRF e cada chave tem o seu próprio balde de limites.",
+  },
+] as const;
+
+function C({ children }: { children: ReactNode }) {
+  return (
+    <code className="rounded-sm border border-void-700 bg-void-850 px-1.5 py-0.5 font-mono text-[0.85em] text-alabaster-100">
+      {children}
+    </code>
+  );
+}
+
+function Code({ label, children }: { label: string; children: string }) {
+  return (
+    <figure className="mt-1 overflow-hidden rounded-lg border border-void-700 bg-void-900">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-void-800 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
+        {label}
+        <CopyButton text={children} />
+      </figcaption>
+      <pre className="overflow-x-auto p-4 font-mono text-[12.25px] leading-[1.75] text-alabaster-300">
+        <code>{children}</code>
+      </pre>
+    </figure>
+  );
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <p className="border-l-2 border-ember/60 pl-4 text-[13px] leading-relaxed text-alabaster-300">
+      {children}
+    </p>
+  );
+}
+
+function Step({
+  id,
+  n,
+  title,
+  children,
+}: {
+  id: string;
+  n: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-28 border-t border-void-800 py-12 first:border-t-0 first:pt-0"
+    >
+      <p className="font-mono text-[11px] tracking-[0.16em] text-ember-hot">{n}</p>
+      <h2
+        id={`${id}-title`}
+        className="mt-3 text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+      >
+        {title}
+      </h2>
+      <div className="mt-4 flex flex-col gap-4 text-[15px] leading-[1.65] text-alabaster-300">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export default function DocsPage() {
+  return (
+    <SiteShell current="docs">
+      <section
+        aria-labelledby="docs-title"
+        className="relative overflow-hidden border-b border-void-800"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 surface-heat"
+        />
+        <div className="relative mx-auto max-w-[1080px] px-6 pb-14 pt-32 sm:pb-20 sm:pt-36">
+          <h1
+            id="docs-title"
+            className="max-w-3xl text-balance text-[clamp(2.6rem,5.4vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.035em] text-alabaster-100"
+          >
+            Documentação.
+            <span className="mt-1 block font-serif text-[0.95em] font-semibold italic leading-[1.02] text-ember-hot">
+              Do registo à prova.
+            </span>
+          </h1>
+          <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-alabaster-300">
+            Cria a conta, regista o alvo, prova a posse e pede a varredura. Os
+            comandos abaixo são os mesmos que o console usa.
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-[1080px] px-6 pb-16 pt-12 sm:pt-16">
+        <div className="flex max-w-[760px] flex-col">
+          <Step id="criar-conta" n="01" title="Criar conta">
+            <p>
+              Cria a organização e a primeira conta. O registo devolve a sessão
+              num cookie; o utilizador fica como proprietário.
+            </p>
+            <Code label="registo">{`BASE=https://profanus.security
+curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
+  -H 'content-type: application/json' \\
+  -d '{"email":"ops@exemplo.com","password":"TrocarJa12345","orgName":"Exemplo"}'`}</Code>
+            <Note>
+              A resposta é <C>201</C> com <C>{"{ user, org }"}</C>. A
+              palavra-passe tem 12 a 128 caracteres, com minúscula, maiúscula e
+              dígito. Já tens conta? <C>POST /api/auth/login</C> com{" "}
+              <C>email</C> e <C>password</C> substitui este passo.
+            </Note>
+          </Step>
+
+          <Step id="registar-alvo" n="02" title="Registar alvo">
+            <p>
+              Um alvo é um domínio ou um IP público. O valor é normalizado para
+              minúsculas e sem ponto final; não aceita esquema, caminho nem
+              wildcard.
+            </p>
+            <Code label="criar alvo">{`curl -sS -b cookies.txt -X POST "$BASE/api/assets" \\
+  -H 'content-type: application/json' -H "origin: $BASE" \\
+  -d '{"kind":"domain","value":"api.exemplo.com.br"}'`}</Code>
+            <Note>
+              A resposta <C>201</C> traz o <C>asset.id</C> e o{" "}
+              <C>verifyToken</C> (64 hex). O <C>origin</C> é obrigatório em
+              escritas autenticadas por cookie; sem ele, a API recusa com{" "}
+              <C>403</C>.
+            </Note>
+          </Step>
+
+          <Step id="provar-posse" n="03" title="Provar posse">
+            <p>
+              Publica o token num TXT em <C>_profanus.&lt;domínio&gt;</C> (ou no
+              apex) e pede a verificação. O verificador aceita o token cru ou
+              com o prefixo <C>profanus-verify=</C>.
+            </p>
+            <Code label="DNS · TXT">{`_profanus.api.exemplo.com.br. 300 IN TXT "profanus-verify=<verifyToken>"`}</Code>
+            <p>
+              Sem acesso ao DNS, serve o token em{" "}
+              <C>/.well-known/profanus-verify.txt</C>. Tem de responder{" "}
+              <C>2xx</C>, sem redireccionamentos, em menos de 4 segundos e com
+              no máximo 4 KiB.
+            </p>
+            <Code label="verificar posse">{`curl -sS -b cookies.txt -X POST "$BASE/api/assets/<assetId>/verify" \\
+  -H "origin: $BASE"`}</Code>
+            <Note>
+              <C>200</C> com <C>{"{ state: 'verified', verifiedAt }"}</C> ou{" "}
+              <C>{"{ state: 'pending' }"}</C>. Pending não é erro: o DNS pode
+              ainda não ter propagado. Domínios tentam TXT e só depois o
+              .well-known, quando todos os endereços resolvidos são públicos;
+              IPs tentam HTTPS e, em fallback, HTTP. Limite: 30 verificações por
+              hora e por utilizador.
+            </Note>
+          </Step>
+
+          <Step id="pedir-varredura" n="04" title="Pedir varredura">
+            <p>
+              Com a posse verificada, pede a varredura. O run nasce{" "}
+              <C>pending</C>; o worker reclama-o e passa a <C>running</C>,
+              terminando em <C>done</C> ou <C>error</C>.
+            </p>
+            <Code label="pedir varredura">{`curl -sS -b cookies.txt -X POST "$BASE/api/runs" \\
+  -H 'content-type: application/json' -H "origin: $BASE" \\
+  -H 'idempotency-key: exemplo-2026-11-28-01' \\
+  -d '{"assetId":"<assetId>"}'`}</Code>
+            <Code label="acompanhar e descarregar">{`curl -sS -b cookies.txt "$BASE/api/runs/<runId>"
+curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
+            <Note>
+              <C>201</C> com o run em <C>pending</C>. O{" "}
+              <C>idempotency-key</C> é opcional: durante 24 horas, o mesmo
+              pedido devolve a mesma resposta. O relatório chega como{" "}
+              <C>200</C> <C>text/markdown</C> quando o run termina; antes disso,
+              é <C>409</C> com <C>code: &quot;conflict&quot;</C>. A API aceita o
+              pedido com posse pendente, mas o serviço só cobre superfícies com
+              posse comprovada — prova primeiro.
+            </Note>
+          </Step>
+
+          <section
+            id="limites"
+            aria-labelledby="limites-title"
+            className="scroll-mt-28 border-t border-void-800 pt-12"
+          >
+            <h2
+              id="limites-title"
+              className="text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+            >
+              Limites
+            </h2>
+            <p className="mt-3 text-[15px] leading-[1.65] text-alabaster-300">
+              Por rota e por identidade. Ao exceder, a resposta é <C>429</C>{" "}
+              com <C>Retry-After</C> e <C>X-RateLimit-Reset</C>.
+            </p>
+
+            <div className="mt-6 overflow-hidden rounded-lg border border-void-700 bg-void-900">
+              <table
+                className="w-full border-collapse text-left font-mono text-xs"
+                style={{ tableLayout: "fixed" }}
+              >
+                <caption className="sr-only">
+                  Limites de taxa por rota e por identidade.
+                </caption>
+                <colgroup>
+                  <col style={{ width: "52%" }} />
+                  <col style={{ width: "48%" }} />
+                </colgroup>
+                <thead className="bg-void-850 text-alabaster-400">
+                  <tr>
+                    <th scope="col" className="p-3 font-normal">
+                      Escopo
+                    </th>
+                    <th scope="col" className="p-3 font-normal">
+                      Limite
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-void-800">
+                  {LIMITS.map((row) => (
+                    <tr key={row.scope}>
+                      <th
+                        scope="row"
+                        className="break-words p-3 align-top font-normal text-alabaster-100"
+                      >
+                        {row.scope}
+                      </th>
+                      <td className="break-words p-3 align-top text-alabaster-300 tabular-nums">
+                        {row.limit}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-alabaster-400">
+              Em produção, o Caddy aplica ainda 120 pedidos por 10 segundos por
+              IP e 20 por 60 segundos em <C>/api/auth/*</C>.
+            </p>
+          </section>
+
+          <section
+            id="faq"
+            aria-labelledby="faq-title"
+            className="mt-12 scroll-mt-28 border-t border-void-800 pt-12"
+          >
+            <h2
+              id="faq-title"
+              className="text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+            >
+              Perguntas
+            </h2>
+
+            <div className="mt-6 border-t border-void-700">
+              {FAQ.map((item) => (
+                <details key={item.q} className="group border-b border-void-700">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[15px] font-medium text-alabaster-100 [&::-webkit-details-marker]:hidden">
+                    {item.q}
+                    <Icon
+                      name="plus"
+                      className="size-4 text-ember-hot transition-transform duration-(--motion-dur-hover) ease-out group-open:rotate-45"
+                    />
+                  </summary>
+                  <p className="max-w-[68ch] pb-5 text-sm leading-relaxed text-alabaster-300">
+                    {item.a}
+                  </p>
+                </details>
+              ))}
+            </div>
+
+            <p className="mt-6 text-[13px] leading-relaxed text-alabaster-400">
+              Operação, backup e proxy ficam em <C>docs/OPERACAO.md</C>. Para
+              contratar, passa por{" "}
+              <Link
+                href="/precos"
+                className="text-ember-hot underline decoration-ember/40 underline-offset-4 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 hover-fine:decoration-ember-hot"
+              >
+                Planos
+              </Link>
+              .
+            </p>
+          </section>
+        </div>
+      </div>
+    </SiteShell>
+  );
+}

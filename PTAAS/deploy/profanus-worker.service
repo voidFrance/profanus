@@ -1,0 +1,80 @@
+[Unit]
+Description=Profanus — worker de execução (fila de runs → motor → callback)
+Documentation=file:///srv/profanus/docs/OPERACAO.md
+After=network-online.target
+Wants=network-online.target
+# A BD pode estar em Docker/Postgres externo; o worker tolera falhas transitórias
+# e volta a tentar. O systemd reinicia em falhas de configuração/arranque.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=profanus
+Group=profanus
+WorkingDirectory=/srv/profanus/worker
+EnvironmentFile=/etc/profanus/profanus.env
+Environment=NODE_ENV=production
+# O motor corre no mesmo host; o callback é sempre local (nunca sai para a rede).
+Environment=PROFANUS_CALLBACK_URL=http://127.0.0.1:3100/api/internal/run-callback
+Environment=PROFANUS_ENGINE_DIR=/srv/profanus/engine
+Environment=PROFANUS_EVIDENCE_DIR=/var/lib/profanus-worker/evidence
+# PROFANUS_WORKER_CONCURRENCY e PROFANUS_ENGINE_REMOTE vêm do EnvironmentFile
+# (omissões no código: 2 workers, motor offline).
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/node /srv/profanus/worker/index.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=180
+KillSignal=SIGTERM
+KillMode=mixed
+
+# --- logs ---
+StandardOutput=append:/var/log/profanus/worker.log
+StandardError=append:/var/log/profanus/worker.log
+
+# --- isolamento ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+# Protege o sistema mas deixa ler ~/.ssh: o modo --remote tisme usa ssh.
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+# --- estado ---
+# StateDirectory cria /var/lib/profanus-worker com o dono correto. É a única
+# árvore escrevível (além de /tmp privado): evidência por run + logs do worker.
+StateDirectory=profanus-worker
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/profanus-worker
+LogsDirectory=profanus
+LogsDirectoryMode=0750
+
+# --- estabilidade ---
+# O motor corre ferramentas externas (nmap/ffuf/nuclei): memória e tarefas limitadas.
+MemoryMax=2G
+MemoryHigh=1536M
+TasksMax=1024
+LimitNOFILE=8192
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

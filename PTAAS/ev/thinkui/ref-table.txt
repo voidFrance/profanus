@@ -1,0 +1,53 @@
+3 references for 'dense dark developer dashboard with a table of rows carrying severity badges and monospace numbers'  (partial — the requested state is not vision-confirmed)
+Presentation: show each screenshot once — named, with what it helps with and a link to its page. Do not reproduce a reference's design.
+
+1. Actual Budget — Reports Gnome Dark
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   dashboard · Desktop app · web
+   Captured screen: Reports Gnome Dark. wide/landscape screen (1000x700) · palette 7, mostly #3b3b48 (dark) at 28%
+   Patterns: dashboard, metrics, overview, reports
+   Metrics: 1 screens
+   Open: https://github.com/actualbudget/actual
+
+2. Supabase feature shots
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   dashboard · Product UI · web
+   Supabase feature-page product captures. Captures: Supabase feature shots. Supabase
+   Patterns: dashboard, analytics, metrics, report, authentication, auth, login, table, logs, editor, messaging, email
+   Metrics: 25 screens
+   Open: https://github.com/supabase/supabase
+
+3. Table
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   data-table · data-display · web
+   Styles a plain semantic table instead of shipping a data-grid widget: five size steps (table-xs to table-xl) and only two state modifiers, table-zebra for banded rows and table-pin-rows / table-pin-cols to keep the header row and first column anchored while a long dataset scrolls. Sorting, selection, resizing and pagination are deliberately absent, so the component stays a styling layer and the app owns the table's behaviour.
+   Patterns: semantic table, zebra rows, sticky header rows, sticky columns, 5 size steps, no built-in sorting
+   Metrics: 1 screens
+   Open: https://daisyui.com/components/table/
+
+References are evidence, not templates. Use one to settle the decision it answers, then design for this product.
+Screenshots attached (3) — these are evidence, not files to copy:
+  1. Actual Budget — reports gnome dark
+     wide/landscape screen (1000x700) · palette 7, mostly #3b3b48 (dark) at 28%
+     Shown at 800×560 — a display copy; the archive original is larger.
+     Licence: MIT — Actual Budget — Actual Budget (dark)
+     Reuse: redistributable under the licence above
+     https://github.com/actualbudget/actual/blob/HEAD/LICENSE.txt
+     https://raw.githubusercontent.com/actualbudget/actual/HEAD/packages/desktop-electron/screenshots/reports-gnome-dark.png
+  2. Supabase feature shots — orioledb light
+     wide/landscape screen (3200x1802) · components: cta button · palette 2, mostly #f7f7f7 (light) at 99%
+     Shown at 800×450 — a display copy; the archive original is larger.
+     Licence: Apache-2.0 — Supabase — Supabase feature shots (light)
+     Reuse: redistributable under the licence above
+     https://github.com/supabase/supabase/blob/HEAD/LICENSE
+     https://raw.githubusercontent.com/supabase/supabase/HEAD/apps/www/public/images/features/orioledb-light.png
+  3. Supabase feature shots — Supabase — Phone Provider Settings
+     wide/landscape screen (1600x901) · components: cta button · palette 4, mostly #fcfcfc (light) at 43%
+     Shown at 800×450 — a display copy; the archive original is larger.
+     Licence: Apache-2.0 — Supabase — Supabase feature shots (light)
+     Reuse: redistributable under the licence above
+     https://github.com/supabase/supabase/blob/HEAD/LICENSE
+     https://raw.githubusercontent.com/supabase/supabase/HEAD/apps/www/public/images/features/auth-captcha-protection-light.png

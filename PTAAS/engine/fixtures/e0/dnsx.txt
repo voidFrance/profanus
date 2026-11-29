@@ -1,0 +1,4 @@
+boca.agendapix.dev.br [104.21.60.108]
+www.boca.agendapix.dev.br [104.21.60.108]
+mail.boca.agendapix.dev.br [104.21.60.109]
+api.boca.agendapix.dev.br [104.21.60.110]

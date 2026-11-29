@@ -1,0 +1,12 @@
+root agent idle; waiting for 1 background task(s) to finish
+Aguardando a conclusão do `npm install` em `app/` para rodar `npx tsc --noEmit` e `npm run build`.
+**Ficheiros (já presentes e verificados):**
+- [tokens.json](file:///home/teteu/profanus/PTAAS/app/design/tokens.json), [DESIGN.md](file:///home/teteu/profanus/PTAAS/app/design/DESIGN.md), [globals.css](file:///home/teteu/profanus/PTAAS/app/app/globals.css)
+- [button.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/button.tsx), [field.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/field.tsx), [toggle.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/toggle.tsx), [tabs.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/tabs.tsx), [table.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/table.tsx), [dialog.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/dialog.tsx), [badge.tsx](file:///home/teteu/profanus/PTAAS/app/components/ui/badge.tsx)
+- [README.md](file:///home/teteu/profanus/PTAAS/app/components/ui/README.md), [DEMO.md](file:///home/teteu/profanus/PTAAS/app/components/ui/DEMO.md)
+
+**Tokens:** `color` (13), `space` (4–128 px), `type` (`mono`/`sans` + `lineHeight` explícito), `radius`, `shadow`, `motion` (`dur-1..3`, `ease-out`, `ease-in-out` + `prefers-reduced-motion`), `z`.
+
+**Verificação / Por fazer:**
+- `components/ui/*.tsx` compila sem erros de tipo (`./node_modules/.bin/tsc --noEmit`).
+- `tsc --noEmit` e `next build` falham apenas em [client.ts](file:///home/teteu/profanus/PTAAS/app/db/client.ts#L3) por falta de `@types/pg` em `package.json` (fora do escopo desta tarefa).

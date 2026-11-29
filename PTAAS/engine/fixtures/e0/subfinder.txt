@@ -1,0 +1,4 @@
+www.boca.agendapix.dev.br
+mail.boca.agendapix.dev.br
+api.boca.agendapix.dev.br
+dev.boca.agendapix.dev.br

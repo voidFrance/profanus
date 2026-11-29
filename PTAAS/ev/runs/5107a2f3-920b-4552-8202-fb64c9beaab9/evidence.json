@@ -1,0 +1,161 @@
+{
+ "contract_version": "1",
+ "files": [
+  {
+   "bytes": 1235,
+   "file": "e0-httpx.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e0-httpx.jsonl",
+   "sha256": "324432adea36ba856331693da5447990fafe2a357ed2e3f0c9e9983182560a85",
+   "stage": "e0"
+  },
+  {
+   "bytes": 57,
+   "file": "e0-subfinder.txt",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e0-subfinder.txt",
+   "sha256": "bed12659fded483f4625eb82641dfafe51d8a61e1d100deb0fcbb53bff1204a5",
+   "stage": "e0"
+  },
+  {
+   "bytes": 3325,
+   "file": "e1-endpoints.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-endpoints.jsonl",
+   "sha256": "e516465dcb595e0d652bf271ce5ab748f3abd7fb7147ab39f703661a1b82c7a5",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-api.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-ffuf-api.exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-ffuf-exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 599,
+   "file": "e1-ffuf-mail.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-ffuf-mail.exemplo.pt.json",
+   "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+   "stage": "e1"
+  },
+  {
+   "bytes": 981,
+   "file": "e1-http-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-http-api.exemplo.pt.jsonl",
+   "sha256": "7729d98462519712ce98a0f11da93ddb11e44186ab49acabd8f8688f6d9b8331",
+   "stage": "e1"
+  },
+  {
+   "bytes": 953,
+   "file": "e1-http-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-http-exemplo.pt.jsonl",
+   "sha256": "0b3c8080effacf90a980ec6258bde930f305fd53a3434693855c6f94f2fa7d48",
+   "stage": "e1"
+  },
+  {
+   "bytes": 988,
+   "file": "e1-http-mail.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-http-mail.exemplo.pt.jsonl",
+   "sha256": "50a23b9afe7f25a35d15e90ab50d16784bc1e2edf36027988c40fafbb8b4af55",
+   "stage": "e1"
+  },
+  {
+   "bytes": 500,
+   "file": "e1-katana-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-katana-api.exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 500,
+   "file": "e1-katana-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-katana-exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 500,
+   "file": "e1-katana-mail.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e1-katana-mail.exemplo.pt.jsonl",
+   "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+   "stage": "e1"
+  },
+  {
+   "bytes": 1709,
+   "file": "e2-cve.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e2-cve.json",
+   "sha256": "7d97020cce9e7d2563dd9a48e9db5ca6322453a628bf1892399e169b8f52a54e",
+   "stage": "e2"
+  },
+  {
+   "bytes": 444,
+   "file": "e3-http-api.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e3-http-api.exemplo.pt.json",
+   "sha256": "2ef2bfbbd91159c75ba17b0fe08d0039ddf3641cee3260f5fed864127cc1de8b",
+   "stage": "e3"
+  },
+  {
+   "bytes": 440,
+   "file": "e3-http-exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e3-http-exemplo.pt.json",
+   "sha256": "fe68183c4286e16c8008290c4230722f0ce6117e4ada060273ea0a086c414297",
+   "stage": "e3"
+  },
+  {
+   "bytes": 445,
+   "file": "e3-http-mail.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e3-http-mail.exemplo.pt.json",
+   "sha256": "e8351813434e565fb65555ecf5bb9cebb11a4e29ebc1d9e5eb55091c4884f8af",
+   "stage": "e3"
+  },
+  {
+   "bytes": 271,
+   "file": "e3-nuclei-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e3-nuclei-api.exemplo.pt.jsonl",
+   "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+   "stage": "e3"
+  },
+  {
+   "bytes": 271,
+   "file": "e3-nuclei-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e3-nuclei-exemplo.pt.jsonl",
+   "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+   "stage": "e3"
+  },
+  {
+   "bytes": 5555,
+   "file": "e4-gates.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/ev/e4-gates.json",
+   "sha256": "5c302924dda93c5bb5311a519a452bed72aa1d58f2b7602a426b69f75808c3e4",
+   "stage": "e4"
+  },
+  {
+   "bytes": 6032,
+   "file": "report.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/report.json",
+   "sha256": "2664b6888d3c5a805f9f7772b4b21f7fa2afb737108093e6ccb068f26bb3c8ef",
+   "stage": "e5"
+  },
+  {
+   "bytes": 6844,
+   "file": "report.md",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/report.md",
+   "sha256": "fd73dfee581150b58e3f0cc321f53c02ef2206b7cb7778436d921150e549f6d6",
+   "stage": "e5"
+  },
+  {
+   "bytes": 3465,
+   "file": "report.sarif",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/5107a2f3-920b-4552-8202-fb64c9beaab9/report.sarif",
+   "sha256": "d93a73e1b6dd836088aeca7be2e8c27c64f26d998f84e775770bddad9710d6eb",
+   "stage": "e5"
+  }
+ ],
+ "run_id": "20261128-201042",
+ "total": 22
+}

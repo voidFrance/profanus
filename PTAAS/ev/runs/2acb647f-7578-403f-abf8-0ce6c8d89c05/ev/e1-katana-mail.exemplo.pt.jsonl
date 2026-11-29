@@ -1,0 +1,7 @@
+{"request":{"endpoint":"https://exemplo.pt/","method":"GET"}}
+{"request":{"endpoint":"https://exemplo.pt/search?q=1","method":"GET"}}
+{"request":{"endpoint":"https://exemplo.pt/api/v1/items?id=1","method":"GET"}}
+{"request":{"endpoint":"https://exemplo.pt/login","method":"GET"}}
+{"request":{"endpoint":"https://exemplo.pt/static/app.js.map","method":"GET"}}
+{"request":{"endpoint":"https://www.exemplo.pt/","method":"GET"}}
+{"request":{"endpoint":"https://api.exemplo.pt/v1/status","method":"GET"}}

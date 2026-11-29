@@ -1,0 +1,143 @@
+{
+ "candidates": [
+  {
+   "confidence": "proved",
+   "cve": [],
+   "cvss": 0.0,
+   "cwe": [
+    "CWE-79"
+   ],
+   "dedup_key": "xss-reflected|https://exemplo.pt/search?q=1",
+   "endpoint": "https://exemplo.pt/search?q=1",
+   "evidence": {
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-api.exemplo.pt.jsonl",
+    "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+    "template": "xss-reflected"
+   },
+   "gate_log": {},
+   "oast_token": "",
+   "payload": "q=<script>alert(1)</script>",
+   "reachability": "proved",
+   "severity": "medium",
+   "stage": "e3",
+   "title": "XSS refletido no parâmetro q"
+  },
+  {
+   "confidence": "proved",
+   "cve": [],
+   "cvss": 0.0,
+   "cwe": [
+    "CWE-79"
+   ],
+   "dedup_key": "xss-reflected|https://exemplo.pt/search?q=1",
+   "endpoint": "https://exemplo.pt/search?q=1",
+   "evidence": {
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-exemplo.pt.jsonl",
+    "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+    "template": "xss-reflected"
+   },
+   "gate_log": {},
+   "oast_token": "",
+   "payload": "q=<script>alert(1)</script>",
+   "reachability": "proved",
+   "severity": "medium",
+   "stage": "e3",
+   "title": "XSS refletido no parâmetro q"
+  }
+ ],
+ "coverage": [
+  {
+   "note": "cabecalhos/cors/cookies; 5 endpoints com parametros",
+   "skipped": 0,
+   "stage": "e3",
+   "tested": 3,
+   "tool": "urllib"
+  },
+  {
+   "note": "https://api.exemplo.pt",
+   "skipped": 0,
+   "stage": "e3",
+   "tested": 1,
+   "tool": "nuclei"
+  },
+  {
+   "note": "https://exemplo.pt",
+   "skipped": 0,
+   "stage": "e3",
+   "tested": 1,
+   "tool": "nuclei"
+  }
+ ],
+ "errors": [],
+ "evidence": [
+  {
+   "bytes": 444,
+   "file": "e3-http-api.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-api.exemplo.pt.json",
+   "sha256": "2ef2bfbbd91159c75ba17b0fe08d0039ddf3641cee3260f5fed864127cc1de8b",
+   "stage": "e3"
+  },
+  {
+   "bytes": 440,
+   "file": "e3-http-exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-exemplo.pt.json",
+   "sha256": "fe68183c4286e16c8008290c4230722f0ce6117e4ada060273ea0a086c414297",
+   "stage": "e3"
+  },
+  {
+   "bytes": 445,
+   "file": "e3-http-mail.exemplo.pt.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-mail.exemplo.pt.json",
+   "sha256": "e8351813434e565fb65555ecf5bb9cebb11a4e29ebc1d9e5eb55091c4884f8af",
+   "stage": "e3"
+  },
+  {
+   "bytes": 271,
+   "file": "e3-nuclei-api.exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-api.exemplo.pt.jsonl",
+   "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+   "stage": "e3"
+  },
+  {
+   "bytes": 271,
+   "file": "e3-nuclei-exemplo.pt.jsonl",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-exemplo.pt.jsonl",
+   "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+   "stage": "e3"
+  }
+ ],
+ "observations": [
+  {
+   "data": {
+    "bytes": 67,
+    "status": 200
+   },
+   "kind": "signal",
+   "stage": "e3",
+   "target": "https://api.exemplo.pt",
+   "tool": "urllib"
+  },
+  {
+   "data": {
+    "bytes": 67,
+    "status": 200
+   },
+   "kind": "signal",
+   "stage": "e3",
+   "target": "https://exemplo.pt",
+   "tool": "urllib"
+  },
+  {
+   "data": {
+    "bytes": 67,
+    "status": 200
+   },
+   "kind": "signal",
+   "stage": "e3",
+   "target": "https://mail.exemplo.pt",
+   "tool": "urllib"
+  }
+ ],
+ "seconds": 0.0,
+ "stage": "e3"
+}

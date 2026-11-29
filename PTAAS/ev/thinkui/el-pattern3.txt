@@ -1,0 +1,19 @@
+2 UI elements for 'grid pattern'
+
+1. curvy earwig 79  [Patterns]
+   From Uiverse.io by adamgiebl
+   Touches CSS: --color, background-color, background-image, background-size, height, width
+   Tags: grid, pattern, checkered, chess
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/adamgiebl/curvy-earwig-79
+   Markup: 639 bytes, not attached — call again with slug='adamgiebl_curvy-earwig-79' and include_source=true
+
+2. tall vampirebat 56  [Patterns]
+   From Uiverse.io by uiverse-astronaut
+   Touches CSS: background-color, background-image, background-position, background-size, height, width
+   Tags: colorful, grid, pattern, checkered, boxes
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/uiverse-astronaut/tall-vampirebat-56
+   Markup: 621 bytes, not attached — call again with slug='uiverse-astronaut_tall-vampirebat-56' and include_source=true
+
+These are digests. Choose one, then call again with its slug and include_source=true to get its markup.

@@ -1,0 +1,1548 @@
+{
+ "asset": {
+  "asset_id": "",
+  "kind": "domain",
+  "value": "w09-mx10w78m.invalid"
+ },
+ "findings": [
+  {
+   "confidence": "version",
+   "cve": [
+    "CVE-2021-41773"
+   ],
+   "cvss": 9.8,
+   "cwe": [
+    "CWE-22"
+   ],
+   "dedup_key": "cve:CVE-2021-41773|http_server",
+   "endpoint": "https://mail.exemplo.pt/",
+   "evidence": {
+    "component": "Apache",
+    "cve": "CVE-2021-41773",
+    "epss": 0.94,
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+    "fixed_version": "2.4.51",
+    "kev": true,
+    "product_key": "http_server",
+    "references": [
+     "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+    ],
+    "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+    "version": "2.4.49"
+   },
+   "fixed_version": "2.4.51",
+   "gate_log": {
+    "cpe_range": {
+     "pass": true,
+     "reason": "versão 2.4.49 dentro da faixa de CVE-2021-41773"
+    },
+    "dedup": {
+     "pass": true,
+     "reason": "chave inédita cve:CVE-2021-41773|http_server"
+    },
+    "reachable": {
+     "pass": true,
+     "reason": "componente no caminho de execução exposto"
+    },
+    "reproduces": {
+     "pass": true,
+     "reason": "2/2 com resposta igual"
+    },
+    "suppress": {
+     "pass": true,
+     "reason": "não suprimido"
+    }
+   },
+   "id": "F-01",
+   "instances": [
+    "https://mail.exemplo.pt/"
+   ],
+   "oast_token": "",
+   "payload": "",
+   "reachability": "exposed",
+   "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+   ],
+   "remediation": "",
+   "severity": "high",
+   "stage": "e2",
+   "title": "Apache HTTP Server path traversal e RCE"
+  },
+  {
+   "confidence": "version",
+   "cve": [
+    "CVE-2021-23017"
+   ],
+   "cvss": 7.7,
+   "cwe": [
+    "CWE-193"
+   ],
+   "dedup_key": "cve:CVE-2021-23017|nginx",
+   "endpoint": "https://exemplo.pt/",
+   "evidence": {
+    "component": "nginx",
+    "cve": "CVE-2021-23017",
+    "epss": 0.21,
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+    "fixed_version": "1.21.0",
+    "kev": false,
+    "product_key": "nginx",
+    "references": [
+     "https://nvd.nist.gov/vuln/detail/CVE-2021-23017"
+    ],
+    "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+    "version": "1.18.0"
+   },
+   "fixed_version": "1.21.0",
+   "gate_log": {
+    "cpe_range": {
+     "pass": true,
+     "reason": "versão 1.18.0 dentro da faixa de CVE-2021-23017"
+    },
+    "dedup": {
+     "pass": true,
+     "reason": "chave inédita cve:CVE-2021-23017|nginx"
+    },
+    "reachable": {
+     "pass": true,
+     "reason": "componente no caminho de execução exposto"
+    },
+    "reproduces": {
+     "pass": true,
+     "reason": "2/2 com resposta igual"
+    },
+    "suppress": {
+     "pass": true,
+     "reason": "não suprimido"
+    }
+   },
+   "id": "F-02",
+   "instances": [
+    "https://exemplo.pt/"
+   ],
+   "oast_token": "",
+   "payload": "",
+   "reachability": "exposed",
+   "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2021-23017"
+   ],
+   "remediation": "",
+   "severity": "high",
+   "stage": "e2",
+   "title": "nginx resolver off-by-one (DNS response)"
+  },
+  {
+   "confidence": "version",
+   "cve": [
+    "CVE-2021-21707"
+   ],
+   "cvss": 5.3,
+   "cwe": [
+    "CWE-20"
+   ],
+   "dedup_key": "cve:CVE-2021-21707|php",
+   "endpoint": "https://api.exemplo.pt/",
+   "evidence": {
+    "component": "PHP",
+    "cve": "CVE-2021-21707",
+    "epss": 0.08,
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+    "fixed_version": "7.4.27",
+    "kev": false,
+    "product_key": "php",
+    "references": [
+     "https://nvd.nist.gov/vuln/detail/CVE-2021-21707"
+    ],
+    "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+    "version": "7.4.3"
+   },
+   "fixed_version": "7.4.27",
+   "gate_log": {
+    "cpe_range": {
+     "pass": true,
+     "reason": "versão 7.4.3 dentro da faixa de CVE-2021-21707"
+    },
+    "dedup": {
+     "pass": true,
+     "reason": "chave inédita cve:CVE-2021-21707|php"
+    },
+    "reachable": {
+     "pass": true,
+     "reason": "componente no caminho de execução exposto"
+    },
+    "reproduces": {
+     "pass": true,
+     "reason": "2/2 com resposta igual"
+    },
+    "suppress": {
+     "pass": true,
+     "reason": "não suprimido"
+    }
+   },
+   "id": "F-03",
+   "instances": [
+    "https://api.exemplo.pt/"
+   ],
+   "oast_token": "",
+   "payload": "",
+   "reachability": "exposed",
+   "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2021-21707"
+   ],
+   "remediation": "",
+   "severity": "medium",
+   "stage": "e2",
+   "title": "PHP special character in URL parsing"
+  },
+  {
+   "confidence": "proved",
+   "cve": [],
+   "cvss": 0.0,
+   "cwe": [
+    "CWE-79"
+   ],
+   "dedup_key": "xss-reflected|https://exemplo.pt/search?q=1",
+   "endpoint": "https://exemplo.pt/search?q=1",
+   "evidence": {
+    "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-api.exemplo.pt.jsonl",
+    "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+    "template": "xss-reflected"
+   },
+   "fixed_version": "",
+   "gate_log": {
+    "baseline": {
+     "pass": true,
+     "reason": "difere da baseline (status 200->200)"
+    },
+    "dedup": {
+     "pass": true,
+     "reason": "chave inédita xss-reflected|https://exemplo.pt/search?q=1"
+    },
+    "reachable": {
+     "pass": true,
+     "reason": "provado no alvo"
+    },
+    "reproduces": {
+     "pass": true,
+     "reason": "2/2 com resposta igual"
+    },
+    "suppress": {
+     "pass": true,
+     "reason": "não suprimido"
+    }
+   },
+   "id": "F-04",
+   "instances": [
+    "https://exemplo.pt/search?q=1"
+   ],
+   "oast_token": "",
+   "payload": "q=<script>alert(1)</script>",
+   "reachability": "proved",
+   "references": [],
+   "remediation": "",
+   "severity": "medium",
+   "stage": "e3",
+   "title": "XSS refletido no parâmetro q"
+  }
+ ],
+ "finished": "2026-11-28T23:10:04Z",
+ "plan": "e0,e1,e2,e3,e4,e5",
+ "run_id": "20261128-200958",
+ "stages": {
+  "e0": {
+   "candidates": [],
+   "coverage": [
+    {
+     "note": "passivo",
+     "skipped": 0,
+     "stage": "e0",
+     "tested": 4,
+     "tool": "subfinder"
+    },
+    {
+     "note": "missing",
+     "skipped": 0,
+     "stage": "e0",
+     "tested": 0,
+     "tool": "tlsx"
+    },
+    {
+     "note": "missing",
+     "skipped": 0,
+     "stage": "e0",
+     "tested": 0,
+     "tool": "dnsx"
+    },
+    {
+     "note": "jsonl",
+     "skipped": 0,
+     "stage": "e0",
+     "tested": 4,
+     "tool": "httpx"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 57,
+     "file": "e0-subfinder.txt",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e0-subfinder.txt",
+     "sha256": "bed12659fded483f4625eb82641dfafe51d8a61e1d100deb0fcbb53bff1204a5",
+     "stage": "e0"
+    },
+    {
+     "bytes": 1235,
+     "file": "e0-httpx.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e0-httpx.jsonl",
+     "sha256": "324432adea36ba856331693da5447990fafe2a357ed2e3f0c9e9983182560a85",
+     "stage": "e0"
+    }
+   ],
+   "observations": [
+    {
+     "data": {
+      "cdn": "",
+      "host": "api.exemplo.pt",
+      "ip": "203.0.113.11",
+      "ports": [],
+      "status": 200,
+      "tech": [
+       "PHP:7.4.3",
+       "HSTS"
+      ],
+      "title": "Exemplo API",
+      "tls": {
+       "issuer": "Let's Encrypt",
+       "near_expiry": false,
+       "not_after": "2027-03-01T00:00:00Z",
+       "version": "tls12",
+       "wildcard": false
+      },
+      "webserver": "nginx/1.18.0"
+     },
+     "kind": "host",
+     "stage": "e0",
+     "target": "api.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "cdn": "",
+      "host": "exemplo.pt",
+      "ip": "203.0.113.10",
+      "ports": [],
+      "status": 200,
+      "tech": [
+       "nginx:1.18.0",
+       "HSTS",
+       "HTTP/3"
+      ],
+      "title": "Exemplo — portal",
+      "tls": {
+       "issuer": "Let's Encrypt",
+       "near_expiry": false,
+       "not_after": "2027-03-01T00:00:00Z",
+       "version": "tls13",
+       "wildcard": false
+      },
+      "webserver": "nginx/1.18.0"
+     },
+     "kind": "host",
+     "stage": "e0",
+     "target": "exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "cdn": "",
+      "host": "mail.exemplo.pt",
+      "ip": "203.0.113.12",
+      "ports": [],
+      "status": 200,
+      "tech": [
+       "Apache:2.4.49"
+      ],
+      "title": "Webmail",
+      "tls": {
+       "issuer": "DigiCert Inc",
+       "near_expiry": false,
+       "not_after": "2027-01-15T00:00:00Z",
+       "version": "tls12",
+       "wildcard": false
+      },
+      "webserver": "Apache/2.4.49"
+     },
+     "kind": "host",
+     "stage": "e0",
+     "target": "mail.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "cdn": "",
+      "host": "www.exemplo.pt",
+      "ip": "203.0.113.10",
+      "ports": [],
+      "status": 200,
+      "tech": [
+       "Caddy"
+      ],
+      "title": "Exemplo",
+      "tls": {
+       "issuer": "Let's Encrypt",
+       "near_expiry": false,
+       "not_after": "2027-03-01T00:00:00Z",
+       "version": "tls13",
+       "wildcard": false
+      },
+      "webserver": "Caddy"
+     },
+     "kind": "host",
+     "stage": "e0",
+     "target": "www.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "api.exemplo.pt",
+      "name": "PHP",
+      "version": "7.4.3",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "api.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "api.exemplo.pt",
+      "name": "HSTS",
+      "version": "",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "api.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "exemplo.pt",
+      "name": "nginx",
+      "version": "1.18.0",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "exemplo.pt",
+      "name": "HTTP/3",
+      "version": "",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "mail.exemplo.pt",
+      "name": "Apache",
+      "version": "2.4.49",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "mail.exemplo.pt",
+     "tool": "httpx"
+    },
+    {
+     "data": {
+      "ecosystem": "",
+      "host": "www.exemplo.pt",
+      "name": "Caddy",
+      "version": "",
+      "via": "header"
+     },
+     "kind": "component",
+     "stage": "e0",
+     "target": "www.exemplo.pt",
+     "tool": "httpx"
+    }
+   ],
+   "seconds": 0.21,
+   "stage": "e0"
+  },
+  "e1": {
+   "candidates": [],
+   "coverage": [
+    {
+     "note": "crawl https://api.exemplo.pt",
+     "skipped": 6,
+     "stage": "e1",
+     "tested": 1,
+     "tool": "katana"
+    },
+    {
+     "note": "https://api.exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 5,
+     "tool": "robots/sitemap/openapi"
+    },
+    {
+     "note": "4 resultados em https://api.exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 41,
+     "tool": "ffuf"
+    },
+    {
+     "note": "crawl https://exemplo.pt",
+     "skipped": 2,
+     "stage": "e1",
+     "tested": 5,
+     "tool": "katana"
+    },
+    {
+     "note": "https://exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 8,
+     "tool": "robots/sitemap/openapi"
+    },
+    {
+     "note": "4 resultados em https://exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 41,
+     "tool": "ffuf"
+    },
+    {
+     "note": "crawl https://mail.exemplo.pt",
+     "skipped": 7,
+     "stage": "e1",
+     "tested": 0,
+     "tool": "katana"
+    },
+    {
+     "note": "https://mail.exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 5,
+     "tool": "robots/sitemap/openapi"
+    },
+    {
+     "note": "4 resultados em https://mail.exemplo.pt",
+     "skipped": 0,
+     "stage": "e1",
+     "tested": 41,
+     "tool": "ffuf"
+    },
+    {
+     "note": "estáticos filtrados",
+     "skipped": 4,
+     "stage": "e1",
+     "tested": 0,
+     "tool": "filter"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 500,
+     "file": "e1-katana-api.exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-katana-api.exemplo.pt.jsonl",
+     "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+     "stage": "e1"
+    },
+    {
+     "bytes": 981,
+     "file": "e1-http-api.exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-http-api.exemplo.pt.jsonl",
+     "sha256": "7729d98462519712ce98a0f11da93ddb11e44186ab49acabd8f8688f6d9b8331",
+     "stage": "e1"
+    },
+    {
+     "bytes": 599,
+     "file": "e1-ffuf-api.exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-ffuf-api.exemplo.pt.json",
+     "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+     "stage": "e1"
+    },
+    {
+     "bytes": 500,
+     "file": "e1-katana-exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-katana-exemplo.pt.jsonl",
+     "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+     "stage": "e1"
+    },
+    {
+     "bytes": 953,
+     "file": "e1-http-exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-http-exemplo.pt.jsonl",
+     "sha256": "0b3c8080effacf90a980ec6258bde930f305fd53a3434693855c6f94f2fa7d48",
+     "stage": "e1"
+    },
+    {
+     "bytes": 599,
+     "file": "e1-ffuf-exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-ffuf-exemplo.pt.json",
+     "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+     "stage": "e1"
+    },
+    {
+     "bytes": 500,
+     "file": "e1-katana-mail.exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-katana-mail.exemplo.pt.jsonl",
+     "sha256": "f6d0e42ae0609daf0afe2f79073a780a455cb63f6c18d9a236e478935ed8c543",
+     "stage": "e1"
+    },
+    {
+     "bytes": 988,
+     "file": "e1-http-mail.exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-http-mail.exemplo.pt.jsonl",
+     "sha256": "50a23b9afe7f25a35d15e90ab50d16784bc1e2edf36027988c40fafbb8b4af55",
+     "stage": "e1"
+    },
+    {
+     "bytes": 599,
+     "file": "e1-ffuf-mail.exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-ffuf-mail.exemplo.pt.json",
+     "sha256": "901ef6fc45aa5673f21a96a64050bca7cf53d10ceaa86a0ffe58654bb75f6b8c",
+     "stage": "e1"
+    },
+    {
+     "bytes": 3325,
+     "file": "e1-endpoints.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e1-endpoints.jsonl",
+     "sha256": "e516465dcb595e0d652bf271ce5ab748f3abd7fb7147ab39f703661a1b82c7a5",
+     "stage": "e1"
+    }
+   ],
+   "observations": [
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "katana",
+      "status": 0,
+      "url": "https://api.exemplo.pt/v1/status"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/v1/status",
+     "tool": "katana"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://api.exemplo.pt/private"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/private",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://api.exemplo.pt/public"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/public",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [
+       "q"
+      ],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://api.exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "DELETE",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://api.exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "POST",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://api.exemplo.pt/login"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/login",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 403,
+      "url": "https://api.exemplo.pt/admin"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/admin",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 200,
+      "url": "https://api.exemplo.pt/api/health"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/api/health",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 404,
+      "url": "https://api.exemplo.pt/.env"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://api.exemplo.pt/.env",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "katana",
+      "status": 0,
+      "url": "https://exemplo.pt/"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/",
+     "tool": "katana"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [
+       "q"
+      ],
+      "source": "katana",
+      "status": 0,
+      "url": "https://exemplo.pt/search?q=1"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/search?q=1",
+     "tool": "katana"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [
+       "id"
+      ],
+      "source": "katana",
+      "status": 0,
+      "url": "https://exemplo.pt/api/v1/items?id=1"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/api/v1/items?id=1",
+     "tool": "katana"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "katana",
+      "status": 0,
+      "url": "https://exemplo.pt/login"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/login",
+     "tool": "katana"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://exemplo.pt/private"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/private",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://exemplo.pt/public"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/public",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "sitemap",
+      "status": 0,
+      "url": "https://exemplo.pt/sobre"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/sobre",
+     "tool": "sitemap"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "sitemap",
+      "status": 0,
+      "url": "https://exemplo.pt/blog/1"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/blog/1",
+     "tool": "sitemap"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [
+       "q"
+      ],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "DELETE",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "POST",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://exemplo.pt/login"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/login",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 403,
+      "url": "https://exemplo.pt/admin"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/admin",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 200,
+      "url": "https://exemplo.pt/api/health"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/api/health",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 404,
+      "url": "https://exemplo.pt/.env"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://exemplo.pt/.env",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://mail.exemplo.pt/private"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/private",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "robots",
+      "status": 0,
+      "url": "https://mail.exemplo.pt/public"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/public",
+     "tool": "robots"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [
+       "q"
+      ],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://mail.exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "DELETE",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://mail.exemplo.pt/api/v1/items/{id}"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/api/v1/items/{id}",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "POST",
+      "params": [],
+      "source": "openapi",
+      "status": 0,
+      "url": "https://mail.exemplo.pt/login"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/login",
+     "tool": "openapi"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 403,
+      "url": "https://mail.exemplo.pt/admin"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/admin",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 200,
+      "url": "https://mail.exemplo.pt/api/health"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/api/health",
+     "tool": "ffuf"
+    },
+    {
+     "data": {
+      "method": "GET",
+      "params": [],
+      "source": "ffuf",
+      "status": 404,
+      "url": "https://mail.exemplo.pt/.env"
+     },
+     "kind": "endpoint",
+     "stage": "e1",
+     "target": "https://mail.exemplo.pt/.env",
+     "tool": "ffuf"
+    }
+   ],
+   "seconds": 5.97,
+   "stage": "e1"
+  },
+  "e2": {
+   "candidates": [
+    {
+     "confidence": "version",
+     "cve": [
+      "CVE-2021-21707"
+     ],
+     "cvss": 5.3,
+     "cwe": [
+      "CWE-20"
+     ],
+     "dedup_key": "cve:CVE-2021-21707|php",
+     "endpoint": "https://api.exemplo.pt/",
+     "evidence": {
+      "component": "PHP",
+      "cve": "CVE-2021-21707",
+      "epss": 0.08,
+      "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+      "fixed_version": "7.4.27",
+      "kev": false,
+      "product_key": "php",
+      "references": [
+       "https://nvd.nist.gov/vuln/detail/CVE-2021-21707"
+      ],
+      "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+      "version": "7.4.3"
+     },
+     "gate_log": {
+      "cpe_range": {
+       "pass": true,
+       "reason": "versão 7.4.3 dentro da faixa de CVE-2021-21707"
+      },
+      "dedup": {
+       "pass": true,
+       "reason": "chave inédita cve:CVE-2021-21707|php"
+      },
+      "reachable": {
+       "pass": true,
+       "reason": "componente no caminho de execução exposto"
+      },
+      "reproduces": {
+       "pass": true,
+       "reason": "2/2 com resposta igual"
+      },
+      "suppress": {
+       "pass": true,
+       "reason": "não suprimido"
+      }
+     },
+     "oast_token": "",
+     "payload": "",
+     "reachability": "exposed",
+     "severity": "medium",
+     "stage": "e2",
+     "title": "PHP special character in URL parsing"
+    },
+    {
+     "confidence": "version",
+     "cve": [
+      "CVE-2021-23017"
+     ],
+     "cvss": 7.7,
+     "cwe": [
+      "CWE-193"
+     ],
+     "dedup_key": "cve:CVE-2021-23017|nginx",
+     "endpoint": "https://exemplo.pt/",
+     "evidence": {
+      "component": "nginx",
+      "cve": "CVE-2021-23017",
+      "epss": 0.21,
+      "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+      "fixed_version": "1.21.0",
+      "kev": false,
+      "product_key": "nginx",
+      "references": [
+       "https://nvd.nist.gov/vuln/detail/CVE-2021-23017"
+      ],
+      "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+      "version": "1.18.0"
+     },
+     "gate_log": {
+      "cpe_range": {
+       "pass": true,
+       "reason": "versão 1.18.0 dentro da faixa de CVE-2021-23017"
+      },
+      "dedup": {
+       "pass": true,
+       "reason": "chave inédita cve:CVE-2021-23017|nginx"
+      },
+      "reachable": {
+       "pass": true,
+       "reason": "componente no caminho de execução exposto"
+      },
+      "reproduces": {
+       "pass": true,
+       "reason": "2/2 com resposta igual"
+      },
+      "suppress": {
+       "pass": true,
+       "reason": "não suprimido"
+      }
+     },
+     "oast_token": "",
+     "payload": "",
+     "reachability": "exposed",
+     "severity": "high",
+     "stage": "e2",
+     "title": "nginx resolver off-by-one (DNS response)"
+    },
+    {
+     "confidence": "version",
+     "cve": [
+      "CVE-2021-41773"
+     ],
+     "cvss": 9.8,
+     "cwe": [
+      "CWE-22"
+     ],
+     "dedup_key": "cve:CVE-2021-41773|http_server",
+     "endpoint": "https://mail.exemplo.pt/",
+     "evidence": {
+      "component": "Apache",
+      "cve": "CVE-2021-41773",
+      "epss": 0.94,
+      "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+      "fixed_version": "2.4.51",
+      "kev": true,
+      "product_key": "http_server",
+      "references": [
+       "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+      ],
+      "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+      "version": "2.4.49"
+     },
+     "gate_log": {
+      "cpe_range": {
+       "pass": true,
+       "reason": "versão 2.4.49 dentro da faixa de CVE-2021-41773"
+      },
+      "dedup": {
+       "pass": true,
+       "reason": "chave inédita cve:CVE-2021-41773|http_server"
+      },
+      "reachable": {
+       "pass": true,
+       "reason": "componente no caminho de execução exposto"
+      },
+      "reproduces": {
+       "pass": true,
+       "reason": "2/2 com resposta igual"
+      },
+      "suppress": {
+       "pass": true,
+       "reason": "não suprimido"
+      }
+     },
+     "oast_token": "",
+     "payload": "",
+     "reachability": "exposed",
+     "severity": "critical",
+     "stage": "e2",
+     "title": "Apache HTTP Server path traversal e RCE"
+    }
+   ],
+   "coverage": [
+    {
+     "note": "3 correspondências; 3 faixas",
+     "skipped": 3,
+     "stage": "e2",
+     "tested": 6,
+     "tool": "cpe-match"
+    },
+    {
+     "note": "base local cve-db.json",
+     "skipped": 0,
+     "stage": "e2",
+     "tested": 0,
+     "tool": "cve:http_server"
+    },
+    {
+     "note": "base local cve-db.json",
+     "skipped": 0,
+     "stage": "e2",
+     "tested": 0,
+     "tool": "cve:nginx"
+    },
+    {
+     "note": "base local cve-db.json",
+     "skipped": 0,
+     "stage": "e2",
+     "tested": 0,
+     "tool": "cve:php"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 1709,
+     "file": "e2-cve.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e2-cve.json",
+     "sha256": "b61e35146312f62d2c764ae201bdff23a02fc4f9f6f6c8b6b38fa5f012c49679",
+     "stage": "e2"
+    }
+   ],
+   "observations": [
+    {
+     "data": {
+      "info": "componente sem CPE",
+      "name": "HSTS",
+      "version": ""
+     },
+     "kind": "signal",
+     "stage": "e2",
+     "target": "api.exemplo.pt",
+     "tool": "cpe"
+    },
+    {
+     "data": {
+      "info": "componente sem CPE",
+      "name": "HTTP/3",
+      "version": ""
+     },
+     "kind": "signal",
+     "stage": "e2",
+     "target": "exemplo.pt",
+     "tool": "cpe"
+    },
+    {
+     "data": {
+      "info": "componente sem CPE",
+      "name": "Caddy",
+      "version": ""
+     },
+     "kind": "signal",
+     "stage": "e2",
+     "target": "www.exemplo.pt",
+     "tool": "cpe"
+    }
+   ],
+   "seconds": 0.0,
+   "stage": "e2"
+  },
+  "e3": {
+   "candidates": [
+    {
+     "confidence": "proved",
+     "cve": [],
+     "cvss": 0.0,
+     "cwe": [
+      "CWE-79"
+     ],
+     "dedup_key": "xss-reflected|https://exemplo.pt/search?q=1",
+     "endpoint": "https://exemplo.pt/search?q=1",
+     "evidence": {
+      "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-api.exemplo.pt.jsonl",
+      "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+      "template": "xss-reflected"
+     },
+     "gate_log": {
+      "baseline": {
+       "pass": true,
+       "reason": "difere da baseline (status 200->200)"
+      },
+      "dedup": {
+       "pass": true,
+       "reason": "chave inédita xss-reflected|https://exemplo.pt/search?q=1"
+      },
+      "reachable": {
+       "pass": true,
+       "reason": "provado no alvo"
+      },
+      "reproduces": {
+       "pass": true,
+       "reason": "2/2 com resposta igual"
+      },
+      "suppress": {
+       "pass": true,
+       "reason": "não suprimido"
+      }
+     },
+     "oast_token": "",
+     "payload": "q=<script>alert(1)</script>",
+     "reachability": "proved",
+     "severity": "medium",
+     "stage": "e3",
+     "title": "XSS refletido no parâmetro q"
+    },
+    {
+     "confidence": "proved",
+     "cve": [],
+     "cvss": 0.0,
+     "cwe": [
+      "CWE-79"
+     ],
+     "dedup_key": "xss-reflected|https://exemplo.pt/search?q=1",
+     "endpoint": "https://exemplo.pt/search?q=1",
+     "evidence": {
+      "evidence_path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-exemplo.pt.jsonl",
+      "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+      "template": "xss-reflected"
+     },
+     "gate_log": {
+      "dedup": {
+       "pass": false,
+       "reason": "duplicado de xss-reflected|https://exemplo.pt/search?q=1"
+      },
+      "suppress": {
+       "pass": true,
+       "reason": "não suprimido"
+      }
+     },
+     "oast_token": "",
+     "payload": "q=<script>alert(1)</script>",
+     "reachability": "proved",
+     "severity": "medium",
+     "stage": "e3",
+     "title": "XSS refletido no parâmetro q"
+    }
+   ],
+   "coverage": [
+    {
+     "note": "cabecalhos/cors/cookies; 5 endpoints com parametros",
+     "skipped": 0,
+     "stage": "e3",
+     "tested": 3,
+     "tool": "urllib"
+    },
+    {
+     "note": "https://api.exemplo.pt",
+     "skipped": 0,
+     "stage": "e3",
+     "tested": 1,
+     "tool": "nuclei"
+    },
+    {
+     "note": "https://exemplo.pt",
+     "skipped": 0,
+     "stage": "e3",
+     "tested": 1,
+     "tool": "nuclei"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 444,
+     "file": "e3-http-api.exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-api.exemplo.pt.json",
+     "sha256": "2ef2bfbbd91159c75ba17b0fe08d0039ddf3641cee3260f5fed864127cc1de8b",
+     "stage": "e3"
+    },
+    {
+     "bytes": 440,
+     "file": "e3-http-exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-exemplo.pt.json",
+     "sha256": "fe68183c4286e16c8008290c4230722f0ce6117e4ada060273ea0a086c414297",
+     "stage": "e3"
+    },
+    {
+     "bytes": 445,
+     "file": "e3-http-mail.exemplo.pt.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-http-mail.exemplo.pt.json",
+     "sha256": "e8351813434e565fb65555ecf5bb9cebb11a4e29ebc1d9e5eb55091c4884f8af",
+     "stage": "e3"
+    },
+    {
+     "bytes": 271,
+     "file": "e3-nuclei-api.exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-api.exemplo.pt.jsonl",
+     "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+     "stage": "e3"
+    },
+    {
+     "bytes": 271,
+     "file": "e3-nuclei-exemplo.pt.jsonl",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e3-nuclei-exemplo.pt.jsonl",
+     "sha256": "9f135b9232350994eaa91b6c980afc7a191d9a8e0436b0324fe0da8a78c016ea",
+     "stage": "e3"
+    }
+   ],
+   "observations": [
+    {
+     "data": {
+      "bytes": 67,
+      "status": 200
+     },
+     "kind": "signal",
+     "stage": "e3",
+     "target": "https://api.exemplo.pt",
+     "tool": "urllib"
+    },
+    {
+     "data": {
+      "bytes": 67,
+      "status": 200
+     },
+     "kind": "signal",
+     "stage": "e3",
+     "target": "https://exemplo.pt",
+     "tool": "urllib"
+    },
+    {
+     "data": {
+      "bytes": 67,
+      "status": 200
+     },
+     "kind": "signal",
+     "stage": "e3",
+     "target": "https://mail.exemplo.pt",
+     "tool": "urllib"
+    }
+   ],
+   "seconds": 0.0,
+   "stage": "e3"
+  },
+  "e4": {
+   "candidates": [],
+   "coverage": [
+    {
+     "note": "4 promovidos de 5",
+     "skipped": 1,
+     "stage": "e4",
+     "tested": 5,
+     "tool": "gates"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 5555,
+     "file": "e4-gates.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/ev/e4-gates.json",
+     "sha256": "5c302924dda93c5bb5311a519a452bed72aa1d58f2b7602a426b69f75808c3e4",
+     "stage": "e4"
+    }
+   ],
+   "observations": [
+    {
+     "data": {
+      "dropped_at": "dedup",
+      "reason": "duplicado de xss-reflected|https://exemplo.pt/search?q=1",
+      "title": "XSS refletido no parâmetro q"
+     },
+     "kind": "signal",
+     "stage": "e4",
+     "target": "https://exemplo.pt/search?q=1",
+     "tool": "gates"
+    }
+   ],
+   "seconds": 0.0,
+   "stage": "e4"
+  },
+  "e5": {
+   "candidates": [],
+   "coverage": [
+    {
+     "note": "report.md, report.json, report.sarif",
+     "skipped": 0,
+     "stage": "e5",
+     "tested": 4,
+     "tool": "report"
+    }
+   ],
+   "errors": [],
+   "evidence": [
+    {
+     "bytes": 6844,
+     "file": "report.md",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/report.md",
+     "sha256": "02fb4a963aa3311a0418e39ed4bad0d88c47f1d5ef2831876a4859ff1ed33741",
+     "stage": "e5"
+    },
+    {
+     "bytes": 6032,
+     "file": "report.json",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/report.json",
+     "sha256": "82ceee4225c00114619a0eddf4efb7ed85c3117adb75dabeb7c632f01c36acf8",
+     "stage": "e5"
+    },
+    {
+     "bytes": 3465,
+     "file": "report.sarif",
+     "path": "/home/teteu/profanus/PTAAS/ev/runs/41bc4f91-6722-4457-9d66-6517579d4643/report.sarif",
+     "sha256": "d93a73e1b6dd836088aeca7be2e8c27c64f26d998f84e775770bddad9710d6eb",
+     "stage": "e5"
+    }
+   ],
+   "observations": [],
+   "seconds": 0.0,
+   "stage": "e5"
+  }
+ },
+ "started": "2026-11-28T23:09:58Z",
+ "suppressed": [],
+ "tools": {}
+}

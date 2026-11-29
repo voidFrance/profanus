@@ -1,0 +1,5 @@
+# gravacao do operador: as duas linhas invalidas abaixo sao intencionais
+{"template-id":"jwt-none-alg","info":{"name":"JWT aceita alg=none","severity":"high","classification":{"cwe-id":["347"],"cve-id":[]}},"host":"alvo.test","matched-at":"https://alvo.test/api/me","matcher-name":"alg=none","type":"http"}
+{"template-id":"idor-bola-user","info":{"name":"IDOR/BOLA: objeto de outro utilizador","severity":"medium","classification":{"cwe-id":["639"],"cve-id":[]}},"host":"alvo.test","matched-at":"https://alvo.test/api/users/2","matcher-name":"user_id=2","type":"http"}
+{"template-id":"truncado","info":
+{"template-id":"hardcoded-secret","info":{"name":"Segredo embutido no bundle","severity":"URGENT","classification":{"cwe-id":"798","cve-id":[]}},"host":"alvo.test","matched-at":"https://alvo.test/static/app.js","matcher-name":"api_key=redacted","type":"http"}

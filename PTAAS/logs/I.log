@@ -1,0 +1,6 @@
+Implementação concluída em `/home/teteu/profanus/PTAAS/app`:
+- **Schema & RLS**: [db/schema.ts](file:///home/teteu/profanus/PTAAS/app/db/schema.ts), [db/migrations/0001_init.sql](file:///home/teteu/profanus/PTAAS/app/db/migrations/0001_init.sql), [db/policies.sql](file:///home/teteu/profanus/PTAAS/app/db/policies.sql) (`ENABLE` + `FORCE` RLS por `app.org_id`), [drizzle.config.ts](file:///home/teteu/profanus/PTAAS/app/drizzle.config.ts) e [db/client.ts](file:///home/teteu/profanus/PTAAS/app/db/client.ts) (`withTenant`).
+- **Auth & Rotas**: [lib/auth.ts](file:///home/teteu/profanus/PTAAS/app/lib/auth.ts) (Argon2id `m=19456,t=2,p=1`, SHA-256 de token 32B, `__Host-sess`, TTL 7d/30d, `getSession`, `requireOrg`), [register](file:///home/teteu/profanus/PTAAS/app/app/api/auth/register/route.ts), [login](file:///home/teteu/profanus/PTAAS/app/app/api/auth/login/route.ts) (`TODO(tarefa-J)`), [logout](file:///home/teteu/profanus/PTAAS/app/app/api/auth/logout/route.ts) e [session](file:///home/teteu/profanus/PTAAS/app/app/api/auth/session/route.ts).
+- **Verificação**:
+  - `npx tsc --noEmit`: **PASS**
+  - `node --test tests/auth.test.ts` ([tests/auth.test.ts](file:///home/teteu/profanus/PTAAS/app/tests/auth.test.ts)): **3 passed, 0 failed, 1 skipped** (`DATABASE_URL not set`).

@@ -1,0 +1,16 @@
+<section class="glass glass--lens card">
+  <h2>Offers are live</h2>
+  <p class="glass__muted">Premium UI for your app</p>
+  <button>Check out the offers</button>
+</section>
+<!-- 3 rim lens: the SVG filter the optional refraction layer points at -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="lg-lens" x="-16%" y="-16%" width="132%" height="132%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" seed="3" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<script>if (window.chrome) document.documentElement.classList.add('lg-lens');</script>
+<!-- add class "theme-auto" on <html> to follow prefers-color-scheme; "theme-dark" to force dark -->
+
+Report the licence when you use one.

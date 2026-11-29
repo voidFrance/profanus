@@ -1,0 +1,4 @@
+www.boca.agendapix.dev.br
+*.boca.agendapix.dev.br
+mail.boca.agendapix.dev.br
+fora-do-escopo.test

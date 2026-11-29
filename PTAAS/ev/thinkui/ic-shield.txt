@@ -1,0 +1,2 @@
+No animated icons matched shield.
+This corpus holds 1698 animated assets, and the concepts they cover are: account, attention, commerce, editing, error, favourite, loading, media, messaging, navigation, notification, search, settings, success, time, toggle, upload, weather.
