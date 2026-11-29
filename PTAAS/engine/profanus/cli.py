@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("bench", help="F4: precision/recall nos alvos rotulados")
     b.add_argument("--lab", default="", help="lab,lab2 (omissão: todos)")
     b.add_argument("--out", default="/tmp/profanus-bench")
+    b.add_argument("--real", action="store_true",
+                   help="mede tambem o alvo real (Juice Shop no tisme); medicao, nao portao")
     t = sub.add_parser("doctor")
     t.add_argument("--remote", default="tisme")
     a = p.parse_args(argv)
@@ -197,6 +199,10 @@ def main(argv: list[str] | None = None) -> int:
                                             row.get("fp"), row.get("fn")))
         print(json.dumps(res["totals"], ensure_ascii=False))
         print("bench.json:", res.get("bench_json"))
+        if a.real:
+            real = _bench.bench_juice_shop()["row"]
+            print("juice-shop  tp=%s fp=%s fn=%s (medicao, nao portao)"
+                  % (real.get("tp"), real.get("fp"), real.get("fn")))
         return 0 if not res["totals"]["fp"] else 0
     if a.cmd == "doctor":
         if a.remote == "offline":

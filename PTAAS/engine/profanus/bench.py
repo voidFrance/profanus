@@ -244,3 +244,175 @@ def targets() -> list[Target]:
         Target(name="lab2-access", labels=LABELS_ACCESS, finder=find_lab_access, group="lab2"),
         Target(name="lab2-hardened", labels={}, finder=find_lab2_hardened, clean=True, group="lab2"),
     ]
+
+
+# --- alvos reais: fora dos laboratorios ------------------------------------
+#
+# O Juice Shop corre no tisme (o portatil tem 8GB; o container nao vive aqui) e a porta
+# 3005 nao esta exposta ao exterior (medido: 000 a partir do portatil). O caminho e um
+# tunel ssh. O container demora ~40 s a subir: um `curl` a seguir ao `docker run` da 000
+# e nao e um alvo em baixo.
+
+JUICE_CONTAINER = "profanus-juice"
+JUICE_PORT = "3005"
+JUICE_IMAGE = "bkimminich/juice-shop:latest"
+JUICE_ACCOUNTS = (("alice", "a@profanus.test", "pf-Alice-2026", "admin"),
+                  ("bruno", "b@profanus.test", "pf-Bruno-2026", "user"))
+
+_TUNNELS: list = []
+
+
+def _ssh(cmd: str, timeout: int = 240) -> str:
+    import subprocess
+    try:
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                            "tisme@tisme-mcp", cmd], capture_output=True, text=True,
+                           timeout=timeout)
+        return (p.stdout or "") + (p.stderr or "")
+    except Exception as e:                            # noqa: BLE001
+        return "ssh: " + repr(e)[:120]
+
+
+def _port_open(port: str) -> bool:
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), 2):
+            return True
+    except OSError:
+        return False
+
+
+def _up(port: str = JUICE_PORT, container: str = JUICE_CONTAINER,
+        image: str = JUICE_IMAGE, wait: int = 120) -> str:
+    """Container no tisme + tunel local. Devolve o URL que o motor usa."""
+    import subprocess
+    import time
+    _ssh("docker start %s >/dev/null 2>&1 || docker run -d --name %s -p 127.0.0.1:%s:3000 %s "
+         ">/dev/null 2>&1" % (container, container, port, image))
+    if not _port_open(port):
+        _TUNNELS.append(subprocess.Popen(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-N",
+             "-L", "127.0.0.1:%s:127.0.0.1:%s" % (port, port), "tisme@tisme-mcp"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        for _ in range(20):
+            if _port_open(port):
+                break
+            time.sleep(1)
+    base = "http://127.0.0.1:" + port
+    limit = time.time() + wait
+    # A prontidao mede-se no GET / (200). Um login com password errada da 401 e
+    # _post_json devolve {} — esperar por 'authentication' era esperar por um login bom.
+    while time.time() < limit:
+        if _get_code(base + "/") == 200:
+            return base
+        time.sleep(3)
+    raise RuntimeError("o Juice Shop nao subiu em %ds (porta %s)" % (wait, port))
+
+
+def _post_json(url: str, body: dict) -> dict:
+    import json
+    import urllib.request
+    req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception:                                 # noqa: BLE001 — 4xx e resposta
+        return {}
+
+
+def _get_code(url: str) -> int:
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return int(r.status)
+    except urllib.error.HTTPError as e:
+        return int(e.code)
+    except Exception:                                 # noqa: BLE001
+        return 0
+
+
+def _get_json(url: str, token: str) -> dict:
+    import json
+    import urllib.request
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception:                                 # noqa: BLE001
+        return {}
+
+
+def juice_intake(base: str) -> dict:
+    """O intake do Juice Shop, montado a partir da app e nao escrito a mao.
+
+    O `id` de cada conta e o do BASKET e so existe depois do primeiro login (medido: sem
+    login o /rest/basket/{id} devolve data:null, e o IDOR passa despercebido). O marcador
+    e o `"UserId":N` do proprio carrinho — o texto que so aparece na pagina daquela conta.
+    O papel declarado e o do intake (alice=admin, bruno=user): no Juice Shop qualquer
+    conta registada chega a /api/Users, e e exactamente por a app nao distinguir papeis
+    que o achado de BFLA existe.
+    """
+    import json
+    import re
+    import urllib.parse
+    accounts = []
+    for name, email, pw, role in JUICE_ACCOUNTS:
+        _post_json(base + "/api/Users", {"email": email, "password": pw,
+                                        "passwordRepeat": pw,
+                                        "securityQuestion": {"id": 1},
+                                        "securityAnswer": "profanus"})
+        auth = (_post_json(base + "/rest/user/login",
+                           {"email": email, "password": pw}).get("authentication") or {})
+        bid = str(auth.get("bid") or "")
+        own = _get_json(base + "/rest/basket/" + bid, str(auth.get("token") or ""))
+        found = re.search(r'"UserId"\s*:\s*\d+', json.dumps(own))
+        accounts.append({
+            "name": name, "role": role, "id": bid,
+            "login": {"method": "POST", "url": "{base}/rest/user/login",
+                      "body": "email=" + urllib.parse.quote(email) + "&password="
+                              + urllib.parse.quote(pw),
+                      "headers": {"Content-Type": "application/x-www-form-urlencoded"}},
+            "capture": "json:authentication.token",
+            "marker": {"url": "{base}/rest/basket/" + bid,
+                       "regex": '"UserId"\\s*:\\s*\\d+' if found else '"id"\\s*:\\s*\\d+'},
+        })
+    return {"base": base, "accounts": accounts, "admin_marker": "admin@juice-sh.op",
+            "surface": {"idor": ["{base}/rest/basket/{id}"],
+                        "admin": ["{base}/api/Users"]}}
+
+
+def find_juice_shop(workdir: str) -> list:
+    """O alvo real: OWASP Juice Shop, com duas contas. Mede as classes de ACESSO.
+
+    As de injectcao nao sao medidas aqui e o BENCH.md diz por que: o Juice Shop e uma SPA
+    (o crawl de HTML do E1 nao ve as rotas; e trabalho de browser, outra frente).
+    """
+    import json
+    from . import cli
+    from .contract import Asset
+    base = _up()
+    try:
+        spec = juice_intake(base)
+        os.makedirs(workdir, exist_ok=True)
+        with open(os.path.join(workdir, "juice-intake.json"), "w", encoding="utf-8") as fh:
+            json.dump(spec, fh, ensure_ascii=False, indent=1)
+        run = cli.run(Asset(kind="domain", value="127.0.0.1:" + JUICE_PORT),
+                      stages="e3b,e4", out=os.path.join(workdir, "juice-run"),
+                      remote="tisme", rps=8.0, run_minutes=6, accounts=spec)
+        return list(run.findings or [])
+    finally:
+        while _TUNNELS:
+            _TUNNELS.pop().terminate()
+
+
+LABELS_JUICE = {"idor": ("idor", "bola"), "bfla": ("bfla",)}
+
+
+def bench_juice_shop() -> dict:
+    """Mede o alvo real e diz, por classe, o que o motor viu (medicao, nao portao)."""
+    wd = tempfile.mkdtemp(prefix="profanus-bench-juice-")
+    t = Target(name="juice-shop", labels=LABELS_JUICE, finder=find_juice_shop,
+               scope=("idor", "bfla"), group="juice")
+    return {"target": t.name, "workdir": wd, "row": score_one(t, wd)}
