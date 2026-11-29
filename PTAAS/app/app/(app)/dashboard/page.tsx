@@ -10,6 +10,7 @@ import { PrimaryLink, ArrowLink } from "@/app/(app)/_components/actions";
 import { RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
 import { loadDashboard, type DashboardRun } from "./data";
+import { CountUp } from "@/components/fx/count-up";
 
 export const metadata = { title: "Painel" };
 
@@ -41,7 +42,7 @@ function MetricCard({ href, label, value, note, tone = "text-alabaster-100" }: M
       <span
         className={`mt-3 text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${tone}`}
       >
-        {value}
+        <CountUp value={value} duration={0.9} />
       </span>
       <span className="mt-2 text-xs leading-relaxed text-alabaster-400">{note}</span>
     </Link>
@@ -157,7 +158,7 @@ export default async function DashboardPage() {
       {data.attention.length > 0 ? (
         <section
           aria-labelledby="attention-title"
-          className="surface-forged overflow-hidden rounded-[10px] border border-crit/40"
+          className="beam surface-forged overflow-hidden rounded-[10px] border border-crit/40"
         >
           <header className="flex items-center justify-between gap-4 border-b border-void-700 px-5 py-3.5">
             <h2 id="attention-title" className="text-sm font-medium text-alabaster-100">

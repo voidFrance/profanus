@@ -46,7 +46,7 @@ export function Faq() {
         </Reveal>
 
         <Reveal delay={0.08} className="mt-10 max-w-3xl">
-          <div>
+          <div className="faq-list">
             {QUESTIONS.map((item) => (
               <details key={item.question} className="group border-b border-void-700">
                 <summary className="faq-summary flex cursor-pointer items-center justify-between gap-6 py-5 text-left text-[15px] font-medium text-alabaster-100 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-ember-hot">

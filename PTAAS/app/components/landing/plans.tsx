@@ -1,12 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { Magnetic, Reveal } from "@/components/landing/motion-primitives";
+import { CountTo, PointerGlow, SplitWords } from "@/components/landing/motion-kit";
 
 const PLANS = [
   {
     code: "essencial",
     name: "Essencial",
     pitch: "Para uma superfície pequena e conhecida, verificada toda semana.",
-    price: "R$ 1.900",
+    price: 1900,
     targets: "Até 5 alvos",
     cadence: "Varredura semanal",
     retention: "Evidência por 90 dias",
@@ -18,7 +21,7 @@ const PLANS = [
     code: "continuo",
     name: "Contínuo",
     pitch: "A superfície muda todos os dias. A verificação também.",
-    price: "R$ 4.900",
+    price: 4900,
     targets: "Até 25 alvos",
     cadence: "Reverificação diária",
     retention: "Evidência por 180 dias",
@@ -30,7 +33,7 @@ const PLANS = [
     code: "operado",
     name: "Operado",
     pitch: "Um operador dedicado revê os críticos e acompanha a correção.",
-    price: "R$ 9.800",
+    price: 9800,
     targets: "Até 100 alvos",
     cadence: "Reverificação a cada 6 h",
     retention: "Evidência por 365 dias",
@@ -54,10 +57,15 @@ export function Plans() {
             id="planos-title"
             className="text-h2 font-semibold text-alabaster-100"
           >
-            Planos.{" "}
-            <span className="font-serif font-semibold italic text-ember-hot">
-              Contínuo, não trimestral.
-            </span>
+            <SplitWords
+              segments={[
+                { text: "Planos." },
+                {
+                  text: "Contínuo, não trimestral.",
+                  className: "font-serif font-semibold italic text-ember-hot",
+                },
+              ]}
+            />
           </h2>
           <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-alabaster-300">
             A diferença entre os planos não é a qualidade do achado. É quanta
@@ -69,9 +77,10 @@ export function Plans() {
         <div className="mt-10 grid gap-4 lg:grid-cols-3">
           {PLANS.map((plan, index) => (
             <Reveal key={plan.code} as="div" delay={index * 0.08}>
+              <PointerGlow className="h-full rounded-xl">
               <article
-                className={`relative isolate flex h-full flex-col overflow-hidden rounded-xl border bg-void-900 p-6 ${
-                  plan.featured ? "border-ember/50" : "border-void-700"
+                className={`relative isolate flex h-full flex-col overflow-hidden rounded-xl border bg-void-900/80 p-6 transition-[transform,border-color] duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-1 ${
+                  plan.featured ? "beam border-ember/50" : "border-void-700 hover-fine:border-void-600"
                 }`}
               >
                 {plan.featured ? (
@@ -97,9 +106,12 @@ export function Plans() {
                 </p>
 
                 <p className="mt-6 flex items-baseline gap-1.5">
-                  <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-alabaster-100">
-                    {plan.price}
-                  </span>
+                  <CountTo
+                    value={plan.price}
+                    prefix="R$ "
+                    delay={0.15 + index * 0.1}
+                    className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-alabaster-100"
+                  />
                   <span className="text-xs text-alabaster-400">/mês</span>
                 </p>
 
@@ -132,6 +144,7 @@ export function Plans() {
                   </Magnetic>
                 </div>
               </article>
+              </PointerGlow>
             </Reveal>
           ))}
         </div>

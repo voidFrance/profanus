@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Reveal } from "@/components/landing/motion-primitives";
+import { Scramble, SplitWords, TypeLines } from "@/components/landing/motion-kit";
 import {
   buildFindingMarkdown,
   DEMO_FINDING,
@@ -38,7 +39,49 @@ function useEvidenceHash(finding: DemoFinding): string | null {
   return hash;
 }
 
-function EvidencePanel({ label, body }: { label: string; body: string }) {
+/** Selo "prova selada": line-md `check-all` (MIT, via ThinkUI), SMIL puro. */
+function SealedCheck() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 text-ok">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeDasharray="24"
+        strokeDashoffset="24"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+        d="M2 13.5l4 4l10.75 -10.75"
+      >
+        <animate fill="freeze" attributeName="stroke-dashoffset" begin="0.2s" dur="0.5s" values="24;0" />
+      </path>
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeDasharray="24"
+        strokeDashoffset="24"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+        d="M7.5 13.5l4 4l10.75 -10.75"
+      >
+        <animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.3s" to="0" />
+      </path>
+    </svg>
+  );
+}
+
+function EvidencePanel({
+  label,
+  body,
+  highlight,
+  start = 0,
+}: {
+  label: string;
+  body: string;
+  highlight?: ReadonlyArray<string>;
+  start?: number;
+}) {
   return (
     <div className="min-w-0 bg-void-950">
       <p className="flex items-center gap-2 border-b border-void-700 px-4 py-2.5 font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
@@ -50,7 +93,7 @@ function EvidencePanel({ label, body }: { label: string; body: string }) {
         aria-label={`Evidência: ${label}`}
         className="max-h-64 overflow-auto p-4 font-mono text-[11px] leading-[1.7] text-alabaster-300"
       >
-        <code>{body}</code>
+        <TypeLines body={body} {...(highlight ? { highlight } : {})} start={start} />
       </pre>
     </div>
   );
@@ -84,15 +127,20 @@ export function FindingArtifact() {
       className="landing-section relative border-t border-void-700/60 px-5 sm:px-6"
     >
       <div className="mx-auto max-w-[1180px]">
-        <Reveal blur>
+        <Reveal>
           <h2
             id="exemplo-title"
             className="max-w-3xl text-balance text-h2 font-semibold text-alabaster-100"
           >
-            Um achado real.{" "}
-            <span className="font-serif font-semibold italic text-ember-hot">
-              O relatório é o produto.
-            </span>
+            <SplitWords
+              segments={[
+                { text: "Um achado real." },
+                {
+                  text: "O relatório é o produto.",
+                  className: "font-serif font-semibold italic text-ember-hot",
+                },
+              ]}
+            />
           </h2>
           <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-alabaster-300">
             Sem parágrafo redigido à mão. Cada achado chega com o pedido, a
@@ -102,7 +150,7 @@ export function FindingArtifact() {
         </Reveal>
 
         <Reveal delay={0.12} className="mt-10">
-          <article className="overflow-hidden rounded-lg border border-void-700 bg-void-900">
+          <article className="overflow-hidden rounded-lg border border-void-700 bg-void-900 shadow-[0_40px_120px_-40px_color-mix(in_srgb,var(--color-ember)_28%,transparent)]">
             <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
@@ -121,8 +169,17 @@ export function FindingArtifact() {
             </header>
 
             <div className="grid gap-px border-y border-void-700 bg-void-700 md:grid-cols-2">
-              <EvidencePanel label="Pedido" body={DEMO_FINDING.request} />
-              <EvidencePanel label="Resposta" body={DEMO_FINDING.response} />
+              <EvidencePanel
+                label="Pedido"
+                body={DEMO_FINDING.request}
+                highlight={["ten_99281a/ledger"]}
+              />
+              <EvidencePanel
+                label="Resposta"
+                body={DEMO_FINDING.response}
+                highlight={['"balance_brl"', '"pix_e2e"']}
+                start={320}
+              />
             </div>
 
             <div className="bg-void-850/50 p-5 sm:p-7">
@@ -165,11 +222,17 @@ export function FindingArtifact() {
               </dl>
 
               <div className="mt-5 border-t border-void-700 pt-4">
-                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
+                <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
                   Prova · sha256
+                  {hash ? (
+                    <span className="inline-flex items-center gap-1 text-ok">
+                      <SealedCheck />
+                      selada
+                    </span>
+                  ) : null}
                 </p>
                 <code className="mt-1.5 block break-all font-mono text-[10.5px] leading-relaxed text-ember-hot">
-                  {hash ?? "a calcular no browser…"}
+                  {hash ? <Scramble text={hash} duration={1.6} /> : "a calcular no browser…"}
                 </code>
                 <p className="mt-1.5 font-mono text-[9px] text-alabaster-400">
                   calculado sobre pedido + resposta · dados do cliente substituídos
