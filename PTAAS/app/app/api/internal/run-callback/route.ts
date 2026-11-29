@@ -212,6 +212,14 @@ export async function POST(request: Request) {
     } else {
       nextState = requestedState === 'error' ? 'error' : 'done';
     }
+
+    // Guarda (achado 3 do Corvo, decisão do dono): 'error' final só se aceita
+    // vindo de pending/running — nunca de um run que o callback já fechou 'done'
+    // (prova de refund: close devolve 0 se a reserva já fechou). Retry do
+    // 'error' num run 'error' é replay legítimo e segue (200, idempotente).
+    if (isFinal && requestedState === 'error' && runRow.state === 'done') {
+      return { status: 'state_conflict' as const };
+    }
     const baseCounters =
       typeof runRow.counters === 'object' && runRow.counters !== null ? runRow.counters : {};
     const mergedCounters: Record<string, number> = {
@@ -283,6 +291,9 @@ export async function POST(request: Request) {
 
   if (outcome.status === 'not_found') {
     return apiError('not_found', 'Run not found', 404);
+  }
+  if (outcome.status === 'state_conflict') {
+    return apiError('conflict', 'Run already finished as done; final error rejected', 409);
   }
 
   return NextResponse.json(

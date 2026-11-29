@@ -101,6 +101,13 @@ ON CONFLICT (code) DO UPDATE
       bonus_credits = EXCLUDED.bonus_credits,
       sort = EXCLUDED.sort;
 
+-- Perfil do motor (achado do Puma): coluna para o claim passar --profile e
+-- CHECK para valor inválido não entrar na fila (recusa na entrada, não run error).
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS profile text NOT NULL DEFAULT 'standard';
+ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_profile_check;
+ALTER TABLE runs ADD CONSTRAINT runs_profile_check
+  CHECK (profile IN ('quick', 'standard', 'deep'));
+
 -- Fechamento do consumo por run — o ÚNICO caminho de settle/refund. A rota do
 -- callback e a recuperação de runs órfãos do worker chamam esta função; não há
 -- segunda implementação. p_outcome: 'done' fecha a reserva (o débito fica);

@@ -24,6 +24,21 @@ export class InsufficientCreditsError extends Error {
   }
 }
 
+/**
+ * Já existe reserva para este run (UNIQUE(run_id) casou) — morre ANTES de
+ * debitar. Garante o débito-no-máximo-uma-vez pela reserva, não pela esperança
+ * de run.id novo.
+ */
+export class DuplicateReservationError extends Error {
+  readonly runId: string;
+
+  constructor(runId: string) {
+    super('Credit reservation already exists for this run');
+    this.name = 'DuplicateReservationError';
+    this.runId = runId;
+  }
+}
+
 /** Chave sem preço em `credit_costs` — erro de deploy, não de cliente (500). */
 export class UnknownCostKeyError extends Error {
   readonly key: string;
@@ -51,9 +66,12 @@ export async function costOf(tx: DbTransaction, key: string): Promise<number> {
 }
 
 /**
- * Reserva o custo do run: debita a carteira, grava a reserva (UNIQUE(run_id) —
- * um run debita no máximo uma vez) e a linha do ledger. Tudo na transação do
- * chamador: se qualquer passo falha, o débito e o run rolam juntos.
+ * Reserva o custo do run: grava a reserva (UNIQUE(run_id) — um run debita no
+ * máximo uma vez), debita a carteira e grava a linha do ledger. Ordem deliberada
+ * (achado 4 do Corvo): a reserva entra ANTES do débito e a colisão de run_id
+ * morre aqui — `ON CONFLICT DO NOTHING RETURNING` devolve zero linhas e o erro
+ * estoura antes de a carteira ser tocada. Tudo na transação do chamador: se
+ * qualquer passo falha, débito e run rolam juntos.
  */
 export async function reserveForRun(
   tx: DbTransaction,
@@ -62,6 +80,16 @@ export async function reserveForRun(
   profile: string,
 ): Promise<CreditReservation> {
   const cost = await costOf(tx, `run.${profile}`);
+
+  const reserved = await tx.execute(sql`
+    INSERT INTO credit_reservations (org_id, run_id, amount, state)
+    VALUES (${orgId}::uuid, ${runId}::uuid, ${cost}, 'reserved')
+    ON CONFLICT (run_id) DO NOTHING
+    RETURNING id
+  `);
+  if (reserved.rows.length === 0) {
+    throw new DuplicateReservationError(runId);
+  }
 
   const debited = await tx.execute(sql`
     UPDATE credit_wallets
@@ -78,12 +106,6 @@ export async function reserveForRun(
     const balance = (current.rows[0] as { balance: number } | undefined)?.balance ?? 0;
     throw new InsufficientCreditsError(cost, balance);
   }
-
-  await tx.execute(sql`
-    INSERT INTO credit_reservations (org_id, run_id, amount, state)
-    VALUES (${orgId}::uuid, ${runId}::uuid, ${cost}, 'reserved')
-    ON CONFLICT (run_id) DO NOTHING
-  `);
 
   await tx.execute(sql`
     INSERT INTO credit_transactions (org_id, kind, delta, balance_after, reference)

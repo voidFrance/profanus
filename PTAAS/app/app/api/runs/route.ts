@@ -12,7 +12,7 @@ import {
   type RequestAuth,
 } from '@/lib/auth';
 import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
-import { InsufficientCreditsError, reserveForRun } from '@/lib/credits';
+import { InsufficientCreditsError, DuplicateReservationError, reserveForRun } from '@/lib/credits';
 import {
   getClientIp,
   limitApiKey,
@@ -212,6 +212,9 @@ export async function POST(request: Request) {
         required: err.required,
         balance: err.balance,
       });
+    }
+    if (err instanceof DuplicateReservationError) {
+      return apiError('conflict', 'Run ja possui reserva de creditos', 409);
     }
     return internalError();
   }

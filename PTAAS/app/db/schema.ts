@@ -1,6 +1,8 @@
+import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
+  check,
   customType,
   index,
   integer,
@@ -112,7 +114,11 @@ export const runs = pgTable('runs', {
   startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   counters: jsonb('counters').$type<Record<string, number>>().default({}).notNull(),
-});
+}, (table) => [
+  // Achado do Puma: valor inválido aqui vai ao motor e sai em run error (com
+  // refund) — não perde crédito, mas polui a fila. O banco recusa na entrada.
+  check('runs_profile_check', sql`${table.profile} in ('quick', 'standard', 'deep')`),
+]);
 
 export const findings = pgTable(
   'findings',

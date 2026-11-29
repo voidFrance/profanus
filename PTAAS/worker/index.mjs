@@ -487,16 +487,18 @@ async function recoverStale(pool, getOrgIds, staleSec, bypassRls) {
         }
       }
       await client.query('COMMIT');
+      // Logs e retorno dentro do escopo de `res` (achado do Puma: ReferenceError
+      // se referenciado fora do try — node --check não apanha).
+      for (const row of res.rows) {
+        log('warn', 'run.stale_recovered', { runId: row.id, orgId: row.org_id });
+      }
+      return res.rowCount ?? 0;
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       throw err;
     } finally {
       client.release();
     }
-    for (const row of res.rows) {
-      log('warn', 'run.stale_recovered', { runId: row.id, orgId: row.org_id });
-    }
-    return res.rowCount ?? 0;
   }
 
   let recovered = 0;
@@ -1095,7 +1097,7 @@ async function processRun(config, pool, row) {
 
   rlog.write('info', 'engine.spawn', {
     python: config.python,
-    args: ['-m', 'profanus', 'run', '--asset', `${kind}=${value}`, '--stages', config.stages, '--out', runDir, '--remote', config.remote, '--rps', String(config.rps)],
+    args: [...args],
   });
 
   const engine = startEngine({ config, args, rlog });

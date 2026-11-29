@@ -5,7 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
 import { withTenant, pool } from '../db/client.ts';
-import { InsufficientCreditsError, reserveForRun } from '../lib/credits.ts';
+import {
+  DuplicateReservationError,
+  InsufficientCreditsError,
+  reserveForRun,
+} from '../lib/credits.ts';
 
 const HAS_DB = !!process.env.DATABASE_URL;
 const A = '33333333-3333-3333-3333-333333333333';
@@ -231,6 +235,29 @@ test('recovery: error + refund na mesma transacao (ou tudo, ou nada)', { skip: !
   assert.equal(firstRow(run2).state, 'error');
   const wallet2 = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
   assert.equal(firstRow(wallet2).balance, 100);
+});
+
+test('reserva duplicada morre antes de debitar (achado 4 do Corvo)', { skip: !HAS_DB }, async () => {
+  await seedOrgWithWallet(100);
+  const runId = await seedRun('7');
+  await withTenant(A, (tx) => reserveForRun(tx, A, runId, 'standard')); // 85
+
+  // Mesmo run, segunda reserva: UNIQUE(run_id) casa e o erro vem ANTES do UPDATE
+  // da carteira — saldo intacto, ledger com uma reservation só.
+  await assert.rejects(
+    () => withTenant(A, (tx) => reserveForRun(tx, A, runId, 'standard')),
+    (err: unknown) => err instanceof DuplicateReservationError,
+  );
+
+  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
+  assert.equal(firstRow(wallet).balance, 85);
+
+  const reservations = await withTenant(A, (tx) =>
+    tx.execute(
+      sql`SELECT count(*)::int AS n FROM credit_transactions WHERE reference = ${runId} AND kind = 'reservation'`,
+    ),
+  );
+  assert.equal(firstRow(reservations).n, 1);
 });
 
 test.after(async () => {
