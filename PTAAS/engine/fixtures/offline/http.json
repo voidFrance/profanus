@@ -1,0 +1,89 @@
+{
+ "/": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "strict-transport-security": "max-age=31536000; includeSubDomains",
+   "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx",
+   "set-cookie": "sid=abc; Secure; HttpOnly; SameSite=Lax"
+  },
+  "body": "<html><head><title>Exemplo</title></head><body>portal</body></html>"
+ },
+ "/search": {
+  "status": 200,
+  "headers": {
+   "content-type": "text/html; charset=utf-8",
+   "strict-transport-security": "max-age=31536000; includeSubDomains",
+   "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+   "x-content-type-options": "nosniff",
+   "x-frame-options": "DENY",
+   "referrer-policy": "no-referrer",
+   "server": "nginx"
+  },
+  "body": "<html><body>resultados: nenhum</body></html>"
+ },
+ "/api/v1/items": {
+  "status": 200,
+  "headers": {"content-type": "application/json", "strict-transport-security": "max-age=31536000"},
+  "body": "{\"items\":[]}"
+ },
+ "/api/health": {
+  "status": 200,
+  "headers": {"content-type": "application/json"},
+  "body": "{\"status\":\"ok\"}"
+ },
+ "/login": {
+  "status": 200,
+  "headers": {"content-type": "text/html; charset=utf-8"},
+  "body": "<html><body><form method=\"post\"></form></body></html>"
+ },
+ "/v1/status": {
+  "status": 200,
+  "headers": {"content-type": "application/json"},
+  "body": "{\"status\":\"ok\"}"
+ },
+ "/robots.txt": {
+  "status": 200,
+  "headers": {"content-type": "text/plain"},
+  "body": "User-agent: *\nDisallow: /private\nAllow: /public\n"
+ },
+ "/sitemap.xml": {
+  "status": 200,
+  "headers": {"content-type": "application/xml"},
+  "body": "<urlset><url><loc>https://exemplo.pt/sobre</loc></url><url><loc>https://exemplo.pt/blog/1</loc></url><url><loc>https://exemplo.pt/logo.svg</loc></url></urlset>"
+ },
+ "/.well-known/openapi.json": {
+  "status": 200,
+  "headers": {"content-type": "application/json"},
+  "body": "{\"openapi\":\"3.0.0\",\"paths\":{\"/api/v1/items/{id}\":{\"get\":{\"parameters\":[{\"name\":\"q\",\"in\":\"query\"}]},\"delete\":{}},\"/login\":{\"post\":{}}}}"
+ },
+ "/admin": {
+  "status": 403,
+  "headers": {"content-type": "text/html"},
+  "body": "forbidden"
+ },
+ "/private": {
+  "status": 403,
+  "headers": {"content-type": "text/html"},
+  "body": "forbidden"
+ },
+ "/public": {
+  "status": 200,
+  "headers": {"content-type": "text/html"},
+  "body": "public"
+ },
+ "/static/app.js.map": {
+  "status": 200,
+  "headers": {"content-type": "application/json"},
+  "body": "{}"
+ },
+ "/logo.svg": {
+  "status": 200,
+  "headers": {"content-type": "image/svg+xml"},
+  "body": "<svg/>"
+ }
+}

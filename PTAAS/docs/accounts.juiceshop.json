@@ -1,0 +1,50 @@
+{
+  "_comment": "Intake F2 contra o OWASP Juice Shop 20.5.0 (instancia de teste). Os ids (id do carrinho), os UserId dos marcadores e as passwords pertencem a ESTA base de dados: recriar as contas muda-os. Subir: docker run -d --name profanus-juice -p 127.0.0.1:3005:3000 bkimminich/juice-shop:latest",
+  "base": "http://127.0.0.1:3005",
+  "accounts": [
+    {
+      "name": "alice",
+      "role": "user",
+      "id": "6",
+      "login": {
+        "method": "POST",
+        "url": "{base}/rest/user/login",
+        "body": "{\"email\":\"alice@profanus.test\",\"password\":\"Profanus-2026!\"}",
+        "headers": {"Content-Type": "application/json"}
+      },
+      "capture": "json:authentication.token",
+      "marker": {"url": "{base}/rest/basket/{id}", "regex": "\"UserId\":26[^0-9]"}
+    },
+    {
+      "name": "bruno",
+      "role": "user",
+      "id": "7",
+      "login": {
+        "method": "POST",
+        "url": "{base}/rest/user/login",
+        "body": "{\"email\":\"bruno@profanus.test\",\"password\":\"Profanus-2026!\"}",
+        "headers": {"Content-Type": "application/json"}
+      },
+      "capture": "json:authentication.token",
+      "marker": {"url": "{base}/rest/basket/{id}", "regex": "\"UserId\":27[^0-9]"}
+    },
+    {
+      "name": "admin",
+      "role": "admin",
+      "id": "1",
+      "login": {
+        "method": "POST",
+        "url": "{base}/rest/user/login",
+        "body": "{\"email\":\"admin@juice-sh.op\",\"password\":\"admin123\"}",
+        "headers": {"Content-Type": "application/json"}
+      },
+      "capture": "json:authentication.token",
+      "marker": {"url": "{base}/rest/basket/{id}", "regex": "\"UserId\":1[^0-9]"}
+    }
+  ],
+  "admin_marker": "admin@juice-sh.op",
+  "surface": {
+    "idor": ["{base}/rest/basket/{id}"],
+    "admin": ["{base}/api/Users"]
+  }
+}

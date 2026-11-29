@@ -1,0 +1,21 @@
+3 materials for 'monospace typeface terminal'
+
+1. Fira Code  [font]
+   Monospace with ligatures that reduce visual noise in code.
+   Roles: code, ligatures, monospace, google-fonts
+   Licence: SIL Open Font License 1.1 — https://openfontlicense.org/
+   Source: https://fonts.google.com/specimen/Fira+Code
+
+2. IBM Plex Mono  [font]
+   Monospace companion to Plex; clear in dense logs and data tables.
+   Roles: code, tabular, data, monospace, google-fonts
+   Licence: SIL Open Font License 1.1 — https://openfontlicense.org/
+   Source: https://fonts.google.com/specimen/IBM+Plex+Mono
+
+3. JetBrains Mono  [font]
+   Monospace with taller x-height and programming ligatures, for code and tabular data.
+   Roles: code, tabular, data, monospace, google-fonts
+   Licence: SIL Open Font License 1.1 — https://openfontlicense.org/
+   Source: https://fonts.google.com/specimen/JetBrains+Mono
+
+Report the licence when you use one.

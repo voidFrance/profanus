@@ -1,0 +1,39 @@
+{
+ "candidates": [],
+ "coverage": [
+  {
+   "note": "report.md, report.json, report.sarif",
+   "skipped": 0,
+   "stage": "e5",
+   "tested": 4,
+   "tool": "report"
+  }
+ ],
+ "errors": [],
+ "evidence": [
+  {
+   "bytes": 6844,
+   "file": "report.md",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/report.md",
+   "sha256": "7d483ed353d6c2801d8c7a73dfeb751f8823bddf59462ccaad870ec456b00e4d",
+   "stage": "e5"
+  },
+  {
+   "bytes": 6032,
+   "file": "report.json",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/report.json",
+   "sha256": "758b059c0ce466b907c3716e96c0cd850d3c20607ea673fc09a4cb1550a44259",
+   "stage": "e5"
+  },
+  {
+   "bytes": 3465,
+   "file": "report.sarif",
+   "path": "/home/teteu/profanus/PTAAS/ev/runs/2acb647f-7578-403f-abf8-0ce6c8d89c05/report.sarif",
+   "sha256": "d93a73e1b6dd836088aeca7be2e8c27c64f26d998f84e775770bddad9710d6eb",
+   "stage": "e5"
+  }
+ ],
+ "observations": [],
+ "seconds": 0.0,
+ "stage": "e5"
+}

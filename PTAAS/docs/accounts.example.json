@@ -1,0 +1,74 @@
+{
+  "_comment": "Intake do F2. Copiar para o run do cliente e preencher. {base} e {id} resolvem-se no motor; {zqx} em surface.post[].fields vira um valor unico (a prova). Nao commitar com passwords reais.",
+  "base": "https://app.cliente.pt",
+  "accounts": [
+    {
+      "name": "alice",
+      "role": "user",
+      "id": "1041",
+      "login": {
+        "method": "POST",
+        "url": "{base}/api/session",
+        "body": "email=alice%40cliente.pt&password=...",
+        "headers": {"Content-Type": "application/x-www-form-urlencoded"}
+      },
+      "capture": "cookie",
+      "marker": {"url": "{base}/api/me", "regex": "alice@[a-z.]+\\.[a-z]+"}
+    },
+    {
+      "name": "bruno",
+      "role": "user",
+      "id": "1042",
+      "login": {
+        "method": "POST",
+        "url": "{base}/api/session",
+        "body": "email=bruno%40cliente.pt&password=...",
+        "headers": {"Content-Type": "application/x-www-form-urlencoded"}
+      },
+      "capture": "cookie",
+      "marker": {"url": "{base}/api/me", "regex": "bruno@[a-z.]+\\.[a-z]+"}
+    },
+    {
+      "name": "gestor",
+      "role": "admin",
+      "login": {
+        "method": "POST",
+        "url": "{base}/api/session",
+        "body": "email=gestor%40cliente.pt&password=...",
+        "headers": {"Content-Type": "application/x-www-form-urlencoded"}
+      },
+      "capture": "cookie",
+      "marker": {"url": "{base}/api/me", "regex": "gestor@[a-z.]+\\.[a-z]+"}
+    },
+    {
+      "name": "alice-api",
+      "role": "api",
+      "login": {
+        "method": "POST",
+        "url": "{base}/api/token",
+        "body": "email=alice%40cliente.pt&password=...",
+        "headers": {"Content-Type": "application/x-www-form-urlencoded"}
+      },
+      "capture": "json:access_token",
+      "auth": "Bearer {token}"
+    }
+  ],
+  "admin_marker": "Todos os utilizadores",
+  "surface": {
+    "idor": ["{base}/api/orders/{id}", "{base}/api/invoices/{id}"],
+    "admin": ["{base}/api/admin/users", "{base}/api/admin/metrics"],
+    "graphql": ["{base}/graphql"],
+    "reset": ["{base}/api/password/forgot"],
+    "login": ["{base}/api/session"],
+    "post": [
+      {"url": "{base}/api/me", "method": "PATCH", "body": "name=Profanus",
+       "fields": {"role": "{zqx}", "is_admin": "true"}}
+    ],
+    "race": [
+      {"url": "{base}/api/redeem", "method": "POST", "body": "code=CUPOM-1",
+       "state": "{base}/api/wallet", "pat": "(\\d+)",
+       "safe": "{base}/api/redeem-safe", "safe_state": "{base}/api/wallet-safe",
+       "n": 8}
+    ]
+  }
+}

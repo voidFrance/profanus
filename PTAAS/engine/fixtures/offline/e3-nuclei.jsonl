@@ -1,0 +1,1 @@
+{"template-id":"xss-reflected","info":{"name":"XSS refletido no parâmetro q","severity":"medium","classification":{"cwe-id":["79"],"cve-id":[]}},"host":"exemplo.pt","matched-at":"https://exemplo.pt/search?q=1","matcher-name":"q=<script>alert(1)</script>","type":"http"}

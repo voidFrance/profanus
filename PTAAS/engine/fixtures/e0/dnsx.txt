@@ -1,0 +1,4 @@
+alvo-fixture.test [104.21.60.108]
+www.alvo-fixture.test [104.21.60.108]
+mail.alvo-fixture.test [104.21.60.109]
+api.alvo-fixture.test [104.21.60.110]

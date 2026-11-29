@@ -1,0 +1,68 @@
+2 UI elements for 'background pattern'
+
+1. bad baboon 47  [Patterns]
+   From Uiverse.io by BadlyWrittenStylesheet
+   Touches CSS: background-blend-mode, background-color, background-image, background-position, background-size, height, width
+   Tags: gradient, dark, colorful, rainbow, multicolor, pattern, background
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/BadlyWrittenStylesheet/bad-baboon-47
+   Markup: 699 bytes, attached below
+   Code:
+   <div class="container"></div>
+
+<style>
+/* From Uiverse.io by BadlyWrittenStylesheet  - Tags: gradient, dark, colorful, rainbow, multicolor, pattern, background */
+.container {
+  width: 100%;
+  height: 100%;
+  /* Add your background pattern here */
+  /* background-color: lightblue; */
+  background-image: radial-gradient(black 55%, #0000),
+    /* radial-gradient(black 55%, #0000), */
+      linear-gradient(
+        135deg,
+        red,
+        orange,
+        yellow,
+        lime,
+        cyan,
+        blue,
+        indigo,
+        deeppink
+      );
+  background-size: 100% 0.5%, contain;
+  /* background-blend-mode: hard-light; */
+  /* background-position: 0 0, 1em 1em, 0 0; */
+}
+
+</style>
+
+2. strange firefox 86  [Patterns]
+   From Uiverse.io by catraco
+   Touches CSS: background-color, background-image, background-repeat, background-size, height, width
+   Tags: simple, orange, smooth, pattern, background
+   Licence: MIT — https://github.com/uiverse-io/galaxy/blob/main/LICENSE
+   Page: https://uiverse.io/catraco/strange-firefox-86
+   Markup: 371 bytes, attached below
+   Code:
+   <div class="container"></div>
+
+<style>
+/* From Uiverse.io by catraco  - Tags: simple, orange, smooth, pattern, background */
+.container {
+  width: 100%;
+  height: 100%;
+  background-image: linear-gradient(
+    5deg,
+    orange 50%,
+    orangered 60%,
+    orange 50%
+  );
+  background-color: orange;
+  background-size: 1em 1em;
+  background-repeat: space;
+}
+
+</style>
+
+Paste the markup and the <style> block together — the component is self-contained. Credit the named author and note the MIT licence.

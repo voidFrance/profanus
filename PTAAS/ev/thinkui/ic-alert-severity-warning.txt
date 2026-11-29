@@ -1,0 +1,24 @@
+2 animated icons for 'alert severity warning'
+
+
+1. alert  [Material Line Icons · line-md]
+   Depicts: error, notification
+   Motion: animates value · duration 0.2s, 0.6s · parts staggered (begins 0.7s)
+   Licence: MIT — https://github.com/cyberalien/line-md/blob/main/license.txt
+   Source: https://icon-sets.iconify.design/line-md/alert/
+   Size: 659 bytes, self-contained (no CSS or JS needed)
+
+   <svg> markup:
+   <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path stroke-dasharray="60" d="M12 3l9 17h-18l9 -17Z"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.6s" values="60;0"/></path><path stroke-dasharray="6" stroke-dashoffset="6" d="M12 10v4"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.2s" to="0"/></path><path stroke-dasharray="4" stroke-dashoffset="4" d="M12 17v0.01"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.2s" to="0"/></path></g></svg>
+
+2. wind-alert  [Meteocons · meteocons]
+   Depicts: error, notification, weather
+   Motion: animates value · duration 6s · loops indefinitely
+   Licence: MIT — https://github.com/basmilius/weather-icons/blob/dev/LICENSE
+   Source: https://icon-sets.iconify.design/meteocons/wind-alert/
+   Size: 904 bytes, self-contained (no CSS or JS needed)
+
+   <svg> markup:
+   <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 512 512"><defs><symbol id="SVGfhzyl6Pf" viewBox="0 0 342 234"><path fill="none" stroke="#e2e8f0" stroke-dasharray="148" stroke-linecap="round" stroke-miterlimit="10" stroke-width="18" d="M264.2 21.3A40 40 0 1 1 293 89H9"><animate attributeName="stroke-dashoffset" dur="6s" repeatCount="indefinite" values="0; 2960"/></path><path fill="none" stroke="#e2e8f0" stroke-dasharray="110" stroke-linecap="round" stroke-miterlimit="10" stroke-width="18" d="M148.2 212.7A40 40 0 1 0 177 145H9"><animate attributeName="stroke-dashoffset" dur="6s" repeatCount="indefinite" values="0; 1540"/></path></symbol></defs><use width="342" height="234" href="#SVGfhzyl6Pf" transform="translate(85 139)"/><path fill="#ef4444" d="M430.9 339.6L411 303l-19.2-35.3a9 9 0 0 0-15.8 0l-19.2 35.4l-19.8 36.4a9 9 0 0 0 8 13.5h77.8a9 9 0 0 0 8-13.4Z"/></svg>
+
+Use the markup as-is — it animates on its own. Report the licence and the source set when you use one.

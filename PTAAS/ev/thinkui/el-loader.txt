@@ -1,0 +1,2 @@
+No UI elements matched scanning progress ring, loaders.
+This corpus holds 3802 MIT elements across: Buttons, Cards, Checkboxes, Forms, Inputs, Notifications, Patterns, Radio-buttons, Toggle-switches, Tooltips, loaders.

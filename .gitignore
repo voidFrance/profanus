@@ -1,0 +1,39 @@
+# Profanus — o que não versionar
+
+# Dependências e builds
+node_modules/
+.next/
+.next-prod/
+.next-landing/
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Artefatos locais de trabalho
+PTAAS/app/tmp/
+PTAAS/app/.opencode/
+.codegraph/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Segredos e ambiente — só o exemplo entra
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+.netrc
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -1,0 +1,24 @@
+2 animated icons for 'upload in progress'
+
+
+1. upload  [Material Line Icons · line-md]
+   Depicts: upload
+   Motion: animates value · duration 0.2s, 0.4s, 0.5s · parts staggered (begins 0.5s, 0.7s)
+   Licence: MIT — https://github.com/cyberalien/line-md/blob/main/license.txt
+   Source: https://icon-sets.iconify.design/line-md/upload/
+   Size: 651 bytes, self-contained (no CSS or JS needed)
+
+   <svg> markup:
+   <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path fill="currentColor" fill-opacity="0" stroke-dasharray="20" d="M12 15h2v-6h2.5l-4.5 -4.5M12 15h-2v-6h-2.5l4.5 -4.5"><animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="20;0"/><animate fill="freeze" attributeName="fill-opacity" begin="0.7s" dur="0.4s" to="1"/></path><path fill="none" stroke-dasharray="14" stroke-dashoffset="14" d="M6 19h12"><animate fill="freeze" attributeName="stroke-dashoffset" begin="0.5s" dur="0.2s" to="0"/></path></g></svg>
+
+2. arrow-rotate  [EOS Icons · eos-icons]
+   Depicts: loading, upload, navigation
+   Motion: animates transform · duration 5s · loops indefinitely
+   Licence: MIT — https://gitlab.com/SUSE-UIUX/eos-icons/-/blob/master/LICENSE
+   Source: https://icon-sets.iconify.design/eos-icons/arrow-rotate/
+   Size: 499 bytes, self-contained (no CSS or JS needed)
+
+   <svg> markup:
+   <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M19 8l-4 4h3c0 3.31-2.69 6-6 6c-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6c1.01 0 1.97.25 2.8.7l1.46-1.46C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4l4-4H6z"><animateTransform attributeName="transform" attributeType="XML" dur="5s" from="360 12 12" repeatCount="indefinite" to="0 12 12" type="rotate"/></path></svg>
+
+Use the markup as-is — it animates on its own. Report the licence and the source set when you use one.

@@ -1,0 +1,8 @@
+{
+ "/": {
+  "status": 0,
+  "headers": {},
+  "body": "",
+  "note": "timeout registado: sem resposta dentro de limits.timeout"
+ }
+}

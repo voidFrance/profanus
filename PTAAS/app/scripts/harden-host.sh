@@ -1,0 +1,1 @@
+../../scripts/harden-host.sh

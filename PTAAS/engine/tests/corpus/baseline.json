@@ -1,0 +1,10 @@
+{
+  "_sobre": "O contrato do F4: nenhum merge piora estes números. Subir um valor é uma decisão à mão, com razão.",
+  "version": 1,
+  "corpus_fp_allowed": 1,
+  "corpus_fp_note": "r24 (duplicado CVE+GHSA) — a chave de dedup inclui a lista de CVE e nao ha mapa de alias; fica a unica lacuna tolerada. r09 fechada em 29/11 (cors_reflect exige ACAC true).",
+  "bench_precision_min": 1.0,
+  "bench_recall_min": 1.0,
+  "bench_note": "medido em 29/11/2026: 17 classes plantadas, 17 encontradas, 19 achados, 0 FP nos 3 alvos (lab, lab2, lab2-curado).",
+  "bench_seconds": 160
+}

@@ -1,0 +1,154 @@
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/app/(app)/_components/page-header";
+import { EmptyState } from "@/app/(app)/_components/console-states";
+import { RefreshButton } from "@/app/(app)/_components/refresh-button";
+import { PrimaryLink } from "@/app/(app)/_components/actions";
+import { RunStatus } from "@/app/(app)/_components/status";
+import {
+  DataTable,
+  DataTbody,
+  DataTd,
+  DataTh,
+  DataThead,
+  DataTr,
+} from "@/app/(app)/_components/table";
+import { RunsKeyboardNav } from "@/app/(app)/runs/_components/runs-keyboard-nav";
+import { getSession } from "@/lib/auth";
+import { formatDetected, formatDuration } from "@/lib/queries/format";
+import { listRuns } from "@/lib/queries/runs";
+import { RUN_STATES, type RunState } from "@/lib/queries/shared";
+
+export const metadata: Metadata = { title: "Varreduras" };
+
+const FILTERS: ReadonlyArray<{ state?: RunState; label: string }> = [
+  { label: "Todos" },
+  { state: "running", label: "Em curso" },
+  { state: "pending", label: "Na fila" },
+  { state: "done", label: "Concluídos" },
+  { state: "error", label: "Erros" },
+];
+
+function parseState(raw: string | string[] | undefined): RunState | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return RUN_STATES.find((state) => state === value);
+}
+
+function filterHref(state?: RunState): Route {
+  return (state ? `/runs?estado=${state}` : "/runs") as Route;
+}
+
+export default async function RunsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ estado?: string | string[] }>;
+}) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const params = await searchParams;
+  const stateFilter = parseState(params.estado);
+  const runs = await listRuns(session.orgId, { state: stateFilter, limit: 100 });
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Varreduras"
+        description="Execuções por alvo, com estado, duração e achados confirmados."
+        action={<RefreshButton label="Atualizar lista de runs" />}
+      />
+
+      <nav
+        aria-label="Filtrar runs por estado"
+        className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border-hairline bg-surface-elevated p-1"
+      >
+        {FILTERS.map((filter) => {
+          const active = filter.state === stateFilter;
+          return (
+            <Link
+              key={filter.state ?? "all"}
+              href={filterHref(filter.state)}
+              aria-current={active ? "page" : undefined}
+              className={[
+                "min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium",
+                "transition-[color,background-color] duration-(--motion-dur-2) ease-out",
+                active
+                  ? "bg-surface-interactive text-alabaster-100"
+                  : "text-alabaster-300 hover-fine:bg-surface-subtle hover-fine:text-alabaster-100",
+              ].join(" ")}
+            >
+              {filter.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {runs.length === 0 ? (
+        <EmptyState
+          title={stateFilter ? "Nenhum run neste estado" : "Sem varreduras registadas"}
+          description={
+            stateFilter
+              ? "O filtro atual não devolve execuções. Volte a todos os runs para ver o histórico completo."
+              : "Um run arranca depois de a posse do alvo estar confirmada por registo TXT."
+          }
+          action={
+            stateFilter ? (
+              <PrimaryLink href="/runs">Ver todos os runs</PrimaryLink>
+            ) : (
+              <PrimaryLink href="/assets">Ver alvos</PrimaryLink>
+            )
+          }
+        />
+      ) : (
+        <RunsKeyboardNav>
+          <DataTable aria-label="Lista de runs" minWidth={760}>
+            <DataThead>
+              <DataTr>
+                <DataTh>Estado</DataTh>
+                <DataTh>Alvo</DataTh>
+                <DataTh>Início</DataTh>
+                <DataTh>Duração</DataTh>
+                <DataTh>Achados</DataTh>
+              </DataTr>
+            </DataThead>
+            <DataTbody>
+              {runs.map((run) => (
+                <DataTr
+                  key={run.id}
+                  className="relative focus-within:bg-surface-interactive"
+                >
+                  <DataTd className="py-2.5">
+                    <RunStatus state={run.state} />
+                  </DataTd>
+                  <DataTd className="max-w-64 py-2.5">
+                    <Link
+                      href={`/runs/${run.id}` as Route}
+                      data-run-link
+                      title={run.assetValue}
+                      className="block truncate text-[13.5px] font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
+                    >
+                      {run.assetValue}
+                    </Link>
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
+                    {formatDetected(run.startedAt)}
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 font-mono text-xs text-alabaster-300 tabular-nums">
+                    {formatDuration(run.startedAt, run.finishedAt)}
+                  </DataTd>
+                  <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
+                    <span className="text-alabaster-100">{run.findingsCount}</span>
+                    {run.critCount > 0 ? (
+                      <span className="ml-2 text-sev-critical">{run.critCount} críticos</span>
+                    ) : null}
+                  </DataTd>
+                </DataTr>
+              ))}
+            </DataTbody>
+          </DataTable>
+        </RunsKeyboardNav>
+      )}
+    </div>
+  );
+}

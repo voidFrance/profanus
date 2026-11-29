@@ -1,0 +1,70 @@
+4 references for 'how a security or developer tool shows live scan telemetry and severity without looking amateur'  (partial — the requested state is not vision-confirmed)
+Presentation: show each screenshot once — named, with what it helps with and a link to its page. Do not reproduce a reference's design.
+
+1. Supabase feature shots — Security and Performance Advisor Light
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   dashboard · Product UI · web
+   Captured screen: Security and Performance Advisor Light. wide/landscape screen (1600x901) · components: cta button · palette 8, mostly #f8f8f8 (light) at 43%
+   Patterns: security, performance, advisor
+   Metrics: 1 screens
+   Open: https://github.com/supabase/supabase
+
+2. PostX - Rest API Client
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   productivity · iOS
+   PostX - Rest API Client — Developer Tools. PostX is a powerful yet simple API client for iPhone and iPad for working with REST APIs, HTTP APIs, and even occasional SOAP APIs. Use this REST API client and HTTP API client to quickly build requests, inspect responses, and iterate on your backend without needing a desktop tool.  Its App Store gallery shows 6 screens in the order the developer chose to present them. Rated 3.0 from 10 ratings.
+   Patterns: Developer Tools, productivity, card, cta button, dark interface, task list, calendar, search, sidebar, notifications, board
+   Flow: step 1 of 6 → step 2 of 6 → step 3 of 6 → step 4 of 6 → step 5 of 6 → step 6 of 6
+   Metrics: 6-step flow · 3★
+   Open: https://apps.apple.com/us/app/postx-rest-api-client/id6756872354?uo=4
+
+3. GitHub
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   productivity · iOS
+   GitHub — Developer Tools. There’s a lot you can do on GitHub that doesn’t require a complex development environment – like sharing feedback on a design discussion, or reviewing a few lines of code. GitHub for iOS lets you move work forward wherever you are. Stay in touch with your team, triage issues, and even merge, right from the app.  Its App Store gallery shows 4 screens in the order the developer chose to present them. Rated 4.8 from 37,675 ratings.
+   Patterns: Developer Tools, productivity, cta button, card, light interface, dark interface, task list, calendar, search, sidebar, notifications, board
+   Flow: step 1 of 4 → step 2 of 4 → step 3 of 4 → step 4 of 4
+   Metrics: 4-step flow · 4.82965★
+   Open: https://apps.apple.com/us/app/github/id1477376905?uo=4
+
+4. Replit: Vibe Code with AI Fast
+   Match: partial (not vision-verified)
+   Vision: No stored vision notes for this screen.
+   productivity · iOS
+   Replit: Vibe Code with AI Fast — Developer Tools. Describe what you want. Replit builds it — websites, web apps, slides, videos, data dashboards, and more. No coding. No tools to learn. Just describe what you need in plain language, and Replit handles the building, testing, debugging, and hosting — all in one place.  Its App Store gallery shows 6 screens in the order the developer chose to present them. Rated 4.7 from 21,110 ratings.
+   Patterns: Developer Tools, productivity, cta button, card, dark interface, light interface, task list, calendar, search, sidebar, notifications, board
+   Flow: App Store gallery frame 1 → App Store gallery frame 2 → App Store gallery frame 3 → App Store gallery frame 4 → App Store gallery frame 5 → App Store gallery frame 6
+   Metrics: 6-step flow · 4.71685★
+   Open: https://apps.apple.com/us/app/replit-vibe-code-with-ai-fast/id1614022293?uo=4
+
+Recorded flows for these products (screenshots + palette per step):
+   2. PostX - Rest API Client — 6-step flow: get_ui_flow(flow_id='as-6756872354')
+   3. GitHub — 4-step flow: get_ui_flow(flow_id='as-1477376905')
+   4. Replit: Vibe Code with AI Fast — 6-step flow: get_ui_flow(flow_id='as-1614022293')
+
+References are evidence, not templates. Use one to settle the decision it answers, then design for this product.
+Screenshots attached (3) — these are evidence, not files to copy:
+  1. Supabase feature shots — security and performance advisor light
+     wide/landscape screen (1600x901) · components: cta button · palette 8, mostly #f8f8f8 (light) at 43%
+     Shown at 800×450 — a display copy; the archive original is larger.
+     Licence: Apache-2.0 — Supabase — Supabase feature shots (light)
+     Reuse: redistributable under the licence above
+     https://github.com/supabase/supabase/blob/HEAD/LICENSE
+     https://raw.githubusercontent.com/supabase/supabase/HEAD/apps/www/public/images/features/security-and-performance-advisor-light.png
+  2. PostX - Rest API Client — step 1 of 6
+     tall phone screen (552x1200) · components: card, cta button · palette 8, mostly #1c1c1e (dark) at 31% · 19 KB
+     Shown at 552×1200 — a display copy; the archive original is larger.
+     Licence: App Store marketing screenshot — proprietary — Anupkumar Naginbhai Patel
+     Reuse: NOT redistributable — study reference only, do not ship or republish
+     https://apps.apple.com/us/app/postx-rest-api-client/id6756872354?uo=4
+     https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3c/54/a2/3c54a2f9-0dcf-2290-0a49-9cd5fe2733aa/01_Requests.png/1290x0w.jpg
+  3. GitHub — step 1 of 4
+     tall phone screen (552x1200) · components: cta button · palette 8, mostly #ffffff (light) at 45% · 24 KB
+     Shown at 552×1200 — a display copy; the archive original is larger.
+     Licence: App Store marketing screenshot — proprietary — GitHub
+     Reuse: NOT redistributable — study reference only, do not ship or republish
+     https://apps.apple.com/us/app/github/id1477376905?uo=4
+     https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/89/7f/b9/897fb905-77c5-838d-e684-e5c155cf6191/iPhone_17_Pro_Max-0-Home.png/1290x0w.jpg

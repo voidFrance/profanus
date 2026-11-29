@@ -1,0 +1,70 @@
+[Unit]
+Description=Profanus PTaaS (Next.js)
+Documentation=file:///srv/profanus/docs/OPERACAO.md
+After=network-online.target
+Wants=network-online.target
+# A base pode estar em Docker/Postgres externo: não há ordenação fiável. A app tem de
+# tolerar a BD indisponível no arranque (o systemd reinicia; ver docs/OPERACAO.md).
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=profanus
+Group=profanus
+WorkingDirectory=/srv/profanus/app
+EnvironmentFile=/etc/profanus/profanus.env
+Environment=NODE_ENV=production
+# 127.0.0.1 apenas: o backend não fala com a rede; quem fala é o Caddy.
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3100
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=60
+TimeoutStopSec=20
+KillSignal=SIGTERM
+
+# --- logs ---
+# O motor de resposta lê [sec] deste ficheiro (respond.py). Sem isto, não há banimentos.
+# LogsDirectory cria /var/log/profanus com o dono correto e torna-o escrevível no sandbox.
+LogsDirectory=profanus
+LogsDirectoryMode=0750
+StandardOutput=append:/var/log/profanus/app.log
+StandardError=append:/var/log/profanus/app.log
+
+# --- isolamento ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=no
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# Next escreve cache de ISR/imagens; o resto da árvore fica read-only (ProtectSystem=strict).
+ReadWritePaths=/srv/profanus/app/.next/cache
+
+# --- estabilidade (o processo não pode engolir a máquina) ---
+MemoryMax=1G
+MemoryHigh=768M
+TasksMax=512
+LimitNOFILE=8192
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

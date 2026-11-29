@@ -1,0 +1,160 @@
+1 material for 'liquid glass'
+
+1. Liquid Glass  [surface]
+   A buildable liquid glass surface material in plain CSS: a translucent pane that blurs, brightens and bends what is behind it, with a lit rim and theme-aware ink. Six layers (shadow, blur & light, rim lens, tint, rim light, ink) plus grain, in four variants: default, clear, frosted and dark, with light and dark mode. Use it for floating controls, sheets, headers, tab bars and promo cards that sit over a photo, map, video or colourful wallpaper.
+   Roles: liquid glass, glass, glassmorphism, frosted glass, clear glass, dark glass, smoky glass, translucent, backdrop blur, backdrop-filter, blur, refraction, specular rim, surface, material, panel, card, sheet, overlay, apple liquid glass, ios 26 style, visionos style, css
+   Licence: MIT — https://opensource.org/license/mit
+   Source: https://thinkui.xyz
+   Note: Original ThinkUI material, taken from the layer values in ThinkUI's own liquid glass films (the 'Offers are live' card and the clear, frosted and dark app redesigns). Not Apple's implementation: a CSS approximation for the web.
+   Layers:
+     - 1 Shadow: Lifts the pane off what is behind it. Hairline plus a soft, long drop.
+       box-shadow: 0 0 0 .5px rgb(0 0 0 / .10), 0 14px 30px -12px rgb(0 0 0 / .24), 0 2px 6px -2px rgb(0 0 0 / .08), 0 30px 60px -24px rgb(20 10 40 / .25);
+     - 2 Blur & light: Frosts and brightens the backdrop. Saturation keeps colour alive through the blur.
+       backdrop-filter: blur(18px) saturate(180%) brightness(1.06); -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+     - 3 Rim lens (refraction): Bends the backdrop like real glass. SVG displacement through backdrop-filter:url(); Chromium only, opt-in, falls back to layer 2.
+       <filter id="lg-lens"><feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="30" xChannelSelector="R" yChannelSelector="G"/></filter>  +  .lg-lens .glass--lens { backdrop-filter: url(#lg-lens) blur(18px) saturate(180%) brightness(1.06); }
+     - 4 Tint: One translucent fill keeps it airy. Raise alpha for more legibility.
+       background: rgb(255 255 255 / .14);  /* dark mode: rgb(20 10 40 / .30) */
+     - 5 Rim light (edge highlight, specular rim, inner shadow): Bright inner top edge, top-left key light, 1.2px conic specular ring, inner glow and a faint inner shadow at the floor.
+       box-shadow: inset 0 1px 0 rgb(255 255 255 / .72), inset 0 0 0 1px rgb(255 255 255 / .34), inset 0 0 10px rgb(255 255 255 / .28), inset 0 -1px 1px rgb(0 0 0 / .04); background: radial-gradient(58% 58% at 0% 0%, rgb(255 255 255 / .62) 0%, transparent 62%);  ring: conic-gradient(from 210deg, white .95 at 0deg, .12 at 70deg, .04 at 120deg, .55 at 180deg, .08 at 250deg, .06 at 300deg) masked to a 1.2px border (mask-composite: exclude)
+     - 6 Ink: Text flips with the theme so contrast holds.
+       color: rgb(17 17 17); secondary rgb(17 17 17 / .64)  /* dark: #fff and rgb(255 255 255 / .70) */
+     - Grain (frosted only): Fine noise so heavy frost reads as a material, not a grey smear.
+       background-image: url(data:image/svg+xml,... feTurbulence fractalNoise baseFrequency .9, alpha .09 ...)
+   Variants:
+     - default [glass]: Promo cards and panels over colourful wallpaper.  (blur 18px · saturate 180% · brightness 1.06 · tint white 14%)
+     - clear [glass glass--clear]: Floating controls and sheets over maps, photos, video.  (blur 7px · saturate 190% · brightness 1.08 · tint rgb(250 250 248 / .36))
+     - frosted [glass glass--frosted]: Headers and tab bars over busy text or lists.  (blur 22px · saturate 135% · brightness 1.04 · tint rgb(251 250 247 / .48) · grain · inner glow .55/18px)
+     - dark [glass glass--dark (or .theme-dark)]: Night maps, media, dark dashboards.  (blur 12px · saturate 150% · brightness .78 · tint rgb(28 29 33 / .52) · rim .55/.22 · ink #F2F2F0)
+     - dark mode (auto) [<html class="theme-auto">]: Follows prefers-color-scheme.  (tint rgb(20 10 40 / .30) · ink #fff · dimmer rim · deep shadow)
+   Guidance:
+     - Use it on surfaces that float over rich content (photo, map, video, gradient). Over a flat colour it reads as grey: use a solid surface instead.
+     - Contrast: check text against the brightest and darkest content that can pass behind the pane, not against the average. Aim for 4.5:1 body text, 3:1 large text. If it fails, raise --lg-tint alpha or switch to frosted.
+     - Keep text and buttons on glass short and high-weight. Never put long reading text on clear glass.
+     - Fallback: without backdrop-filter the pane becomes --lg-fallback (near-opaque). prefers-reduced-transparency turns blur off; prefers-contrast: more makes it opaque with a solid outline and drops the rim layers.
+     - Rim lens (refraction) only renders in Chromium, so it is opt-in (class lg-lens on <html> when window.chrome exists). Safari and Firefox get layers 1, 2, 4, 5, 6.
+     - Performance: every backdrop-filter repaints what is behind it. Keep to a few glass surfaces per screen, avoid huge full-screen panes, do not animate blur radius, and avoid stacking glass on glass. The SVG lens is the most expensive layer: use it on one hero surface, not on lists.
+     - Theme with the custom properties (--lg-blur, --lg-sat, --lg-bright, --lg-tint, --lg-rim, --lg-k1, --lg-k2, --lg-glow, --lg-shadow, --lg-ink), not by overriding the layer rules.
+
+   CSS:
+   /* ThinkUI Liquid Glass. One material in six layers, taken from the ThinkUI/Uizze liquid glass films.
+      Layers: 1 shadow · 2 blur & light · 3 rim lens (SVG refraction, opt-in) · 4 tint · 5 rim light · 6 ink.
+      Plus grain (frosted variant only). Variants: default, clear, frosted, dark. Light and dark mode. */
+   .glass {
+     --lg-radius: 28px;
+     --lg-blur: 18px; --lg-sat: 180%; --lg-bright: 1.06;            /* 2 blur & light */
+     --lg-tint: rgb(255 255 255 / .14);                              /* 4 tint */
+     --lg-noise: none;                                               /* grain (frosted) */
+     --lg-rim: rgb(255 255 255 / .72); --lg-rim-2: rgb(255 255 255 / .34);
+     --lg-spec: rgb(255 255 255 / .62);                              /* top-left key light */
+     --lg-k1: .95; --lg-k2: .55;                                     /* specular rim: key / bounce */
+     --lg-glow: .28; --lg-glow-w: 10px; --lg-floor: .04;             /* inner glow, bottom inner shadow */
+     --lg-shadow: 0 0 0 .5px rgb(0 0 0 / .10), 0 14px 30px -12px rgb(0 0 0 / .24),
+                  0 2px 6px -2px rgb(0 0 0 / .08), 0 30px 60px -24px rgb(20 10 40 / .25);  /* 1 shadow */
+     --lg-ink: rgb(17 17 17); --lg-ink-2: rgb(17 17 17 / .64);       /* 6 ink */
+     --lg-fallback: rgb(250 250 248 / .88);
+   
+     position: relative; isolation: isolate;
+     border-radius: var(--lg-radius);
+     color: var(--lg-ink);
+     box-shadow: var(--lg-shadow);
+     background: var(--lg-noise), linear-gradient(var(--lg-tint), var(--lg-tint));
+     -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+             backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+   }
+   .glass > * { position: relative; z-index: 2; }
+   .glass .glass__muted { color: var(--lg-ink-2); }
+   
+   /* 5 rim light: bright inner edge, top-left specular wash, inner glow, faint inner shadow at the floor */
+   .glass::before {
+     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+     background: radial-gradient(58% 58% at 0% 0%, var(--lg-spec) 0%, transparent 62%);
+     box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 0 0 1px var(--lg-rim-2),
+                 inset 0 0 var(--lg-glow-w) rgb(255 255 255 / var(--lg-glow)),
+                 inset 0 -1px 1px rgb(0 0 0 / var(--lg-floor));
+   }
+   /* 5b specular rim: a 1.2px conic ring, key light top-left, bounce bottom-right */
+   .glass::after {
+     content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px;
+     pointer-events: none; z-index: 1;
+     background: conic-gradient(from 210deg,
+       rgb(255 255 255 / var(--lg-k1)) 0deg, rgb(255 255 255 / .12) 70deg, rgb(255 255 255 / .04) 120deg,
+       rgb(255 255 255 / var(--lg-k2)) 180deg, rgb(255 255 255 / .08) 250deg, rgb(255 255 255 / .06) 300deg,
+       rgb(255 255 255 / var(--lg-k1)) 360deg);
+     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+     -webkit-mask-composite: xor;
+             mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+             mask-composite: exclude;
+   }
+   
+   /* 3 rim lens: real refraction of what is behind the pane (Chromium only: backdrop-filter:url()).
+      Opt in with class "lg-lens" on <html>, set only when window.chrome exists. Needs the inline <svg> filter. */
+   .lg-lens .glass--lens {
+     -webkit-backdrop-filter: url(#lg-lens) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+             backdrop-filter: url(#lg-lens) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+   }
+   
+   /* ---------- variants ---------- */
+   .glass--clear {      /* thin, see-through: floating controls and sheets over maps, photos, video */
+     --lg-blur: 7px; --lg-sat: 190%; --lg-bright: 1.08;
+     --lg-tint: rgb(250 250 248 / .36);
+   }
+   .glass--frosted {    /* heavy, readable: headers and tab bars over busy text or lists */
+     --lg-blur: 22px; --lg-sat: 135%; --lg-bright: 1.04;
+     --lg-tint: rgb(251 250 247 / .48);
+     --lg-glow: .55; --lg-glow-w: 18px;
+     --lg-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+   }
+   .glass--dark,        /* smoky, dim: night maps, media players, dark dashboards */
+   .theme-dark .glass {
+     --lg-blur: 12px; --lg-sat: 150%; --lg-bright: .78;
+     --lg-tint: rgb(28 29 33 / .52);
+     --lg-spec: rgb(255 255 255 / .10);
+     --lg-rim: rgb(255 255 255 / .22); --lg-rim-2: rgb(255 255 255 / .09);
+     --lg-k1: .55; --lg-k2: .22; --lg-glow: .05; --lg-floor: .25;
+     --lg-shadow: 0 0 0 .5px rgb(255 255 255 / .09), 0 30px 60px -20px rgb(0 0 0 / .7);
+     --lg-ink: rgb(242 242 240); --lg-ink-2: rgb(255 255 255 / .70);
+     --lg-fallback: rgb(28 29 33 / .92);
+   }
+   @media (prefers-color-scheme: dark) {
+     .theme-auto .glass:not(.glass--light) {
+       --lg-blur: 12px; --lg-sat: 150%; --lg-bright: .78;
+       --lg-tint: rgb(20 10 40 / .30);
+       --lg-spec: rgb(255 255 255 / .10);
+       --lg-rim: rgb(255 255 255 / .22); --lg-rim-2: rgb(255 255 255 / .09);
+       --lg-k1: .55; --lg-k2: .22; --lg-glow: .05; --lg-floor: .25;
+       --lg-shadow: 0 0 0 .5px rgb(255 255 255 / .09), 0 30px 60px -20px rgb(0 0 0 / .7);
+       --lg-ink: rgb(255 255 255); --lg-ink-2: rgb(255 255 255 / .70);
+       --lg-fallback: rgb(28 29 33 / .92);
+     }
+   }
+   
+   /* ---------- fallbacks and accessibility ---------- */
+   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+     .glass { background: var(--lg-fallback); }
+   }
+   @media (prefers-reduced-transparency: reduce) {
+     .glass { background: var(--lg-fallback); -webkit-backdrop-filter: none; backdrop-filter: none; }
+   }
+   @media (prefers-contrast: more) {
+     .glass { background: var(--lg-fallback); outline: 1px solid currentColor; outline-offset: -1px; }
+     .glass::before, .glass::after { display: none; }
+   }
+
+   Minimal HTML:
+   <section class="glass glass--lens card">
+     <h2>Offers are live</h2>
+     <p class="glass__muted">Premium UI for your app</p>
+     <button>Check out the offers</button>
+   </section>
+   <!-- 3 rim lens: the SVG filter the optional refraction layer points at -->
+   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+     <filter id="lg-lens" x="-16%" y="-16%" width="132%" height="132%" color-interpolation-filters="sRGB">
+       <feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" seed="3" result="n"/>
+       <feDisplacementMap in="SourceGraphic" in2="n" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+     </filter>
+   </svg>
+   <script>if (window.chrome) document.documentElement.classList.add('lg-lens');</script>
+   <!-- add class "theme-auto" on <html> to follow prefers-color-scheme; "theme-dark" to force dark -->
+
+Report the licence when you use one.

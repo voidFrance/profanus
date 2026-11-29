@@ -1,0 +1,835 @@
+@import "tailwindcss";
+
+@custom-variant hover-fine {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tokens v2 — obsidiana + papel + brasa                               */
+/* Aliases de migração mantêm os nomes antigos a funcionar.            */
+/* ------------------------------------------------------------------ */
+
+@theme static {
+  /* Void — superfícies escuras */
+  --color-void-950: #050506;
+  --color-void-900: #0b0b0e;
+  --color-void-850: #111116;
+  --color-void-800: #18181f;
+  --color-void-700: #23232b;
+  --color-void-600: #353542;
+
+  /* Paper — secções claras */
+  --color-paper: #f2f0e8;
+  --color-paper-100: #f2f0e8;
+  --color-paper-200: #e5e2d7;
+  --color-paper-ink: #09090b;
+  --color-paper-ink-2: #4a4a52;
+
+  /* Alabaster — texto sobre void */
+  --color-alabaster-100: #f4f3ee;
+  --color-alabaster-300: #a1a1aa;
+  --color-alabaster-400: #8e8e98;
+
+  /* Acento único */
+  --color-ember: #e0241f;
+  --color-ember-hot: #ff7a45;
+  --color-blood: #b41612;
+  --color-on-ember: #ffffff;
+
+  /* Aliases de migração (não usar em código novo) */
+  --color-ink: #050506;
+  --color-ink-2: #0b0b0e;
+  --color-ink-3: #111116;
+  --color-ink-4: #18181f;
+  --color-line: #23232b;
+  --color-text: #f4f3ee;
+  --color-text-dim: #a1a1aa;
+  --color-ash: #a1a1aa;
+  --color-volt: #e0241f;
+
+  /* Severidade/estado */
+  --color-ok: #22c55e;
+  --color-warn: #f59e0b;
+  --color-crit: #ef4444;
+  --color-high: #ff7a45;
+  --color-med: #ffc53d;
+  --color-low: #5cdbd3;
+
+  /* Redesign — superfícies e bordas */
+  --color-surface-base: #050506;
+  --color-surface-elevated: #0b0b0e;
+  --color-surface-subtle: #111116;
+  --color-surface-interactive: #18181f;
+  --color-border-hairline: #23232b;
+  --color-border-strong: #353542;
+
+  /* Redesign — severidade (só severidade usa estas cores) */
+  --color-sev-critical: #ef4444;
+  --color-sev-high: #ff7a45;
+  --color-sev-medium: #f5b83d;
+  --color-sev-low: #5cdbd3;
+  --color-sev-info: #8e8e98;
+
+  /* Redesign — estado */
+  --color-state-verified: #22c55e;
+  --color-state-running: #f59e0b;
+  --color-state-fixed: #22c55e;
+  --color-state-error: #ef4444;
+
+  /* Redesign — diff */
+  --color-diff-add: #22c55e;
+  --color-diff-del: #ef4444;
+
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --spacing-20: 80px;
+  --spacing-24: 96px;
+  --spacing-32: 128px;
+
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  /* sem serifa de destaque: `font-serif` legado cai na Mona Sans */
+  --font-serif: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-h1: clamp(3rem, 5.4vw, 5rem);
+  --text-h1--line-height: 0.98;
+  --text-h1--letter-spacing: -0.035em;
+  --text-h2: clamp(2rem, 3.6vw, 2.9rem);
+  --text-h2--line-height: 1.06;
+  --text-h2--letter-spacing: -0.03em;
+
+  /* 4 chips · 8 botões/inputs · 10 cards · 12 nav/planos */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-md: 0 8px 24px 0 rgb(0 0 0 / 0.65);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --motion-dur-1: 120ms;
+  --motion-dur-2: 200ms;
+  --motion-dur-3: 320ms;
+  --motion-dur-4: 560ms;
+  --motion-dur-5: 900ms;
+  --motion-dur-hover: 250ms;
+  --motion-dur-enter: 700ms;
+  --motion-dur-marquee: 38s;
+
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-dur-1: 0ms;
+    --motion-dur-2: 0ms;
+    --motion-dur-3: 0ms;
+    --motion-dur-4: 0ms;
+    --motion-dur-5: 0ms;
+    --motion-dur-hover: 0ms;
+    --motion-dur-enter: 0ms;
+    --default-transition-duration: 0ms;
+    --default-animation-duration: 0ms;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Superfícies, gradientes e efeitos — nomes canónicos                 */
+/* ------------------------------------------------------------------ */
+
+/* Metal anodizado preto + specular 1px no topo */
+@utility surface-forged {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)),
+    linear-gradient(158deg, #141419 0%, #0b0b0e 38%, #0f0f14 62%, #050506 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 1px, 100% 100%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Calor a subir da base — luz física, não decoração */
+@utility surface-heat {
+  background-image: radial-gradient(
+    120% 80% at 50% 115%,
+    color-mix(in srgb, var(--color-ember) 22%, transparent),
+    color-mix(in srgb, var(--color-ember) 6%, transparent) 45%,
+    transparent 72%
+  );
+}
+
+/* Metal polido para títulos — a única utility que transporta color */
+@utility surface-chrome {
+  background-image: linear-gradient(
+    var(--chrome-1) 0%,
+    var(--chrome-2) 38%,
+    var(--chrome-3) 52%,
+    var(--chrome-4) 68%,
+    var(--chrome-5) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Fumo/volumetria — dois radiais desalinhados em ember-hot */
+@utility surface-plume {
+  background-image:
+    radial-gradient(
+      60% 55% at 28% 32%,
+      color-mix(in srgb, var(--color-ember-hot) 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      55% 50% at 74% 68%,
+      color-mix(in srgb, var(--color-ember-hot) 9%, transparent),
+      transparent 72%
+    );
+  mix-blend-mode: screen;
+}
+
+/* Secção em papel: fundo paper-100, texto paper-ink.
+   Componente (não @utility) para existir sempre, mesmo antes de o Tailwind
+   detectar o primeiro uso; utilities posteriores continuam a poder vencer. */
+@layer components {
+  .paper {
+    background-color: var(--color-paper-100);
+    color: var(--color-paper-ink);
+  }
+}
+
+/* CRT: scanlines + grão + vinheta */
+@utility crt {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background-image: repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.035) 0 1px,
+        transparent 1px 3px
+      ),
+      radial-gradient(
+        115% 95% at 50% 45%,
+        transparent 52%,
+        rgba(5, 5, 6, 0.55) 100%
+      ),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
+  }
+}
+
+/* Bloom parado — nunca animado */
+@utility glow-ember {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-ember) 40%, transparent),
+    0 0 24px -6px color-mix(in srgb, var(--color-ember) 55%, transparent),
+    0 0 48px -18px color-mix(in srgb, var(--color-ember-hot) 40%, transparent);
+}
+
+/* Anel de foco */
+@utility ring-ember {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 2px;
+}
+
+/* Glare sweep — só no hover de ponteiro fino, 700ms ease-out */
+@keyframes profanus-glare {
+  from {
+    opacity: 0;
+    transform: translateX(-160%) skewX(-14deg);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(320%) skewX(-14deg);
+  }
+}
+@utility glare {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    top: -60%;
+    bottom: -60%;
+    left: 0;
+    width: 38%;
+    pointer-events: none;
+    opacity: 0;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-alabaster-100) 42%, transparent),
+      transparent
+    );
+    transform: translateX(-180%) skewX(-14deg);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .glare:hover::after {
+    animation: profanus-glare 700ms var(--ease-out) both;
+  }
+}
+
+/*
+ * Feixe perimetral (border-beam): um arco de brasa percorre a borda.
+ * Só ::after com máscara; o ângulo é uma custom property registada.
+ * Uma superfície com feixe por ecrã, no máximo (PLANO-DESIGN §2b).
+ */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes profanus-beam {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+@utility beam {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--beam-angle),
+      transparent 0deg,
+      transparent 250deg,
+      color-mix(in srgb, var(--color-ember) 55%, transparent) 310deg,
+      var(--color-ember-hot) 352deg,
+      transparent 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: profanus-beam 6s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beam::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* Entrada de dialog: só transform + opacity, dur-3 */
+@keyframes pro-fanus-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@utility dialog-in {
+  animation: pro-fanus-dialog-in var(--motion-dur-3) var(--ease-out) both;
+}
+
+/* Saída de dialog: mesma família da entrada, dur-2, só transform + opacity. */
+@keyframes pro-fanus-dialog-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@utility dialog-out {
+  animation: pro-fanus-dialog-out var(--motion-dur-2) var(--ease-out) both;
+}
+
+/* Backdrop do dialog: fade curto, sem blur animado. */
+@keyframes pro-fanus-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pro-fanus-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@utility backdrop-in {
+  animation: pro-fanus-backdrop-in var(--motion-dur-2) var(--ease-out) both;
+}
+@utility backdrop-out {
+  animation: pro-fanus-backdrop-out var(--motion-dur-2) var(--ease-out) both;
+}
+
+/* Reveal de secção: 700ms / variante blur 800ms */
+@keyframes profanus-rv {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes profanus-rv-blur {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@utility rv {
+  animation: profanus-rv 700ms var(--ease-out) both;
+}
+@utility rv-blur {
+  animation: profanus-rv-blur 800ms var(--ease-out) both;
+}
+
+/* CRT decomposto — a landing compõe estas camadas no hero. */
+@utility crt-scan {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.035) 0 1px,
+    transparent 1px 3px
+  );
+}
+@utility crt-noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+}
+@utility crt-vignette {
+  background-image: radial-gradient(
+    120% 90% at 50% 45%,
+    transparent 55%,
+    rgba(5, 5, 6, 0.85) 100%
+  );
+}
+
+/* Marquee opcional (landing antiga usa animate-marquee; v2 chama-lhe band).
+   Só transform; pausa no hover de ponteiro fino. */
+@keyframes profanus-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@utility animate-marquee {
+  animation: profanus-marquee var(--motion-dur-marquee) linear infinite;
+}
+@utility band {
+  animation: profanus-marquee var(--motion-dur-marquee) linear infinite;
+}
+@utility animate-marquee-paused {
+  animation-play-state: paused;
+}
+
+/* Estado final estático para quem pediu menos movimento. Fica fora de
+   @layer para vencer as utilities sem recorrer a !important. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .band,
+  .rv,
+  .rv-blur,
+  .dialog-in,
+  .dialog-out,
+  .backdrop-in,
+  .backdrop-out,
+  .glare:hover::after {
+    animation: none;
+  }
+  .rv,
+  .rv-blur {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+:root {
+  color-scheme: dark;
+
+  --wrap: 1180px;
+  --gutter: 24px;
+
+  /* Stops do metal polido — partilhados por `surface-chrome`. */
+  --chrome-1: #ffffff;
+  --chrome-2: #d8d6cf;
+  --chrome-3: #6e6e78;
+  --chrome-4: #f4f3ee;
+  --chrome-5: #a1a1aa;
+
+  /* Ponte de migração: a landing antiga ainda lê estas duas famílias.
+     Remover quando landing.css deixar de as declarar. */
+  --font-inter: var(--font-mona);
+  --font-jetbrains-mono: var(--font-jetbrains);
+}
+
+body {
+  background-color: var(--color-void-950);
+  color: var(--color-alabaster-100);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ember);
+  outline-offset: 2px;
+}
+
+/* Skeleton: bloco de carregamento com brilho em transform (sem layout). */
+@keyframes pf-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-surface-subtle);
+  border-radius: 4px;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-alabaster-100) 6%, transparent),
+      transparent
+    );
+    animation: pf-shimmer 1.4s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+
+/* Glifos de estado (components/ui/status-mark.tsx) */
+@keyframes pf-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pf-status-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.status-spin {
+  transform-box: view-box;
+  transform-origin: 7px 7px;
+  animation: pf-status-spin 1.1s linear infinite;
+}
+.status-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: pf-status-draw 420ms var(--ease-out) 120ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-spin,
+  .status-draw {
+    animation: none;
+  }
+}
+
+/* Trilho de fases (runs/_components/phase-timeline.tsx) */
+.phase-fill {
+  transition: transform 700ms var(--ease-out);
+}
+.phase-row[data-state="running"] .phase-node::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-state-running) 55%, transparent);
+  animation: pf-node-halo 1.8s var(--ease-out) infinite;
+}
+@keyframes pf-node-halo {
+  from {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.phase-bar-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-alabaster-100) 45%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: pf-shimmer 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .phase-fill {
+    transition: none;
+  }
+  .phase-row[data-state="running"] .phase-node::before,
+  .phase-bar-live::after {
+    animation: none;
+  }
+}
+
+/* Ícones animados (components/ui/animated-icon.tsx) */
+.ai {
+  overflow: visible;
+}
+.ai-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.ai[data-state="out"] .ai-stroke {
+  stroke-dashoffset: 1;
+}
+.ai[data-state="in"] .ai-stroke {
+  animation: pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both;
+}
+/* micro-movimentos, só depois de desenhado */
+.ai-idle.ai-search[data-state="in"] {
+  animation: ai-scan 3.6s ease-in-out calc(var(--ai-delay) + 900ms) infinite;
+}
+.ai-idle.ai-shield[data-state="in"] {
+  animation: ai-pulse 3.2s var(--ease-out) calc(var(--ai-delay) + 1000ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-blink {
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    ai-blink 1.4s steps(2, jump-none) calc(var(--ai-delay) + 1200ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-meridian {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    ai-spin-y 4.8s linear calc(var(--ai-delay) + 1200ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-sweep {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    pf-status-spin 2.6s linear calc(var(--ai-delay) + 900ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-link-a {
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    ai-link-a 2.8s ease-in-out calc(var(--ai-delay) + 900ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-link-b {
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    ai-link-b 2.8s ease-in-out calc(var(--ai-delay) + 900ms) infinite;
+}
+.ai-idle[data-state="in"] .ai-legs {
+  animation:
+    pf-status-draw var(--ai-dur) var(--ease-out) calc(var(--ai-delay) + var(--ai-at)) both,
+    ai-legs 0.9s ease-in-out calc(var(--ai-delay) + 1200ms) infinite;
+}
+@keyframes ai-scan {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1px, 1px); }
+  50% { transform: translate(1px, 1.5px); }
+  75% { transform: translate(1px, -0.5px); }
+}
+@keyframes ai-pulse {
+  0%, 70%, 100% { transform: scale(1); }
+  80% { transform: scale(1.12); }
+}
+@keyframes ai-blink {
+  0% { opacity: 1; }
+  100% { opacity: 0.15; }
+}
+@keyframes ai-spin-y {
+  0% { transform: scaleX(1); }
+  25% { transform: scaleX(0.15); }
+  50% { transform: scaleX(-1); }
+  75% { transform: scaleX(-0.15); }
+  100% { transform: scaleX(1); }
+}
+@keyframes ai-link-a {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-0.8px, 0.8px); }
+}
+@keyframes ai-link-b {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(0.8px, -0.8px); }
+}
+@keyframes ai-legs {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.6px); }
+}
+/* reduced-motion: o componente fica em data-state="static" (desenhado, parado). */
+
+/* ------------------------------------------------------------------ */
+/* Tipografia variável (Mona Sans: wdth 75–125, wght 200–900)          */
+/* ------------------------------------------------------------------ */
+/* Título: expandido e pesado. Contraponto: condensado e leve.         */
+.type-display {
+  --wdth: 112;
+  --wght: 680;
+  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
+  letter-spacing: -0.03em;
+}
+.type-whisper {
+  --wdth: 76;
+  --wght: 330;
+  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
+  letter-spacing: -0.01em;
+}
+/* Cada palavra declara o próprio font-variation-settings, para que o
+   eixo animado na palavra (SplitWords) se aplique só a ela. */
+.split-word {
+  font-variation-settings: "wdth" var(--wdth, 100), "wght" var(--wght, 400);
+}
+/* Dados técnicos: zero cortado e números tabulares na mono. */
+.font-mono,
+pre,
+code {
+  font-feature-settings: "zero" 1, "tnum" 1, "calt" 0, "liga" 0;
+  font-variant-ligatures: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Botões (components/ui/button.tsx)                                   */
+/* ------------------------------------------------------------------ */
+.btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+/* preenchimento que sobe de baixo no hover — só transform */
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  transition: transform 280ms var(--ease-out);
+}
+.btn-outline::before {
+  background: var(--color-surface-interactive);
+}
+.btn-ghost::before {
+  background: var(--color-surface-subtle);
+}
+.btn-primary::before {
+  background: linear-gradient(180deg, var(--color-blood), color-mix(in srgb, var(--color-blood) 70%, var(--color-ember)));
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover::before {
+    transform: scaleY(1);
+  }
+  .group:hover .btn-icon-arrow-right,
+  .group:hover .btn-icon-arrow-up-right {
+    transform: translateX(2px);
+  }
+  .group:hover .btn-icon-arrow-up-right {
+    transform: translate(1.5px, -1.5px);
+  }
+  .group:hover .btn-icon-refresh {
+    transform: rotate(180deg);
+  }
+  .group:hover .btn-icon-plus {
+    transform: rotate(90deg);
+  }
+  .group:hover .btn-dl-arrow {
+    animation: btn-drop 900ms var(--ease-out) infinite;
+  }
+}
+.btn-icon {
+  transition: transform 320ms var(--ease-out);
+}
+@keyframes btn-drop {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: translateY(1px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn::before,
+  .btn-icon {
+    transition: none;
+  }
+  .group:hover .btn-dl-arrow {
+    animation: none;
+  }
+}

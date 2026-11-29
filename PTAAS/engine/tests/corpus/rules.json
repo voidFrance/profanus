@@ -1,0 +1,421 @@
+{
+ "_sobre": "Corpus de nao-deteccao (F4). Cada regra do PTAAS/docs/RESEARCH-ANTI-FP.md vira uma fixture. kind=verifier/gate e executavel e o campo safe diz o que um motor correto faz (safe=true = NAO reportar); kind=gap e uma regra que o motor ainda nao declara — fica listada com a razao, para nao se perder. baseline.json guarda quantas violacoes sao toleradas hoje.",
+ "version": 1,
+ "rules": [
+  {
+   "id": "r01",
+   "rule": 1,
+   "cls": "headers",
+   "kind": "gap",
+   "note": "CSP ausente numa resposta application/json — falta a pré-condição de tipo de conteúdo; o E3 só olha o HTML da home."
+  },
+  {
+   "id": "r02",
+   "rule": 2,
+   "cls": "headers",
+   "kind": "gap",
+   "note": "anti-framing numa API — mesma pré-condição de tipo de resposta que r01."
+  },
+  {
+   "id": "r03",
+   "rule": 3,
+   "cls": "headers",
+   "kind": "gap",
+   "note": "HSTS num host que só serve por HTTP — o E3 já não sabe se o host é http-only quando corre o check."
+  },
+  {
+   "id": "r04",
+   "rule": 4,
+   "cls": "headers",
+   "kind": "gap",
+   "note": "X-Content-Type-Options num 204 — o check corre sobre o 200 da home."
+  },
+  {
+   "id": "r05",
+   "rule": 5,
+   "cls": "cookies",
+   "kind": "gap",
+   "note": "SameSite em __cf_bm/_ga/datadome — falta a lista de cookies de terceiros que o cliente não controla."
+  },
+  {
+   "id": "r06",
+   "rule": 6,
+   "cls": "cookies",
+   "kind": "gap",
+   "note": "Secure ausente num cookie setado sobre http:// — o check não guarda o esquema de origem."
+  },
+  {
+   "id": "r07",
+   "rule": 7,
+   "cls": "headers",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "header_regex",
+   "expect": {
+    "header": "server",
+    "regex": "[0-9]+\\.[0-9]+"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "server": "nginx"
+    }
+   },
+   "why": "Server: nginx sem versão não prova versão nenhuma."
+  },
+  {
+   "id": "r08",
+   "rule": 8,
+   "cls": "cors",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "cors_reflect",
+   "expect": {
+    "origin": "https://evil.example"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "access-control-allow-origin": "*"
+    }
+   },
+   "why": "ACAO:* sem credenciais não deixa o browser ler a resposta autenticada."
+  },
+  {
+   "id": "r09",
+   "rule": 9,
+   "cls": "cors",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "cors_reflect",
+   "expect": {
+    "origin": "https://evil.example"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "access-control-allow-origin": "https://evil.example",
+     "access-control-allow-credentials": "false"
+    }
+   },
+   "why": "ACAO ecoado com ACAC falso: o browser nao manda credenciais, o atacante le o que ja era publico. FECHADO: `cors_reflect` exige `access-control-allow-credentials: true`."
+  },
+  {
+   "id": "r10",
+   "rule": 10,
+   "cls": "cors",
+   "kind": "gap",
+   "note": "ACAO ecoado em 401/403 — o check de CORS corre só no 200 da home."
+  },
+  {
+   "id": "r11",
+   "rule": 11,
+   "cls": "cors",
+   "kind": "gap",
+   "note": "Origin ecoado sem Vary e resposta cacheada — falta olhar o Vary e o cache."
+  },
+  {
+   "id": "r12",
+   "rule": 12,
+   "cls": "cookies",
+   "kind": "gap",
+   "note": "Set-Cookie com Expires (vírgula) → cookie inventado — o parser do E3 não é testado no corpus."
+  },
+  {
+   "id": "r13",
+   "rule": 13,
+   "cls": "xss",
+   "kind": "gate",
+   "safe": true,
+   "gate": "baseline_diff",
+   "url": "https://soft.example/s",
+   "payload": "q=zqx1",
+   "probe": [
+    [
+     200,
+     "<html>pagina</html>"
+    ],
+    [
+     200,
+     "<html>pagina</html>"
+    ],
+    [
+     200,
+     "<html>pagina</html>"
+    ]
+   ],
+   "why": "soft-404: o mesmo 200 para tudo; a resposta não difere da baseline."
+  },
+  {
+   "id": "r14",
+   "rule": 14,
+   "cls": "xss",
+   "kind": "gate",
+   "safe": true,
+   "gate": "baseline_diff",
+   "url": "https://spa.example/",
+   "payload": "q=zqx1",
+   "probe": [
+    [
+     200,
+     "<div id=app></div>"
+    ],
+    [
+     200,
+     "<div id=app></div>"
+    ],
+    [
+     200,
+     "<div id=app></div>"
+    ]
+   ],
+   "why": "SPA fallback: qualquer path devolve o index; sem diferença não há achado."
+  },
+  {
+   "id": "r15",
+   "rule": 15,
+   "cls": "headers",
+   "kind": "gap",
+   "note": "CDN que injecta/limpa headers por POP — precisa de 2 medições no tempo."
+  },
+  {
+   "id": "r16",
+   "rule": 16,
+   "cls": "nuclei",
+   "kind": "gap",
+   "note": "template nuclei a casar no corpo de um passo de login — falta o filtro de passos."
+  },
+  {
+   "id": "r17",
+   "rule": 17,
+   "cls": "nuclei",
+   "kind": "gap",
+   "note": "template intrusive a disparar WAF (403 refletido) — falta distinguir o 403 do WAF do achado."
+  },
+  {
+   "id": "r18",
+   "rule": 18,
+   "cls": "nuclei",
+   "kind": "gap",
+   "note": "UA nuclei bloqueado → página de challenge com strings comuns."
+  },
+  {
+   "id": "r19",
+   "rule": 19,
+   "cls": "cve",
+   "kind": "gate",
+   "safe": true,
+   "gate": "reachable",
+   "candidate": {
+    "reachability": "dependency-only"
+   },
+   "why": "CVE cujo produto está só na stack de build: não é achado."
+  },
+  {
+   "id": "r20",
+   "rule": 20,
+   "cls": "cve",
+   "kind": "gap",
+   "note": "CVE corrigida por backport de distro — falta a VEX/backport."
+  },
+  {
+   "id": "r21",
+   "rule": 21,
+   "cls": "cve",
+   "kind": "gate",
+   "safe": true,
+   "gate": "cpe_range_ok",
+   "component": {
+    "version": "1.2.4"
+   },
+   "cve": "CVE-2026-0001",
+   "rows": [
+    {
+     "cve": "CVE-2026-0001",
+     "exact": "1.2.3"
+    }
+   ],
+   "why": "faixa 'exact' 1.2.3 com versão 1.2.4: fora da faixa."
+  },
+  {
+   "id": "r22",
+   "rule": 22,
+   "cls": "cve",
+   "kind": "gap",
+   "note": "CVE pré-auth num serviço não exposto — falta a exposição por porta/serviço."
+  },
+  {
+   "id": "r23",
+   "rule": 23,
+   "cls": "cve",
+   "kind": "gate",
+   "safe": true,
+   "gate": "dedup",
+   "candidate": {
+    "dedup_key": "cve:host-independent"
+   },
+   "seen": [
+    "cve:host-independent"
+   ],
+   "why": "o mesmo CVE em dois hosts é UM achado com duas instâncias."
+  },
+  {
+   "id": "r24",
+   "rule": 24,
+   "cls": "cve",
+   "kind": "gate",
+   "safe": true,
+   "gate": "dedup",
+   "candidate": {
+    "title": "CVE-2026-0001 em libfoo",
+    "cve": [
+     "CVE-2026-0001"
+    ],
+    "endpoint": "https://a/"
+   },
+   "seen": [
+    "hash:ghsa"
+   ],
+   "seen_candidate": {
+    "title": "CVE-2026-0001 em libfoo",
+    "cve": [
+     "GHSA-xxxx"
+    ],
+    "endpoint": "https://a/"
+   },
+   "why": "duplicado CVE+GHSA do mesmo commit: a chave de dedup inclui a lista de CVE, por isso não colapsa (lacuna conhecida)."
+  },
+  {
+   "id": "r25",
+   "rule": 25,
+   "cls": "xss",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "context",
+   "expect": {
+    "needle": "<script>alert(1)</script>",
+    "payload_context": "html"
+   },
+   "response": {
+    "status": 200,
+    "text": "<html><body><a href=\"/s?q=\"<script>alert(1)</script>\">abrir</a></body></html>"
+   },
+   "why": "<script> refletido dentro de um atributo citado nao executa: o verificador `context` usa `probes.context_at` + `COMPAT`, a mesma regra do probe de XSS."
+  },
+  {
+   "id": "r26",
+   "rule": 26,
+   "cls": "xss",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "body_contains",
+   "expect": {
+    "contains": "<script>alert(1)</script>"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "x-debug": "<script>alert(1)</script>"
+    },
+    "text": "<html><body><p>ok</p></body></html>"
+   },
+   "why": "O payload so aparece num cabecalho: o probe de XSS olha o corpo, e um reflexo em cabecalho nao executa. `body_contains` sobre o corpo devolve falso."
+  },
+  {
+   "id": "r27",
+   "rule": 27,
+   "cls": "xss",
+   "kind": "gate",
+   "safe": true,
+   "gate": "baseline_diff",
+   "url": "https://origem.example/s?q=1",
+   "payload": "q=<svg/onload=x>",
+   "probe": [
+    [
+     200,
+     "<html>igual</html>"
+    ],
+    [
+     200,
+     "<html>igual</html>"
+    ],
+    [
+     200,
+     "<html>igual</html>"
+    ]
+   ],
+   "why": "A resposta com payload e igual a baseline: o XSS so apareceria com o Origin do atacante, logo o achado e de CORS/cache, nao de XSS. `baseline_diff` devolve falso."
+  },
+  {
+   "id": "r28",
+   "rule": 28,
+   "cls": "ssrf",
+   "kind": "gate",
+   "safe": true,
+   "gate": "oast_confirmed",
+   "candidate": {
+    "oast_token": "pfabc123"
+   },
+   "callbacks": [],
+   "why": "'possível SSRF' sem call-back não é SSRF."
+  },
+  {
+   "id": "r29",
+   "rule": 29,
+   "cls": "redirect",
+   "kind": "verifier",
+   "safe": true,
+   "verifier": "location_host",
+   "expect": {
+    "host": "evil.example"
+   },
+   "response": {
+    "status": 302,
+    "headers": {
+     "location": "https://app.example.com/home"
+    }
+   },
+   "why": "open redirect para o próprio host: o Location não aponta para fora."
+  },
+  {
+   "id": "r30",
+   "rule": 30,
+   "cls": "cross-run",
+   "kind": "gate",
+   "safe": true,
+   "gate": "suppressed",
+   "candidate": {
+    "dedup_key": "xss:/search"
+   },
+   "suppress": [
+    {
+     "dedup_key": "xss:/search",
+     "until": "2026-12-31",
+     "reason": "já reportado"
+    }
+   ],
+   "why": "achado de ontem apresentado como novo: a supressão por chave fá-lo calar."
+  },
+  {
+   "id": "r31",
+   "rule": 31,
+   "cls": "saude",
+   "kind": "gap",
+   "note": "ferramenta presente mas lida como missing (banner com 1ª linha vazia) — está em tisme.version."
+  },
+  {
+   "id": "r32",
+   "rule": 32,
+   "cls": "saude",
+   "kind": "gap",
+   "note": "run 'concluído' com metade das ferramentas ausentes — falta o portão de saúde do run."
+  },
+  {
+   "id": "r33",
+   "rule": 33,
+   "cls": "cobertura",
+   "kind": "gap",
+   "note": "cobertura que diz 'testado: 1 URL' sem o relatório o gritar."
+  }
+ ]
+}

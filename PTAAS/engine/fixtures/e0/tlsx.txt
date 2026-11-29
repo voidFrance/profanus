@@ -1,0 +1,4 @@
+www.alvo-fixture.test
+*.alvo-fixture.test
+mail.alvo-fixture.test
+fora-do-escopo.test

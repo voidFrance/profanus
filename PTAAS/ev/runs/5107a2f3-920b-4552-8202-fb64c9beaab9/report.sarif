@@ -1,0 +1,165 @@
+{
+ "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "Profanus",
+     "version": "0.1.0",
+     "informationUri": "https://profanus.dev",
+     "rules": [
+      {
+       "id": "CWE-22",
+       "name": "CWE22",
+       "shortDescription": {
+        "text": "Apache HTTP Server path traversal e RCE"
+       },
+       "properties": {
+        "cwe": [
+         "CWE-22"
+        ],
+        "cve": [
+         "CVE-2021-41773"
+        ],
+        "security-severity": "9.8"
+       }
+      },
+      {
+       "id": "CWE-193",
+       "name": "CWE193",
+       "shortDescription": {
+        "text": "nginx resolver off-by-one (DNS response)"
+       },
+       "properties": {
+        "cwe": [
+         "CWE-193"
+        ],
+        "cve": [
+         "CVE-2021-23017"
+        ],
+        "security-severity": "7.7"
+       }
+      },
+      {
+       "id": "CWE-20",
+       "name": "CWE20",
+       "shortDescription": {
+        "text": "PHP special character in URL parsing"
+       },
+       "properties": {
+        "cwe": [
+         "CWE-20"
+        ],
+        "cve": [
+         "CVE-2021-21707"
+        ],
+        "security-severity": "5.3"
+       }
+      },
+      {
+       "id": "CWE-79",
+       "name": "CWE79",
+       "shortDescription": {
+        "text": "XSS refletido no parâmetro q"
+       },
+       "properties": {
+        "cwe": [
+         "CWE-79"
+        ],
+        "cve": [],
+        "security-severity": "0.0"
+       }
+      }
+     ]
+    }
+   },
+   "results": [
+    {
+     "ruleId": "CWE-22",
+     "level": "error",
+     "message": {
+      "text": "Apache HTTP Server path traversal e RCE (high, CVSS 9.8)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "https://mail.exemplo.pt/"
+        }
+       }
+      }
+     ],
+     "properties": {
+      "confidence": "version",
+      "id": "F-01",
+      "repro": "curl -sS -D- 'https://mail.exemplo.pt/' | head -40"
+     }
+    },
+    {
+     "ruleId": "CWE-193",
+     "level": "error",
+     "message": {
+      "text": "nginx resolver off-by-one (DNS response) (high, CVSS 7.7)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "https://exemplo.pt/"
+        }
+       }
+      }
+     ],
+     "properties": {
+      "confidence": "version",
+      "id": "F-02",
+      "repro": "curl -sS -D- 'https://exemplo.pt/' | head -40"
+     }
+    },
+    {
+     "ruleId": "CWE-20",
+     "level": "warning",
+     "message": {
+      "text": "PHP special character in URL parsing (medium, CVSS 5.3)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "https://api.exemplo.pt/"
+        }
+       }
+      }
+     ],
+     "properties": {
+      "confidence": "version",
+      "id": "F-03",
+      "repro": "curl -sS -D- 'https://api.exemplo.pt/' | head -40"
+     }
+    },
+    {
+     "ruleId": "CWE-79",
+     "level": "warning",
+     "message": {
+      "text": "XSS refletido no parâmetro q (medium, CVSS 0.0)"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "https://exemplo.pt/search?q=1"
+        }
+       }
+      }
+     ],
+     "properties": {
+      "confidence": "proved",
+      "id": "F-04",
+      "repro": "curl -sS -D- 'https://exemplo.pt/search?q=1&q=<script>alert(1)</script>' | head -40"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+{"template-id":"xss-reflected","info":{"name":"XSS refletido em q","severity":"medium","classification":{"cwe-id":["79"],"cve-id":[]}},"host":"alvo.test","matched-at":"https://alvo.test/search?q=1","matcher-name":"q=<script>alert(1)</script>","type":"http"}
+{"template-id":"sqli-error","info":{"name":"SQLi por erro","severity":"high","classification":{"cwe-id":["89"],"cve-id":[]}},"host":"alvo.test","matched-at":"https://alvo.test/api/item?id=1","matcher-name":"id=1' OR 1=1--","type":"http"}

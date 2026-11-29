@@ -1,0 +1,52 @@
+[Unit]
+Description=Profanus — motor de resposta ativa (bane IP/MAC no set nft)
+Documentation=file:///srv/profanus/docs/OPERACAO.md
+After=network-online.target nftables.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# nft precisa de CAP_NET_ADMIN; o resto dos privilégios é retirado abaixo.
+User=root
+Group=root
+# Script root-owned, fora de /home (um script em home de utilizador + root = escalada).
+ExecStartPre=/usr/sbin/nft -f /etc/profanus/response.nft
+ExecStart=/usr/bin/python3 /usr/local/lib/profanus/respond.py --watch
+Environment=PYTHONUNBUFFERED=1
+Environment=PROFANUS_LOG=/var/log/profanus/app.log
+Environment=PROFANUS_STATE=/var/lib/profanus/respond-state.json
+Restart=on-failure
+RestartSec=5
+
+# --- estado mínimo e sandbox ---
+StateDirectory=profanus
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+UMask=0077
+# /var/log/profanus é criado pelo LogsDirectory da unit profanus.service; se ainda não
+# existir, o respond.py apenas não encontra o log e volta a tentar (não falha o arranque).
+ReadWritePaths=/var/lib/profanus
+
+[Install]
+WantedBy=multi-user.target
