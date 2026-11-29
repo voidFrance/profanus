@@ -61,7 +61,7 @@ export default async function AssetDetailPage({
         </div>
         <div className="bg-surface-elevated px-4 py-3.5">
           <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Verificado em</dt>
-          <dd className="mt-1.5 font-mono text-xs tabular-nums text-alabaster-200">
+          <dd className="mt-1.5 font-mono text-xs tabular-nums text-alabaster-100">
             {verifiedAtLabel ?? "—"}
           </dd>
         </div>
@@ -88,7 +88,7 @@ export default async function AssetDetailPage({
         className="overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated"
       >
         <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
-          <h2 id="asset-runs-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+          <h2 id="asset-runs-title" className="text-[13px] font-medium text-alabaster-100">
             Varreduras
           </h2>
           <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">{runs.length}</span>

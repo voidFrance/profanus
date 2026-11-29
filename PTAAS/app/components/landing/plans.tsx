@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { Magnetic, Reveal } from "@/components/landing/motion-primitives";
 import { CountTo, PointerGlow, SplitWords } from "@/components/landing/motion-kit";
+import { AnimatedIcon, type AnimatedIconName } from "@/components/ui/animated-icon";
+
+const FEATURE_ICON: readonly AnimatedIconName[] = ["globe", "calendar", "document", "alert"];
 
 const PLANS = [
   {
@@ -117,11 +120,12 @@ export function Plans() {
 
                 <ul className="mt-6 flex flex-col gap-2.5 border-t border-void-700 pt-5 text-sm text-alabaster-300">
                   {[plan.targets, plan.cadence, plan.retention, plan.artifact].map(
-                    (item) => (
-                      <li key={item} className="flex gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="mt-[0.55em] size-1 shrink-0 bg-ember"
+                    (item, i) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <AnimatedIcon
+                          name={FEATURE_ICON[i] ?? "document"}
+                          delay={200 + index * 120 + i * 110}
+                          className="mt-[0.1em] size-[18px] shrink-0 text-ember-hot"
                         />
                         <span>{item}</span>
                       </li>

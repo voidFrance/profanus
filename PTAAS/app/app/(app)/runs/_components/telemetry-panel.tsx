@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { TelemetryLevel, TelemetryLine } from "@/app/(app)/runs/_components/run-model";
 
-const LEVEL_CLASS: Record<TelemetryLevel, string> = {
-  INFO: "border-sev-info/35 bg-sev-info/12 text-sev-info",
-  OK: "border-state-verified/35 bg-state-verified/12 text-state-verified",
-  ERR: "border-state-error/35 bg-state-error/12 text-state-error",
+/** Nível como texto colorido numa coluna fixa, como nos visualizadores de log. */
+const LEVEL: Record<TelemetryLevel, { text: string; cls: string }> = {
+  INFO: { text: "info", cls: "text-alabaster-400" },
+  OK: { text: "ok", cls: "text-state-verified" },
+  ERR: { text: "erro", cls: "text-state-error" },
 };
 
 type CopyState = "idle" | "ok" | "fail";
@@ -32,7 +33,7 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
   }, [copy]);
 
   async function copyLog() {
-    const text = lines.map((line) => `[${line.time}] ${line.level} ${line.message}`).join("\n");
+    const text = lines.map((line) => `${line.time} ${LEVEL[line.level].text} ${line.message}`).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopy("ok");
@@ -78,13 +79,12 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
         ) : (
           <ol>
             {lines.map((line) => (
-              <li key={line.id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span className="text-alabaster-400">[{line.time}]</span>
-                <span
-                  className={`inline-flex h-[16px] shrink-0 items-center rounded-[4px] border px-1.5 text-[10px] font-medium leading-none tracking-[0.06em] ${LEVEL_CLASS[line.level]}`}
-                >
-                  {line.level}
-                </span>
+              <li
+                key={line.id}
+                className="grid grid-cols-[auto_4ch_minmax(0,1fr)] items-baseline gap-x-3 rounded-[4px] px-1 hover-fine:bg-surface-subtle"
+              >
+                <span className="tabular-nums text-alabaster-400/80">{line.time}</span>
+                <span className={LEVEL[line.level].cls}>{LEVEL[line.level].text}</span>
                 <span className="min-w-0 break-words text-alabaster-100">{line.message}</span>
               </li>
             ))}

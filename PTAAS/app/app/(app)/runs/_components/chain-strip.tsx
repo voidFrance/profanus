@@ -1,4 +1,4 @@
-import { Icon } from "@/components/ui/icon";
+import { StatusGlyph, type StatusKind } from "@/components/ui/status-mark";
 import type { RunState } from "@/lib/queries/shared";
 
 export interface ChainStep {
@@ -9,30 +9,15 @@ export interface ChainStep {
   duration: string | null;
 }
 
+const KIND: Record<RunState, StatusKind> = {
+  pending: "queued",
+  running: "running",
+  done: "done",
+  error: "error",
+};
+
 function Marker({ state }: { state: RunState }) {
-  const base = "grid size-5 shrink-0 place-items-center rounded-full border";
-  if (state === "done") {
-    return (
-      <span aria-hidden="true" className={`${base} border-state-verified/40 bg-state-verified/12 text-state-verified`}>
-        <Icon name="check" className="size-3" />
-      </span>
-    );
-  }
-  if (state === "running") {
-    return (
-      <span aria-hidden="true" className={`${base} border-state-running/50 bg-state-running/12`}>
-        <span className="size-1.5 animate-pulse rounded-full bg-state-running motion-reduce:animate-none" />
-      </span>
-    );
-  }
-  if (state === "error") {
-    return (
-      <span aria-hidden="true" className={`${base} border-state-error/40 bg-state-error/12 text-state-error`}>
-        <Icon name="x" className="size-3" />
-      </span>
-    );
-  }
-  return <span aria-hidden="true" className={`${base} border-border-strong bg-surface-base`} />;
+  return <StatusGlyph kind={KIND[state]} className="size-4" />;
 }
 
 /** Cadeia da varredura, da esquerda para a direita; quebra linha no mobile. */
@@ -44,7 +29,7 @@ export function ChainStrip({ steps }: { steps: ChainStep[] }) {
     >
       <h2
         id="chain-title"
-        className="mb-3 font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+        className="mb-3 text-[13px] font-medium text-alabaster-300"
       >
         Cadeia da varredura
       </h2>

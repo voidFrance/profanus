@@ -60,6 +60,24 @@ export function counterPairs(phase: RunPhaseItem): CounterPair[] {
   );
 }
 
+/** Contadores do motor em português; `seconds` e zeros saem (a duração já diz o tempo). */
+const COUNTER_LABEL: Record<string, [string, string]> = {
+  observations: ["observação", "observações"],
+  coverage: ["coberto", "cobertos"],
+  candidates: ["candidato", "candidatos"],
+  errors: ["erro", "erros"],
+  findings: ["achado", "achados"],
+};
+
+export function humanCounters(phase: RunPhaseItem): { text: string; alert: boolean }[] {
+  return counterPairs(phase).flatMap(({ key, value }) => {
+    if (key === "seconds" || value === 0) return [];
+    const label = COUNTER_LABEL[key];
+    const text = label ? `${value} ${value === 1 ? label[0] : label[1]}` : `${value} ${key}`;
+    return [{ text, alert: key === "errors" }];
+  });
+}
+
 /** Duração em ms: instantes reais; em curso conta até `now`; senão o contador `seconds`. */
 export function phaseDurationMs(phase: RunPhaseItem, now: number): number | null {
   const start = toDate(phase.startedAt)?.getTime();
@@ -112,7 +130,7 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
           id: `${phase.id}:start`,
           time: clockUtcMs(start),
           level: "INFO",
-          message: `fase ${label} iniciada`,
+          message: `${label} iniciada`,
         },
       });
     }
@@ -120,10 +138,10 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
     if (finish && (phase.state === "done" || phase.state === "error")) {
       const duration = formatMs(phaseDurationMs(phase, now));
       const failed = phase.state === "error";
-      const pairs = counterPairs(phase).map((pair) => `${pair.key} ${pair.value}`);
+      const pairs = humanCounters(phase).map((c) => c.text);
       const base = failed
-        ? `fase ${label} terminada com erro em ${duration}`
-        : `fase ${label} concluída em ${duration}`;
+        ? `${label} falhou após ${duration}`
+        : `${label} concluída em ${duration}`;
       events.push({
         at: finish.getTime(),
         ordinal: phase.ordinal,
@@ -131,7 +149,7 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
           id: `${phase.id}:finish`,
           time: clockUtcMs(finish),
           level: failed ? "ERR" : "OK",
-          message: pairs.length > 0 ? `${base} · ${pairs.join(" · ")}` : base,
+          message: pairs.length > 0 ? `${base}: ${pairs.join(", ")}` : base,
         },
       });
     }

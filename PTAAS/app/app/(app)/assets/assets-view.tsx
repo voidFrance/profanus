@@ -258,7 +258,7 @@ export function AssetsView({
                       <td className="px-4 py-3.5 align-middle">
                         {asset.lastRun ? (
                           <span className="flex flex-col gap-0.5">
-                            <span className="whitespace-nowrap text-xs text-alabaster-200">
+                            <span className="whitespace-nowrap text-xs text-alabaster-100">
                               {RUN_STATE_LABEL[asset.lastRun.state] ?? asset.lastRun.state}
                             </span>
                             <span className="whitespace-nowrap font-mono text-[10.5px] tabular-nums text-alabaster-400">
@@ -293,7 +293,7 @@ export function AssetsView({
                               Registo TXT
                             </span>
                             <code
-                              className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-alabaster-200 select-all"
+                              className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-alabaster-100 select-all"
                               title={txtRecord(asset.verifyToken)}
                             >
                               {txtRecord(asset.verifyToken)}

@@ -73,7 +73,7 @@ function Panel({
       aria-label={title}
       className={`rounded-[8px] border border-border-hairline bg-surface-elevated p-5 ${className}`}
     >
-      <h2 className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+      <h2 className="text-[13px] font-medium text-alabaster-100">
         {title}
       </h2>
       <div className="mt-2.5 text-[14px] leading-relaxed text-alabaster-300">{children}</div>
@@ -267,7 +267,7 @@ export default async function FindingDetailPage({
           <section aria-labelledby="description-title" className="space-y-2">
             <h2
               id="description-title"
-              className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+              className="text-[13px] font-medium text-alabaster-100"
             >
               Descrição
             </h2>
@@ -280,7 +280,7 @@ export default async function FindingDetailPage({
           <section aria-labelledby="evidence-title" className="space-y-3">
             <h2
               id="evidence-title"
-              className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+              className="text-[13px] font-medium text-alabaster-100"
             >
               Evidência
             </h2>
@@ -325,7 +325,7 @@ export default async function FindingDetailPage({
             <section aria-labelledby="chain-title" className="space-y-3">
               <h2
                 id="chain-title"
-                className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+                className="text-[13px] font-medium text-alabaster-100"
               >
                 Cadeia de verificação
               </h2>
@@ -338,7 +338,7 @@ export default async function FindingDetailPage({
           <section aria-labelledby="files-title" className="space-y-3">
             <h2
               id="files-title"
-              className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+              className="text-[13px] font-medium text-alabaster-100"
             >
               Ficheiros de evidência
             </h2>
