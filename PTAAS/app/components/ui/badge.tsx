@@ -1,18 +1,26 @@
 import { forwardRef, type HTMLAttributes } from "react";
 
-export type BadgeSeverity = "crit" | "high" | "med" | "low" | "ok" | "warn";
+export type BadgeSeverity =
+  | "crit"
+  | "high"
+  | "med"
+  | "low"
+  | "info"
+  | "ok"
+  | "warn";
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   severity: BadgeSeverity;
 }
 
 const SEVERITY_CLASS: Record<BadgeSeverity, string> = {
-  crit: "border-crit/40 bg-crit/15 text-crit",
-  high: "border-high/40 bg-high/15 text-high",
-  med: "border-med/40 bg-med/15 text-med",
-  low: "border-low/40 bg-low/15 text-low",
-  ok: "border-ok/40 bg-ok/15 text-ok",
-  warn: "border-warn/40 bg-warn/15 text-warn",
+  crit: "border-sev-critical/35 bg-sev-critical/12 text-sev-critical",
+  high: "border-sev-high/35 bg-sev-high/12 text-sev-high",
+  med: "border-sev-medium/35 bg-sev-medium/12 text-sev-medium",
+  low: "border-sev-low/35 bg-sev-low/12 text-sev-low",
+  info: "border-sev-info/35 bg-sev-info/12 text-sev-info",
+  ok: "border-state-verified/35 bg-state-verified/12 text-state-verified",
+  warn: "border-state-running/35 bg-state-running/12 text-state-running",
 };
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
@@ -24,12 +32,13 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
       ref={ref}
       data-severity={severity}
       className={[
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm border px-2 py-0.5 font-mono text-xs uppercase tracking-wider",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-1.5 py-[3px] font-mono text-[10.5px] font-medium uppercase leading-none tracking-[0.08em]",
         SEVERITY_CLASS[severity],
         className,
       ].join(" ")}
       {...props}
     >
+      <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-current" />
       {children}
     </span>
   );

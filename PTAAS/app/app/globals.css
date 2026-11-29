@@ -59,6 +59,31 @@
   --color-med: #ffc53d;
   --color-low: #5cdbd3;
 
+  /* Redesign — superfícies e bordas */
+  --color-surface-base: #050506;
+  --color-surface-elevated: #0b0b0e;
+  --color-surface-subtle: #111116;
+  --color-surface-interactive: #18181f;
+  --color-border-hairline: #23232b;
+  --color-border-strong: #353542;
+
+  /* Redesign — severidade (só severidade usa estas cores) */
+  --color-sev-critical: #ef4444;
+  --color-sev-high: #ff7a45;
+  --color-sev-medium: #f5b83d;
+  --color-sev-low: #5cdbd3;
+  --color-sev-info: #8e8e98;
+
+  /* Redesign — estado */
+  --color-state-verified: #22c55e;
+  --color-state-running: #f59e0b;
+  --color-state-fixed: #22c55e;
+  --color-state-error: #ef4444;
+
+  /* Redesign — diff */
+  --color-diff-add: #22c55e;
+  --color-diff-del: #ef4444;
+
   --spacing-1: 4px;
   --spacing-2: 8px;
   --spacing-3: 12px;
@@ -507,4 +532,38 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-ember);
   outline-offset: 2px;
+}
+
+/* Skeleton: bloco de carregamento com brilho em transform (sem layout). */
+@keyframes pf-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-surface-subtle);
+  border-radius: 4px;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-alabaster-100) 6%, transparent),
+      transparent
+    );
+    animation: pf-shimmer 1.4s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
 }

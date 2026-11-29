@@ -61,6 +61,7 @@ export const SEVERITY_LABEL: Record<BadgeSeverity, string> = {
   high: "ALTA",
   med: "MÉDIA",
   low: "BAIXA",
+  info: "INFO",
   ok: "LIMPO",
   warn: "ALERTA",
 };

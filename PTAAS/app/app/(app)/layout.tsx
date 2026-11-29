@@ -4,6 +4,7 @@ import { ConsoleFx } from "@/components/fx/console-fx";
 import { TableFx } from "@/components/fx/table-fx";
 import { getSession } from "@/lib/auth";
 import { ConsoleNav } from "./_components/console-nav";
+import { ViewModeProvider } from "@/components/ui/view-mode";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
@@ -35,7 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         id="conteudo"
         className="mx-auto w-full max-w-[1180px] px-4 pb-20 pt-[100px] sm:px-6"
       >
-        {children}
+        <ViewModeProvider>{children}</ViewModeProvider>
       </main>
 
       <ConsoleFx />
