@@ -54,6 +54,13 @@ def login_url(url: str, user: str, password: str, totp_secret: str = "",
     return base + login_fragment(user, password, totp_secret, at)
 
 
+def _template(url: str, user: str, password: str) -> str:
+    """O URL do login com `{totp}` literal no lugar do codigo (o `urlencode` fugia-o)."""
+    base = url.split("#", 1)[0]
+    return (base + "#u=" + urllib.parse.quote(user, safe="")
+            + "&p=" + urllib.parse.quote(password, safe="") + "&t={totp}")
+
+
 def browser_login(url: str, user: str, password: str, marker: str,
                   totp_secret: str = "", samples: int = 2) -> tuple[bool, str, Witness]:
     """Entra pelo browser e devolve (ok, dom, testemunho).
@@ -63,9 +70,16 @@ def browser_login(url: str, user: str, password: str, marker: str,
     """
     dom, status, _secs, err = browser.dom(login_url(url, user, password, totp_secret))
     ok = bool(status) and marker in (dom or "")
+    # O codigo TOTP NAO vai cozido no testemunho: um codigo dura 30 s e um servidor a serio
+    # recusa-o repetido. O testemunho leva `{totp}` e o segredo, e quem o reexecuta gera um
+    # codigo novo de cada vez — senao o replay prova o contrario do que o achado diz.
+    exp: dict = {"contains": marker, "status": 200}
+    if totp_secret:
+        exp["totp_secret"] = totp_secret
     w = Witness(kind="browser", verifier="body_contains",
-                request={"method": "GET", "url": login_url(url, user, password, totp_secret)},
-                expect={"contains": marker, "status": 200},
+                request={"method": "GET", "url": _template(url, user, password)
+                         if totp_secret else login_url(url, user, password)},
+                expect=exp,
                 control={"request": {"method": "GET", "url": url.split("#", 1)[0]},
                          "expect": {"contains": marker, "status": 200}},
                 samples=samples,

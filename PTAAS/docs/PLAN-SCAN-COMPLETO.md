@@ -538,10 +538,26 @@ sem mordida — o relatório diz quais, em vez de as dar por limpas.
   Limite dito por nome: os achados que vivem de um call-back OAST (ssrf, cmdi, DOM XSS) não
   sobrevivem a uma retoma do E4 — o domínio interactsh da corrida anterior já morreu.
 
-**Saída cumprida a metade:** 1 DOM XSS provado (lab3, verdict ok) e o scan deep retomável.
-**Falta:** 1 race de single-packet, login com JS/TOTP, crawl de SPA (o E1 continua a usar
-katana sobre HTML), sinks que precisam de interacção (click/scroll), e o orçamento de browser
-por perfil afinado com um alvo real.
+**Saída CUMPRIDA (29/11):** 1 DOM XSS provado (lab3, verdict ok), 1 race de single-packet
+provada (lab4: 8 pedidos → 1 incremento, janela de lockstep 0,866 ms contra RTT 1,1 ms;
+controlo no recurso irmão com lock → 8/8), crawl de SPA e login com JavaScript/TOTP.
+
+- **`profanus/race.py`** — single-packet: N sockets pre-abertos, o último pedaço do pedido
+de cada um escrito em lockstep, respostas lidas depois. O testemunho é a **leitura do
+estado** (o contador subiu menos de N), o controlo é o recurso irmão com lock (subiu
+exactamente N). Verificador `race_lost` registado no import do pacote — o E4 precisa dele
+mesmo quando a etapa vem da cache de uma retoma. Limite dito: a corrida em si fica na
+evidiência, o replay relê o estado.
+- **`profanus/spa.py`** — o crawl que o katana não faz: o DOM final dá as rotas que o JS
+montou (`source=spa-dom`); os caminhos que o bundle chama saem da análise estática do `.js`
+(`source=spa-bundle`). Só no perfil deep, com evidência e linha de cobertura próprias.
+- **`profanus/login.py`** — TOTP RFC 6238 em stdlib pura e login que precisa do browser
+(a página lê as credenciais do `#fragmento` e só então mostra o marcador). O testemunho leva
+`{totp}` e o segredo, e **o código é gerado a cada execução** — cozido no URL, expirava entre
+as duas amostras e o replay falhava (medido na suíte, não em teoria).
+
+**Falta:** sinks que precisam de interacção (click/scroll), o XHR observado em tempo real
+(exigiria CDP) e o orçamento de browser por perfil afinado com um alvo real.
 
 ### F4 — Métricas e provas (4 dias) · **FEITO no que mede (29/11)**
 

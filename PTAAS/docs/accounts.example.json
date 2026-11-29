@@ -63,6 +63,12 @@
     "post": [
       {"url": "{base}/api/me", "method": "PATCH", "body": "name=Profanus",
        "fields": {"role": "{zqx}", "is_admin": "true"}}
+    ],
+    "race": [
+      {"url": "{base}/api/redeem", "method": "POST", "body": "code=CUPOM-1",
+       "state": "{base}/api/wallet", "pat": "(\\d+)",
+       "safe": "{base}/api/redeem-safe", "safe_state": "{base}/api/wallet-safe",
+       "n": 8}
     ]
   }
 }

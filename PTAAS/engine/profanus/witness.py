@@ -432,7 +432,15 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
     # JavaScript caia no urllib, que nao corre JS, e o "replay" via a pagina antes do JS
     # (medido: DOM XSS passava, login falhava sem motivo).
     if w.kind == "browser" and driver is not None:
-        dom, status, secs, err = driver(str(w.request.get("url") or ""))
+        # Um login com segundo fator manda `{totp}` no URL: o codigo gera-se AGORA, uma vez
+        # por execucao. Um codigo de 30 s nao sobrevive a duas amostras, e um servidor
+        # decente recusa-o repetido — sem isto, o replay de um login nao prova nada.
+        target = str(w.request.get("url") or "")
+        secret = str(exp.get("totp_secret") or "")
+        if secret and "{totp}" in target:
+            from .login import totp
+            target = target.replace("{totp}", totp(secret))
+        dom, status, secs, err = driver(target)
         body = (dom or "").encode()
         r = {"status": status, "headers": {}, "body": body, "text": dom or "",
              "sha": hashlib.sha256(body).hexdigest()[:16],
