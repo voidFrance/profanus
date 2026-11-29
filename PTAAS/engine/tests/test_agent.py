@@ -107,5 +107,82 @@ class LoopTests(unittest.TestCase):
         self.assertIn("done", tr["stopped"])
 
 
+# --- o adaptador real, com um `nodecode` falso: as frames e o 429 ---------------------
+# O parser do `nodecode rpc` so tinha sido medido a mao, contra o organismo a serio. Um
+# executavel falso poe o protocolo num teste sem rede: se a forma das frames mudar, o teste
+# cai aqui e nao no meio de um pentest.
+
+FAKE = '''#!/usr/bin/env python3
+import json, os, sys
+state = os.environ.get("FAKE_NC_STATE", "")
+sys.stdin.readline()                      # a linha start_turn
+fail = os.environ.get("FAKE_NC_FAIL", "")
+
+def frame(kind, **kw):
+    ev = {"type": kind}
+    ev.update(kw)
+    sys.stdout.write(json.dumps({"payload": {"frame": {"event": ev}}}) + chr(10))
+    sys.stdout.flush()
+
+if fail and not (state and os.path.exists(state)):
+    if state:
+        open(state, "w").write("1")
+    frame("turn.failed", error="provider request failed [nodecode-free] with status %s" % fail)
+    sys.exit(0)
+
+frame("turn.assistant_message_completed", payload={"message": {"content": "ola do falso"}})
+frame("turn.completed", **{"turn-number": 1})
+'''
+
+
+class NodecodeFrames(unittest.TestCase):
+    def setUp(self) -> None:
+        import os
+        import tempfile
+        self.dir = tempfile.mkdtemp(prefix="fakenc-")
+        self.binary = os.path.join(self.dir, "nodecode")
+        with open(self.binary, "w", encoding="utf-8") as f:
+            f.write(FAKE)
+        os.chmod(self.binary, 0o755)
+        self.state = os.path.join(self.dir, "state")
+        os.environ["FAKE_NC_STATE"] = self.state
+        self._saved = {k: os.environ.get(k) for k in ("FAKE_NC_STATE", "FAKE_NC_FAIL")}
+
+    def tearDown(self) -> None:
+        import os
+        for k, v in self._saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_le_o_texto_da_frame_e_nao_da_conclusao(self) -> None:
+        llm = agent.NodecodeRPC(binary=self.binary, timeout=10)
+        self.assertEqual(llm.ask([{"role": "user", "content": "oi"}]), "ola do falso")
+
+    def test_429_espera_e_tenta_uma_vez_mais(self) -> None:
+        import os
+        os.environ["FAKE_NC_FAIL"] = "429"
+        llm = agent.NodecodeRPC(binary=self.binary, timeout=10, retry_wait=0.01)
+        self.assertEqual(llm.ask([{"role": "user", "content": "oi"}]), "ola do falso")
+        self.assertTrue(os.path.exists(self.state))       # houve mesmo um turno que falhou
+
+    def test_429_sem_retries_e_erro_e_nao_silencio(self) -> None:
+        import os
+        os.environ["FAKE_NC_FAIL"] = "429"
+        llm = agent.NodecodeRPC(binary=self.binary, timeout=10, retries=0)
+        with self.assertRaises(RuntimeError) as e:
+            llm.ask([{"role": "user", "content": "oi"}])
+        self.assertIn("429", str(e.exception))
+
+    def test_outra_falha_nao_espera(self) -> None:
+        import os
+        os.environ["FAKE_NC_FAIL"] = "500"
+        llm = agent.NodecodeRPC(binary=self.binary, timeout=10, retry_wait=30.0)
+        with self.assertRaises(RuntimeError) as e:
+            llm.ask([{"role": "user", "content": "oi"}])
+        self.assertIn("500", str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -159,6 +159,10 @@ class OpenAIChat(LLM):
             raise RuntimeError("resposta sem choices: " + repr(e)[:80]) from e
 
 
+class RateLimited(RuntimeError):
+    """A conta do modelo respondeu 429 — vale a pena esperar e repetir."""
+
+
 class NodecodeRPC(LLM):
     """O organismo local, por `nodecode rpc`: um turno por pergunta, sem chave.
 
@@ -171,18 +175,33 @@ class NodecodeRPC(LLM):
     name = "nodecode"
 
     def __init__(self, model: str = "", provider: str = "", effort: str = "low",
-                 timeout: int = 180, binary: str = "") -> None:
+                 timeout: int = 180, binary: str = "", retries: int = 1,
+                 retry_wait: float = 10.0) -> None:
         self.model = model or os.environ.get("PROFANUS_LLM_MODEL", "")
         self.provider = provider or os.environ.get("PROFANUS_LLM_PROVIDER", "")
         self.effort = effort
         self.timeout = timeout
         self.binary = binary or shutil.which("nodecode") or ""
+        # a chave gratuita do nodecode da 30 pedidos por minuto: um orcamento largo passa-o.
+        # Sem esta espera, um 429 no passo 12 deitava fora o trabalho todo do run.
+        self.retries = retries
+        self.retry_wait = retry_wait
 
     @staticmethod
     def available() -> bool:
         return bool(shutil.which("nodecode"))
 
     def ask(self, messages: list[dict]) -> str:
+        """Um turno; se a conta disser 429, espera e tenta mais uma vez."""
+        try:
+            return self._ask_once(messages)
+        except RateLimited as e:
+            if self.retries < 1:
+                raise RuntimeError(str(e)) from None
+            time.sleep(self.retry_wait)
+            return self._ask_once(messages)
+
+    def _ask_once(self, messages: list[dict]) -> str:
         if not self.binary:
             raise RuntimeError("sem nodecode no PATH")
         request: dict[str, Any] = {"prompt": _render(messages), "effort": self.effort}
@@ -221,7 +240,10 @@ class NodecodeRPC(LLM):
                 elif "turn.completed" in raw:
                     break
                 elif "turn.failed" in raw or "turn.cancelled" in raw:
-                    raise RuntimeError(raw.strip()[:160])
+                    why = raw.strip()[:160]
+                    if "429" in why or "rate limit" in why.lower():
+                        raise RateLimited(why)
+                    raise RuntimeError(why)
         finally:
             try:
                 if proc.stdin:
