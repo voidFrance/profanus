@@ -147,6 +147,7 @@ export function mountProfanusAscii(canvas: HTMLCanvasElement): () => void {
     const s = atlas[0]?.height ?? 1;
     const size = cell * 1.6;
     const sweep = ((now / 1800) % 1) * Math.PI * 2 - Math.PI;
+    ctx.globalAlpha = 1;
     // Só os grãos necessários à forma ficam visíveis; os restantes viram poeira.
     for (let i = 0; i < count; i++) {
       const target = points[i % points.length] as Point;
@@ -174,9 +175,9 @@ export function mountProfanusAscii(canvas: HTMLCanvasElement): () => void {
       } else {
         x = target.x;
         y = target.y;
-        if (dust) continue;
+        if (dust) break;
       }
-      const speed = Math.abs(vx[i] as number) + Math.abs(vy[i] as number);
+      const speed = still ? 0 : Math.abs(vx[i] as number) + Math.abs(vy[i] as number);
       let level = 5 + Math.sin(now / 420 + x * 0.045 + y * 0.03) * 2 + speed * 0.9;
       let tone = speed > 2.2 ? 1 : target.tone;
       if (shape === 0 && !still) {
@@ -188,7 +189,7 @@ export function mountProfanusAscii(canvas: HTMLCanvasElement): () => void {
         }
       }
       const glyph = Math.max(0, Math.min(GLYPHS.length - 1, level | 0));
-      ctx.globalAlpha = dust ? 0.12 : 1;
+      if (i === points.length) ctx.globalAlpha = 0.12;
       ctx.drawImage(atlas[tone] as HTMLCanvasElement, glyph * s, 0, s, s, x - size / 2, y - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
@@ -226,13 +227,17 @@ export function mountProfanusAscii(canvas: HTMLCanvasElement): () => void {
     const nw = Math.round(box.width);
     const nh = Math.round(box.height);
     if (!nw || !nh || (nw === w && nh === h)) return;
+    const ow = w;
+    const oh = h;
+    const opx = px;
+    const opy = py;
     w = nw;
     h = nh;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cell = w < 520 ? 4 : 8;
+    cell = w < 520 ? 4 : w >= 1280 ? 10 : 8;
     shapes = [0, 1, 2].map((i) => sample(i, w, h, cell));
     count = Math.max(...shapes.map((p) => p.length));
     atlas = makeAtlas(dpr);
@@ -240,9 +245,16 @@ export function mountProfanusAscii(canvas: HTMLCanvasElement): () => void {
     py = new Float32Array(count);
     vx = new Float32Array(count);
     vy = new Float32Array(count);
+    const kept = ow && oh ? opx.length : 0;
     for (let i = 0; i < count; i++) {
-      px[i] = Math.random() * w;
-      py[i] = Math.random() * h;
+      if (kept) {
+        const j = i % kept;
+        px[i] = ((opx[j] as number) * w) / ow;
+        py[i] = ((opy[j] as number) * h) / oh;
+      } else {
+        px[i] = Math.random() * w;
+        py[i] = Math.random() * h;
+      }
     }
     start();
   };
