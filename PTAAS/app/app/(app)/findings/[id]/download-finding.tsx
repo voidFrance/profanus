@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { BtnIcon, Button } from "@/components/ui/button";
 
 export interface FindingDownloadData {
   id: string;
@@ -69,5 +69,10 @@ export function DownloadFinding({ finding }: { finding: FindingDownloadData }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  return <Button variant="outline" onClick={handleDownload}>Descarregar .md</Button>;
+  return (
+    <Button variant="outline" size="md" onClick={handleDownload}>
+      <BtnIcon name="download" />
+      Descarregar .md
+    </Button>
+  );
 }
