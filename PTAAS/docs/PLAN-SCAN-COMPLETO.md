@@ -586,9 +586,33 @@ harness está feito e um terceiro alvo entra com `Target(...)`; o que não houve
 em docker. E o corpus tem 21 regras por pinar em código (cada uma precisa da sua resposta
 fixture; ficaram nomeadas para não parecerem feitas).
 
-### F5 — Agente explorador (opcional, 3-5 dias)
-- Ferramenta de candidatos com browser+terminal, orçamento por run, saída em `Witness`.
-- Nunca decide: só aumenta a superfície de hipóteses.
+### F5 — Agente explorador (opcional, 3-5 dias) · **FEITO (29/11)**
+
+- **`profanus/agent.py`** — o explorador. Recebe o que o funil já sabe (hosts, endpoints,
+  contas, achados e o que ficou *não testado*), duas ferramentas (`http` e `browser`) e um
+  orçamento (passos, chamadas, segundos); devolve **propostas** no formato `Witness`. Uma
+  acção por turno, em JSON, validada antes de correr; resposta inválida tem uma segunda
+  chance e depois para; a ferramenta que rebenta não mata o laço.
+- **Três adaptadores**: `NodecodeRPC` (o real e **sem chave**, por `nodecode rpc` — um turno
+  por pergunta; o texto vem em `turn.assistant_message_completed`, não na frame de
+  conclusão), `OpenAIChat` (env `PROFANUS_LLM_URL/KEY/MODEL`) e `ScriptedLLM`/`CallableLLM`
+  para os testes sem rede.
+- **`profanus/stages/e3e_agent.py`** — a etapa opt-in: monta o contexto, liga as ferramentas
+  ao transporte e ao browser do run, e converte cada proposta em `Candidate` com
+  `proof="witness"`. **Quem decide é o E4.** Sem LLM diz "sem LLM configurado" e não inventa.
+- **`tests/lab6.py`** — a falha que a matriz não vê: `/quote` dá um token, `/pay` aceita
+  `qty` negativo e credita a conta. `tests/test_agent.py` (9 testes, o laço) e
+  `tests/test_f5_lab.py` (4, ponta a ponta) — entre eles **o que importa**: uma proposta
+  alucinada (um `expect` que não se verifica) é **derrubada pelo E4**.
+
+**Medido (modelo real, `nodecode rpc`):** 29 s, 8 passos, 7 chamadas, 1 proposta — leu a
+quota, descobriu que `/pay` é POST (levou um 405), pagou com `qty=-5`, viu
+`{"charged":-50,"balance":50}`, propôs, e o E4 provou (2/2 com controlo 0/2). Numa
+primeira tentativa (prompt sem exemplo) o modelo propôs a coisa certa mas com um `expect`
+que não reexecutava: o E4 derrubou-a — o que é o desenho a funcionar.
+
+**Falta:** sinks com interacção, fluxos com mais de dois passos, e um orçamento de tokens
+(o custo mede-se em passos e segundos, não em dinheiro).
 
 **Calendário:** F0-F1 em duas semanas, F2-F3 na terceira/quarta, F4 a fechar. Uma pessoa.
 

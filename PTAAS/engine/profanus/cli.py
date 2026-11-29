@@ -16,7 +16,7 @@ STAGES = "e0,e1,e2,e3,e3b,e4,e5"
 
 _MODULE = {"e0": "e0_recon", "e1": "e1_surface", "e2": "e2_cve",
            "e3": "e3_classes", "e3b": "e3b_access", "e3c": "e3c_browser",
-           "e3d": "e3d_race",
+           "e3d": "e3d_race", "e3e": "e3e_agent",
            "e4": "e4_confirm",
            "e5": "e5_report"}
 
