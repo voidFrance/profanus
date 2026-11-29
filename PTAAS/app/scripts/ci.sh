@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# W09 — CI local do Profanus: tipos, testes, engine, build e smoke HTTP real.
+# W09 — CI local do Profanus: tipos, testes, engine, build, smoke HTTP real e
+# gates enterprise (a11y axe-core + performance Lighthouse CI).
 #
 #   bash app/scripts/ci.sh
 #
@@ -67,11 +68,11 @@ echo "evid.:  $EVIDENCE_DIR"
 echo "logs:   $LOG_DIR"
 
 # 1. Tipos -------------------------------------------------------------------
-log '1/5 tsc --noEmit'
+log '1/6 tsc --noEmit'
 ( cd "$APP_DIR" && npx tsc --noEmit ) 2>&1 | tee "$LOG_DIR/1-typecheck.log"
 
 # 2. Testes do app (unitários + integração; o e2e faz skip sem BASE_URL) ------
-log '2/5 node --test tests/*.test.ts'
+log '2/6 node --test tests/*.test.ts'
 # Os limites de registo/login por IP persistem na BD entre execuções do CI.
 # Limpar só essas chaves (tabela de rate limit, não dados de tenant) evita um
 # 429 espúrio no teste de registo duplicado; os testes de limite em memória
@@ -87,16 +88,16 @@ fi
 ( cd "$APP_DIR" && NODE_ENV=test node --test tests/*.test.ts ) 2>&1 | tee "$LOG_DIR/2-app-tests.log"
 
 # 3. Testes do engine --------------------------------------------------------
-log '3/5 engine pytest'
+log '3/6 engine pytest'
 ( cd "$REPO_DIR/engine" && python3 -m pytest -q ) 2>&1 | tee "$LOG_DIR/3-engine-pytest.log"
 
 # 4. Build de produção -------------------------------------------------------
-log '4/5 next build'
+log '4/6 next build'
 ( cd "$APP_DIR" && NODE_ENV=production npx next build ) >"$LOG_DIR/4-next-build.log" 2>&1
 tail -n 12 "$LOG_DIR/4-next-build.log"
 
 # 5. Smoke HTTP + fluxo real -------------------------------------------------
-log '5/5 next start + smoke + e2e'
+log '5/6 next start + smoke + e2e'
 if ss -ltn "sport = :$PORT" 2>/dev/null | grep -q LISTEN; then
   printf 'ERRO: porta %s ocupada; fecha o processo que a usa\n' "$PORT" >&2
   exit 1
@@ -181,6 +182,24 @@ echo 'ok  /dashboard -> /login'
   BASE_URL="$BASE_URL" E2E_ARTIFACTS_DIR="$LOG_DIR" PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR" \
     PROFANUS_ENGINE_REMOTE=offline node --test tests/e2e.flow.test.ts
 ) 2>&1 | tee "$LOG_DIR/5-e2e.log"
+
+# 6. Gates enterprise: acessibilidade (axe-core) e performance (LHCI) --------
+# Requer o `next start` do passo 5 no ar. O axe usa o mesmo UA do smoke
+# (lib/bots.ts classifica headless como bot). O Lighthouse usa o Chromium do
+# sistema via CHROME_PATH (chrome-launcher).
+log '6/6 gates: a11y (axe) + performance (LHCI)'
+export CHROME_PATH="${CHROME_PATH:-/usr/bin/chromium}"
+(
+  cd "$APP_DIR"
+  GATE_URL="$BASE_URL" node --test tests/a11y-gates.test.ts
+) 2>&1 | tee "$LOG_DIR/6-a11y-gate.log"
+(
+  cd "$APP_DIR"
+  npx lhci collect \
+    --url="$BASE_URL" --url="$BASE_URL/precos" --url="$BASE_URL/docs" \
+    --url="$BASE_URL/login" --url="$BASE_URL/registro" \
+    && npx lhci assert
+) 2>&1 | tee "$LOG_DIR/6-lhci.log"
 
 echo
 echo "CI OK — log completo em $LOG_DIR"
