@@ -631,3 +631,184 @@ details[open] .faq-plus {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Janelas de vidro nos logos (liquid glass — material ThinkUI, MIT,    */
+/* variante dark, adaptada aos tokens). Camadas: 1 sombra · 2 desfoque  */
+/* e luz · 4 tinta · 5 borda iluminada · 5b reflexo especular cónico.   */
+/* ------------------------------------------------------------------ */
+.lg-pane {
+  --lg-blur: 12px;
+  --lg-sat: 160%;
+  --lg-bright: 0.85;
+  --lg-tint: color-mix(in srgb, var(--color-void-900) 52%, transparent);
+  --lg-spec: rgb(255 255 255 / 0.1);
+  --lg-rim: rgb(255 255 255 / 0.22);
+  --lg-rim-2: rgb(255 255 255 / 0.08);
+  --lg-k1: 0.55;
+  --lg-k2: 0.22;
+  --lg-fallback: color-mix(in srgb, var(--color-void-850) 94%, transparent);
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(var(--lg-tint), var(--lg-tint));
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.08),
+    0 22px 40px -20px rgb(0 0 0 / 0.8);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+}
+.lg-pane > * {
+  position: relative;
+  z-index: 2;
+}
+/* 5 borda iluminada: aresta interior + lavagem especular no canto */
+.lg-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(60% 90% at 0% 0%, var(--lg-spec), transparent 65%);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim),
+    inset 0 0 0 1px var(--lg-rim-2),
+    inset 0 -1px 1px rgb(0 0 0 / 0.3);
+}
+/* 5b reflexo especular: anel cónico de 1.2px (luz chave em cima à esquerda) */
+.lg-pane::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  background: conic-gradient(
+    from 210deg,
+    rgb(255 255 255 / var(--lg-k1)) 0deg,
+    rgb(255 255 255 / 0.1) 70deg,
+    rgb(255 255 255 / 0.03) 120deg,
+    rgb(255 255 255 / var(--lg-k2)) 180deg,
+    rgb(255 255 255 / 0.06) 250deg,
+    rgb(255 255 255 / var(--lg-k1)) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.75;
+  transition: opacity 320ms var(--ease-out);
+}
+/* brilho que atravessa o vidro no hover (só transform) */
+.lg-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.lg-sheen::before {
+  content: "";
+  position: absolute;
+  top: -50%;
+  bottom: -50%;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .client-tile a:hover.lg-pane::after {
+    opacity: 1;
+  }
+  .client-tile a:hover .lg-sheen::before {
+    transform: translateX(320%) skewX(-18deg);
+    transition: transform 900ms var(--ease-out);
+  }
+}
+
+/* campo de luz atrás da faixa: é o que o vidro desfoca e refrata */
+.clients-light {
+  position: absolute;
+  inset: -40px 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.clients-light span {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.clients-light span:nth-child(1) {
+  left: 8%;
+  top: 22%;
+  width: 260px;
+  height: 90px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ember) 70%, transparent), transparent);
+  animation: lg-drift-a 14s ease-in-out infinite alternate;
+}
+.clients-light span:nth-child(2) {
+  left: 46%;
+  top: 40%;
+  width: 320px;
+  height: 80px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ember-hot) 55%, transparent), transparent);
+  animation: lg-drift-b 18s ease-in-out infinite alternate;
+}
+.clients-light span:nth-child(3) {
+  left: 74%;
+  top: 18%;
+  width: 200px;
+  height: 100px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-blood) 80%, transparent), transparent);
+  animation: lg-drift-a 22s ease-in-out infinite alternate-reverse;
+}
+@keyframes lg-drift-a {
+  to {
+    transform: translate(140px, 18px) scale(1.15);
+  }
+}
+@keyframes lg-drift-b {
+  to {
+    transform: translate(-180px, -14px) scale(0.9);
+  }
+}
+
+/* fallbacks (do próprio material) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-pane {
+    background: var(--lg-fallback);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (max-width: 40rem) {
+  /* telemóvel: sem desfoque em movimento (custo de repintura) */
+  .lg-pane {
+    background: var(--lg-fallback);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .lg-pane {
+    background: var(--lg-fallback);
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+  .lg-pane::before,
+  .lg-pane::after,
+  .lg-sheen {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clients-light span {
+    animation: none;
+  }
+  .lg-sheen::before {
+    display: none;
+  }
+}

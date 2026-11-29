@@ -19,9 +19,10 @@ function ClientTile({ client, hidden }: { client: Client; hidden: boolean }) {
         target="_blank"
         rel="noopener noreferrer"
         tabIndex={hidden ? -1 : undefined}
-        className="group flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+        className="lg-pane group flex items-center gap-3 rounded-[18px] py-2 pl-2 pr-5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
         aria-label={`${client.name}, ${client.about} (abre o site)`}
       >
+        <span aria-hidden="true" className="lg-sheen" />
         <span className="relative block size-11 shrink-0">
           {/* logo: versão apagada por baixo, versão a cores por cima */}
           <img
@@ -87,7 +88,13 @@ export function ClientsMarquee() {
           </p>
         </div>
 
-        <div className="clients-viewport relative overflow-hidden">
+        <div className="relative">
+          <div aria-hidden="true" className="clients-light">
+            <span />
+            <span />
+            <span />
+          </div>
+        <div className="clients-viewport relative z-10 overflow-hidden py-6">
           <div className="clients-track flex w-max gap-4">
             {loops.map((loop) => (
               <ul
@@ -102,6 +109,7 @@ export function ClientsMarquee() {
               </ul>
             ))}
           </div>
+        </div>
         </div>
       </div>
     </section>
