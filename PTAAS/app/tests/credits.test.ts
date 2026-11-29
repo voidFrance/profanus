@@ -1,6 +1,7 @@
 // Créditos — prova do ledger, do débito idempotente e do fechamento único.
 // Corre: DATABASE_URL=postgres://rls:profanus@127.0.0.1:5433/profanus node --test tests/credits.test.ts
 // Sem DATABASE_URL os testes fazem skip (não fingem). Assume 0004 + policies aplicados.
+import { register } from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
@@ -258,6 +259,51 @@ test('reserva duplicada morre antes de debitar (achado 4 do Corvo)', { skip: !HA
     ),
   );
   assert.equal(firstRow(reservations).n, 1);
+});
+
+test('state_conflict: error final em run done → 409 SEM nenhuma escrita (achado 3)', { skip: !HAS_DB }, async () => {
+  // A transação do withTenant commita ao retornar: o 409 tem de sair ANTES dos
+  // inserts, senão coverage/phases/findings ficam gravados.
+  register(new URL('./esm-alias-loader.mjs', import.meta.url));
+  const { POST } = (await import('../app/api/internal/run-callback/route.ts')) as typeof import('../app/api/internal/run-callback/route');
+  const { sign, HMAC_SIG_HEADER, HMAC_TS_HEADER } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
+
+  await seedOrgWithWallet(100);
+  const runId = await seedRun('8');
+  await pool.query(`UPDATE runs SET state = 'done', finished_at = now() WHERE id = ${runId}::uuid`);
+
+  const body = JSON.stringify({
+    runId,
+    orgId: A,
+    stage: 'e5',
+    state: 'error',
+    final: true,
+    findings: [
+      { severity: 'low', confidence: 'info', title: 'nao deve gravar', evidencePath: 'x' },
+    ],
+  });
+  const ts = Math.floor(Date.now() / 1000);
+  const res = await POST(
+    new Request('http://127.0.0.1/api/internal/run-callback', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [HMAC_TS_HEADER]: String(ts),
+        [HMAC_SIG_HEADER]: sign(body, ts),
+      },
+      body,
+    }),
+  );
+  assert.equal(res.status, 409);
+
+  const count = async (table: string) =>
+    Number(firstRow(await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE run_id = ${runId}::uuid`)).n);
+  assert.equal(await count('coverage'), 0, 'coverage nao pode ser gravada num 409');
+  assert.equal(await count('phases'), 0, 'phases nao pode ser gravada num 409');
+  assert.equal(await count('findings'), 0, 'findings nao pode ser gravados num 409');
+
+  const run = firstRow(await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`));
+  assert.equal(run.state, 'done');
 });
 
 test.after(async () => {
