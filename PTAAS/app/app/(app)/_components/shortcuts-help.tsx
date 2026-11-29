@@ -14,6 +14,7 @@ const GROUPS: ReadonlyArray<{
       { keys: ["g", "a"], label: "Alvos" },
       { keys: ["g", "r"], label: "Varreduras" },
       { keys: ["g", "f"], label: "Achados" },
+      { keys: ["g", "c"], label: "Créditos" },
     ],
   },
   {

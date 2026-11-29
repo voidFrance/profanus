@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/assets", prefix: "/assets", label: "Alvos", keys: "g a" },
   { href: "/runs", prefix: "/runs", label: "Varreduras", keys: "g r" },
   { href: "/findings", prefix: "/findings", label: "Achados", keys: "g f" },
+  { href: "/creditos", prefix: "/creditos", label: "Créditos", keys: "g c" },
 ] as const;
 
 interface ConsoleNavProps {
