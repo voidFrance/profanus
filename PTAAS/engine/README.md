@@ -95,6 +95,29 @@ Um motor que não se mede não sabe se melhorou. O F4 dá-lhe um alvo com rótul
   (`Run.metrics`): achados por severidade, testemunhos OK/total, classes cobertas, achados
   com evidência e o que ficou **n/d** (n/d ≠ 0).
 
+## O que mudou no F5 (o explorador)
+
+O motor testa o que a matriz manda. O explorador olha para o que **ficou de fora** e encadeia:
+o passo 2 que só existe depois de ler o passo 1, o campo que só faz sentido com o token da
+quota, o fluxo que a matriz não tem onde testar.
+
+- **`profanus/agent.py`** — o laço: uma acção por turno em JSON (`http`, `browser`,
+  `propose`, `done`), orçamento de passos/chamadas/segundos, uma segunda chance para uma
+  resposta inválida, e a ferramenta que rebenta não mata o laço. Adaptadores: `NodecodeRPC`
+  (real, **sem chave** — `nodecode rpc`, o texto vem em `turn.assistant_message_completed`),
+  `OpenAIChat` (env `PROFANUS_LLM_*`) e `ScriptedLLM`/`CallableLLM` para os testes.
+- **`profanus/stages/e3e_agent.py`** — etapa opt-in (`--stages ...,e3e,...`): dá ao modelo o
+  que o funil sabe (endpoints, contas, achados, o que ficou **não testado**) e as duas
+  ferramentas; converte as propostas em `Candidate` com `proof="witness"`.
+- **O E4 decide, como sempre.** `tests/test_f5_lab.py` prova as duas metades: uma proposta
+  verdadeira promove-se; uma **alucinada** (um `expect` que não se verifica) cai. É a
+  diferença entre um agente e um gerador de relatórios.
+- **Medido com o modelo real**: 29 s, 8 passos, 7 chamadas, 1 proposta, e o E4 provou-a
+  (2/2 com controlo 0/2).
+
+Sem LLM na máquina (nem `nodecode`, nem `PROFANUS_LLM_KEY`) a etapa diz "sem LLM
+configurado" na cobertura e o scan segue — não inventa um explorador.
+
 ## O que mudou no F0
 
 O E3 antigo testava três URLs (`urls[:3]`) e os portões de confirmação liam um ficheiro
