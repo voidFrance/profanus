@@ -2,13 +2,14 @@
 
 import { Reveal } from "@/components/landing/motion-primitives";
 import { DrawMark, SplitWords } from "@/components/landing/motion-kit";
+import { AnimatedIcon } from "@/components/ui/animated-icon";
 
 const TESTED = [
-  "Superfície HTTP, rotas e parâmetros documentados.",
-  "Autenticação, sessão e autorização entre organizações.",
-  "Injeção e parsing: SQL, comandos, templates e XML.",
-  "Lógica de negócio, idempotência e corridas.",
-  "Dependências expostas e configuração de borda.",
+  { text: "Superfície HTTP, rotas e parâmetros documentados.", icon: "search" },
+  { text: "Autenticação, sessão e autorização entre organizações.", icon: "shield" },
+  { text: "Injeção e parsing: SQL, comandos, templates e XML.", icon: "alert" },
+  { text: "Lógica de negócio, idempotência e corridas.", icon: "link" },
+  { text: "Dependências expostas e configuração de borda.", icon: "cloud" },
 ] as const;
 
 const EXCLUDED = [
@@ -56,9 +57,9 @@ export function Coverage() {
               </h3>
               <ul className="mt-5 space-y-3.5">
                 {TESTED.map((item, i) => (
-                  <li key={item} className="flex gap-3 text-[15px] leading-relaxed">
-                    <DrawMark kind="check" delay={180 + i * 110} className="mt-[0.3em] size-4 shrink-0 text-ember" />
-                    <span className="text-paper-ink">{item}</span>
+                  <li key={item.text} className="flex gap-3 text-[15px] leading-relaxed">
+                    <AnimatedIcon name={item.icon} delay={150 + i * 140} className="mt-[0.15em] size-5 shrink-0 text-blood" />
+                    <span className="text-paper-ink">{item.text}</span>
                   </li>
                 ))}
               </ul>

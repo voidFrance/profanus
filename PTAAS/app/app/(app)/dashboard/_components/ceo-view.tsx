@@ -60,7 +60,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
         className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
       >
         <header className="flex items-center justify-between gap-4">
-          <h2 id="exposure-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+          <h2 id="exposure-title" className="text-[13px] font-medium text-alabaster-100">
             Exposição atual
           </h2>
           <span className="font-mono text-xs tabular-nums text-alabaster-300">
@@ -110,7 +110,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="risk-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+            <h2 id="risk-title" className="text-[13px] font-medium text-alabaster-100">
               Alvos em risco
             </h2>
             <span className="font-mono text-xs tabular-nums text-alabaster-300">
@@ -146,7 +146,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="coverage-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+            <h2 id="coverage-title" className="text-[13px] font-medium text-alabaster-100">
               Cobertura
             </h2>
             <ArrowLink href="/assets">Ver alvos</ArrowLink>

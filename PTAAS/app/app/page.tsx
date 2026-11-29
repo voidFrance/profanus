@@ -9,6 +9,7 @@ import { Plans } from "@/components/landing/plans";
 import { Faq } from "@/components/landing/faq";
 import { FinalCta } from "@/components/landing/final-cta";
 import { Footer } from "@/components/landing/footer";
+import { ScrollProgress, ScrollStatement } from "@/components/landing/scroll-reveal";
 
 export const metadata: Metadata = {
   title: {
@@ -29,12 +30,14 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <>
+      <ScrollProgress />
       <NavDock />
       <main className="overflow-x-clip bg-void-950 text-alabaster-100">
         <Hero />
         <FindingArtifact />
         <HowItWorks />
         <Coverage />
+        <ScrollStatement text="Sem posse comprovada, nenhum pedido sai. Com posse, cada achado chega com o pedido, a resposta e o hash que o sela." />
         <Plans />
         <Faq />
         <FinalCta />

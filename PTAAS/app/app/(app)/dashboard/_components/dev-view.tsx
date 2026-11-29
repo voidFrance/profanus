@@ -3,9 +3,9 @@ import type { Route } from "next";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { normalizeRunState } from "@/lib/queries/shared";
 import { ArrowLink } from "@/app/(app)/_components/actions";
-import { OwnershipBadge, RunStatus } from "@/app/(app)/_components/status";
+import { OwnershipBadge, RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
+import { AnimatedIcon, type AnimatedIconName } from "@/components/ui/animated-icon";
 import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
-import { Badge } from "@/components/ui/badge";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
 import type { DashboardAsset, DashboardData, DashboardRun } from "../data";
 import { SEVERITY_BAR, SEVERITY_LABEL } from "./sev";
@@ -22,8 +22,10 @@ function MetricCell({
   value,
   note,
   tone,
+  icon,
 }: {
   href: Route;
+  icon: AnimatedIconName;
   label: string;
   value: number;
   note: string;
@@ -34,7 +36,8 @@ function MetricCell({
       href={href}
       className="group flex flex-col gap-3 bg-surface-elevated px-4 py-4 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember"
     >
-      <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+      <span className="flex items-center gap-2 text-[13px] text-alabaster-300">
+        <AnimatedIcon name={icon} className={`size-[18px] ${tone ?? "text-alabaster-400"}`} />
         {label}
       </span>
       <span
@@ -54,7 +57,7 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
       className="rounded-lg border border-border-hairline bg-surface-elevated"
     >
       <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
-        <h2 id="last-run-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+        <h2 id="last-run-title" className="text-[13px] font-medium text-alabaster-100">
           Última varredura
         </h2>
         {run ? <ArrowLink href={`/runs/${run.id}` as Route}>Abrir varredura</ArrowLink> : null}
@@ -73,11 +76,11 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
           <dl className="grid grid-cols-3 gap-x-6 gap-y-1 text-right tabular-nums">
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">Início</dt>
-              <dd className="whitespace-nowrap font-mono text-xs text-alabaster-200">{formatDetected(run.startedAt)}</dd>
+              <dd className="whitespace-nowrap font-mono text-xs text-alabaster-100">{formatDetected(run.startedAt)}</dd>
             </div>
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">Duração</dt>
-              <dd className="whitespace-nowrap font-mono text-xs text-alabaster-200">{formatDuration(run.startedAt, run.finishedAt)}</dd>
+              <dd className="whitespace-nowrap font-mono text-xs text-alabaster-100">{formatDuration(run.startedAt, run.finishedAt)}</dd>
             </div>
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">Achados</dt>
@@ -103,18 +106,21 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
   const cells = [
     {
       href: "/assets" as Route,
+      icon: "globe" as const,
       label: "Alvos",
       value: data.assetsTotal,
       note: `${data.verifiedCount} verificados · ${data.pendingCount} pendentes`,
     },
     {
       href: "/findings" as Route,
+      icon: "bug" as const,
       label: "Achados abertos",
       value: data.openFindings,
       note: data.openFindings === 0 ? "Sem achados por corrigir" : "Com prova reproduzível",
     },
     {
       href: "/findings?severidade=crit" as Route,
+      icon: "alert" as const,
       label: "Críticos",
       value: data.critFindings,
       note: data.critFindings === 0 ? "Nenhum crítico aberto" : "Exigem correção",
@@ -122,6 +128,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
     },
     {
       href: "/runs" as Route,
+      icon: "radar" as const,
       label: "Varreduras em curso",
       value: runningNow,
       note: runningNow > 0 ? "A mais recente está a correr" : "Nenhuma a correr agora",
@@ -145,7 +152,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
         className="overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated"
       >
         <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
-          <h2 id="queue-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+          <h2 id="queue-title" className="text-[13px] font-medium text-alabaster-100">
             Fila de ação
           </h2>
           <ArrowLink href={"/findings?severidade=crit" as Route}>Ver críticos</ArrowLink>
@@ -161,7 +168,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
                   className="group flex items-center gap-3 px-4 py-3 transition-colors duration-(--motion-dur-1) ease-out hover-fine:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember"
                 >
                   <span aria-hidden="true" className={`h-8 w-[3px] shrink-0 rounded-[1px] ${SEVERITY_BAR.crit}`} />
-                  <Badge severity="crit">{SEVERITY_LABEL.crit}</Badge>
+                  <SeverityBadge severity="crit" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] font-medium text-alabaster-100">
                       {finding.title}
@@ -189,7 +196,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
         className="overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated"
       >
         <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
-          <h2 id="targets-title" className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+          <h2 id="targets-title" className="text-[13px] font-medium text-alabaster-100">
             Alvos
           </h2>
           <ArrowLink href="/assets">Ver todos</ArrowLink>
@@ -212,7 +219,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
                   </span>
                   <OwnershipBadge verified={verified} />
                   {asset.maxSeverity ? (
-                    <Badge severity={asset.maxSeverity}>{SEVERITY_LABEL[asset.maxSeverity]}</Badge>
+                    <SeverityBadge severity={asset.maxSeverity} />
                   ) : (
                     <span className="text-xs text-alabaster-400">Sem achados</span>
                   )}
