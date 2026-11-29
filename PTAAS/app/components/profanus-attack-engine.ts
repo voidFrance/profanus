@@ -83,7 +83,7 @@ const REPORT: Seg[][] = [
 const CAPTIONS: Array<[number, string]> = [
   [0, "tudo calmo. ou quase."],
   [2.6, "um invasor tenta entrar"],
-  [4.6, "o Profanus estava à espera, na sombra dele"],
+  [4.6, "o Profanus estava esperando, na sombra dele"],
   [6.0, "ataque bloqueado na hora"],
   [8.6, "e a prova vai para o relatório"],
 ];

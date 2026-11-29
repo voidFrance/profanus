@@ -378,6 +378,7 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   let lastDraw = 0;
   let lastPhase = -1;
   let visible = true;
+  let pausedAt = 0;
 
   const render = (now: number) => {
     const t = reducedMotion ? 9 : (now - start) / 1000;
@@ -404,12 +405,15 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
 
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
-    if (now - lastDraw < 1000 / 60 - 2) return;
+    // Depois da selagem só resta a deriva da poeira: 24 fps bastam.
+    const fps = (now - start) / 1000 > SCENE_END ? 24 : 60;
+    if (now - lastDraw < 1000 / fps - 2) return;
     lastDraw = now;
     render(now);
   };
 
   const stop = () => {
+    if (frame) pausedAt = performance.now();
     cancelAnimationFrame(frame);
     frame = 0;
   };
@@ -419,7 +423,12 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
       render(performance.now());
       return;
     }
-    if (visible && !document.hidden) frame = requestAnimationFrame(tick);
+    if (visible && !document.hidden) {
+      // O relógio da cena não corre enquanto ela está fora da tela.
+      if (pausedAt) start += performance.now() - pausedAt;
+      pausedAt = 0;
+      frame = requestAnimationFrame(tick);
+    }
   };
 
   const onMove = (event: PointerEvent) => {
@@ -448,6 +457,7 @@ export function mountProofScene(three: Three, options: ProofSceneOptions): Proof
   return {
     replay: () => {
       start = performance.now();
+      pausedAt = 0;
       lastPhase = -1;
       run();
     },

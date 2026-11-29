@@ -59,7 +59,7 @@ export function FindingPath() {
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const tab = TABS[active] ?? TABS[0];

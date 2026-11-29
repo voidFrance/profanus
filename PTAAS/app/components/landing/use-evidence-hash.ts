@@ -8,6 +8,8 @@ export function useEvidenceHash(finding: DemoFinding): string | null {
   const [hash, setHash] = useState<string | null>(null);
 
   useEffect(() => {
+    // Sem contexto seguro (http fora de localhost) não há crypto.subtle.
+    if (!globalThis.crypto?.subtle) return;
     let cancelled = false;
     const payload = new TextEncoder().encode(`${finding.request}\n\n${finding.response}`);
     crypto.subtle

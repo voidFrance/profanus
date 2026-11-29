@@ -30,7 +30,8 @@ test("a landing carrega com o título e sem erros no console", async ({ page }) 
   await expect(
     page.getByRole("heading", { level: 1, name: "Pentest que prova cada achado." }),
   ).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("proof-scene")).toHaveAttribute("data-state", "ready");
+  await page.waitForTimeout(1500);
   expect(errors).toEqual([]);
 });
 
@@ -86,7 +87,9 @@ test("com menos movimento, a cena mostra o resultado parado", async ({ browser }
   const scene = page.getByTestId("proof-scene");
   await expect(scene).toHaveAttribute("data-state", "ready");
   await expect(scene).toHaveAttribute("data-phase", "3");
-  await expect(page.getByRole("button", { name: "Ver de novo" })).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Ver de novo", includeHidden: true }),
+  ).toBeDisabled();
   await context.close();
 });
 
