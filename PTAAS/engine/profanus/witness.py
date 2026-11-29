@@ -423,21 +423,24 @@ def replace_param(url: str, name: str, value: str) -> str:
 def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None) -> dict:
     """Uma amostra do testemunho, com o irmao e a base que a prova exigir."""
     exp = w.expect or {}
-    if w.verifier == "oast_hit" and oast is not None:
-        token = str(exp.get("token") or "")
-        before = oast.count(token)
-        t0 = time.monotonic()
-        if w.kind == "browser" and driver is not None:
-            # F3: um DOM XSS so se reproduz num browser. O `fetch` nao executa JavaScript;
-            # reexecutar aqui com urllib provava o contrario do que o achado diz.
-            dom, status, secs, err = driver(str(w.request.get("url") or ""))
-            body = (dom or "").encode()
-            r = {"status": status, "headers": {}, "body": body, "text": dom or "",
-                 "sha": hashlib.sha256(body).hexdigest()[:16],
-                 "excerpt": " ".join((dom or "").split())[:300], "len": len(body),
-                 "elapsed": secs, "error": err}
-        else:
-            r = fetch(w.request, http, timeout)
+    token = str(exp.get("token") or "")
+    oasty = w.verifier == "oast_hit" and oast is not None
+    before = oast.count(token) if oasty else 0
+    t0 = time.monotonic()
+    # F3/F5: um testemunho `kind="browser"` reproduz-se SEMPRE num browser, qualquer que
+    # seja o verifier. Antes o driver so era usado dentro do ramo `oast_hit` — um login por
+    # JavaScript caia no urllib, que nao corre JS, e o "replay" via a pagina antes do JS
+    # (medido: DOM XSS passava, login falhava sem motivo).
+    if w.kind == "browser" and driver is not None:
+        dom, status, secs, err = driver(str(w.request.get("url") or ""))
+        body = (dom or "").encode()
+        r = {"status": status, "headers": {}, "body": body, "text": dom or "",
+             "sha": hashlib.sha256(body).hexdigest()[:16],
+             "excerpt": " ".join((dom or "").split())[:300], "len": len(body),
+             "elapsed": secs, "error": err}
+    else:
+        r = fetch(w.request, http, timeout)
+    if oasty and oast is not None:
         hits = oast.wait_for(token, before + 1, float(exp.get("wait") or 20))
         last = (hits[-1] if hits else {}) or {}
         r["hit"] = len(hits) > before
@@ -448,7 +451,6 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
         ok, why = check(w.verifier, exp, r)
         return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
                 "excerpt": r["excerpt"], "elapsed": r.get("elapsed"), "hit": bool(r["hit"])}
-    r = fetch(w.request, http, timeout)
     other = fetch(w.compare.get("request") or {}, http, timeout) if w.compare else None
     base = None
     if exp.get("baseline_url"):
