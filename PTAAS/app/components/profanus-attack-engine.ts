@@ -109,6 +109,7 @@ export function mountProfanusAttack(canvas: HTMLCanvasElement): () => void {
   let raf = 0;
   let lastDraw = 0;
   let visible = true;
+  let pausedAt = 0;
 
   const set = (x: number, y: number, ch: string, col: Col) => {
     const cx = Math.round(x);
@@ -392,16 +393,18 @@ export function mountProfanusAttack(canvas: HTMLCanvasElement): () => void {
 
     if (t > 12.7) {
       const pop = 1 + 0.5 * Math.max(0, 1 - (t - 12.7) / 0.15);
-      ctx.translate(px + pw * 0.74, py + pad + 8 * lh + lh / 2);
+      // Zona livre à direita das linhas 4–6 (valores acabam antes da col. 27).
+      ctx.translate(px + pad + 34 * cw, py + pad + 5 * lh + lh / 2);
       ctx.rotate(-0.16);
       ctx.scale(pop, pop);
-      ctx.font = `800 ${fp * 1.5}px ${font}`;
+      const sf = fp * 1.15;
+      ctx.font = `800 ${sf}px ${font}`;
       const label = "BLOQUEADO";
       const lw = ctx.measureText(label).width;
       ctx.globalAlpha = alpha * 0.9;
       ctx.strokeStyle = C.ember;
       ctx.lineWidth = 2;
-      ctx.strokeRect(-lw / 2 - 10, -fp * 1.2, lw + 20, fp * 2.4);
+      ctx.strokeRect(-lw / 2 - sf * 0.5, -sf * 0.85, lw + sf, sf * 1.7);
       ctx.fillStyle = C.ember;
       ctx.textAlign = "center";
       ctx.fillText(label, 0, 0);
@@ -432,6 +435,7 @@ export function mountProfanusAttack(canvas: HTMLCanvasElement): () => void {
     draw(((now - t0) / 1000) % LOOP);
   };
   const stop = () => {
+    if (raf) pausedAt = performance.now();
     cancelAnimationFrame(raf);
     raf = 0;
   };
@@ -439,7 +443,11 @@ export function mountProfanusAttack(canvas: HTMLCanvasElement): () => void {
     stop();
     if (!W || !H) return;
     if (motion.matches) draw(13.6);
-    else if (visible && !document.hidden) raf = requestAnimationFrame(tick);
+    else if (visible && !document.hidden) {
+      if (pausedAt) t0 += performance.now() - pausedAt;
+      pausedAt = 0;
+      raf = requestAnimationFrame(tick);
+    }
   };
 
   const resize = () => {
@@ -466,7 +474,9 @@ export function mountProfanusAttack(canvas: HTMLCanvasElement): () => void {
   const sizes = new ResizeObserver(resize);
   sizes.observe(canvas);
   const seen = new IntersectionObserver(([entry]) => {
-    visible = entry?.isIntersecting ?? true;
+    const next = entry?.isIntersecting ?? true;
+    if (next === visible) return;
+    visible = next;
     start();
   });
   seen.observe(canvas);
