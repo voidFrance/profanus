@@ -1,56 +1,52 @@
 import Link from "next/link";
-import { FindingRecord } from "@/components/landing/finding-artifact";
+import { HeroBeams } from "@/components/landing/hero-beams";
 import { ProofScene } from "@/components/landing/proof-scene";
+import { WordSwap } from "@/components/landing/word-swap";
 
-/**
- * Topo: o que é, em uma frase; a evidência do achado sendo selada em 3D;
- * e o achado completo logo abaixo, com o mesmo hash.
- */
+const WORDS = ["achado.", "endpoint.", "deploy.", "token."] as const;
+
+/** Topo: título enorme sobre feixes de brasa; a selagem 3D logo abaixo. */
 export function Hero() {
   return (
-    <section
-      aria-labelledby="hero-title"
-      className="px-5 pb-20 pt-28 sm:px-6 sm:pb-28 lg:pt-32"
-    >
-      <div className="mx-auto w-full max-w-[1180px]">
-        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16">
-          <h1
-            id="hero-title"
-            className="text-balance font-display text-[clamp(2.4rem,5vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-alabaster-100"
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
+      <HeroBeams />
+      <div className="mx-auto flex min-h-[min(92svh,860px)] w-full max-w-[1180px] flex-col items-center justify-center px-5 pb-16 pt-32 text-center sm:px-6">
+        <h1
+          id="hero-title"
+          aria-label="Pentest que prova cada achado."
+          className="text-balance font-display text-[clamp(3rem,8.6vw,6.25rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-alabaster-100"
+        >
+          Pentest que prova
+          <br />
+          cada <WordSwap words={WORDS} className="text-ember" />
+        </h1>
+        <p className="mt-6 max-w-[56ch] text-pretty text-[17px] leading-relaxed text-alabaster-300">
+          Testamos só os domínios que você comprova serem seus. Cada achado chega
+          com o pedido, a resposta, o impacto, a correção e um hash para o ticket.
+        </p>
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/registro"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-alabaster-100 px-6 text-[15px] font-medium text-void-950 transition-transform duration-(--motion-dur-2) ease-out hover-fine:-translate-y-px"
           >
-            Pentest contínuo com a prova anexada.
-          </h1>
-
-          <div className="lg:pb-2">
-            <p className="max-w-[34rem] text-pretty text-[17px] leading-relaxed text-alabaster-300">
-              Testamos só os domínios que você comprova serem seus. Cada achado
-              chega como o abaixo: o pedido, a resposta, o impacto, a correção e
-              um hash para colar no ticket.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link
-                href="/registro"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-ember px-5 text-sm font-medium text-on-ember transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-blood"
-              >
-                Pedir varredura
-              </Link>
-              <Link
-                href="/#como-funciona"
-                className="text-sm font-medium text-alabaster-300 underline decoration-void-600 underline-offset-[6px] transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 hover-fine:decoration-ember"
-              >
-                Como funciona
-              </Link>
-            </div>
-          </div>
+            Pedir varredura
+          </Link>
+          <a
+            href="#exemplo"
+            className="inline-flex h-12 items-center gap-3 rounded-full border border-void-600 bg-void-950/60 px-5 text-[14px] text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:border-alabaster-400 hover-fine:text-alabaster-100"
+          >
+            Cada achado traz
+            <span className="flex gap-1.5 font-mono text-[12px]">
+              <span className="rounded-full border border-void-600 px-2 py-0.5">pedido</span>
+              <span className="rounded-full border border-void-600 px-2 py-0.5">resposta</span>
+              <span className="rounded-full border border-ember/60 px-2 py-0.5 text-ember-hot">sha256</span>
+            </span>
+          </a>
         </div>
+      </div>
 
-        <div className="mt-12 sm:mt-14">
-          <ProofScene />
-        </div>
-
-        <div className="mt-6">
-          <FindingRecord />
-        </div>
+      <div className="mx-auto w-full max-w-[1180px] px-5 pb-24 sm:px-6">
+        <ProofScene />
       </div>
     </section>
   );

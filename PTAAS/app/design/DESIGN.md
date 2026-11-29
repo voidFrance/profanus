@@ -1,4 +1,18 @@
-# Profanus: Design System v3 (dossiê de prova)
+# Profanus: Design System v4 (dossiê de prova, linguagem de referência)
+
+> **v4, 29/11/2026:** o dono escolheu como referência visual a linguagem de
+> notholy.com. Ficam: título enorme (até 100 px, tracking -0.05em) sobre feixes
+> diagonais de brasa animados; palavra do título que troca letra por letra;
+> frase com fichas de terminal embutidas; faixa de 4 colunas de ponta a ponta
+> com a última em brasa e cartões de canto cortado; título em dois tons com a
+> palavra-chave em ember; caminho do achado em abas com barra de progresso;
+> comparação em painéis de terminal; planos como lista de nomes grandes com
+> preço gigante e botão em paralelogramo. Fontes: **Geist** e **Geist Mono**.
+> Não copiar textos, marca, nomes ou imagens da referência. Continuam valendo:
+> a paleta, o achado real como peça central, a selagem 3D e as regras da seção 5
+> (o fonte-padrão deixou de reprovar Geist).
+
+# v3 (base)
 
 Direção aprovada em 2026-11-29. Substitui a v2 editorial (arquivo:
 `DESIGN-v2-editorial-legado.md`). A paleta continua a mesma; mudam a tipografia,

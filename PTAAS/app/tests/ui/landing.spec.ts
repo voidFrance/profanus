@@ -27,9 +27,9 @@ test("a landing carrega com o título e sem erros no console", async ({ page }) 
   const errors = trackErrors(page);
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Pentest contínuo com a prova anexada.",
-  );
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Pentest que prova cada achado." }),
+  ).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(errors).toEqual([]);
 });
@@ -137,6 +137,6 @@ test("sem as marcas de interface de IA no que foi renderizado", async ({ page })
   });
   expect(report.italicHeadings).toBe(0);
   expect(report.capsLabels).toBe(0);
-  expect(report.h1Font).not.toMatch(/Inter|Geist|Roboto/);
+  expect(report.h1Font).not.toMatch(/Inter|Roboto/);
   expect(report.emDashes).toBe(0);
 });

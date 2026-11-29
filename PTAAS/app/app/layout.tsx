@@ -1,27 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Schibsted_Grotesk } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import tokens from "@/design/tokens.json";
 import "./globals.css";
 
-// Títulos: grotesca editorial (nasceu para jornal). Texto: Plex Sans.
-// Mono só para código, hash e números; nunca como "fantasia de técnico".
-const display = Schibsted_Grotesk({
+// Geist para títulos e texto, Geist Mono para código, hash e números
+// (linguagem visual de referência escolhida pelo dono em 29/11/2026).
+const body = Geist({
   subsets: ["latin"],
-  variable: "--font-display-face",
-  display: "swap",
-});
-
-const body = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
   variable: "--font-body-face",
   display: "swap",
 });
 
-const mono = IBM_Plex_Mono({
+const mono = Geist_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
   variable: "--font-mono-face",
   display: "swap",
 });
@@ -81,7 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme="dark"
-      className={`${display.variable} ${body.variable} ${mono.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${body.variable} ${mono.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased selection:bg-ember/30 selection:text-text">
         {children}

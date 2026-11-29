@@ -73,10 +73,10 @@ const RULES = [
   },
   {
     id: "fonte-padrao",
-    why: "fonte de reflexo (Inter, Roboto, Geist, Space Grotesk, Instrument Serif)",
+    why: "fonte de reflexo (Inter, Roboto, Space Grotesk, Instrument Serif)",
     test: (line) =>
       /from\s+["']next\/font\/google["']/.test(line) &&
-      /\b(Inter|Roboto|Geist|Space_Grotesk|Instrument_Serif)\b/.test(line),
+      /\b(Inter|Roboto|Space_Grotesk|Instrument_Serif)\b/.test(line),
   },
 ];
 

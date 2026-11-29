@@ -78,7 +78,7 @@ export function NavDock({ active, className = "" }: NavDockProps) {
           </Link>
           <Link
             href="/registro"
-            className="inline-flex h-11 items-center rounded-md bg-ember px-3.5 text-[13px] font-medium text-on-ember transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-blood min-[700px]:h-[34px]"
+            className="inline-flex h-11 items-center rounded-full bg-alabaster-100 px-4 text-[13px] font-medium text-void-950 transition-transform duration-(--motion-dur-2) ease-out hover-fine:-translate-y-px min-[700px]:h-[34px]"
           >
             Pedir varredura
           </Link>

@@ -8,22 +8,22 @@ export function FinalCta() {
       aria-labelledby="pedido-title"
       className="landing-section border-t border-void-700/60 px-5 sm:px-6"
     >
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mx-auto flex max-w-[1180px] flex-col items-center gap-8 text-center">
         <div>
           <h2
             id="pedido-title"
-            className="max-w-2xl text-balance font-display text-[clamp(1.9rem,3.6vw,3rem)] font-semibold leading-[1.05] tracking-[-0.025em] text-alabaster-100"
+            className="max-w-4xl text-balance font-display text-[clamp(2.6rem,6.4vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-alabaster-100"
           >
-            Comece confirmando o seu domínio
+            Comece pelo <span className="text-ember">seu domínio.</span>
           </h2>
-          <p className="mt-4 max-w-[52ch] text-pretty text-base leading-relaxed text-alabaster-300">
+          <p className="mx-auto mt-5 max-w-[52ch] text-pretty text-[17px] leading-relaxed text-alabaster-300">
             Aponte um domínio, publique o registro de posse e receba a primeira
             varredura com evidência. Sem agente instalado e sem cartão.
           </p>
         </div>
         <Link
           href="/registro"
-          className="inline-flex h-12 shrink-0 items-center justify-center self-start rounded-md bg-ember px-7 text-[15px] font-medium text-on-ember transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-blood lg:self-auto"
+          className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-alabaster-100 px-7 text-[15px] font-medium text-void-950 transition-transform duration-(--motion-dur-2) ease-out hover-fine:-translate-y-px"
         >
           Pedir varredura
         </Link>
