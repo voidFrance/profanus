@@ -31,14 +31,14 @@ export function Coverage() {
         <Reveal>
           <h2
             id="cobertura-title"
-            className="max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
+            className="type-display max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
           >
             <SplitWords
               segments={[
                 { text: "O que testamos." },
                 {
                   text: "E o que fica de fora.",
-                  className: "font-serif font-semibold italic text-blood",
+                  className: "type-whisper text-blood",
                 },
               ]}
             />

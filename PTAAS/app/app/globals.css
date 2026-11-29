@@ -98,9 +98,10 @@
   --spacing-24: 96px;
   --spacing-32: 128px;
 
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  /* sem serifa de destaque: `font-serif` legado cai na Mona Sans */
+  --font-serif: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
 
   --text-xs: 12px;
   --text-xs--line-height: 16px;
@@ -519,8 +520,8 @@
 
   /* Ponte de migração: a landing antiga ainda lê estas duas famílias.
      Remover quando landing.css deixar de as declarar. */
-  --font-inter: var(--font-geist);
-  --font-jetbrains-mono: var(--font-geist-mono);
+  --font-inter: var(--font-mona);
+  --font-jetbrains-mono: var(--font-jetbrains);
 }
 
 body {
@@ -728,3 +729,32 @@ body {
   50% { transform: translateY(-0.6px); }
 }
 /* reduced-motion: o componente fica em data-state="static" (desenhado, parado). */
+
+/* ------------------------------------------------------------------ */
+/* Tipografia variável (Mona Sans: wdth 75–125, wght 200–900)          */
+/* ------------------------------------------------------------------ */
+/* Título: expandido e pesado. Contraponto: condensado e leve.         */
+.type-display {
+  --wdth: 112;
+  --wght: 680;
+  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
+  letter-spacing: -0.03em;
+}
+.type-whisper {
+  --wdth: 76;
+  --wght: 330;
+  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
+  letter-spacing: -0.01em;
+}
+/* Cada palavra declara o próprio font-variation-settings, para que o
+   eixo animado na palavra (SplitWords) se aplique só a ela. */
+.split-word {
+  font-variation-settings: "wdth" var(--wdth, 100), "wght" var(--wght, 400);
+}
+/* Dados técnicos: zero cortado e números tabulares na mono. */
+.font-mono,
+pre,
+code {
+  font-feature-settings: "zero" 1, "tnum" 1, "calt" 0, "liga" 0;
+  font-variant-ligatures: none;
+}

@@ -13,9 +13,9 @@ export default function SentinelLabPage() {
       <div className="mx-auto grid max-w-[1180px] items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-blood">laboratório · gravura</p>
-          <h1 className="mt-3 text-h2 font-semibold text-paper-ink">
+          <h1 className="type-display mt-3 text-h2 font-semibold text-paper-ink">
             A sentinela.{" "}
-            <span className="font-serif italic text-blood">Nenhum pedido passa sem posse.</span>
+            <span className="type-whisper text-blood">Nenhum pedido passa sem posse.</span>
           </h1>
           <p className="mt-5 max-w-md text-pretty text-paper-ink-2">
             Gravura a nanquim gerada por código: hachura de espessura variável em três direções,

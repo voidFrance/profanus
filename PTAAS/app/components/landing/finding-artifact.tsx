@@ -130,14 +130,14 @@ export function FindingArtifact() {
         <Reveal>
           <h2
             id="exemplo-title"
-            className="max-w-3xl text-balance text-h2 font-semibold text-alabaster-100"
+            className="type-display max-w-3xl text-balance text-h2 font-semibold text-alabaster-100"
           >
             <SplitWords
               segments={[
                 { text: "Um achado real." },
                 {
                   text: "O relatório é o produto.",
-                  className: "font-serif font-semibold italic text-ember-hot",
+                  className: "type-whisper text-ember-hot",
                 },
               ]}
             />
