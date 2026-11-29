@@ -9,6 +9,10 @@ para quem audita: alvos, runs, achados, evidências.
 
 ---
 
+> **Atualização 29/11/2026:** a direção visual vigente é `design/DESIGN.md` v3 (dossiê de prova).
+> Onde esta secção 1 divergir dela (serifa, gradientes, movimento em abundância), vale o DESIGN.md.
+> Rode `npm run lint:slop` antes de entregar qualquer mudança nas páginas públicas.
+
 ## 1. DIREÇÃO DE ARTE (vinculativa, 28/11/2026 — substitui o "volt lima")
 
 Preto obsidiana + vermelho de brasa, com gradientes REALISTAS (metal, calor, fumo, CRT) e

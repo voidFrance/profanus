@@ -67,7 +67,7 @@ function C({ children }: { children: ReactNode }) {
 function Code({ label, children }: { label: string; children: string }) {
   return (
     <figure className="mt-1 overflow-hidden rounded-lg border border-void-700 bg-void-900">
-      <figcaption className="flex items-center justify-between gap-3 border-b border-void-800 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-void-800 px-4 py-2 font-mono text-[11px] text-alabaster-400">
         {label}
         <CopyButton text={children} />
       </figcaption>
@@ -80,7 +80,7 @@ function Code({ label, children }: { label: string; children: string }) {
 
 function Note({ children }: { children: ReactNode }) {
   return (
-    <p className="border-l-2 border-ember/60 pl-4 text-[13px] leading-relaxed text-alabaster-300">
+    <p className="rounded-md border border-void-700 bg-void-900 px-4 py-3 text-[13px] leading-relaxed text-alabaster-300">
       {children}
     </p>
   );
@@ -124,19 +124,12 @@ export default function DocsPage() {
         aria-labelledby="docs-title"
         className="relative overflow-hidden border-b border-void-800"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 surface-heat"
-        />
         <div className="relative mx-auto max-w-[1080px] px-6 pb-14 pt-32 sm:pb-20 sm:pt-36">
           <h1
             id="docs-title"
-            className="max-w-3xl text-balance text-[clamp(2.6rem,5.4vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.035em] text-alabaster-100"
+            className="max-w-3xl text-balance font-display text-[clamp(2.4rem,5vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-alabaster-100"
           >
-            Documentação.
-            <span className="mt-1 block font-serif text-[0.95em] font-semibold italic leading-[1.02] text-ember-hot">
-              Do registo à prova.
-            </span>
+            Documentação
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-alabaster-300">
             Cria a conta, regista o alvo, prova a posse e pede a varredura. Os
@@ -225,7 +218,7 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
               <C>200</C> <C>text/markdown</C> quando o run termina; antes disso,
               é <C>409</C> com <C>code: &quot;conflict&quot;</C>. A API aceita o
               pedido com posse pendente, mas o serviço só cobre superfícies com
-              posse comprovada — prova primeiro.
+              posse comprovada. Prove a posse primeiro.
             </Note>
           </Step>
 

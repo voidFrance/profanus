@@ -1,32 +1,34 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Cormorant_Garamond, Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Schibsted_Grotesk } from "next/font/google";
 import tokens from "@/design/tokens.json";
 import "./globals.css";
 
-const geist = Geist({
+// Títulos: grotesca editorial (nasceu para jornal). Texto: Plex Sans.
+// Mono só para código, hash e números; nunca como "fantasia de técnico".
+const display = Schibsted_Grotesk({
   subsets: ["latin"],
-  variable: "--font-geist",
+  variable: "--font-display-face",
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const body = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-body-face",
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["600"],
-  style: ["italic"],
-  variable: "--font-cormorant",
+  weight: ["400", "500"],
+  variable: "--font-mono-face",
   display: "swap",
 });
 
-const TITLE = "Profanus — verificação contínua de superfície, com prova";
+const TITLE = "Profanus · pentest contínuo com prova anexada";
 const DESCRIPTION =
-  "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefacto .md pronto para IA.";
+  "Pentest contínuo nos domínios que você comprova serem seus. Cada achado traz pedido, resposta, impacto, correção e hash SHA-256.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://profanus.example"),
@@ -79,7 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme="dark"
-      className={`${geist.variable} ${geistMono.variable} ${cormorant.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${display.variable} ${body.variable} ${mono.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased selection:bg-ember/30 selection:text-text">
         {children}

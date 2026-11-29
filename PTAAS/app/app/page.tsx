@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import "@/components/landing/landing.css";
 import { NavDock } from "@/components/site/nav-dock";
 import { Hero } from "@/components/landing/hero";
-import { FindingArtifact } from "@/components/landing/finding-artifact";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Coverage } from "@/components/landing/coverage";
 import { Plans } from "@/components/landing/plans";
@@ -12,15 +11,15 @@ import { Footer } from "@/components/landing/footer";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Profanus — verificação contínua de superfície, com prova",
+    absolute: "Profanus · pentest contínuo com prova anexada",
   },
   description:
-    "Varredura contínua de superfície com prova. Cada achado traz pedido, resposta, impacto, correção e hash. A posse é confirmada antes do primeiro teste.",
+    "Pentest contínuo nos domínios que você comprova serem seus. Cada achado traz pedido, resposta, impacto, correção e hash SHA-256.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Profanus — verificação contínua de superfície, com prova",
+    title: "Profanus · pentest contínuo com prova anexada",
     description:
-      "Varredura contínua de superfície com prova: pedido, resposta, impacto, correção e hash em cada achado.",
+      "Cada achado traz pedido, resposta, impacto, correção e hash SHA-256.",
     url: "/",
     type: "website",
   },
@@ -32,7 +31,6 @@ export default function Home() {
       <NavDock />
       <main className="overflow-x-clip bg-void-950 text-alabaster-100">
         <Hero />
-        <FindingArtifact />
         <HowItWorks />
         <Coverage />
         <Plans />

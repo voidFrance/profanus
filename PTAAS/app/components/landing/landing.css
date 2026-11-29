@@ -36,90 +36,6 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Herói: esfera, calor, scrim                                         */
-/* ------------------------------------------------------------------ */
-
-/*
- * Calor atrás do metal do frame. Justificação física: a luz da esfera
- * aquece o plano onde a consola flutua; não é um blob decorativo.
- */
-.hero-aura {
-  background-image: radial-gradient(
-    56% 58% at 74% 44%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
-}
-
-/*
- * Esfera halftone: ocupa o plano da direita atrás da consola. A máscara
- * radial dissolve o limite do canvas no void (profundidade de campo).
- */
-.hero-halftone {
-  position: absolute;
-  inset: -60% -32% -40% -26%;
-  opacity: 0.95;
-  -webkit-mask-image: radial-gradient(
-    closest-side at 50% 50%,
-    rgb(0 0 0 / 1) 0%,
-    rgb(0 0 0 / 1) 58%,
-    rgb(0 0 0 / 0.55) 78%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    closest-side at 50% 50%,
-    rgb(0 0 0 / 1) 0%,
-    rgb(0 0 0 / 1) 58%,
-    rgb(0 0 0 / 0.55) 78%,
-    transparent 100%
-  );
-}
-
-@media (max-width: 63.99rem) {
-  .hero-halftone {
-    inset: -22% -20%;
-    opacity: 0.7;
-  }
-}
-
-/* O texto à esquerda fica no void; a esfera vive na coluna do frame. */
-.hero-aura {
-  background-image: radial-gradient(
-    56% 58% at 74% 44%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
-}
-
-/* Frame: flutuação lenta (12s), só transform. O parallax vem do motion. */
-.console-float {
-  animation: profanus-console-float 12s var(--ease-in-out) infinite;
-}
-
-/* Fora do viewport o loop para: sem `will-change` permanente, sem custo. */
-.console-float[data-paused="true"] {
-  animation-play-state: paused;
-}
-
-@keyframes profanus-console-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-.console-halo {
-  background-image: radial-gradient(
-    55% 55% at 55% 45%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* FAQ                                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -186,12 +102,6 @@ details[open] .faq-plus {
 /* ------------------------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
-  .console-float {
-    animation: none;
-    transform: none;
-    will-change: auto;
-  }
-
   .faq-plus {
     transition: none;
   }

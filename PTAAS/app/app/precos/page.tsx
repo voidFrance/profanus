@@ -25,22 +25,15 @@ export default function PrecosPage() {
         aria-labelledby="precos-title"
         className="relative overflow-hidden border-b border-void-800"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 surface-heat"
-        />
         <div className="relative mx-auto max-w-[1080px] px-6 pb-14 pt-32 sm:pb-20 sm:pt-36">
           <h1
             id="precos-title"
-            className="max-w-3xl text-balance text-[clamp(2.6rem,5.4vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.035em] text-alabaster-100"
+            className="max-w-3xl text-balance font-display text-[clamp(2.4rem,5vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-alabaster-100"
           >
-            Planos.
-            <span className="mt-1 block font-serif text-[0.95em] font-semibold italic leading-[1.02] text-ember-hot">
-              Contínuo, não trimestral.
-            </span>
+            Planos
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-alabaster-300">
-            Proposta comercial em BRL, activada depois da posse validada.
+            Proposta comercial em BRL, ativada depois da posse validada.
           </p>
         </div>
       </section>
@@ -65,11 +58,11 @@ export default function PrecosPage() {
                 ].join(" ")}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-mono text-[11px] uppercase tracking-[0.14em] text-paper-ink-2">
+                  <h3 className="font-display text-lg font-semibold text-paper-ink">
                     {plan.name}
                   </h3>
                   {plan.featured ? (
-                    <span className="shrink-0 rounded-sm border border-ember/50 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-blood">
+                    <span className="shrink-0 text-[13px] font-medium text-blood">
                       Recomendado
                     </span>
                   ) : null}
@@ -80,7 +73,7 @@ export default function PrecosPage() {
                 </p>
 
                 <div className="mt-5">
-                  <p className="h-3.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper-ink-2">
+                  <p className="h-4 text-[13px] text-paper-ink-2">
                     {plan.from ? "a partir de" : null}
                   </p>
                   <p className="mt-1 text-[2rem] font-medium leading-none tracking-[-0.03em] text-paper-ink tabular-nums">

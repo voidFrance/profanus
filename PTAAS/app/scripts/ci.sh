@@ -66,7 +66,8 @@ echo "porta:  $PORT"
 echo "evid.:  $EVIDENCE_DIR"
 echo "logs:   $LOG_DIR"
 
-# 1. Tipos -------------------------------------------------------------------
+# 1. Anti-slop e tipos -------------------------------------------------------------------
+( cd "$APP_DIR" && node scripts/anti-slop.mjs ) 2>&1 | tee "$LOG_DIR/1-anti-slop.log"
 log '1/5 tsc --noEmit'
 ( cd "$APP_DIR" && npx tsc --noEmit ) 2>&1 | tee "$LOG_DIR/1-typecheck.log"
 

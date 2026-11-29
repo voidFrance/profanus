@@ -14,7 +14,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-[1180px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href="/"
-          aria-label="Profanus — início"
+          aria-label="Profanus, início"
           className="inline-flex w-fit items-center"
         >
           <Wordmark size={112} />
@@ -32,8 +32,8 @@ export function Footer() {
           ))}
         </nav>
 
-        <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-alabaster-400">
-          © 2026 Profanus · verificação apenas com posse comprovada
+        <p className="text-[13px] text-alabaster-400">
+          © 2026 Profanus. Só testamos domínios com posse comprovada.
         </p>
       </div>
     </footer>

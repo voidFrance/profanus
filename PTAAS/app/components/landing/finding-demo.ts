@@ -51,7 +51,7 @@ export const DEMO_FINDING: DemoFinding = {
 /** Artefacto `.md` determinístico; o hash sela pedido + resposta. */
 export function buildFindingMarkdown(finding: DemoFinding, hash: string): string {
   return [
-    `# [CRÍTICA] ${finding.id} — ${finding.title}`,
+    `# [CRÍTICA] ${finding.id}: ${finding.title}`,
     "",
     `- **Alvo:** \`${finding.target}\``,
     `- **Endpoint:** \`${finding.endpoint}\``,

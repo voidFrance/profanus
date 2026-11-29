@@ -9,7 +9,7 @@ export function BrandLockup({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/"
-      aria-label="Profanus — início"
+      aria-label="Profanus, início"
       className={[
         "inline-flex items-center gap-2.5 rounded-md",
         "transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85",

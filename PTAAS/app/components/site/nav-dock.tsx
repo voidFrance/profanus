@@ -36,7 +36,7 @@ export function NavDock({ active, className = "" }: NavDockProps) {
       <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 rounded-xl border border-void-700/80 bg-void-900/75 px-2.5 backdrop-blur-[6px] max-[1023px]:backdrop-blur-none">
         <Link
           href="/"
-          aria-label="Profanus — início"
+          aria-label="Profanus, início"
           className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85"
         >
           <span
@@ -77,8 +77,8 @@ export function NavDock({ active, className = "" }: NavDockProps) {
             Entrar
           </Link>
           <Link
-            href="/#pedido"
-            className="glare inline-flex h-11 items-center rounded-md border border-ember bg-ember px-3.5 text-[13px] font-medium text-on-ember transition-[transform,background-color] duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0 min-[700px]:h-[34px]"
+            href="/registro"
+            className="inline-flex h-11 items-center rounded-md bg-ember px-3.5 text-[13px] font-medium text-on-ember transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-blood min-[700px]:h-[34px]"
           >
             Pedir varredura
           </Link>

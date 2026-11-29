@@ -13,11 +13,6 @@ interface AuthShellProps {
 export function AuthShell({ children }: AuthShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-void-950 text-alabaster-100">
-      {/* Luz física: a brasa sobe da base e morre antes do painel. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 surface-heat"
-      />
 
       <main
         id="conteudo"
