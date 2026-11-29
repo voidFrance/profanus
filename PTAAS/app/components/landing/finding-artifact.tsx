@@ -1,41 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   buildFindingMarkdown,
   DEMO_FINDING,
-  type DemoFinding,
 } from "@/components/landing/finding-demo";
-
-function useEvidenceHash(finding: DemoFinding): string | null {
-  const [hash, setHash] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function compute() {
-      try {
-        const payload = new TextEncoder().encode(
-          `${finding.request}\n\n${finding.response}`,
-        );
-        const digest = await crypto.subtle.digest("SHA-256", payload);
-        const hex = Array.from(new Uint8Array(digest))
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join("");
-        if (!cancelled) setHash(hex);
-      } catch {
-        if (!cancelled) setHash(null);
-      }
-    }
-
-    void compute();
-    return () => {
-      cancelled = true;
-    };
-  }, [finding.request, finding.response]);
-
-  return hash;
-}
+import { useEvidenceHash } from "@/components/landing/use-evidence-hash";
 
 function EvidencePanel({ label, body }: { label: string; body: string }) {
   return (
@@ -128,7 +97,10 @@ export function FindingRecord() {
           <p className="text-xs font-medium text-alabaster-400">
             Hash SHA-256 de pedido e resposta
           </p>
-          <code className="mt-1 block break-all font-mono text-[12px] leading-relaxed text-ember-hot">
+          <code
+            data-testid="evidence-hash"
+            className="mt-1 block break-all font-mono text-[12px] leading-relaxed text-ember-hot"
+          >
             {hash ?? "calculando no navegador…"}
           </code>
           <p className="mt-1 text-xs text-alabaster-400">

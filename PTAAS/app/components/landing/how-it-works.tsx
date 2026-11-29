@@ -1,17 +1,23 @@
+import type { ComponentType } from "react";
+import { DiagramOwnership, DiagramProof, DiagramScan } from "@/components/landing/step-diagrams";
+
 const STEPS = [
   {
     title: "Você prova que o domínio é seu",
     body: "Um registro TXT no DNS ou um arquivo em .well-known. Sem essa prova, nenhum pedido sai daqui.",
+    Diagram: DiagramOwnership,
   },
   {
     title: "Testamos a superfície exposta",
     body: "Rotas, autenticação, sessão, injeção e lógica de negócio. Sempre em modo leitura e com taxa limitada.",
+    Diagram: DiagramScan,
   },
   {
     title: "Você recebe o achado com prova",
     body: "Pedido, resposta, impacto, correção e hash em um arquivo .md. Qualquer pessoa do time consegue reproduzir.",
+    Diagram: DiagramProof,
   },
-] as const;
+] as const satisfies ReadonlyArray<{ title: string; body: string; Diagram: ComponentType }>;
 
 /** A ordem importa (sem posse não há teste), por isso a lista é numerada. */
 export function HowItWorks() {
@@ -33,7 +39,7 @@ export function HowItWorks() {
           {STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="grid gap-2 py-6 sm:grid-cols-[3rem_1fr] sm:gap-6"
+              className="grid gap-3 py-7 sm:grid-cols-[3rem_1fr_11rem] sm:items-center sm:gap-6"
             >
               <span className="font-display text-2xl font-semibold tabular-nums text-ember-hot">
                 {index + 1}
@@ -45,6 +51,9 @@ export function HowItWorks() {
                 <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-alabaster-300">
                   {step.body}
                 </p>
+              </div>
+              <div className="sm:justify-self-end">
+                <step.Diagram />
               </div>
             </li>
           ))}

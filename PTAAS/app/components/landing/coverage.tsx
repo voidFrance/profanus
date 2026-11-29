@@ -1,3 +1,5 @@
+import { StrikeList } from "@/components/landing/strike-list";
+
 const TESTED = [
   "Rotas, parâmetros e superfície HTTP",
   "Autenticação, sessão e acesso entre organizações",
@@ -41,8 +43,12 @@ export function Coverage() {
               {TESTED.map((item) => (
                 <li
                   key={item}
-                  className="border-b border-void-700 py-4 font-display text-[clamp(1.2rem,2.2vw,1.65rem)] font-medium leading-snug tracking-[-0.015em] text-alabaster-100"
+                  className="group flex items-baseline gap-4 border-b border-void-700 py-4 font-display text-[clamp(1.2rem,2.2vw,1.65rem)] font-medium leading-snug tracking-[-0.015em] text-alabaster-100"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-px w-5 shrink-0 translate-y-[-0.3em] bg-void-600 transition-[width,background-color] duration-(--motion-dur-3) ease-out group-hover:w-9 group-hover:bg-ember"
+                  />
                   {item}
                 </li>
               ))}
@@ -51,16 +57,7 @@ export function Coverage() {
 
           <div>
             <h3 className="text-sm font-medium text-alabaster-400">Fica de fora</h3>
-            <ul className="mt-3 border-t border-void-700">
-              {EXCLUDED.map((item) => (
-                <li
-                  key={item}
-                  className="border-b border-void-700 py-3 text-[15px] leading-relaxed text-alabaster-300 line-through decoration-void-600"
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <StrikeList items={EXCLUDED} />
           </div>
         </div>
       </div>

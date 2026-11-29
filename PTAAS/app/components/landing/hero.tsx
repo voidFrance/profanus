@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { FindingRecord } from "@/components/landing/finding-artifact";
+import { ProofScene } from "@/components/landing/proof-scene";
 
 /**
- * Topo: o que é, em uma frase, e logo abaixo um achado real completo.
- * Sem painel de exemplo inventado, sem esfera, sem brilho: a prova é a imagem.
+ * Topo: o que é, em uma frase; a evidência do achado sendo selada em 3D;
+ * e o achado completo logo abaixo, com o mesmo hash.
  */
 export function Hero() {
   return (
@@ -44,6 +45,10 @@ export function Hero() {
         </div>
 
         <div className="mt-12 sm:mt-14">
+          <ProofScene />
+        </div>
+
+        <div className="mt-6">
           <FindingRecord />
         </div>
       </div>
