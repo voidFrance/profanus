@@ -459,32 +459,41 @@ async function recoverStale(pool, getOrgIds, staleSec, bypassRls) {
   if (!staleSec) return 0;
 
   if (bypassRls) {
-    const res = await pool.query(
-      `
-      UPDATE runs
-         SET state = 'error',
-             finished_at = now(),
-             counters = counters || '{"worker_lost":1}'::jsonb
-       WHERE state = 'running'
-         AND started_at < now() - make_interval(secs => $1::int)
-      RETURNING id::text AS id, org_id::text AS org_id
-      `,
-      [staleSec],
-    );
-    for (const row of res.rows) {
-      // Superuser (bypass RLS): devolve os créditos do run órfão. Falha isolada
-      // não derruba a recuperação dos restantes — fica no log para reconciliar.
-      try {
-        const closed = await pool.query(
+    // Uma transação só: run vira error E os créditos voltam juntos — no meio do
+    // caminho não fica reserva 'reserved' pendurada num run já error.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query(
+        `
+        UPDATE runs
+           SET state = 'error',
+               finished_at = now(),
+               counters = counters || '{"worker_lost":1}'::jsonb
+         WHERE state = 'running'
+           AND started_at < now() - make_interval(secs => $1::int)
+        RETURNING id::text AS id, org_id::text AS org_id
+        `,
+        [staleSec],
+      );
+      for (const row of res.rows) {
+        const closed = await client.query(
           "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
           [row.id, row.org_id],
         );
-        if (Number(closed.rows[0]?.amount) > 0) {
-          log('info', 'credit.refunded', { runId: row.id, amount: Number(closed.rows[0].amount) });
+        const amount = Number(closed.rows[0]?.amount ?? 0);
+        if (amount > 0) {
+          log('info', 'credit.refunded', { runId: row.id, orgId: row.org_id, amount });
         }
-      } catch (err) {
-        log('error', 'credit.refund_failed', { runId: row.id, error: err.message });
       }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+    for (const row of res.rows) {
       log('warn', 'run.stale_recovered', { runId: row.id, orgId: row.org_id });
     }
     return res.rowCount ?? 0;
@@ -530,6 +539,8 @@ async function recoverStale(pool, getOrgIds, staleSec, bypassRls) {
 /** Último recurso quando o callback não aceita o estado final: run nunca fica running. */
 async function updateRunDirect(pool, orgId, runId, state, counters) {
   return withOrg(pool, orgId, async (client) => {
+    // Guarda: só transita de pending/running — um run que o callback já fechou
+    // 'done' não pode ser reescrito para 'error' (nem re-refundado).
     const res = await client.query(
       `
       UPDATE runs
@@ -538,6 +549,7 @@ async function updateRunDirect(pool, orgId, runId, state, counters) {
              counters = counters || $4::jsonb
        WHERE id = $1::uuid
          AND org_id = $2::uuid
+         AND state IN ('pending', 'running')
       RETURNING id::text AS id
       `,
       [runId, orgId, state, JSON.stringify(counters ?? {})],
