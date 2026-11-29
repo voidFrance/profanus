@@ -170,6 +170,69 @@ test('org B nao fecha reserva da org A (prova de posse no org_id)', { skip: !HAS
   assert.equal(firstRow(after).balance, firstRow(before).balance);
 });
 
+test('guard: run done nao volta a error nem re-refunda (contrato do updateRunDirect)', { skip: !HAS_DB }, async () => {
+  await seedOrgWithWallet(100);
+  const runId = await seedRun('5');
+  await withTenant(A, (tx) => reserveForRun(tx, A, runId, 'standard')); // 85
+  await withTenant(A, (tx) =>
+    tx.execute(sql`UPDATE runs SET state = 'done', finished_at = now() WHERE id = ${runId}::uuid`),
+  );
+  await withTenant(A, (tx) =>
+    tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'done', ${A}::uuid)`),
+  );
+
+  // A guarda que o worker usa antes de marcar error: run 'done' nao casa.
+  const guard = await withTenant(A, (tx) =>
+    tx.execute(
+      sql`UPDATE runs SET state = 'error' WHERE id = ${runId}::uuid AND state IN ('pending', 'running')`,
+    ),
+  );
+  assert.equal(guard.rowCount, 0);
+
+  // Corrida tardia de fechamento: reserva ja settled → 0, saldo intacto.
+  const close = await withTenant(A, (tx) =>
+    tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid) AS amount`),
+  );
+  assert.equal(Number(firstRow(close).amount), 0);
+
+  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
+  assert.equal(firstRow(wallet).balance, 85);
+});
+
+test('recovery: error + refund na mesma transacao (ou tudo, ou nada)', { skip: !HAS_DB }, async () => {
+  await seedOrgWithWallet(100);
+  const runId = await seedRun('6');
+  await withTenant(A, (tx) => reserveForRun(tx, A, runId, 'standard')); // 85
+
+  // Forma do recoverStale (path RLS): UPDATE error e close no mesmo tx. Falha no
+  // meio → ROLLBACK: run volta a running, reserva fica reserved, saldo intacto.
+  await withTenant(A, async (tx) => {
+    const upd = await tx.execute(
+      sql`UPDATE runs SET state = 'error', finished_at = now() WHERE id = ${runId}::uuid AND state = 'running'`,
+    );
+    assert.equal(upd.rowCount, 1);
+    await tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid)`);
+    throw new Error('rollback proposital');
+  }).catch(() => {});
+
+  const run = await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`);
+  assert.equal(firstRow(run).state, 'running');
+  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
+  assert.equal(firstRow(wallet).balance, 85);
+
+  // Caminho feliz: error + refund persistem juntos.
+  await withTenant(A, async (tx) => {
+    await tx.execute(
+      sql`UPDATE runs SET state = 'error', finished_at = now() WHERE id = ${runId}::uuid AND state = 'running'`,
+    );
+    await tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid)`);
+  });
+  const run2 = await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`);
+  assert.equal(firstRow(run2).state, 'error');
+  const wallet2 = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
+  assert.equal(firstRow(wallet2).balance, 100);
+});
+
 test.after(async () => {
   await pool.end();
 });
