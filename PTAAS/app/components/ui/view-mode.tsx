@@ -109,7 +109,7 @@ export function ViewModeSwitch() {
       <div
         role="radiogroup"
         aria-label="Vista"
-        className="inline-flex h-8 items-center rounded-[6px] border border-border-hairline bg-surface-elevated p-0.5"
+        className="inline-flex h-9 items-center rounded-[6px] border border-border-strong bg-surface-elevated p-0.5"
       >
         {MODES.map((value, index) => {
           const active = value === mode;
@@ -126,7 +126,7 @@ export function ViewModeSwitch() {
               onClick={() => setMode(value)}
               onKeyDown={(event) => onButtonKeyDown(event, index)}
               className={[
-                "h-7 rounded-[4px] px-2.5 font-mono text-[11px] uppercase tracking-[0.12em]",
+                "h-8 rounded-[4px] px-3 text-[12.5px] font-medium transition-colors duration-(--motion-dur-2)",
                 active
                   ? "bg-surface-interactive text-alabaster-100"
                   : "text-alabaster-400 hover-fine:text-alabaster-100",

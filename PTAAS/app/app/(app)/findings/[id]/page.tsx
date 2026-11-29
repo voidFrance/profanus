@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BtnIcon, buttonClasses } from "@/components/ui/button";
 import { notFound, redirect } from "next/navigation";
 import { SeverityBadge } from "@/app/(app)/_components/status";
 import { SignalStrip, type SignalCell } from "@/app/(app)/findings/_components/signal-strip";
@@ -179,9 +180,10 @@ export default async function FindingDetailPage({
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Link
               href={`/runs/${run.id}`}
-              className="inline-flex h-8 items-center rounded-[6px] border border-border-hairline bg-surface-elevated px-3 text-[13px] font-medium text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-border-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+              className={buttonClasses({ variant: "outline", size: "md" })}
             >
               Ver varredura
+              <BtnIcon name="arrow-up-right" />
             </Link>
             <DownloadFinding
               finding={{

@@ -758,3 +758,78 @@ code {
   font-feature-settings: "zero" 1, "tnum" 1, "calt" 0, "liga" 0;
   font-variant-ligatures: none;
 }
+
+/* ------------------------------------------------------------------ */
+/* Botões (components/ui/button.tsx)                                   */
+/* ------------------------------------------------------------------ */
+.btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+/* preenchimento que sobe de baixo no hover — só transform */
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  transition: transform 280ms var(--ease-out);
+}
+.btn-outline::before {
+  background: var(--color-surface-interactive);
+}
+.btn-ghost::before {
+  background: var(--color-surface-subtle);
+}
+.btn-primary::before {
+  background: linear-gradient(180deg, var(--color-blood), color-mix(in srgb, var(--color-blood) 70%, var(--color-ember)));
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover::before {
+    transform: scaleY(1);
+  }
+  .group:hover .btn-icon-arrow-right,
+  .group:hover .btn-icon-arrow-up-right {
+    transform: translateX(2px);
+  }
+  .group:hover .btn-icon-arrow-up-right {
+    transform: translate(1.5px, -1.5px);
+  }
+  .group:hover .btn-icon-refresh {
+    transform: rotate(180deg);
+  }
+  .group:hover .btn-icon-plus {
+    transform: rotate(90deg);
+  }
+  .group:hover .btn-dl-arrow {
+    animation: btn-drop 900ms var(--ease-out) infinite;
+  }
+}
+.btn-icon {
+  transition: transform 320ms var(--ease-out);
+}
+@keyframes btn-drop {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: translateY(1px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn::before,
+  .btn-icon {
+    transition: none;
+  }
+  .group:hover .btn-dl-arrow {
+    animation: none;
+  }
+}

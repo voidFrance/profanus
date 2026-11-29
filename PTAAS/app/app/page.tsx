@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@/components/landing/landing.css";
 import { NavDock } from "@/components/site/nav-dock";
 import { Hero } from "@/components/landing/hero";
+import { ClientsMarquee } from "@/components/landing/clients-marquee";
 import { FindingArtifact } from "@/components/landing/finding-artifact";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Coverage } from "@/components/landing/coverage";
@@ -34,6 +35,7 @@ export default function Home() {
       <NavDock />
       <main className="overflow-x-clip bg-void-950 text-alabaster-100">
         <Hero />
+        <ClientsMarquee />
         <FindingArtifact />
         <HowItWorks />
         <Coverage />

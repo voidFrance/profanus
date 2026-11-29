@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { Icon } from "@/components/ui/icon";
+import { BtnIcon, buttonClasses } from "@/components/ui/button";
 
 interface LinkProps {
   href: Route;
@@ -9,19 +10,11 @@ interface LinkProps {
   className?: string | undefined;
 }
 
-/** CTA primária do console: ember sólido, glare no hover, altura 40. */
+/** CTA primária do console: mesmo sistema do Button (primary, md). */
 export function PrimaryLink({ href, children, className = "" }: LinkProps) {
   return (
-    <Link
-      href={href}
-      className={[
-        "glare inline-flex h-10 items-center justify-center rounded-md border border-ember bg-ember px-4",
-        "font-sans text-sm font-medium text-on-ember",
-        "transition-[transform,background-color] duration-(--motion-dur-hover) ease-out",
-        "hover-fine:-translate-y-px active:translate-y-0",
-        className,
-      ].join(" ")}
-    >
+    <Link href={href} className={buttonClasses({ variant: "primary", size: "md", className })}>
+      <BtnIcon name="plus" />
       {children}
     </Link>
   );
