@@ -1,67 +1,33 @@
-"use client";
-
 import Link from "next/link";
-import { Magnetic, Reveal } from "@/components/landing/motion-primitives";
-import { SplitWords } from "@/components/landing/motion-kit";
-import { HalftoneField } from "@/components/halftone-field";
 
-/** CTA final: âncora `#pedido` usada pelo nav e pelos planos. */
+/** CTA final (âncora `#pedido`, usada por links antigos). */
 export function FinalCta() {
   return (
-    <section
-      id="pedido"
-      aria-labelledby="pedido-title"
-      className="landing-section relative overflow-hidden border-t border-void-700/60 px-5 sm:px-6"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 surface-heat opacity-80"
-      />
-      <div aria-hidden="true" className="cta-halftone pointer-events-none absolute inset-0">
-        <HalftoneField className="absolute inset-0" />
-      </div>
-      <div aria-hidden="true" className="radar-rings">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="relative mx-auto max-w-2xl text-center">
-        <Reveal>
-          <h2
-            id="pedido-title"
-            className="type-display text-balance text-h2 font-semibold text-alabaster-100"
+    <section id="pedido" aria-labelledby="pedido-title" className="section-pad relative isolate overflow-hidden border-t border-border">
+      <div aria-hidden="true" className="surface-heat pointer-events-none absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="grid-marks cta-grid pointer-events-none absolute inset-0 -z-10" />
+      <div className="wrap">
+        <h2 id="pedido-title" className="type-wide max-w-4xl text-[length:clamp(2rem,4.6vw,4rem)] text-fg">
+          Comece pelo seu domínio.
+        </h2>
+        <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-fg-2">
+          Crie a organização, cadastre o alvo, publique o registro de posse e peça a primeira
+          varredura. Sem agente instalado e sem cartão.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link
+            href="/registro"
+            className="btn btn-primary glare inline-flex h-12 items-center rounded-md border border-ember bg-ember px-6 text-[15px] font-medium text-on-ember transition-transform duration-(--motion-dur-hover) hover-fine:-translate-y-px"
           >
-            <SplitWords
-              segments={[
-                { text: "Comece pela posse." },
-                {
-                  text: "O resto é prova.",
-                  className: "type-whisper text-ember-hot",
-                },
-              ]}
-            />
-          </h2>
-          <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-alabaster-300">
-            Aponte um domínio, confirme a posse e receba a primeira varredura com
-            evidência. Sem agente instalado, sem cartão.
-          </p>
-        </Reveal>
-
-        <Reveal delay={0.1}>
-          <div className="mt-8 flex flex-col items-center gap-4">
-            <Magnetic className="inline-flex">
-              <Link
-                href="/registro"
-                className="glare inline-flex h-12 items-center justify-center rounded-md border border-ember bg-ember px-7 text-sm font-medium text-on-ember transition-transform duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0"
-              >
-                Pedir varredura
-              </Link>
-            </Magnetic>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
-              só superfícies com posse comprovada
-            </p>
-          </div>
-        </Reveal>
+            Criar organização
+          </Link>
+          <Link
+            href="/docs"
+            className="btn btn-outline inline-flex h-12 items-center rounded-md border border-border-strong px-5 text-[15px] font-medium text-fg transition-colors duration-(--motion-dur-2) hover-fine:border-fg-3"
+          >
+            Ler a documentação
+          </Link>
+        </div>
       </div>
     </section>
   );

@@ -13,25 +13,25 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Um só sistema de botões (e de links com cara de botão).
  * Hover: um preenchimento sobe de baixo (.btn::before, só transform); o
  * ícone vetorial do botão reage (BtnIcon). Clique: o botão afunda 3%.
- * Alturas: sm 32 · md 36 · lg 44 — vizinhos usam sempre o mesmo tamanho.
+ * Alturas: sm 32 · md 40 · lg 44 — vizinhos usam sempre o mesmo tamanho.
  */
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "btn btn-primary glare border border-ember bg-ember text-on-ember",
   outline:
-    "btn btn-outline border border-border-strong bg-surface-elevated text-alabaster-100 hover-fine:border-alabaster-400/50",
-  ghost: "btn btn-ghost border border-transparent bg-transparent text-alabaster-300 hover-fine:text-alabaster-100",
+    "btn btn-outline border border-border-strong bg-surface text-fg hover-fine:border-fg-3/60",
+  ghost: "btn btn-ghost border border-transparent bg-transparent text-fg-2 hover-fine:text-fg",
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-8 gap-1.5 px-2.5 text-[12.5px]",
-  md: "h-9 gap-2 px-3.5 text-[13px]",
+  sm: "h-8 gap-1.5 px-3 text-[12.5px]",
+  md: "h-10 gap-2 px-4 text-[13.5px]",
   lg: "h-11 gap-2 px-5 text-[15px]",
 };
 
 const BASE =
-  "group inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[6px] font-sans font-medium " +
+  "group inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-md font-sans font-medium " +
   "cursor-pointer transition-[border-color,color,transform] duration-(--motion-dur-hover) ease-out active:scale-[0.97] " +
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember " +
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus " +
   "disabled:pointer-events-none";
 
 /** Classes de botão para usar em <Link> e <a>. */

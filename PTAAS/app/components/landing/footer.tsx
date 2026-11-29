@@ -1,65 +1,55 @@
-"use client";
-
-import { useReducedSafe } from "@/components/landing/motion-kit";
-import { useRef } from "react";
+import type { Route } from "next";
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "motion/react";
-import { Wordmark } from "@/components/brand/wordmark";
+import { BrandMark, BrandWord } from "@/components/site/nav-dock";
 
-const LINKS = [
+export const FOOTER_LINKS: ReadonlyArray<{ label: string; href: string }> = [
+  { label: "Como funciona", href: "/#como-funciona" },
+  { label: "Planos", href: "/precos" },
   { label: "Documentação", href: "/docs" },
-  { label: "Preços", href: "/precos" },
   { label: "Entrar", href: "/login" },
-] as const;
+  { label: "Criar organização", href: "/registro" },
+];
 
 /**
- * Rodapé: marca, três caminhos, o aviso de escopo e o letreiro PROFANUS
- * gigante que sobe do chão à medida que o rodapé entra (só transform +
- * opacity). Reduced-motion: letreiro já pousado.
+ * Rodapé da landing: marca, caminhos, a regra de âmbito e o letreiro
+ * PROFANUS em contorno, parado. O espaço em baixo deixa o lançador do
+ * Guardião sem tapar os links em mobile.
  */
 export function Footer() {
-  const ref = useRef<HTMLElement | null>(null);
-  const reduced = useReducedSafe();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["55%", "8%"]);
-  const opacity = useTransform(scrollYProgress, [0, 0.6, 1], [0, 0.6, 1]);
-
   return (
-    <footer ref={ref} className="relative overflow-hidden border-t border-void-700 px-5 pt-10 sm:px-6">
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          href="/"
-          aria-label="Profanus — início"
-          className="inline-flex w-fit items-center"
-        >
-          <Wordmark size={112} />
-        </Link>
-
-        <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          {LINKS.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className="text-[13px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
-            >
-              {link.label}
-            </Link>
-          ))}
+    <footer className="relative overflow-hidden border-t border-border bg-bg pb-24 pt-14 sm:pb-16">
+      <div className="wrap grid gap-10 md:grid-cols-[1.2fr_1fr] md:items-start">
+        <div>
+          <Link href="/" aria-label="Profanus, início" className="inline-flex items-center gap-2.5">
+            <BrandMark />
+            <BrandWord />
+          </Link>
+          <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-fg-2">
+            Pentest que prova cada achado. Só testamos domínios e IPs com posse comprovada.
+          </p>
+        </div>
+        <nav aria-label="Rodapé">
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+            {FOOTER_LINKS.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href as Route}
+                  className="text-[14px] text-fg-2 transition-colors duration-(--motion-dur-2) hover-fine:text-fg"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </nav>
-
-        <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-alabaster-400">
-          © 2026 Profanus · verificação apenas com posse comprovada
-        </p>
       </div>
-
-      <div aria-hidden="true" className="mt-10 flex justify-center">
-        <motion.p
-          className="footer-giant whitespace-nowrap"
-          style={reduced ? { y: "8%" } : { y, opacity }}
-        >
-          PROFANUS
-        </motion.p>
+      <div className="wrap mt-12 flex flex-col gap-2 border-t border-border pt-6 text-[13px] text-fg-3 sm:flex-row sm:justify-between">
+        <p>© 2026 Profanus</p>
+        <p>Fora do âmbito não significa limpo: significa não testado.</p>
       </div>
+      <p aria-hidden="true" className="footer-giant pointer-events-none mt-10 select-none text-center">
+        PROFANUS
+      </p>
     </footer>
   );
 }

@@ -203,7 +203,7 @@ export default async function RunDetailPage({
 
         {coverage.length === 0 ? (
           <p className="fx-open border-t border-border-hairline px-5 py-5 text-sm text-alabaster-400">
-            Sem registo de cobertura para esta varredura.
+            Sem registro de cobertura para esta varredura.
           </p>
         ) : (
           <ul className="fx-open divide-y divide-border-hairline border-t border-border-hairline">

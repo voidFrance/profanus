@@ -23,8 +23,8 @@ export function AuthSubmit({
       disabled={pending || disabled}
       aria-busy={pending || undefined}
       className={[
-        "glare inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-ember",
-        "bg-ember font-sans text-sm font-medium text-on-ember",
+        "btn btn-primary glare inline-flex h-12 w-full items-center justify-center gap-2 rounded-md border border-ember",
+        "bg-ember font-sans text-[15px] font-medium text-on-ember",
         "transition-transform duration-(--motion-dur-hover) ease-out",
         "hover-fine:-translate-y-px active:translate-y-0",
         "disabled:pointer-events-none disabled:opacity-60",

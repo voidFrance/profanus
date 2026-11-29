@@ -3,48 +3,43 @@ import "@/components/landing/landing.css";
 import { NavDock } from "@/components/site/nav-dock";
 import { Hero } from "@/components/landing/hero";
 import { ClientsMarquee } from "@/components/landing/clients-marquee";
-import { FindingArtifact } from "@/components/landing/finding-artifact";
-import { HowItWorks } from "@/components/landing/how-it-works";
+import { Method } from "@/components/landing/method";
+import { EvidenceStory } from "@/components/landing/evidence-story";
 import { Coverage } from "@/components/landing/coverage";
 import { Plans } from "@/components/landing/plans";
 import { Faq } from "@/components/landing/faq";
 import { FinalCta } from "@/components/landing/final-cta";
 import { Footer } from "@/components/landing/footer";
-import { ScrollProgress, ScrollStatement } from "@/components/landing/scroll-reveal";
+import { Guardian } from "@/components/guardian/guardian";
+
+const TITLE = "Profanus: pentest que prova cada achado";
+const DESCRIPTION =
+  "Testes autorizados e somente leitura na superfície HTTP de domínios com posse comprovada. Cada achado traz pedido, resposta, impacto, correção e hash SHA-256.";
 
 export const metadata: Metadata = {
-  title: {
-    absolute: "Profanus — verificação contínua de superfície, com prova",
-  },
-  description:
-    "Varredura contínua de superfície com prova. Cada achado traz pedido, resposta, impacto, correção e hash. A posse é confirmada antes do primeiro teste.",
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: {
-    title: "Profanus — verificação contínua de superfície, com prova",
-    description:
-      "Varredura contínua de superfície com prova: pedido, resposta, impacto, correção e hash em cada achado.",
-    url: "/",
-    type: "website",
-  },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", type: "website" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default function Home() {
   return (
     <>
-      <ScrollProgress />
       <NavDock />
-      <main className="overflow-x-clip bg-void-950 text-alabaster-100">
+      <main id="conteudo" className="overflow-x-clip bg-bg text-fg">
         <Hero />
         <ClientsMarquee />
-        <FindingArtifact />
-        <HowItWorks />
+        <Method />
+        <EvidenceStory />
         <Coverage />
-        <ScrollStatement text="Sem posse comprovada, nenhum pedido sai. Com posse, cada achado chega com o pedido, a resposta e o hash que o sela." />
         <Plans />
         <Faq />
         <FinalCta />
       </main>
       <Footer />
+      <Guardian layout="public" />
     </>
   );
 }

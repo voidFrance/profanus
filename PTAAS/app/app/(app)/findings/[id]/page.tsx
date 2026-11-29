@@ -129,8 +129,8 @@ export default async function FindingDetailPage({
     });
   }
 
-  const impact = finding.impact ?? "O motor não registou impacto para este achado.";
-  const remediation = finding.remediation ?? "O motor não registou correção para este achado.";
+  const impact = finding.impact ?? "O motor não registrou impacto para este achado.";
+  const remediation = finding.remediation ?? "O motor não registrou correção para este achado.";
   const detailJson = JSON.stringify(finding.detail, null, 2);
 
   return (
@@ -164,7 +164,7 @@ export default async function FindingDetailPage({
               {method ? <span className="text-alabaster-300">{method} </span> : null}
               <span className="text-alabaster-300">{path || "—"}</span>
               <span aria-hidden="true"> · </span>
-              detetado {formatDetected(finding.discoveredAt)}
+              detectado {formatDetected(finding.discoveredAt)}
               <span aria-hidden="true"> · </span>
               run{" "}
               <Link
@@ -275,7 +275,7 @@ export default async function FindingDetailPage({
             </h2>
             <p className="max-w-3xl text-[14px] leading-relaxed text-alabaster-300">
               {finding.description ??
-                "O motor não registou descrição para este achado. A prova abaixo é a fonte primária."}
+                "O motor não registrou descrição para este achado. A prova abaixo é a fonte primária."}
             </p>
           </section>
 
@@ -342,12 +342,12 @@ export default async function FindingDetailPage({
               id="files-title"
               className="text-[13px] font-medium text-alabaster-100"
             >
-              Ficheiros de evidência
+              Arquivos de evidência
             </h2>
             <div className="rounded-[8px] border border-border-hairline bg-surface-elevated px-5 py-3">
               {evidence.length === 0 ? (
                 <p className="break-all py-1.5 font-mono text-[11px] text-alabaster-300">
-                  {finding.evidencePath || "Sem ficheiro indexado."}
+                  {finding.evidencePath || "Sem arquivo indexado."}
                 </p>
               ) : (
                 <ul className="divide-y divide-border-hairline">

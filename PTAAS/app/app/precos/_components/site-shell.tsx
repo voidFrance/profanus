@@ -1,19 +1,13 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { Wordmark } from "@/components/brand/wordmark";
+import "@/components/landing/landing.css";
+import { NavDock } from "@/components/site/nav-dock";
 import { PublicFooter } from "@/components/auth/public-footer";
+import { Guardian } from "@/components/guardian/guardian";
 
 /**
- * Moldura das páginas públicas de planos e documentação: o mesmo dock em
- * pílula e o mesmo rodapé mínimo dos ecrãs de entrada. Os dois links são os
- * destes ecrãs; o orçamento continua a ser 2 links + 2 acções.
+ * Moldura das páginas públicas de planos e documentação: a mesma navegação
+ * da landing, o rodapé compacto e o Guardião com a ajuda desta página.
  */
-
-const NAV = [
-  { key: "precos", label: "Preços", href: "/precos" },
-  { key: "docs", label: "Documentação", href: "/docs" },
-] as const;
-
 export interface SiteShellProps {
   current: "precos" | "docs";
   children: ReactNode;
@@ -21,66 +15,29 @@ export interface SiteShellProps {
 
 export function SiteShell({ current, children }: SiteShellProps) {
   return (
-    <div className="relative flex min-h-dvh flex-col bg-void-950 text-alabaster-100">
-      <header className="fixed inset-x-0 top-3.5 z-40 px-4">
-        <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 rounded-xl border border-void-700/80 bg-void-900/75 px-2.5 backdrop-blur-[6px] max-[1023px]:backdrop-blur-none">
-          <Link
-            href="/"
-            aria-label="Profanus — início"
-            className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85"
-          >
-            <span
-              aria-hidden="true"
-              className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember"
-            >
-              P
-            </span>
-            <Wordmark size={104} className="hidden min-[700px]:block" />
-          </Link>
-
-          <nav aria-label="Principal" className="hidden items-center gap-1 min-[700px]:flex">
-            {NAV.map((item) => {
-              const isCurrent = item.key === current;
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  aria-current={isCurrent ? "page" : undefined}
-                  className={[
-                    "rounded-md px-3 py-2 text-[13px] font-medium transition-colors duration-(--motion-dur-2) ease-out",
-                    isCurrent
-                      ? "bg-void-850 text-alabaster-100"
-                      : "text-alabaster-300 hover-fine:bg-void-850/70 hover-fine:text-alabaster-100",
-                  ].join(" ")}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Link
-              href="/login"
-              className="inline-flex h-11 items-center rounded-md px-3 text-[13px] font-medium text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-void-850 hover-fine:text-alabaster-100 min-[700px]:h-[34px]"
-            >
-              Entrar
-            </Link>
-            <Link
-              href="/#pedido"
-              className="glare inline-flex h-11 items-center rounded-md border border-ember bg-ember px-3.5 text-[13px] font-medium text-on-ember transition-[transform,background-color] duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0 min-[700px]:h-[34px]"
-            >
-              Pedir varredura
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="relative flex min-h-dvh flex-col bg-bg text-fg">
+      <NavDock active={current} />
       <main id="conteudo" className="flex-1">
         {children}
       </main>
-
       <PublicFooter />
+      <Guardian layout="public" />
     </div>
+  );
+}
+
+/** Cabeçalho de página pública: título + uma linha, sobre a grelha técnica. */
+export function PageIntro({ id, title, lead }: { id: string; title: string; lead: string }) {
+  return (
+    <section aria-labelledby={id} className="relative isolate overflow-hidden border-b border-border">
+      <div aria-hidden="true" className="hero-grid grid-marks pointer-events-none absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="surface-heat pointer-events-none absolute inset-0 -z-10 opacity-70" />
+      <div className="wrap pb-14 pt-32 sm:pb-16 sm:pt-40">
+        <h1 id={id} className="type-wide max-w-4xl text-[length:clamp(2.2rem,5vw,4.2rem)] text-fg">
+          {title}
+        </h1>
+        <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-fg-2">{lead}</p>
+      </div>
+    </section>
   );
 }

@@ -131,7 +131,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
       icon: "radar" as const,
       label: "Varreduras em curso",
       value: runningNow,
-      note: runningNow > 0 ? "A mais recente está a correr" : "Nenhuma a correr agora",
+      note: runningNow > 0 ? "A mais recente está em curso" : "Nenhuma em curso agora",
       tone: runningNow > 0 ? "text-state-running" : undefined,
     },
   ];

@@ -9,76 +9,95 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Tokens v2 — obsidiana + papel + brasa                               */
-/* Aliases de migração mantêm os nomes antigos a funcionar.            */
+/* Tokens v3 "Guardião" — preto, grafite, branco e vermelho vivo.      */
+/* Os nomes v1/v2 continuam válidos (só mudaram os valores); os papéis */
+/* semânticos (bg, surface, fg, accent…) são o vocabulário novo.        */
+/* Contrastes medidos em design/DESIGN.md §2.                          */
 /* ------------------------------------------------------------------ */
 
 @theme static {
-  /* Void — superfícies escuras */
-  --color-void-950: #050506;
-  --color-void-900: #0b0b0e;
-  --color-void-850: #111116;
-  --color-void-800: #18181f;
-  --color-void-700: #23232b;
-  --color-void-600: #353542;
+  /* Void — escala de superfícies escuras (preto → grafite) */
+  --color-void-950: #08080a;
+  --color-void-900: #0f0f12;
+  --color-void-850: #15151a;
+  --color-void-800: #1c1c22;
+  --color-void-700: #2a2a31;
+  --color-void-600: #3d3d46;
 
-  /* Paper — secções claras */
+  /* Paper — só para a bancada /lab/sentinela (as páginas públicas são escuras) */
   --color-paper: #f2f0e8;
   --color-paper-100: #f2f0e8;
   --color-paper-200: #e5e2d7;
   --color-paper-ink: #09090b;
   --color-paper-ink-2: #4a4a52;
 
-  /* Alabaster — texto sobre void */
-  --color-alabaster-100: #f4f3ee;
-  --color-alabaster-300: #a1a1aa;
-  --color-alabaster-400: #8e8e98;
+  /* Alabaster — escala de texto sobre void */
+  --color-alabaster-100: #f4f4f2;
+  --color-alabaster-300: #b3b3bb;
+  --color-alabaster-400: #8a8a94;
 
-  /* Acento único */
-  --color-ember: #e0241f;
+  /* Vermelho de marca: preenchimento, texto, calor, profundidade */
+  --color-ember: #e3201b;
+  --color-ember-text: #ff4a3d;
   --color-ember-hot: #ff7a45;
-  --color-blood: #b41612;
+  --color-blood: #8f120e;
   --color-on-ember: #ffffff;
 
+  /* Papéis semânticos (usar em código novo) */
+  --color-bg: #08080a;
+  --color-surface: #0f0f12;
+  --color-surface-2: #15151a;
+  --color-surface-3: #1c1c22;
+  --color-border: #2a2a31;
+  --color-fg: #f4f4f2;
+  --color-fg-2: #b3b3bb;
+  --color-fg-3: #8a8a94;
+  --color-accent: #e3201b;
+  --color-accent-fg: #ff4a3d;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ff4d4d;
+  --color-focus: #ff4a3d;
+
   /* Aliases de migração (não usar em código novo) */
-  --color-ink: #050506;
-  --color-ink-2: #0b0b0e;
-  --color-ink-3: #111116;
-  --color-ink-4: #18181f;
-  --color-line: #23232b;
-  --color-text: #f4f3ee;
-  --color-text-dim: #a1a1aa;
-  --color-ash: #a1a1aa;
-  --color-volt: #e0241f;
+  --color-ink: #08080a;
+  --color-ink-2: #0f0f12;
+  --color-ink-3: #15151a;
+  --color-ink-4: #1c1c22;
+  --color-line: #2a2a31;
+  --color-text: #f4f4f2;
+  --color-text-dim: #b3b3bb;
+  --color-ash: #b3b3bb;
+  --color-volt: #e3201b;
 
   /* Severidade/estado */
   --color-ok: #22c55e;
   --color-warn: #f59e0b;
-  --color-crit: #ef4444;
+  --color-crit: #ff4d4d;
   --color-high: #ff7a45;
-  --color-med: #ffc53d;
+  --color-med: #f5b83d;
   --color-low: #5cdbd3;
 
-  /* Redesign — superfícies e bordas */
-  --color-surface-base: #050506;
-  --color-surface-elevated: #0b0b0e;
-  --color-surface-subtle: #111116;
-  --color-surface-interactive: #18181f;
-  --color-border-hairline: #23232b;
-  --color-border-strong: #353542;
+  /* Superfícies e bordas (nomes v2) */
+  --color-surface-base: #08080a;
+  --color-surface-elevated: #0f0f12;
+  --color-surface-subtle: #15151a;
+  --color-surface-interactive: #1c1c22;
+  --color-border-hairline: #2a2a31;
+  --color-border-strong: #3d3d46;
 
-  /* Redesign — severidade (só severidade usa estas cores) */
-  --color-sev-critical: #ef4444;
+  /* Severidade (só severidade usa estas cores; sempre com glifo + palavra) */
+  --color-sev-critical: #ff4d4d;
   --color-sev-high: #ff7a45;
   --color-sev-medium: #f5b83d;
   --color-sev-low: #5cdbd3;
-  --color-sev-info: #8e8e98;
+  --color-sev-info: #8a8a94;
 
-  /* Redesign — estado */
+  /* Estado */
   --color-state-verified: #22c55e;
   --color-state-running: #f59e0b;
   --color-state-fixed: #22c55e;
-  --color-state-error: #ef4444;
+  --color-state-error: #ff4d4d;
 
   /* Redesign — diff */
   --color-diff-add: #22c55e;
@@ -122,12 +141,12 @@
   --text-h2--line-height: 1.06;
   --text-h2--letter-spacing: -0.03em;
 
-  /* 4 chips · 8 botões/inputs · 10 cards · 12 nav/planos */
+  /* 4 chips · 8 botões/inputs · 12 cartões · 16 painéis · 999 pílulas */
   --radius-none: 0px;
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   --shadow-none: none;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
@@ -177,7 +196,7 @@
 @utility surface-forged {
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)),
-    linear-gradient(158deg, #141419 0%, #0b0b0e 38%, #0f0f14 62%, #050506 100%);
+    linear-gradient(158deg, #17171c 0%, #0f0f12 38%, #121216 62%, #08080a 100%);
   background-repeat: no-repeat;
   background-size: 100% 1px, 100% 100%;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -250,7 +269,7 @@
       radial-gradient(
         115% 95% at 50% 45%,
         transparent 52%,
-        rgba(5, 5, 6, 0.55) 100%
+        rgba(8, 8, 10, 0.55) 100%
       ),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
   }
@@ -459,7 +478,7 @@
   background-image: radial-gradient(
     120% 90% at 50% 45%,
     transparent 55%,
-    rgba(5, 5, 6, 0.85) 100%
+    rgba(8, 8, 10, 0.85) 100%
   );
 }
 
@@ -508,15 +527,15 @@
 :root {
   color-scheme: dark;
 
-  --wrap: 1180px;
+  --wrap: 1200px;
   --gutter: 24px;
 
   /* Stops do metal polido — partilhados por `surface-chrome`. */
   --chrome-1: #ffffff;
-  --chrome-2: #d8d6cf;
+  --chrome-2: #d9d9dc;
   --chrome-3: #6e6e78;
-  --chrome-4: #f4f3ee;
-  --chrome-5: #a1a1aa;
+  --chrome-4: #f4f4f2;
+  --chrome-5: #a3a3ab;
 
   /* Ponte de migração: a landing antiga ainda lê estas duas famílias.
      Remover quando landing.css deixar de as declarar. */
@@ -531,7 +550,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-ember);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -831,5 +850,99 @@ code {
   }
   .group:hover .btn-dl-arrow {
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* v3 "Guardião" — tipografia, texturas e rótulos                      */
+/* ------------------------------------------------------------------ */
+
+/* Display largo: Mona Sans no eixo de largura máximo. Só herói e CTA final. */
+.type-wide {
+  --wdth: 125;
+  --wght: 760;
+  font-variation-settings: "wdth" var(--wdth), "wght" var(--wght);
+  font-weight: 760;
+  text-transform: uppercase;
+  letter-spacing: -0.012em;
+  line-height: 0.9;
+}
+
+/* Contentor de página: largura e gutters partilhados pelo site público. */
+@utility wrap {
+  width: 100%;
+  max-width: calc(var(--wrap) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+@media (max-width: 639px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+/* Grelha técnica com cruzes de registo nas intersecções (tile de 120px).
+   As cruzes partem-se pelos quatro tiles vizinhos para ficarem contínuas. */
+@utility grid-marks {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M0 .5H120M.5 0V120' stroke='white' stroke-opacity='.035'/%3E%3Cpath d='M0 .5H6.5M114 .5H120M.5 0V6.5M.5 114V120' stroke='white' stroke-opacity='.26'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  background-position: center top;
+}
+
+/* Hachura de gravura: luz rasante sobre metal. Só em superfícies grandes. */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-fg) 5%, transparent) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+/* O único rótulo fixo: marca conteúdo ilustrativo. */
+@utility tag-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 9%, transparent);
+  color: var(--color-warning);
+  border-radius: 999px;
+  padding: 2px 9px 2px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Coluna de luz vermelha (herói): luz física vinda de cima, não enfeite. */
+@utility light-column {
+  background-image:
+    radial-gradient(40% 55% at 50% 0%, color-mix(in srgb, var(--color-ember) 38%, transparent), transparent 70%),
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--color-ember) 10%, transparent) 30%,
+      color-mix(in srgb, var(--color-ember) 22%, transparent) 50%,
+      color-mix(in srgb, var(--color-ember) 10%, transparent) 70%,
+      transparent 100%
+    );
+}
+
+/* Ritmo vertical das secções públicas. */
+@utility section-pad {
+  padding-block: 88px;
+  scroll-margin-top: 88px;
+  @media (min-width: 64rem) {
+    padding-block: 128px;
+  }
+}
+
+/* Faixa de scroll horizontal sem barra (listas de tabs/logos em mobile). */
+@utility scroll-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

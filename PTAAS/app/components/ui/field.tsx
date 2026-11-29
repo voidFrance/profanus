@@ -33,11 +33,11 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
       <div className="flex min-w-0 flex-col gap-1">
         <label
           htmlFor={inputId}
-          className="font-mono text-xs uppercase tracking-wider text-text-dim"
+          className="text-[13px] font-medium text-fg-2"
         >
           {label}
           {props.required ? (
-            <span aria-hidden="true" className="ml-1 text-crit">
+            <span aria-hidden="true" className="ml-1 text-accent-fg">
               *
             </span>
           ) : null}
@@ -48,24 +48,24 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={[
-            "h-11 w-full min-w-0 rounded-sm border bg-ink-2 px-3 font-mono text-sm text-text sm:h-10",
-            "placeholder:text-text-dim",
+            "h-11 w-full min-w-0 rounded-md border bg-surface px-3 font-mono text-[14px] text-fg",
+            "placeholder:text-fg-3",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             "transition-colors duration-(--motion-dur-1) ease-out",
             error
-              ? "border-crit focus-visible:border-crit"
-              : "border-line hover-fine:border-ember/60 focus-visible:border-ember",
+              ? "border-danger focus-visible:border-danger"
+              : "border-border hover-fine:border-void-600 focus-visible:border-accent",
             className,
           ].join(" ")}
           {...props}
         />
         {showHint ? (
-          <p id={hintId} className="font-mono text-xs text-text-dim">
+          <p id={hintId} className="text-[12.5px] leading-relaxed text-fg-3">
             {hint}
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} role="alert" className="font-mono text-xs text-crit">
+          <p id={errorId} role="alert" className="text-[12.5px] leading-relaxed text-danger">
             {error}
           </p>
         ) : null}

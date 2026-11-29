@@ -8,7 +8,7 @@ const STEPS = [
   },
   {
     title: "Provar posse",
-    body: "Publique o registo TXT gerado no DNS do alvo e confirme a posse.",
+    body: "Publique o registro TXT gerado no DNS do alvo e confirme a posse.",
   },
   {
     title: "Primeira varredura",

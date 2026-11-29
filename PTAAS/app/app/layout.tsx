@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { JetBrains_Mono, Mona_Sans } from "next/font/google";
 import tokens from "@/design/tokens.json";
+import { publicBaseUrl } from "@/app/precos/_components/base-url";
 import "./globals.css";
 
 /**
@@ -23,12 +24,13 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-const TITLE = "Profanus — verificação contínua de superfície, com prova";
+const TITLE = "Profanus: pentest que prova cada achado";
 const DESCRIPTION =
-  "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefacto .md pronto para IA.";
+  "Testes autorizados e somente leitura na superfície HTTP de domínios com posse comprovada. Cada achado traz pedido, resposta, impacto, correção e hash SHA-256.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://profanus.example"),
+  // Mesma origem que sitemap, robots e /precos (PROFANUS_BASE_URL, docs/OPERACAO.md §3).
+  metadataBase: publicBaseUrl(),
   title: {
     default: TITLE,
     template: "%s · Profanus",
@@ -44,6 +46,7 @@ export const metadata: Metadata = {
     "achados",
     "evidência",
     "pentest",
+    "teste de intrusão",
   ],
   authors: [{ name: "Profanus" }],
   creator: "Profanus",

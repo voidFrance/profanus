@@ -1,814 +1,120 @@
 /*
- * Profanus — estilos privados da landing (dono: landing).
- *
- * Tokens e utilities canónicas (`surface-*`, `paper`, `glare`, `crt-*`)
- * vivem em app/globals.css. Aqui fica só o que é específico desta página:
- * ritmo das secções, a esfera halftone, o frame de consola, o papel e o FAQ.
- * Sem cores cruas: tudo lê tokens ou `color-mix` sobre tokens.
+ * Profanus v3 — estilos da landing e das páginas públicas.
+ * Tokens e utilitários (wrap, grid-marks, section-pad, tag-demo…) vivem em
+ * app/globals.css. Aqui fica só o que é específico destas composições.
  */
 
-/* ------------------------------------------------------------------ */
-/* Ritmo vertical                                                      */
-/* ------------------------------------------------------------------ */
-
-.landing-section {
-  padding-block: 5.5rem;
-  scroll-margin-top: 5.5rem;
+/* Títulos de secção: um tamanho, um peso, sem eyebrow por cima. */
+.section-title {
+  font-size: clamp(1.9rem, 3.4vw, 2.85rem);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+  font-variation-settings: "wdth" 104, "wght" 650;
+  color: var(--color-fg);
+  text-wrap: balance;
+}
+.section-lead {
+  margin-top: 1rem;
+  max-width: 40rem;
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: var(--color-fg-2);
+  text-wrap: pretty;
 }
 
-@media (min-width: 40rem) {
-  .landing-section {
-    padding-block: 7.5rem;
-    scroll-margin-top: 7.5rem;
-  }
+/* ---------------- Herói ---------------- */
+
+.hero-grid {
+  -webkit-mask-image: radial-gradient(85% 75% at 65% 40%, #000 30%, transparent 78%);
+  mask-image: radial-gradient(85% 75% at 65% 40%, #000 30%, transparent 78%);
 }
-
-/* Compatibilidade: /precos e /docs ainda usam o wordmark compacto. */
-.nav-wordmark {
-  width: 5.5rem;
-  height: auto;
+.hero-column {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 62%, transparent 100%);
 }
-
-@media (min-width: 40rem) {
-  .nav-wordmark {
-    width: 8rem;
-  }
+.hero-halo {
+  width: 300px;
+  top: -18px;
 }
-
-/* ------------------------------------------------------------------ */
-/* Herói: esfera, calor, scrim                                         */
-/* ------------------------------------------------------------------ */
-
-/*
- * Calor atrás do metal do frame. Justificação física: a luz da esfera
- * aquece o plano onde a consola flutua; não é um blob decorativo.
- */
-.hero-aura {
-  background-image: radial-gradient(
-    56% 58% at 74% 44%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
+.hero-floor {
+  height: 70px;
+  background: radial-gradient(45% 50% at 50% 100%, color-mix(in srgb, var(--color-ember) 30%, transparent), transparent 70%);
 }
-
-/*
- * Esfera halftone: ocupa o plano da direita atrás da consola. A máscara
- * radial dissolve o limite do canvas no void (profundidade de campo).
- */
-.hero-halftone {
+/* O sprite é desenhado a 440px e escalado por CSS (canvas nítido ao reduzir). */
+.hero-guardian {
+  width: calc(407px * var(--gd-scale));
+  height: calc(440px * var(--gd-scale));
+  --gd-scale: 0.62;
+}
+.hero-guardian-scale {
   position: absolute;
-  inset: -60% -32% -40% -26%;
-  opacity: 0.95;
-  -webkit-mask-image: radial-gradient(
-    closest-side at 50% 50%,
-    rgb(0 0 0 / 1) 0%,
-    rgb(0 0 0 / 1) 58%,
-    rgb(0 0 0 / 0.55) 78%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    closest-side at 50% 50%,
-    rgb(0 0 0 / 1) 0%,
-    rgb(0 0 0 / 1) 58%,
-    rgb(0 0 0 / 0.55) 78%,
-    transparent 100%
-  );
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%) scale(var(--gd-scale));
+  transform-origin: 50% 100%;
+}
+@media (min-width: 40rem) {
+  .hero-guardian { --gd-scale: 0.8; }
+  .hero-halo { width: 380px; top: -24px; }
+}
+@media (min-width: 64rem) {
+  .hero-guardian { --gd-scale: 1; }
+  .hero-halo { width: 470px; top: -10px; }
 }
 
-@media (max-width: 63.99rem) {
-  .hero-halftone {
-    inset: -22% -20%;
-    opacity: 0.7;
-  }
+/* ---------------- Clientes ---------------- */
+
+.client-logo {
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition: opacity var(--motion-dur-2) var(--ease-out);
+}
+.client-chip:hover .client-logo,
+.client-chip:focus-visible .client-logo {
+  filter: none;
+  opacity: 1;
 }
 
-/* O texto à esquerda fica no void; a esfera vive na coluna do frame. */
-.hero-aura {
-  background-image: radial-gradient(
-    56% 58% at 74% 44%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
+/* ---------------- Achado de exemplo ---------------- */
+
+.story-panel {
+  animation: story-in 220ms var(--ease-out) both;
+}
+@keyframes story-in {
+  from { opacity: 0; transform: translateY(4px); }
 }
 
-/* Frame: flutuação lenta (12s), só transform. O parallax vem do motion. */
-.console-float {
-  animation: profanus-console-float 12s var(--ease-in-out) infinite;
-}
-
-/* Fora do viewport o loop para: sem `will-change` permanente, sem custo. */
-.console-float[data-paused="true"] {
-  animation-play-state: paused;
-}
-
-@keyframes profanus-console-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-.console-halo {
-  background-image: radial-gradient(
-    55% 55% at 55% 45%,
-    color-mix(in srgb, var(--color-ember) 12%, transparent),
-    transparent 72%
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* FAQ                                                                 */
-/* ------------------------------------------------------------------ */
-
-.faq-summary {
-  list-style: none;
-}
-
-.faq-summary::-webkit-details-marker {
-  display: none;
-}
-
-.faq-summary::marker {
-  content: "";
-}
+/* ---------------- FAQ ---------------- */
 
 .faq-plus {
-  transition: transform var(--motion-dur-2) var(--ease-out);
+  transition: transform var(--motion-dur-3) var(--ease-out);
 }
-
-details[open] .faq-plus {
+.faq-item[open] .faq-plus {
   transform: rotate(45deg);
 }
 
-/* ------------------------------------------------------------------ */
-/* CTA de brasa — compatibilidade com /precos e /docs                  */
-/* ------------------------------------------------------------------ */
+/* ---------------- CTA e rodapé ---------------- */
 
-.cta-ember {
-  background-image: linear-gradient(
-    135deg,
-    var(--color-ember) 0%,
-    var(--color-ember) 38%,
-    var(--color-blood) 100%
-  );
-  color: var(--color-on-ember);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-ember) 40%, transparent),
-    0 12px 40px -8px color-mix(in srgb, var(--color-ember) 50%, transparent);
-  transition: transform var(--motion-dur-2) var(--ease-out);
+.cta-grid {
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 40%, #000 70%, transparent);
+  opacity: 0.7;
 }
 
-.cta-ember-compact {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-ember) 40%, transparent),
-    0 8px 28px -10px color-mix(in srgb, var(--color-ember) 45%, transparent);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .cta-ember:hover {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--color-ember) 40%, transparent),
-      0 0 24px -6px color-mix(in srgb, var(--color-ember) 55%, transparent),
-      0 0 48px -18px color-mix(in srgb, var(--color-ember-hot) 40%, transparent);
-    transform: translateY(-1px);
-  }
-}
-
-.cta-ember:active {
-  transform: translateY(1px);
-}
-
-/* ------------------------------------------------------------------ */
-/* v2.2 — kit de movimento (motion-kit.tsx)                            */
-/* ------------------------------------------------------------------ */
-
-/* TypeLines: o bloco imprime linha a linha. Sem JS fica `static`. */
-.type-lines[data-state="armed"] .tl {
-  opacity: 0;
-}
-.type-lines[data-state="play"] .tl {
-  animation: pf-tl-in 360ms var(--ease-out) both;
-  animation-delay: var(--tl-d, 0ms);
-}
-@keyframes pf-tl-in {
-  from {
-    opacity: 0;
-    transform: translateX(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-/* A linha que prova o achado: marca de brasa à esquerda, texto aceso. */
-.tl-hot {
-  position: relative;
-  color: var(--color-alabaster-100);
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color-ember) 16%, transparent),
-    transparent 85%
-  );
-  box-shadow: inset 2px 0 0 var(--color-ember);
-  margin-inline: -1rem;
-  padding-inline: 1rem;
-}
-
-/* DrawMark: ✓/✗ traçados por stroke-dashoffset (SVG, não layout). */
-.draw-mark {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.draw-mark path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-.draw-mark[data-in="false"] path {
-  stroke-dashoffset: 1;
-}
-.draw-mark[data-in="true"] path {
-  animation: pf-draw 520ms var(--ease-out) both;
-  animation-delay: calc(var(--dm-d, 0ms) + var(--dm-d2, 0ms));
-}
-@keyframes pf-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* PointerGlow: luz de brasa sob o ponteiro, só em ponteiro fino. */
-.pointer-glow {
-  position: relative;
-  isolation: isolate;
-}
-.pointer-glow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    340px circle at var(--gx, 50%) var(--gy, 0%),
-    color-mix(in srgb, var(--color-ember) 14%, transparent),
-    transparent 62%
-  );
-  transition: opacity var(--motion-dur-3) var(--ease-out);
-}
-.pointer-glow > * {
-  position: relative;
-  z-index: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .pointer-glow:hover::before {
-    opacity: 1;
-  }
-}
-
-/* Passos: linha de progresso ligada ao scroll (scaleX via motion). */
-.steps-track {
-  transform-origin: 0 50%;
-}
-
-/* Ícone de passo que acende quando a linha chega. */
-.step-node {
-  transition:
-    border-color var(--motion-dur-4) var(--ease-out),
-    color var(--motion-dur-4) var(--ease-out),
-    background-color var(--motion-dur-4) var(--ease-out);
-}
-.step-node[data-lit="true"] {
-  border-color: color-mix(in srgb, var(--color-ember) 60%, transparent);
-  color: var(--color-ember-hot);
-  background-color: color-mix(in srgb, var(--color-ember) 10%, var(--color-void-900));
-}
-
-/* Consola do herói: varrimento que desce pelos alvos. */
-.console-scan {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 42%;
-  pointer-events: none;
-  background-image: linear-gradient(
-    180deg,
-    transparent,
-    color-mix(in srgb, var(--color-ember) 9%, transparent) 70%,
-    color-mix(in srgb, var(--color-ember) 32%, transparent) 99%,
-    transparent 100%
-  );
-  animation: pf-console-scan 4.2s var(--ease-in-out) infinite;
-}
-[data-paused="true"] .console-scan {
-  animation-play-state: paused;
-}
-@keyframes pf-console-scan {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(240%);
-    opacity: 0;
-  }
-}
-
-/* Linha nova a entrar na lista da consola. */
-.console-row-in {
-  animation: pf-row-in 520ms var(--ease-out) both;
-}
-@keyframes pf-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Barra de progresso de varredura (scaleX, nunca width). */
-.console-progress {
-  transform-origin: 0 50%;
-  transition: transform 400ms linear;
-}
-
-/* CTA final: anéis de radar a partir do botão. */
-.radar-rings {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.radar-rings span {
-  position: absolute;
-  left: -260px;
-  top: -260px;
-  width: 520px;
-  height: 520px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--color-ember) 38%, transparent);
-  opacity: 0;
-  transform: scale(0.12);
-  animation: pf-ring 6s var(--ease-out) infinite;
-}
-.radar-rings span:nth-child(2) {
-  animation-delay: 2s;
-}
-.radar-rings span:nth-child(3) {
-  animation-delay: 4s;
-}
-@keyframes pf-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.12);
-  }
-  12% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-/* FAQ: abre com altura animada onde o browser deixa (progressive). */
-@supports (interpolate-size: allow-keywords) {
-  .faq-list {
-    interpolate-size: allow-keywords;
-  }
-  .faq-list details::details-content {
-    block-size: 0;
-    overflow: hidden;
-    transition:
-      block-size var(--motion-dur-4) var(--ease-out),
-      content-visibility var(--motion-dur-4) allow-discrete;
-  }
-  .faq-list details[open]::details-content {
-    block-size: auto;
-  }
-}
-
-/* Rodapé: letreiro gigante que sobe do chão. */
+/* Letreiro em contorno: metal frio, sem movimento. */
 .footer-giant {
-  font-size: clamp(4.5rem, 19.5vw, 18.5rem);
+  font-size: clamp(4rem, 17vw, 15rem);
   line-height: 0.8;
-  letter-spacing: -0.06em;
-  font-weight: 700;
+  font-weight: 800;
+  font-variation-settings: "wdth" 125, "wght" 800;
+  letter-spacing: -0.02em;
   color: transparent;
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-alabaster-100) 16%, transparent) 0%,
-    color-mix(in srgb, var(--color-ember) 22%, transparent) 55%,
-    transparent 92%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--color-alabaster-100) 10%, transparent);
-  user-select: none;
-}
-
-/* ------------------------------------------------------------------ */
-/* Reduced motion: estado final, sem loops                             */
-/* ------------------------------------------------------------------ */
-
-@media (prefers-reduced-motion: reduce) {
-  .console-float {
-    animation: none;
-    transform: none;
-    will-change: auto;
-  }
-
-  .faq-plus {
-    transition: none;
-  }
-
-  /* TypeLines e DrawMark nem armam em reduced (JS); aqui só os loops. */
-  .console-row-in {
-    animation: none;
-  }
-
-  .console-scan,
-  .radar-rings {
-    display: none;
-  }
-
-  .console-progress,
-  .step-node,
-  .pointer-glow::before {
-    transition: none;
-  }
-
-  .faq-list details::details-content {
-    transition: none;
-  }
-}
-
-/* CTA final: esfera halftone de fundo, dissolvida para o texto ler. */
-.cta-halftone {
-  opacity: 0.45;
-  -webkit-mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
-  mask-image: radial-gradient(closest-side at 50% 55%, transparent 0%, rgb(0 0 0 / 0.9) 45%, transparent 100%);
-}
-
-/* Herói: orbe ASCII 3D atrás da consola, contido e dissolvido nas bordas. */
-.hero-orb {
-  position: absolute;
-  inset: -42% -30% -42% -30%;
-  -webkit-mask-image: radial-gradient(closest-side at 50% 50%, #000 70%, transparent 100%);
-  mask-image: radial-gradient(closest-side at 50% 50%, #000 70%, transparent 100%);
-  opacity: 0.85;
-}
-
-@media (max-width: 63.99rem) {
-  .hero-orb {
-    inset: -12% -8%;
-    opacity: 0.55;
-  }
-}
-
-/* Como funciona (história com scroll) */
-.hiw-step {
-  transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
-}
-.hiw-step[data-active="false"] {
-  opacity: 0.28;
-  transform: translateX(-4px);
-}
-/* feixe de luz a percorrer o caminho (como o animated-beam da Magic UI) */
-.hiw-beam {
-  stroke-dasharray: 0.14 1;
-  stroke-dashoffset: 1.14;
-  animation: hiw-beam 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
-@keyframes hiw-beam {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.hiw-seal {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: hiw-seal 520ms var(--ease-spring) both;
-}
-@keyframes hiw-seal {
-  from {
-    opacity: 0;
-    transform: scale(0.4) rotate(-20deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Frase que acende com o scroll */
-.scroll-word {
-  transition: opacity 120ms linear;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--color-fg) 14%, transparent);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hiw-step,
-  .scroll-word {
-    transition: none;
-  }
-  .hiw-beam,
-  .hiw-seal {
-    animation: none;
-  }
-  .hiw-beam {
-    display: none;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Quem acreditou primeiro (clients-marquee.tsx)                       */
-/* ------------------------------------------------------------------ */
-.clients-viewport {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-}
-/* 3 cópias + gap de 16px: desloca exatamente uma cópia (+ um gap) */
-.clients-track {
-  animation: clients-scroll 38s linear infinite;
-}
-.clients-viewport:hover .clients-track,
-.clients-viewport:focus-within .clients-track {
-  animation-play-state: paused;
-}
-@keyframes clients-scroll {
-  to {
-    transform: translateX(calc(-100% / 3 - 16px / 3));
-  }
-}
-
-.client-color {
-  opacity: 0;
-  transition: opacity 320ms var(--ease-out);
-}
-.client-ring rect {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 650ms var(--ease-out);
-}
-.client-badge {
-  opacity: 0;
-  transform: scale(0.3) rotate(-30deg);
-  transition:
-    opacity 200ms var(--ease-out) 260ms,
-    transform 420ms var(--ease-spring) 260ms;
-}
-.client-badge path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 300ms var(--ease-out) 520ms;
-}
-.client-tile a {
-  transition: transform 260ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .client-tile a:hover {
-    transform: translateY(-2px);
-  }
-  .client-tile a:hover .client-color {
-    opacity: 1;
-  }
-  .client-tile a:hover .client-ring rect {
-    stroke-dashoffset: 0;
-  }
-  .client-tile a:hover .client-badge {
-    opacity: 1;
-    transform: none;
-  }
-  .client-tile a:hover .client-badge path {
-    stroke-dashoffset: 0;
-  }
-}
-.client-tile a:focus-visible .client-color {
-  opacity: 1;
-}
-.client-tile a:focus-visible .client-badge {
-  opacity: 1;
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .clients-track {
-    animation: none;
-    flex-wrap: wrap;
-  }
-  .clients-track > ul:not(:first-child) {
-    display: none;
-  }
-  .clients-viewport {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .client-color,
-  .client-ring rect,
-  .client-badge,
-  .client-badge path,
-  .client-tile a {
-    transition: none;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Janelas de vidro nos logos (liquid glass — material ThinkUI, MIT,    */
-/* variante dark, adaptada aos tokens). Camadas: 1 sombra · 2 desfoque  */
-/* e luz · 4 tinta · 5 borda iluminada · 5b reflexo especular cónico.   */
-/* ------------------------------------------------------------------ */
-.lg-pane {
-  --lg-blur: 12px;
-  --lg-sat: 160%;
-  --lg-bright: 0.85;
-  --lg-tint: color-mix(in srgb, var(--color-void-900) 52%, transparent);
-  --lg-spec: rgb(255 255 255 / 0.1);
-  --lg-rim: rgb(255 255 255 / 0.22);
-  --lg-rim-2: rgb(255 255 255 / 0.08);
-  --lg-k1: 0.55;
-  --lg-k2: 0.22;
-  --lg-fallback: color-mix(in srgb, var(--color-void-850) 94%, transparent);
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(var(--lg-tint), var(--lg-tint));
-  box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 0.08),
-    0 22px 40px -20px rgb(0 0 0 / 0.8);
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
-}
-.lg-pane > * {
-  position: relative;
-  z-index: 2;
-}
-/* 5 borda iluminada: aresta interior + lavagem especular no canto */
-.lg-pane::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(60% 90% at 0% 0%, var(--lg-spec), transparent 65%);
-  box-shadow:
-    inset 0 1px 0 var(--lg-rim),
-    inset 0 0 0 1px var(--lg-rim-2),
-    inset 0 -1px 1px rgb(0 0 0 / 0.3);
-}
-/* 5b reflexo especular: anel cónico de 1.2px (luz chave em cima à esquerda) */
-.lg-pane::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  padding: 1.2px;
-  pointer-events: none;
-  background: conic-gradient(
-    from 210deg,
-    rgb(255 255 255 / var(--lg-k1)) 0deg,
-    rgb(255 255 255 / 0.1) 70deg,
-    rgb(255 255 255 / 0.03) 120deg,
-    rgb(255 255 255 / var(--lg-k2)) 180deg,
-    rgb(255 255 255 / 0.06) 250deg,
-    rgb(255 255 255 / var(--lg-k1)) 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.75;
-  transition: opacity 320ms var(--ease-out);
-}
-/* brilho que atravessa o vidro no hover (só transform) */
-.lg-sheen {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.lg-sheen::before {
-  content: "";
-  position: absolute;
-  top: -50%;
-  bottom: -50%;
-  left: 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.14), transparent);
-  transform: translateX(-160%) skewX(-18deg);
-}
-@media (hover: hover) and (pointer: fine) {
-  .client-tile a:hover.lg-pane::after {
-    opacity: 1;
-  }
-  .client-tile a:hover .lg-sheen::before {
-    transform: translateX(320%) skewX(-18deg);
-    transition: transform 900ms var(--ease-out);
-  }
-}
-
-/* campo de luz atrás da faixa: é o que o vidro desfoca e refrata */
-.clients-light {
-  position: absolute;
-  inset: -40px 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.55;
-}
-.clients-light span {
-  position: absolute;
-  border-radius: 9999px;
-  will-change: transform;
-}
-.clients-light span:nth-child(1) {
-  left: 8%;
-  top: 22%;
-  width: 260px;
-  height: 90px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ember) 70%, transparent), transparent);
-  animation: lg-drift-a 14s ease-in-out infinite alternate;
-}
-.clients-light span:nth-child(2) {
-  left: 46%;
-  top: 40%;
-  width: 320px;
-  height: 80px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ember-hot) 55%, transparent), transparent);
-  animation: lg-drift-b 18s ease-in-out infinite alternate;
-}
-.clients-light span:nth-child(3) {
-  left: 74%;
-  top: 18%;
-  width: 200px;
-  height: 100px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-blood) 80%, transparent), transparent);
-  animation: lg-drift-a 22s ease-in-out infinite alternate-reverse;
-}
-@keyframes lg-drift-a {
-  to {
-    transform: translate(140px, 18px) scale(1.15);
-  }
-}
-@keyframes lg-drift-b {
-  to {
-    transform: translate(-180px, -14px) scale(0.9);
-  }
-}
-
-/* fallbacks (do próprio material) */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .lg-pane {
-    background: var(--lg-fallback);
-  }
-}
-@media (prefers-reduced-transparency: reduce), (max-width: 40rem) {
-  /* telemóvel: sem desfoque em movimento (custo de repintura) */
-  .lg-pane {
-    background: var(--lg-fallback);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-@media (prefers-contrast: more) {
-  .lg-pane {
-    background: var(--lg-fallback);
-    outline: 1px solid currentColor;
-    outline-offset: -1px;
-  }
-  .lg-pane::before,
-  .lg-pane::after,
-  .lg-sheen {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .clients-light span {
-    animation: none;
-  }
-  .lg-sheen::before {
-    display: none;
-  }
+  .story-panel { animation: none; }
+  .faq-plus { transition: none; }
 }

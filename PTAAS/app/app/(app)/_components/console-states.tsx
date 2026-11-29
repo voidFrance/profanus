@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { GuardianHead } from "@/components/guardian/guardian-sprite";
 
 interface TableSkeletonProps {
   /** Nome acessível do que está a carregar. */
@@ -18,7 +19,7 @@ export function TableSkeleton({ label, columns, rows = 4, minWidth = 760 }: Tabl
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="relative overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated"
+      className="relative overflow-x-auto rounded-lg border border-border bg-surface"
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" style={{ minWidth }}>
@@ -51,15 +52,10 @@ interface EmptyStateProps {
 /** Vazio explícito: o que falta, porquê e uma saída. */
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
-    <section className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-elevated px-6 py-14 text-center">
-      <span
-        aria-hidden="true"
-        className="mb-4 grid size-9 place-items-center rounded-[6px] border border-border-hairline bg-surface-subtle"
-      >
-        <span className="size-1.5 bg-ember" />
-      </span>
-      <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-alabaster-400">{description}</p>
+    <section className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface px-6 py-14 text-center">
+      <GuardianHead diameter={64} pose="observar" live={false} className="mb-5" />
+      <h2 className="text-[17px] font-semibold text-fg">{title}</h2>
+      <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-fg-2">{description}</p>
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </section>
   );
@@ -88,13 +84,13 @@ export function ErrorNotice({ title, description, digest, action, onRetry }: Err
   return (
     <section
       role="alert"
-      className="rounded-lg border border-sev-critical/40 bg-surface-elevated px-5 py-6 sm:px-6"
+      className="rounded-xl border border-danger/40 bg-surface px-5 py-6 sm:px-6"
     >
       <div className="flex items-center gap-2.5">
         <span aria-hidden="true" className="size-1.5 bg-sev-critical" />
-        <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
+        <h2 className="text-[16px] font-semibold text-fg">{title}</h2>
       </div>
-      <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-alabaster-300">{description}</p>
+      <p className="mt-1.5 max-w-prose text-[14.5px] leading-relaxed text-fg-2">{description}</p>
       {digest ? (
         <p className="mt-2 font-mono text-[10.5px] text-alabaster-400">
           Referência <span className="text-alabaster-300">{digest}</span>

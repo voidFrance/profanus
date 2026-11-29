@@ -1,90 +1,105 @@
-"use client";
+/**
+ * Cobertura — verificada contra o motor (`engine/profanus`) e o worker:
+ *  - testado em toda varredura: o worker roda todas as fases (E0–E5);
+ *  - depende de contas: `e3b_access` e `e3d_race` precisam de `--accounts`,
+ *    que o worker ainda não passa (o console não tem onde as cadastrar);
+ *  - fora do âmbito: o que /docs e a página sempre excluíram.
+ */
 
-import { Reveal } from "@/components/landing/motion-primitives";
-import { DrawMark, SplitWords } from "@/components/landing/motion-kit";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
-
-const TESTED = [
-  { text: "Superfície HTTP, rotas e parâmetros documentados.", icon: "search" },
-  { text: "Autenticação, sessão e autorização entre organizações.", icon: "shield" },
-  { text: "Injeção e parsing: SQL, comandos, templates e XML.", icon: "alert" },
-  { text: "Lógica de negócio, idempotência e corridas.", icon: "link" },
-  { text: "Dependências expostas e configuração de borda.", icon: "cloud" },
+const GROUPS = [
+  {
+    id: "sempre",
+    title: "Testado em toda varredura",
+    note: null,
+    items: [
+      "Reconhecimento da superfície HTTP: rotas, parâmetros, robots, sitemap e OpenAPI.",
+      "Dependências expostas e CVE conhecidas por versão.",
+      "Injeção com prova: SQL, comandos, templates (SSTI), XSS refletido, LFI, CRLF e SSRF.",
+      "Cabeçalhos, redirecionamentos e configuração de borda.",
+      "Confirmação: cada achado é reexecutado antes de ser publicado.",
+    ],
+  },
+  {
+    id: "contas",
+    title: "Depende de contas de teste",
+    note: "O motor suporta estes testes, mas precisam de contas do alvo. O console ainda não tem onde cadastrá-las; sem elas, a cobertura marca-os como não testados.",
+    items: [
+      "Autorização entre contas e organizações (um usuário lendo dados de outro).",
+      "Áreas administrativas e redefinição de senha.",
+      "Condições de corrida em operações sensíveis.",
+    ],
+  },
+  {
+    id: "fora",
+    title: "Fora do âmbito",
+    note: null,
+    items: [
+      "Engenharia social, phishing e acesso físico.",
+      "Exploração destrutiva, negação de serviço e força bruta sustentada.",
+      "Binários, aplicativos móveis e firmware.",
+      "Redes internas, IPs privados e qualquer alvo sem posse comprovada.",
+    ],
+  },
 ] as const;
 
-const EXCLUDED = [
-  "Engenharia social, phishing e acesso físico.",
-  "Exploração destrutiva, negação de serviço e força bruta sustentada.",
-  "Engenharia reversa de binários, aplicativos móveis e firmware.",
-  "Redes internas e qualquer alvo sem posse comprovada.",
-] as const;
+function Mark({ kind }: { kind: (typeof GROUPS)[number]["id"] }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (kind === "sempre") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-[3px] size-4 shrink-0 text-success">
+        <path d="M3 8.5l3 3l7 -7" {...common} />
+      </svg>
+    );
+  }
+  if (kind === "contas") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-[3px] size-4 shrink-0 text-warning">
+        <circle cx="8" cy="8" r="5.5" {...common} />
+        <path d="M8 5v3.2l2 1.3" {...common} />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-[3px] size-4 shrink-0 text-fg-3">
+      <path d="M4 4l8 8M12 4l-8 8" {...common} />
+    </svg>
+  );
+}
 
-/** Cobertura e limites na única secção em papel da página. */
 export function Coverage() {
   return (
-    <section
-      id="cobertura"
-      aria-labelledby="cobertura-title"
-      className="landing-section paper px-5 sm:px-6"
-    >
-      <div className="mx-auto max-w-[1180px]">
-        <Reveal>
-          <h2
-            id="cobertura-title"
-            className="type-display max-w-3xl text-balance text-h2 font-semibold text-paper-ink"
-          >
-            <SplitWords
-              segments={[
-                { text: "O que testamos." },
-                {
-                  text: "E o que fica de fora.",
-                  className: "type-whisper text-blood",
-                },
-              ]}
-            />
+    <section id="cobertura" aria-labelledby="cobertura-title" className="section-pad relative border-t border-border">
+      <div className="wrap">
+        <div className="max-w-2xl">
+          <h2 id="cobertura-title" className="section-title">
+            O que é testado, o que depende de contas e o que fica de fora.
           </h2>
-          <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-paper-ink-2">
-            A varredura cobre o que pode ser verificado sem escrever no seu
-            sistema. Se um teste exigir efeito colateral, ele não roda.
+          <p className="section-lead">
+            A cobertura é parte do relatório. Fora do âmbito não significa limpo: significa não testado.
           </p>
-        </Reveal>
+        </div>
 
-        <div className="mt-12 grid gap-10 md:grid-cols-2 md:gap-16">
-          <Reveal delay={0.08}>
-            <div className="border-t border-paper-200 pt-5">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-blood">
-                Entra na varredura
+        <div className="mt-12 grid gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-3">
+          {GROUPS.map((group) => (
+            <section key={group.id} aria-labelledby={`cob-${group.id}`} className="flex flex-col bg-surface p-6 sm:p-7">
+              <h3 id={`cob-${group.id}`} className="text-[17px] font-semibold text-fg">
+                {group.title}
               </h3>
-              <ul className="mt-5 space-y-3.5">
-                {TESTED.map((item, i) => (
-                  <li key={item.text} className="flex gap-3 text-[15px] leading-relaxed">
-                    <AnimatedIcon name={item.icon} delay={150 + i * 140} className="mt-[0.15em] size-5 shrink-0 text-blood" />
-                    <span className="text-paper-ink">{item.text}</span>
+              <ul className="mt-5 flex flex-col gap-3.5">
+                {group.items.map((item) => (
+                  <li key={item} className="flex gap-3 text-[14.5px] leading-relaxed text-fg-2">
+                    <Mark kind={group.id} />
+                    <span>{item}</span>
                   </li>
                 ))}
               </ul>
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <div className="border-t border-paper-200 pt-5">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper-ink-2">
-                Fica de fora
-              </h3>
-              <ul className="mt-5 space-y-3.5">
-                {EXCLUDED.map((item, i) => (
-                  <li key={item} className="flex gap-3 text-[15px] leading-relaxed">
-                    <DrawMark kind="cross" delay={300 + i * 110} className="mt-[0.3em] size-4 shrink-0 text-paper-ink-2/70" />
-                    <span className="text-paper-ink-2">{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-6 border-t border-paper-200 pt-4 font-mono text-[10px] leading-relaxed tracking-[0.02em] text-paper-ink-2">
-                Sem varredura destrutiva, sem credential stuffing, sem
-                post-exploitation fora do escopo autorizado.
-              </p>
-            </div>
-          </Reveal>
+              {group.note ? (
+                <p className="mt-6 rounded-lg border border-warning/30 bg-warning/[0.06] px-4 py-3 text-[13.5px] leading-relaxed text-fg-2">
+                  {group.note}
+                </p>
+              ) : null}
+            </section>
+          ))}
         </div>
       </div>
     </section>

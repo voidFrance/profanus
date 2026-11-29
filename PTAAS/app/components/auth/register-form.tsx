@@ -20,9 +20,9 @@ interface FieldErrors {
 function serverFieldErrors(body: AuthFailureBody | null): FieldErrors {
   const issues = body?.issues;
   const errors: FieldErrors = {};
-  if (issues?.email) errors.email = "Indique um email válido.";
+  if (issues?.email) errors.email = "Informe um email válido.";
   if (issues?.password) errors.password = PASSWORD_HINT;
-  if (issues?.orgName) errors.orgName = "Indique o nome da organização (2 a 100 caracteres).";
+  if (issues?.orgName) errors.orgName = "Informe o nome da organização (2 a 100 caracteres).";
   return errors;
 }
 
@@ -49,10 +49,10 @@ export function RegisterForm() {
     const trimmedEmail = email.trim();
 
     if (trimmedName.length < 2 || trimmedName.length > 100) {
-      errors.orgName = "Indique o nome da organização (2 a 100 caracteres).";
+      errors.orgName = "Informe o nome da organização (2 a 100 caracteres).";
     }
     if (!EMAIL_RE.test(trimmedEmail)) {
-      errors.email = "Indique um email válido.";
+      errors.email = "Informe um email válido.";
     }
     if (
       password.length < 12 ||
@@ -101,7 +101,7 @@ export function RegisterForm() {
   }
 
   return (
-    <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+    <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
       {formError ? <FormAlert>{formError}</FormAlert> : null}
 
       <Field
@@ -140,7 +140,7 @@ export function RegisterForm() {
       />
 
       <Field
-        label="Palavra-passe"
+        label="Senha"
         name="password"
         type="password"
         autoComplete="new-password"

@@ -22,8 +22,8 @@ export function DataTable({
   ...props
 }: DataTableProps) {
   return (
-    <div className="surface-forged relative w-full rounded-[10px] border border-void-700">
-      <div className="relative overflow-x-auto rounded-[10px]">
+    <div className="relative w-full rounded-lg border border-border bg-surface">
+      <div className="relative overflow-x-auto rounded-lg">
         <table
           className={[
             "w-full border-collapse text-left text-[13px] text-alabaster-100",
@@ -37,7 +37,7 @@ export function DataTable({
       </div>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-px right-px w-10 rounded-r-[10px] bg-[linear-gradient(to_left,var(--color-void-900),transparent)] sm:hidden"
+        className="pointer-events-none absolute inset-y-px right-px w-10 rounded-r-lg bg-[linear-gradient(to_left,var(--color-surface),transparent)] sm:hidden"
       />
     </div>
   );
@@ -47,7 +47,7 @@ export function DataThead({
   className = "",
   ...props
 }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={`sticky top-0 z-10 bg-void-900 ${className}`} {...props} />;
+  return <thead className={`sticky top-0 z-10 bg-surface ${className}`} {...props} />;
 }
 
 export function DataTbody({
@@ -78,8 +78,8 @@ export function DataTh({
     <th
       scope={scope}
       className={[
-        "whitespace-nowrap border-b border-void-700 px-4 py-3",
-        "font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-alabaster-400",
+        "whitespace-nowrap border-b border-border px-4 py-3",
+        "text-[12px] font-medium text-fg-3",
         className,
       ].join(" ")}
       {...props}

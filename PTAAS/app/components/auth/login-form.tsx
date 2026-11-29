@@ -33,8 +33,8 @@ export function LoginForm() {
     if (pending) return;
 
     const trimmedEmail = email.trim();
-    const nextEmailError = EMAIL_RE.test(trimmedEmail) ? null : "Indique um email válido.";
-    const nextPasswordError = password.length > 0 ? null : "Indique a palavra-passe.";
+    const nextEmailError = EMAIL_RE.test(trimmedEmail) ? null : "Informe um email válido.";
+    const nextPasswordError = password.length > 0 ? null : "Informe a senha.";
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setFormError(null);
@@ -59,7 +59,7 @@ export function LoginForm() {
   }
 
   return (
-    <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+    <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
       {formError ? <FormAlert>{formError}</FormAlert> : null}
 
       <Field
@@ -83,7 +83,7 @@ export function LoginForm() {
 
       <Field
         ref={passwordRef}
-        label="Palavra-passe"
+        label="Senha"
         name="password"
         type="password"
         autoComplete="current-password"

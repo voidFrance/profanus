@@ -1,150 +1,121 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { TargetAndTransition, Transition } from "motion/react";
-import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { AsciiStage } from "@/components/ascii/ascii-stage";
-import { Tilt3D } from "@/components/landing/tilt-3d";
-import { ConsoleFrame } from "@/components/landing/console-frame";
-import { Magnetic } from "@/components/landing/motion-primitives";
-import { SplitWords } from "@/components/landing/motion-kit";
-import { Icon } from "@/components/ui/icon";
+import { GuardianHalo } from "@/components/guardian/guardian-halo";
+import { GuardianSprite } from "@/components/guardian/guardian-sprite";
+import { openGuardian } from "@/components/guardian/guardian";
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const ENTER: Transition = { duration: 0.7, ease: EASE_OUT };
-
-function enter(
-  reduced: boolean,
-  delay: number,
-  from: TargetAndTransition = { opacity: 0, y: 26 },
-) {
-  return {
-    initial: from,
-    animate: { opacity: 1, y: 0 },
-    transition: reduced ? { duration: 0 } : { ...ENTER, delay },
-  };
-}
+const FACTS = [
+  { title: "Posse antes de tudo", body: "Registro DNS TXT ou arquivo em /.well-known. Sem posse, nenhum pedido sai." },
+  { title: "Somente leitura", body: "Testes com taxa limitada; nada que precise de efeito colateral." },
+  { title: "Prova selada", body: "Pedido, resposta, impacto e correção, com hash SHA‑256." },
+] as const;
 
 /**
- * Herói editorial: promessa à esquerda, produto visível à direita.
- * Esfera halftone reativa atrás do frame; o frame flutua devagar e faz
- * parallax com o scroll (só transform).
+ * Herói: a promessa em display largo à esquerda; à direita o Guardião (atlas
+ * do dono, pose "apresentar") a apontar para o título, num halo de varredura
+ * com uma coluna de luz vermelha. É o único momento orquestrado da página:
+ * o halo desenha-se e o Guardião acende uma vez.
+ *
+ * Enquanto o palco está à vista, marca <html data-guardian-hero="visible">
+ * para o lançador flutuante esperar fora do ecrã, e pausa o halo quando sai.
  */
 export function Hero() {
-  const reduced = useReducedMotion();
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const floatRef = useRef<HTMLDivElement | null>(null);
-  const floatInView = useInView(floatRef);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
-  const frameY = useTransform(scrollYProgress, [0, 1], [0, -52]);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(true);
+  const [hover, setHover] = useState(false);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    const root = document.documentElement;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const visible = Boolean(entry?.isIntersecting);
+        setInView(visible);
+        root.dataset.guardianHero = visible ? "visible" : "hidden";
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      delete root.dataset.guardianHero;
+    };
+  }, []);
 
   return (
-    <section
-      ref={sectionRef}
-      aria-labelledby="hero-title"
-      className="relative isolate overflow-hidden px-5 pt-32 sm:px-6 lg:pt-36"
-      style={{ paddingBottom: "clamp(8rem, 10vw, 9rem)" }}
-    >
-      <div aria-hidden="true" className="hero-aura pointer-events-none absolute inset-0 -z-10" />
+    <section id="inicio" aria-labelledby="hero-title" className="hero relative isolate overflow-hidden">
+      <div aria-hidden="true" className="hero-grid grid-marks pointer-events-none absolute inset-0 -z-10" />
 
-      <div className="mx-auto grid w-full max-w-[1180px] items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-12">
-        <div className="relative z-10">
+      <div className="wrap grid items-end gap-6 pb-14 pt-28 sm:pt-32 lg:grid-cols-[1.12fr_1fr] lg:gap-4 lg:pb-20 lg:pt-36">
+        <div className="relative z-10 lg:pb-10">
           <h1
             id="hero-title"
-            className="type-display text-balance text-[length:clamp(2.5rem,4.6vw,4rem)] leading-[0.98] text-alabaster-100"
+            className="type-wide text-balance text-[length:clamp(2.35rem,5.3vw,4.85rem)] text-fg"
           >
-            <SplitWords
-              onView={false}
-              lineBreaks
-              stagger={0.07}
-              segments={[
-                { text: "A superfície muda." },
-                {
-                  text: "A prova acompanha.",
-                  className:
-                    "mt-1 pb-1 type-whisper text-ember-hot",
-                },
-              ]}
-            />
+            <span className="block">Pentest que</span>
+            <span className="block">prova cada</span>
+            <span className="block">achado.</span>
           </h1>
-
-          <motion.p
-            {...enter(Boolean(reduced), 0.45, { opacity: 0, y: 18 })}
-            className="mt-6 max-w-[34rem] text-pretty text-base leading-relaxed text-alabaster-300"
-          >
-            Verificação contínua da superfície de ataque. Cada achado chega com o
-            pedido, a resposta e o hash — pronto para colar no ticket.
-          </motion.p>
-
-          <motion.div
-            {...enter(Boolean(reduced), 0.55, { opacity: 0, y: 18 })}
-            className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6"
-          >
-            <Magnetic className="inline-flex">
-              <Link
-                href="/#pedido"
-                className="glare inline-flex h-12 items-center justify-center rounded-md border border-ember bg-ember px-6 text-sm font-medium text-on-ember transition-transform duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0"
-              >
-                Pedir varredura
-              </Link>
-            </Magnetic>
+          <p className="mt-6 max-w-[34rem] text-pretty text-[16.5px] leading-relaxed text-fg-2 sm:text-[17px]">
+            Testes autorizados à superfície HTTP dos seus domínios e IPs públicos. Cada achado chega
+            com o pedido, a resposta, o impacto, a correção e um hash que sela a evidência.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/registro"
+              className="btn btn-primary glare inline-flex h-12 items-center rounded-md border border-ember bg-ember px-6 text-[15px] font-medium text-on-ember transition-transform duration-(--motion-dur-hover) hover-fine:-translate-y-px active:translate-y-0"
+            >
+              Pedir varredura
+            </Link>
             <Link
               href="/#exemplo"
-              className="group inline-flex h-12 items-center gap-2 text-sm text-alabaster-300 underline decoration-void-600 decoration-1 underline-offset-[6px] transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 hover-fine:decoration-ember"
+              className="btn btn-outline inline-flex h-12 items-center rounded-md border border-border-strong px-5 text-[15px] font-medium text-fg transition-colors duration-(--motion-dur-2) hover-fine:border-fg-3"
             >
-              Ver um relatório de exemplo
-              <Icon
-                name="arrow-right"
-                className="size-3.5 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
-              />
+              Ver um achado de exemplo
             </Link>
-          </motion.div>
-
-          <motion.p
-            {...enter(Boolean(reduced), 0.7, { opacity: 0 })}
-            className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400"
-          >
-            posse confirmada · somente leitura · prova com sha-256
-          </motion.p>
+          </div>
         </div>
 
-        <motion.div
-          {...enter(Boolean(reduced), 0.18, { opacity: 0, y: 34 })}
-          className="relative z-10 lg:justify-self-end"
+        <div
+          ref={stageRef}
+          data-paused={inView ? "false" : "true"}
+          className="hero-stage relative mx-auto h-[300px] w-full max-w-[460px] sm:h-[380px] lg:h-[520px] lg:max-w-none"
         >
-          <AsciiStage
-            scene="orb"
-            cell={10}
-            scan={false}
-            label="Orbe 3D em caracteres, a girar atrás da consola."
-            className="hero-orb -z-10"
-          />
-          <motion.div
-            {...(reduced
-              ? { style: { y: 0 } }
-              : { style: { y: frameY } })}
-            className="w-full max-w-[540px]"
+          <div aria-hidden="true" className="light-column hero-column pointer-events-none absolute -top-40 bottom-0 left-1/2 w-[240px] -translate-x-1/2 sm:w-[300px]" />
+          <GuardianHalo className="hero-halo pointer-events-none absolute left-1/2 -translate-x-1/2" />
+          <div aria-hidden="true" className="hero-floor pointer-events-none absolute inset-x-0 bottom-0" />
+          <button
+            type="button"
+            onClick={openGuardian}
+            onPointerEnter={() => setHover(true)}
+            onPointerLeave={() => setHover(false)}
+            onFocus={() => setHover(true)}
+            onBlur={() => setHover(false)}
+            aria-label="Abrir a ajuda do Guardião"
+            className="hero-guardian group absolute bottom-0 left-1/2 -translate-x-1/2 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           >
-            <div
-              ref={floatRef}
-              className="console-float"
-              data-paused={floatInView ? "false" : "true"}
-            >
-              <Tilt3D max={8}>
-                <ConsoleFrame />
-              </Tilt3D>
-            </div>
-            <p className="sr-only">
-              Prévia da consola: doze alvos monitorados, um achado crítico e duas
-              varreduras a correr. A lista mostra três alvos, com severidade
-              crítica, alta e média.
-            </p>
-          </motion.div>
-        </motion.div>
+            <span className="hero-guardian-scale block">
+              <GuardianSprite size={440} pose="apresentar" expression={hover ? "alerta" : "neutro"} />
+            </span>
+            <span className="absolute -bottom-3 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-surface px-3.5 py-1.5 text-[12.5px] font-medium text-fg-2 transition-colors duration-(--motion-dur-2) group-hover:border-ember/60 group-hover:text-fg sm:block">
+              Pergunte ao Guardião
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="wrap pb-16 lg:pb-20">
+        <ul className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
+          {FACTS.map((fact) => (
+            <li key={fact.title} className="bg-surface px-5 py-4">
+              <p className="text-[14px] font-semibold text-fg">{fact.title}</p>
+              <p className="mt-1 text-[13.5px] leading-relaxed text-fg-3">{fact.body}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

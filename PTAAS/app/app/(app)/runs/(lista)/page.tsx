@@ -90,7 +90,7 @@ export default async function RunsPage({
           description={
             stateFilter
               ? "O filtro atual não devolve execuções. Volte a todos os runs para ver o histórico completo."
-              : "Um run arranca depois de a posse do alvo estar confirmada por registo TXT."
+              : "Uma varredura começa depois que a posse do alvo é confirmada por registro TXT."
           }
           action={
             stateFilter ? (

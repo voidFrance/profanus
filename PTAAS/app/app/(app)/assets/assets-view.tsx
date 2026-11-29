@@ -56,22 +56,22 @@ function createErrorMessage(body: ApiBody | null, kind: AssetKind): string {
         ? "Domínio inválido. Indique um hostname público, sem esquema nem caminho."
         : "Endereço IP inválido. Indique um IPv4 ou IPv6 público.";
     case "unauthorized":
-      return "Sessão expirada. Entre novamente para registar alvos.";
+      return "Sessão expirada. Entre novamente para cadastrar alvos.";
     case "forbidden":
-      return "Sem permissão para registar alvos nesta organização.";
+      return "Sem permissão para cadastrar alvos nesta organização.";
     case "rate_limited":
       return "Limite de criação de alvos atingido. Tente novamente mais tarde.";
     case "idempotency_conflict":
     case "conflict":
       return "Este pedido já foi submetido com dados diferentes. Tente novamente.";
     case "internal_error":
-      return "Falha interna ao registar o alvo. Tente novamente.";
+      return "Falha interna ao cadastrar o alvo. Tente novamente.";
     default:
-      return "Não foi possível registar o alvo. Tente novamente.";
+      return "Não foi possível cadastrar o alvo. Tente novamente.";
   }
 }
 
-const TH = "whitespace-nowrap px-4 py-3 text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-alabaster-400";
+const TH = "whitespace-nowrap px-4 py-3 text-left text-[12px] font-medium text-fg-3";
 
 export function AssetsView({
   initialAssets,
@@ -186,7 +186,7 @@ export function AssetsView({
       setKindInput("domain");
       closeDialog(true);
     } catch {
-      setFormError("Sem ligação ao servidor. Verifique a rede e tente novamente.");
+      setFormError("Sem conexão com o servidor. Verifique a rede e tente novamente.");
     } finally {
       setCreating(false);
     }
@@ -198,31 +198,31 @@ export function AssetsView({
     <div className="space-y-6">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {copy
-          ? `${copy.status === "copied" ? "Registo TXT copiado" : "Falha ao copiar o registo TXT"} para ${copyAsset?.value ?? "o alvo"}.`
+          ? `${copy.status === "copied" ? "Registro TXT copiado" : "Falha ao copiar o registro TXT"} para ${copyAsset?.value ?? "o alvo"}.`
           : ""}
       </p>
 
       <PageHeader
         title="Alvos"
-        description="Superfície autorizada. A posse é provada por registo TXT antes da primeira varredura."
+        description="Superfície autorizada. A posse é provada por registro TXT antes da primeira varredura."
         action={<Button onClick={() => setDialogOpen(true)}>Novo alvo</Button>}
       />
 
       {assets.length === 0 ? (
         <EmptyState
-          title="Nenhum alvo registado"
-          description="Registe o primeiro domínio, publique o registo TXT e confirme a posse para desbloquear as varreduras."
-          action={<Button onClick={() => setDialogOpen(true)}>Registar alvo</Button>}
+          title="Nenhum alvo cadastrado"
+          description="Cadastre o primeiro domínio, publique o registro TXT e confirme a posse para liberar as varreduras."
+          action={<Button onClick={() => setDialogOpen(true)}>Cadastrar alvo</Button>}
         />
       ) : (
-        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated">
+        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border bg-surface">
           <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-[13px] text-alabaster-100">
             <thead className="border-b border-border-hairline bg-surface-elevated">
               <tr>
                 <th scope="col" className={TH}>Alvo</th>
                 <th scope="col" className={TH}>Tipo</th>
                 <th scope="col" className={TH}>Posse</th>
-                <th scope="col" className={TH}>Último run</th>
+                <th scope="col" className={TH}>Última varredura</th>
                 <th scope="col" className={TH}>Severidade máx.</th>
                 <th scope="col" className="w-10 px-4 py-3">
                   <span className="sr-only">Abrir</span>
@@ -289,8 +289,10 @@ export function AssetsView({
                       <tr>
                         <td colSpan={6} className="px-4 pb-3.5 pt-0">
                           <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border-hairline bg-surface-base px-3 py-2">
-                            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">
-                              Registo TXT
+                            <span className="text-[12px] text-fg-3">
+                              {asset.kind === "domain"
+                                ? `Registro TXT em _profanus.${asset.value}`
+                                : "Conteúdo de /.well-known/profanus-verify.txt"}
                             </span>
                             <code
                               className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-alabaster-100 select-all"

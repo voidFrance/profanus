@@ -1,0 +1,141 @@
+/*
+ * Guardião — sprite, recorte, halo e painel.
+ * Cores só a partir de tokens. Movimento só transform/opacity.
+ * O próprio módulo (vendor/profanus-guardian.js) trata piscar, respiração,
+ * saltos de pose e reduced-motion dentro do canvas.
+ */
+
+/* ---------------- Sprite ---------------- */
+
+.gd-sprite {
+  position: relative;
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+.gd-sprite-static {
+  position: absolute;
+  display: block;
+  background-repeat: no-repeat;
+  transition: opacity 240ms var(--ease-out);
+}
+.gd-sprite-live {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.gd-sprite[data-ready="true"] .gd-sprite-static {
+  opacity: 0;
+}
+
+/* Recorte da cabeça (lançador, cartões). */
+.gd-head-crop {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background:
+    radial-gradient(70% 70% at 50% 35%, color-mix(in srgb, var(--color-ember) 20%, transparent), transparent 72%),
+    var(--color-void-900);
+}
+.gd-head-inner {
+  display: block;
+  transition: transform 320ms var(--ease-out);
+}
+
+/* ---------------- Halo ---------------- */
+
+.gd-halo-svg {
+  display: block;
+  overflow: visible;
+}
+.gd-halo {
+  transform-box: view-box;
+  transform-origin: 200px 200px;
+  animation: gd-spin 140s linear infinite;
+}
+.gd-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 20%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  animation: gd-draw 1.6s var(--ease-out) both;
+}
+.gd-ring-inner {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 7%, transparent);
+  stroke-width: 1;
+}
+.gd-ring-dash {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 11%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  animation: gd-fade 1.2s 0.3s var(--ease-out) both;
+}
+.gd-tick {
+  stroke: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  stroke-width: 1;
+  animation: gd-fade 1.2s 0.3s var(--ease-out) both;
+}
+.gd-tick-long { stroke: color-mix(in srgb, var(--color-fg) 42%, transparent); }
+.gd-arc {
+  fill: none;
+  stroke: var(--color-ember);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: gd-draw 0.8s 1s var(--ease-out) both;
+}
+
+[data-paused="true"] .gd-halo,
+[data-paused="true"] .gd-halo * {
+  animation-play-state: paused;
+}
+
+/* ---------------- Assistente ---------------- */
+
+/* Na landing, enquanto o Guardião do herói está à vista, o lançador espera
+   fora do ecrã: o mesmo personagem não aparece duas vezes. */
+.gd-launcher {
+  transition:
+    transform var(--motion-dur-3) var(--ease-out),
+    opacity var(--motion-dur-3) var(--ease-out),
+    visibility 0s linear 0s;
+}
+html[data-guardian-hero="visible"] .gd-widget[data-layout="public"] .gd-launcher[data-open="false"] {
+  opacity: 0;
+  transform: translateY(16px) scale(0.92);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform var(--motion-dur-3) var(--ease-out),
+    opacity var(--motion-dur-3) var(--ease-out),
+    visibility 0s linear var(--motion-dur-3);
+}
+
+/* A resposta entra com um fade curto. */
+.gd-answer { animation: gd-fade 240ms var(--ease-out) both; }
+
+@keyframes gd-spin { to { transform: rotate(360deg); } }
+@keyframes gd-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes gd-fade { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-halo,
+  .gd-ring,
+  .gd-ring-dash,
+  .gd-tick,
+  .gd-arc,
+  .gd-answer {
+    animation: none;
+  }
+  .gd-sprite-static,
+  .gd-head-inner {
+    transition: none;
+  }
+}

@@ -1,27 +1,21 @@
 import Link from "next/link";
 
-/**
- * Rodapé mínimo e comum aos quatro ecrãs públicos (entrar, criar organização,
- * planos, documentação). Uma linha de prova, dois caminhos.
- */
+/** Rodapé compacto das páginas públicas internas (entrar, criar, preços, docs). */
 export function PublicFooter() {
   return (
-    <footer className="border-t border-void-800 bg-void-950">
-      <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-3 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-mono text-[11px] leading-relaxed text-alabaster-400">
-          © 2026 Profanus · apenas superfícies com posse comprovada.
+    <footer className="border-t border-border bg-bg pb-24 sm:pb-0">
+      <div className="wrap flex flex-col gap-3 py-8 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[13px] leading-relaxed text-fg-3">
+          © 2026 Profanus. Só testamos superfícies com posse comprovada.
         </p>
-        <nav aria-label="Rodapé" className="flex items-center gap-5">
-          <Link
-            href="/precos"
-            className="font-mono text-[11px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
-          >
-            Preços
+        <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/" className="text-[13px] text-fg-3 transition-colors duration-(--motion-dur-2) hover-fine:text-fg">
+            Início
           </Link>
-          <Link
-            href="/docs"
-            className="font-mono text-[11px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
-          >
+          <Link href="/precos" className="text-[13px] text-fg-3 transition-colors duration-(--motion-dur-2) hover-fine:text-fg">
+            Planos
+          </Link>
+          <Link href="/docs" className="text-[13px] text-fg-3 transition-colors duration-(--motion-dur-2) hover-fine:text-fg">
             Documentação
           </Link>
         </nav>

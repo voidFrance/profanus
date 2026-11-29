@@ -27,7 +27,7 @@ export function PageHeader({
   return (
     <header
       className={[
-        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
+        "flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
         className,
       ].join(" ")}
     >
@@ -35,22 +35,22 @@ export function PageHeader({
         {back ? (
           <Link
             href={back.href}
-            className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+            className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-md pr-2 text-[13px] font-medium text-fg-3 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <Icon name="arrow-left" className="size-3.5" />
             {back.label}
           </Link>
         ) : null}
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-alabaster-100 sm:text-[28px] sm:leading-tight">
+        <h1 className="text-balance text-[26px] font-semibold leading-tight tracking-[-0.025em] text-fg sm:text-[32px]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-alabaster-400">
+          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-fg-2">
             {description}
           </p>
         ) : null}
         {meta ? (
-          <div className="mt-2 font-mono text-[10.5px] tracking-[0.04em] text-alabaster-400 tabular-nums">
+          <div className="mt-2 font-mono text-[12px] text-fg-3 tabular-nums">
             {meta}
           </div>
         ) : null}

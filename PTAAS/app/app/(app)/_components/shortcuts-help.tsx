@@ -82,10 +82,10 @@ export function ShortcutsHelp({ onClose, returnFocusTo }: ShortcutsHelpProps) {
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
-      className="fixed right-4 top-[84px] z-50 w-[min(360px,calc(100vw-2rem))] rounded-lg border border-border-strong bg-surface-elevated p-4"
+      className="fixed right-4 top-[76px] z-50 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-border-strong bg-surface-2 p-4 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.95)] lg:bottom-[96px] lg:left-[264px] lg:right-auto lg:top-auto"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className="text-sm font-medium text-alabaster-100">
+        <h2 id={titleId} className="text-[15px] font-semibold text-fg">
           Atalhos de teclado
         </h2>
         <button
@@ -95,16 +95,16 @@ export function ShortcutsHelp({ onClose, returnFocusTo }: ShortcutsHelpProps) {
             onCloseRef.current();
             returnFocusTo.current?.focus();
           }}
-          className="inline-flex h-7 items-center rounded-[4px] border border-border-hairline px-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-alabaster-300 transition-colors duration-(--motion-dur-1) ease-out hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+          className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-[12.5px] font-medium text-fg-2 transition-colors duration-(--motion-dur-1) ease-out hover-fine:border-border-strong hover-fine:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          Fechar <span className="ml-1.5 text-alabaster-400">Esc</span>
+          Fechar <span className="ml-1.5 text-fg-3">Esc</span>
         </button>
       </div>
 
       <div className="mt-4 space-y-4">
         {GROUPS.map((group) => (
           <section key={group.title} aria-label={group.title}>
-            <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+            <h3 className="text-[12px] font-medium text-fg-3">
               {group.title}
             </h3>
             <ul className="mt-2 divide-y divide-border-hairline/70">
@@ -113,13 +113,13 @@ export function ShortcutsHelp({ onClose, returnFocusTo }: ShortcutsHelpProps) {
                   key={item.label}
                   className="flex items-center justify-between gap-3 py-2"
                 >
-                  <span className="text-[13px] text-alabaster-300">{item.label}</span>
+                  <span className="text-[13.5px] text-fg-2">{item.label}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {item.keys.map((key, index) => (
                       <span key={`${key}-${index}`} className="flex items-center gap-1">
                         {index > 0 ? (
-                          <span aria-hidden="true" className="text-[10px] text-alabaster-400">
-                            then
+                          <span aria-hidden="true" className="text-[11px] text-fg-3">
+                            e
                           </span>
                         ) : null}
                         <Kbd>{key}</Kbd>
