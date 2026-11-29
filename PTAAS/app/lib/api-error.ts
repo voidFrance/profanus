@@ -14,6 +14,7 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'not_found'
   | 'conflict'
+  | 'insufficient_credits'
   | 'rate_limited'
   | 'idempotency_conflict'
   | 'internal_error';

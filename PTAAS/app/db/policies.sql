@@ -22,7 +22,8 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'users','assets','subscriptions','runs','findings','audit_log',
-    'api_keys','phases','evidence','idempotency_keys'
+    'api_keys','phases','evidence','idempotency_keys',
+    'credit_wallets','credit_transactions','credit_reservations','credit_payments'
   ]
   LOOP
     IF to_regclass(t) IS NULL THEN
@@ -48,7 +49,7 @@ CREATE POLICY coverage_tenant_isolation ON coverage
 -- 4. notas de desenho
 -- sessions: procurada por token_hash antes de haver org (login), por isso não é filtrada por
 --   org; quem a lê tem de o fazer por hash (índice único) e nunca por id sequencial.
--- orgs/plans/rate_limits: globais por desenho.
+-- orgs/plans/rate_limits: globais por desenho. credit_packages/credit_costs: idem (config viva).
 
 -- users: a autenticação procura por e-mail ANTES de existir org (sem app.org_id).
 -- Sem esta política permissiva, o FORCE RLS faz o login devolver sempre "credenciais inválidas".

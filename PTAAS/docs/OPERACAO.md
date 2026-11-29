@@ -227,11 +227,19 @@ APP=/srv/profanus/app
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/migrations/0001_init.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/migrations/0002_apikeys_phases_evidence_idempotency.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/migrations/0003_finding_detail.sql"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/migrations/0004_credits.sql"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/policies.sql"
+# Container de dev com role `rls` LOGIN NOBYPASSRLS (nao-superuser): grants antes
+# de app/seed/testes; correr como `profanus` (dono das tabelas).
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$APP/db/grants.sql"
 ```
 
 - `policies.sql` **depois** de 0002: ele ignora tabelas que ainda não existem, mas a
-  cobertura final só fica completa se correr no fim.
+  cobertura final só fica completa se correr no fim. Depois de 0004 (créditos) ele
+  **volta a correr** para cobrir `credit_wallets/transactions/reservations/payments`.
+- `0004_credits.sql` cria também `credit_close_run` (settle/refund único de créditos)
+  e semeia `credit_costs`/`credit_packages` — preços aprovados pelo dono em 29/11/2026.
 - Não há journal do drizzle em `db/migrations` (`meta/_journal.json` ausente): **não**
   usar `drizzle-kit migrate` neste momento. Aplicar por `psql` e registar:
 
@@ -241,7 +249,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   version text PRIMARY KEY,
   applied_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO schema_migrations(version) VALUES ('0001'),('0002'),('policies')
+INSERT INTO schema_migrations(version) VALUES ('0001'),('0002'),('0003'),('0004'),('policies'),('grants')
 ON CONFLICT (version) DO NOTHING;
 SQL
 ```
