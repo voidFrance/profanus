@@ -87,7 +87,7 @@ def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage="e4")
     pool: list[Candidate] = []
-    for name in ("e2", "e3", "e3b", "e3c"):
+    for name in ("e2", "e3", "e3b", "e3c", "e3d"):
         prev = ctx.state.get(name)
         pool.extend(list(getattr(prev, "candidates", None) or []))
 
