@@ -84,7 +84,8 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/crlf":
             if "%0d%0a" in raw_query.lower():
                 name, _, value = raw_query.partition("%0d%0aProfanus-Test:")
-                return self._send(HTML, headers={"Profanus-Test": value.split("&")[0]})
+                return self._send(HTML, headers={"Profanus-Test":
+                                                 urllib.parse.unquote(value.split("&")[0])})
             return self._send(HTML)
         if path == "/ssrf":
             target = q.get("url", "")

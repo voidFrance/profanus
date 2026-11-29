@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 
 from .. import plan, probes, tisme
+from ..ratelimit import TokenBucket
 from ..contract import (AttackUnit, Candidate, Context, Coverage, Observation, StageResult,
                         Witness, write_evidence)
 
@@ -324,9 +325,29 @@ def run(ctx):
     e0 = ctx.state.get("e0")
     if e0 is not None:
         hosts = [o.data.get("host") for o in e0.observations if o.kind == "host"]
-    urls = ["https://" + h for h in hosts if h][:3] or ["https://" + ctx.asset.value]
     http = ctx.state.get("http_full")
     timeout = ctx.limits.timeout
+    # F1: o E3 passa a ter ritmo e tecto de tempo. Sem isto, 600 pedidos a um alvo lento
+    # eram 15 minutos e o `--rps` era uma promessa que so o E1 cumpria.
+    if http is not None:
+        bucket = TokenBucket(ctx.limits.rps)
+        _raw = http
+
+        def http(url, timeout=20, origin=None):            # noqa: F811 — o transporte com ritmo
+            bucket.take()
+            return _raw(url, timeout=timeout, origin=origin)
+    deadline = float(ctx.state.get("deadline") or 0)
+    urls: list[str] = []
+    for h in [x for x in hosts if x][:3] or [ctx.asset.value]:
+        # F1: o esquema nao se adivinha. Um http-only atras de https da status 0 e o scan
+        # inteiro passa a "sem achados" em silencio (medido em testphp.vulnweb.com).
+        live = ""
+        for scheme in ("https", "http"):
+            cand = scheme + "://" + h
+            if _get(cand, timeout=timeout, http=http)[0]:
+                live = cand
+                break
+        urls.append(live or ("https://" + h))
 
     e1 = ctx.state.get("e1")
     endpoints = [o for o in getattr(e1, "observations", []) or [] if o.kind == "endpoint"]
@@ -367,7 +388,11 @@ def run(ctx):
         res.evidence.append(plan_ev)
         reflected = dead = 0
         oast = ctx.state.get("oast")
-        for unit in param_units:
+        cut = 0
+        for idx, unit in enumerate(param_units):
+            if deadline and time.time() > deadline:
+                cut = len(param_units) - idx
+                break
             try:
                 if unit.cls == "reflect":
                     r = _exec_reflect(ctx, unit, http, res, executed, timeout)
@@ -397,10 +422,12 @@ def run(ctx):
                                  note="cabecalhos/cors/cookies; %d endpoints com parametros"
                                       % sum(1 for o in endpoints if o.data.get("params"))))
     if param_units:
-        res.coverage.append(Coverage(stage="e3", tool="plan", tested=len(param_units),
-                                     skipped=max(0, len(units) - len(param_units)),
-                                     note="%d endpoints na superficie; %d unidades" %
-                                          (len(endpoints), len(units))))
+        res.coverage.append(Coverage(stage="e3", tool="plan",
+                                     tested=max(0, len(param_units) - cut),
+                                     skipped=max(0, len(units) - len(param_units) + cut),
+                                     note="%d endpoints na superficie; %d unidades%s" %
+                                          (len(endpoints), len(units),
+                                           ("; %d cortadas pelo prazo do run" % cut) if cut else "")))
     ctx.state["coverage_rows"] = plan.rows(units, executed, failed, notes)
     ctx.state["e3_witnesses"] = sum(1 for c in res.candidates if c.witness is not None)
 

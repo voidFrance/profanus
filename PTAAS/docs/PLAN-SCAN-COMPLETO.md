@@ -393,18 +393,94 @@ agora são **1 achado com 2 instâncias**), 0 cortes; **4 de 22 classes testadas
 pytest verdes** (eram 89). O funil já consome tudo o que as classes actuais sabem atacar; o que
 falta é *classe*, não ligação.
 
-### F1 — Injecção (1 semana)
-- Instalar: `gf`, `gau`, `waybackurls`, `anew`, `kxss`, `qsreplace`, `commix`, `ghauri`, `sstimap`, wordlists.
-- Reflexão (kxss próprio: 1 pedido/param), arjun nos top-N endpoints, histórico para params.
-- Classes: XSS, SQLi (erro/bool/tempo), SSTI, LFI, open redirect, CRLF, SSRF/XXE com **OAST ligado**
-  (interactsh, com token único por unidade e verificação do callback).
-- **Saída:** primeira vulnerabilidade de injecção provada num alvo nosso (lab) e num alvo real.
+### F1 — Injecção (1 semana) · **FEITO (28/11, 23:30Z)**
 
-### F2 — Acesso (1 semana)
-- Intake com 2 contas/2 papéis (contrato do produto); sessão aplicada a todas as sondas.
-- Classes: IDOR/BOLA, BFLA, 401/403 bypass, JWT, CSRF, enumeração/rate-limit, reset poisoning.
-- GraphQL (graphw00f) e mass assignment.
-- **Saída:** 1 IDOR e 1 BFLA provados num lab (2 contas), e o relatório a listar as instâncias.
+Construido, e o que ficou de fora dito por nome:
+
+- **`probes.py`** — oito sondas nativas: `xss` (reflexao verbatim, **so no contexto em que
+executa**: html / attr / script), `sqli_error` (assinatura de SGBD), `sqli_bool`
+(`1=1` como a base, `1=2` diverge), `sqli_time` (`SLEEP(5)` vs `SLEEP(0)`), `ssti`
+(`zqx{{7*7}}` -> `zqx49`), `lfi` (`/etc/passwd`, `php://filter`), `crlf` (header novo), `ssrf`
+e `cmdi` (OAST). Nenhuma reporta sem pedido + agulha + pedido irmao + controlo.
+- **`oast.py`** — sessao `interactsh-client` no tisme por run, **token por unidade**
+(`pf<hex>.<sessao>`), leitura incremental do JSON Lines. A prova de um SSRF/CMDi cego e o
+call-back, e o E4 reexecuta o pedido e exige que o **contador suba** (um hit antigo nao prova
+nada). O `remote-address` do call-back fica na evidencia (o IP de origem).
+- **`witness.py`** — `compare` (pedido irmao), `baseline_url`, `elapsed`, e os verificadores
+`verbatim`, `error_signature`, `bool_diff`, `time_delta`, `oast_hit`, `len_lt`.
+- **`plan.py`** — tecto por classe e perfil; com `units_max` o orcamento reparte-se pelas
+classes (round-robin) em vez de gastar tudo numa.
+- **`gau` no E1** — o crawl de hoje nao traz parametros; o historico traz. Medido: aqueceai.pro
+passou de 2 para 4 parametros (`?src`, `?next`), e sem isto a superficie de injectcao era zero.
+- **`tests/lab.py` + `tests/test_funnel_lab.py`** — um alvo de laboratorio em processo (uma
+rota por falha + `/bom`, o alvo limpo) e o teste E3->E4 completo: as oito classes provadas e
+**zero achados contra `/bom`**.
+
+**Nao feito nesta fase** (e por que): `arjun` para adivinhar parametros onde nao ha historico
+(entra no perfil deep); `dalfox`/`sqlmap`/`commix` como motor (as sondas nativas dao prova
+melhor e controlo; as ferramentas ficam para o deep); `xxe`/`nosqli`/`upload` (precisam de
+corpo/JSON/multipart — sem formulario observado).
+
+**Criterio de saida (cumprido no lab):** as oito classes provadas num alvo nosso, e o alvo
+limpo sem um unico achado. No alvo real o que se mediu:
+
+| alvo | parametros | classes testadas | achados de injectcao | falsos positivos |
+|---|---:|---:|---:|---:|
+| lab (8 rotas + `/bom`) | 10 | 8 | 8 | 0 |
+| aqueceai.pro (28/11, quick) | 4 (2 do crawl + 2 do gau) | 13 de 23 | 0 | 0 |
+| boca.agendapix.dev.br (quick) | 0 (SPA) | 1 de 23 | 0 | 0 |
+
+O que falta para o criterio inteiro: **um alvo real com uma injecção de facto**. O motor
+ja a sabe provar; o que nao houve foi superficie real onde morder. A peca que muda isso nao
+e mais codigo de sonda: e `arjun` nos endpoints sem parametros e um alvo de cliente com
+formulario.
+
+### F2 — Acesso (1 semana) · **FEITO (29/11, 04:50Z)**
+
+Construído, e o que ficou de fora dito por nome:
+
+- **`access.py` — o intake.** Um JSON (`--accounts`) com as contas (login POST, `capture`
+  cookie/json/header, `id` próprio, marcador por regex), os papéis e a superfície
+  (`surface.idor`, `.admin`, `.graphql`, `.reset`, `.login`, `.post`). O login corre no E3b,
+  a sessão vive no `Witness` de cada achado, e **o marcador é a peça que prova**: é o texto
+  (o email) que só aparece na página daquela conta. Sem marcador não há IDOR.
+- **O transporte aprendeu a falar como uma conta** (`witness.http_full` aceita `headers`,
+  `method`, `body`). Antes só levava `Origin`, e sem Cookie nem POST nenhuma classe de
+  acesso era provável. Os `Set-Cookie` repetidos deixaram de se perder (sessão **e** csrf).
+- **`access_probes.py` — dez classes**, cada uma com o seu testemunho e o seu controlo:
+  `idor` (a conta B lê A; controlo = B no próprio recurso), `bfla` (a função de admin corre
+  para o papel de baixo; controlo = anónimo, senão é "falta de auth"), `bypass403` (12
+  truques de caminho/cabeçalho; controlo = o mesmo pedido **sem** o cabeçalho do truque —
+  lição medida: com ele, o controlo passava por construção), `jwt` (alg=none, HMAC fraco,
+  assinatura não verificada; o "Bearer " fica, troca-se só o token), `csrf` (POST sem token
+  e SameSite=None; controlo = sem cookie), `graphql` (introspeção), `massassign` (valor
+  único que persiste no perfil; controlo = o perfil de **outra** conta), `reset` (Host
+  poisoning), `ratelimit` e `enum`.
+- **`stages/e3b_access.py`** — etapa própria (não dentro do E3): o E3 conta (endpoint, param,
+  classe), o E3b conta **conta** e superfície. `plan.merge_rows` deixa o E3b reescrever só
+  as linhas das suas classes. Sem `--accounts` a etapa não é um erro: diz classe a classe
+  *por que não testou* ("precisa de 2 contas com marcador"), em vez de aparecer como passou.
+- **`tests/lab2.py`** — a app de duas contas **com uma falha por classe**, e a mesma app
+  **curada** (`hardened=True`): IDOR fechado, papel verificado, CSRF exigido, SameSite=Strict,
+  429 no login, Host respeitado, introspeção desligada. É o `/bom` do F2.
+- **`tests/test_access.py`** — 12 testes: cada classe morde, cada testemunho reexecuta (2/2
+  com controlo 0/2), a app curada dá **zero** achados, e o funil E3b→E4 prova IDOR e BFLA
+  com as instâncias listadas.
+
+**Não feito nesta fase** (e por quê): `graphw00f`/`jwt_tool` como motor (as sondas nativas dão
+prova melhor e controlo); OAuth/OIDC e SSO; 2FA/TOTP (precisa do browser, F3); race condition
+de quota (F3).
+
+**Critério de saída (cumprido no lab):**
+
+| alvo | contas | classes testadas | achados | falsos positivos |
+|---|---:|---:|---:|---:|
+| lab2 (10 falhas + app curada) | 4 (2 papéis + API) | 10 de 10 | 10 | 0 |
+| lab2 `hardened` | 4 | 9 (csrf N/A: SameSite=Strict) | 0 | 0 |
+
+O que falta para o critério inteiro num cliente: **um intake real com duas contas**. O motor
+sabe provar; o que não há é um alvo nosso com login. A peça que muda isso não é código: é um
+cliente (ou o Juice Shop, F4) com duas contas e a superfície declarada.
 
 ### F3 — Browser e lógica (1 semana)
 - Chromium headless em Docker no tisme (Playwright): crawl de SPA, DOM XSS, login com JS/TOTP.

@@ -18,7 +18,7 @@ import time
 
 from . import tisme
 
-DOMAIN_RE = re.compile(r"[a-z0-9]{20,}\.oast\.(?:pro|fun|site|online|me|live)")
+DOMAIN_RE = re.compile(r"[a-z0-9]{20,}\.oast\.(pro|fun|site|online|me|live)")
 
 
 class Oast:

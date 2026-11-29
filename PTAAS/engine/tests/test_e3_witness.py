@@ -90,7 +90,8 @@ class E3WitnessTests(unittest.TestCase):
         self.assertEqual(rows["reflect"].tested, 2)
         self.assertEqual(rows["redirect"].tested, 1)
         self.assertEqual(rows["redirect"].failed, 1)
-        self.assertIn("N/A", rows["idor"].state())        # F2: nao testada, nao "limpa"
+        # F2 e outra etapa (E3b): aqui a linha existe e diz 'Nao testado', nunca 'Passou'.
+        self.assertEqual(rows["idor"].state(), "Não testado")
 
 
 class ReplayDecidesTests(unittest.TestCase):

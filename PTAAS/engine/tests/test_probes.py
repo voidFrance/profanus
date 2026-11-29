@@ -55,7 +55,7 @@ class ProbeTests(unittest.TestCase):
         self.assertTrue(v.ok, v.reason)
 
     def test_sqli_bool_and_its_control_mean_something(self) -> None:
-        u = unit(self.lab.url("/sqli-bool", id="1"), "id", "sqli", "sqli_bool")
+        u = unit(self.lab.url("/sqli-bool"), "id", "sqli", "sqli_bool")
         cands = probes.probe_sqli_bool(self.ctx(), u, None, 10)
         self.assertEqual(len(cands), 1)
         v = witness.verify(cands[0].witness, timeout=10)

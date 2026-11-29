@@ -18,17 +18,17 @@ PROFILES: dict[str, dict[str, int]] = {
     "quick": {
         "endpoints": 30, "params_per_endpoint": 2, "reflect": 40, "redirect": 10,
         "xss": 20, "sqli_error": 20, "sqli_bool": 15, "sqli_time": 4, "ssti": 20,
-        "lfi": 10, "crlf": 10, "ssrf": 10, "cmdi": 10,
+        "lfi": 10, "crlf": 10, "ssrf": 8, "cmdi": 8,
     },
     "standard": {
         "endpoints": 200, "params_per_endpoint": 10, "reflect": 300, "redirect": 40,
         "xss": 80, "sqli_error": 60, "sqli_bool": 50, "sqli_time": 15, "ssti": 60,
-        "lfi": 30, "crlf": 40, "ssrf": 30, "cmdi": 30,
+        "lfi": 30, "crlf": 40, "ssrf": 20, "cmdi": 20,
     },
     "deep": {
         "endpoints": 2000, "params_per_endpoint": 50, "reflect": 3000, "redirect": 300,
         "xss": 600, "sqli_error": 400, "sqli_bool": 300, "sqli_time": 80, "ssti": 400,
-        "lfi": 200, "crlf": 300, "ssrf": 200, "cmdi": 200,
+        "lfi": 200, "crlf": 300, "ssrf": 120, "cmdi": 120,
     },
 }
 
@@ -50,16 +50,20 @@ CLASSES: list[tuple[str, str, str]] = [
     ("lfi", "F1", ""),
     ("crlf", "F1", ""),
     ("ssrf", "F1", ""),
-    ("xxe", "F1", "fase F1 (precisa de upload/XML; sem formulario observado)"),
+    ("xxe", "F1", "sem upload/XML nesta superficie"),
     ("cmdi", "F1", ""),
     ("nosqli", "F1", "fase F1 (precisa de corpo JSON; sem endpoint JSON observado)"),
     ("upload", "F1", "fase F1 (precisa de formulario multipart)"),
-    ("idor", "F2", "fase F2 (precisa de 2 contas)"),
-    ("bfla", "F2", "fase F2 (precisa de 2 contas)"),
-    ("jwt", "F2", "fase F2 (jwt_tool)"),
-    ("csrf", "F2", "fase F2"),
-    ("bypass403", "F2", "fase F2"),
-    ("graphql", "F2", "fase F2 (graphw00f)"),
+    ("idor", "F2", ""),
+    ("bfla", "F2", ""),
+    ("jwt", "F2", ""),
+    ("csrf", "F2", ""),
+    ("bypass403", "F2", ""),
+    ("graphql", "F2", ""),
+    ("massassign", "F2", ""),
+    ("reset", "F2", ""),
+    ("ratelimit", "F2", ""),
+    ("enum", "F2", ""),
     ("domxss", "F3", "fase F3 (browser)"),
     ("logic", "F3", "fase F3 (browser + contas)"),
 ]
@@ -169,6 +173,19 @@ def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
                     keep.append(by_cls[cls].pop(0))
         units = head + keep
     return units
+
+
+def merge_rows(old: list[CoverageRow], new: list[CoverageRow]) -> list[CoverageRow]:
+    """As linhas novas substituem as da mesma classe; tudo o resto fica como estava.
+
+    O E3 da a matriz das classes de injectcao; o E3b so tem o direito de reescrever as
+    linhas das classes que ele proprio corre. Sem isto, correr o E3b apagava o E3.
+    """
+    by = {r.cls: r for r in (old or [])}
+    for r in (new or []):
+        by[r.cls] = r
+    order = [c for c, _p, _n in CLASSES]
+    return [by[c] for c in order if c in by] + [r for c, r in by.items() if c not in order]
 
 
 def rows(units: list[AttackUnit], executed: dict[str, int], failed: dict[str, int],

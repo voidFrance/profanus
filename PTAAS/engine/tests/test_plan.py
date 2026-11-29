@@ -63,10 +63,12 @@ class CoverageRowsTests(unittest.TestCase):
         rows = plan.rows([], {"headers": 0}, {})
         by = {r.cls: r for r in rows}
         self.assertEqual(by["headers"].state(), "Não testado")
-        # F1 ja implementada: sem unidades, 'Nao testado' (nao 'N/A'); as fases seguintes dizem F2/F3.
+        # F1 e F2 ja implementadas: sem unidades, 'Nao testado' (nao 'N/A'). As classes de
+        # fases que ainda nao existem continuam a dizer N/A e por que (F3: browser).
         self.assertEqual(by["xss"].state(), "Não testado")
-        self.assertIn("F2", by["idor"].state())
-        self.assertIn("N/A", by["idor"].state())
+        self.assertEqual(by["idor"].state(), "Não testado")
+        self.assertIn("N/A", by["domxss"].state())
+        self.assertIn("F3", by["domxss"].state())
         tested = plan.rows([], {"headers": 2}, {"headers": 1})
         self.assertEqual({r.cls: r for r in tested}["headers"].state(), "Testado")
 

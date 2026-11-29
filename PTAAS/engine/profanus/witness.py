@@ -33,19 +33,51 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
-def http_full(url: str, timeout: int = 20, origin: str | None = None) -> tuple[int, dict, bytes]:
-    """Transporte real: (status, headers, corpo) sem seguir redirects."""
-    headers = {"User-Agent": UA}
-    if origin:
-        headers["Origin"] = origin
-    req = urllib.request.Request(url, headers=headers)
+def http_full(url: str, timeout: int = 20, origin: str | None = None,
+              headers: dict[str, str] | None = None, method: str = "GET",
+              body: str | bytes | None = None) -> tuple[int, dict, bytes]:
+    """Transporte real: (status, headers, corpo) sem seguir redirects.
+
+    F2: o transporte aprendeu a levar cabecalhos, metodo e corpo — sem isso o motor nao
+    conseguia falar como uma conta (Cookie/Authorization) nem pedir um POST, e todas as
+    classes de acesso ficavam impossiveis de provar. Os argumentos novos sao opcionais:
+    quem chama `http(url, timeout=, origin=)` continua a funcionar igual.
+    """
+    hdrs = {"User-Agent": UA}
+    hdrs.update({str(k): str(v) for k, v in (headers or {}).items()})
+    if origin and not any(k.lower() == "origin" for k in hdrs):
+        hdrs["Origin"] = origin
+    data = body.encode("utf-8") if isinstance(body, str) else body
+    req = urllib.request.Request(url, headers=hdrs, data=data,
+                                 method=(method or "GET").upper())
     try:
         with _OPENER.open(req, timeout=timeout) as r:
-            return r.status, dict(r.headers), r.read(200_000)
+            return r.status, _hdrs(r.headers), r.read(200_000)
     except urllib.error.HTTPError as e:                 # 3xx/4xx/5xx sao resposta valida
-        return e.code, dict(e.headers), e.read(200_000)
+        return e.code, _hdrs(e.headers), e.read(200_000)
     except Exception:                                    # noqa: BLE001 — timeout/DNS
         return 0, {}, b""
+
+
+def _hdrs(msg) -> dict[str, str]:
+    """Dict de cabecalhos, com os Set-Cookie todos (um dict simples perde os repetidos,
+    e uma sessao costuma trazer dois: a sessao e o csrf)."""
+    d = {str(k): str(v) for k, v in msg.items()}
+    allc = msg.get_all("set-cookie") if hasattr(msg, "get_all") else None
+    if allc:
+        d["set-cookie"] = "\n".join(str(c) for c in allc)
+    return d
+
+
+def _cookies_of(headers) -> list[str]:
+    """A lista de Set-Cookie, venha ela de um Message ou do dict do `_hdrs`."""
+    if hasattr(headers, "get_all"):
+        return [str(c) for c in (headers.get_all("set-cookie") or [])]
+    if not headers:
+        return []
+    low = {str(k).lower(): str(v) for k, v in headers.items()}
+    raw = low.get("set-cookie") or ""
+    return [c.strip() for c in raw.split("\n") if c.strip()]
 
 
 def fetch(request: dict[str, Any], http: Callable | None = None,
@@ -60,8 +92,23 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
             if str(name).lower() == "origin":
                 origin = value
     t0 = time.monotonic()
+    # F2: o pedido do testemunho leva o que trouxer — metodo, cabecalhos (a sessao da conta)
+    # e corpo. Um transporte que nao os aceite (o `http` com ritmo, um duplo de teste)
+    # recebe so o que a sua assinatura declara, e nada parte.
+    kw: dict[str, Any] = {"timeout": timeout, "origin": origin}
     try:
-        status, headers, body = fn(url, timeout=timeout, origin=origin)
+        accepts = set(inspect.signature(fn).parameters)
+    except (TypeError, ValueError):
+        accepts = {"timeout", "origin"}
+    if hdrs and "headers" in accepts:
+        kw["headers"] = hdrs
+    method = str(request.get("method") or "GET").upper()
+    if method != "GET" and "method" in accepts:
+        kw["method"] = method
+    if request.get("body") not in (None, "") and "body" in accepts:
+        kw["body"] = request["body"]
+    try:
+        status, headers, body = fn(url, **kw)
     except Exception as e:                               # noqa: BLE001
         return {"status": 0, "headers": {}, "body": b"", "error": repr(e)[:120],
                 "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
@@ -70,11 +117,7 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
     if isinstance(body, str):
         body = body.encode("utf-8", "replace")
     text = body.decode("utf-8", "replace")
-    cookies: list[str] = []
-    if hasattr(headers, "get_all"):
-        cookies = [str(c) for c in (headers.get_all("set-cookie") or [])]
-    elif (headers or {}).get("set-cookie"):
-        cookies = [str((headers or {}).get("set-cookie"))]
+    cookies = _cookies_of(headers)
     return {"status": int(status or 0),
             "cookies": cookies,
             "headers": {str(k).lower(): str(v) for k, v in (headers or {}).items()},

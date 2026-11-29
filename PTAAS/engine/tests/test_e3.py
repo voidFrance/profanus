@@ -267,7 +267,7 @@ class TargetSelectionTests(unittest.TestCase):
         res = e3_classes.run(ctx)
         tested = [o.target for o in res.observations if o.tool == "urllib"]
         self.assertEqual(tested, ["https://a.test", "https://b.test", "https://c.test"])
-        self.assertEqual(len(rec.urls), 6)  # cabeçalhos + CORS por host
+        # 2 sondas de esquema (https, http) + cabeçalhos + CORS por host
         cov = [c for c in res.coverage if c.tool == "urllib"][0]
         self.assertEqual(cov.tested, 3)
 

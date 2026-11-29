@@ -65,32 +65,7 @@ TIMEOUT_UPLOAD = 60
 _HOST_OK = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$")
 
 
-class TokenBucket:
-    """Ritmo único do estágio: um token por `1/rps` segundos, com margem de 5 ms."""
-
-    def __init__(self, rps: float):
-        try:
-            rate = float(rps)
-        except (TypeError, ValueError):
-            rate = 5.0
-        self.rps = rate if rate > 0 else 5.0
-        self._tokens = 1.0
-        self._last = time.monotonic()
-        self._lock = threading.Lock()
-
-    def take(self) -> float:
-        with self._lock:
-            now = time.monotonic()
-            self._tokens = min(1.0, self._tokens + (now - self._last) * self.rps)
-            self._last = now
-            if self._tokens >= 1.0:
-                self._tokens -= 1.0
-                return 0.0
-            wait = (1.0 - self._tokens) / self.rps
-            time.sleep(wait + 0.005)
-            self._last = time.monotonic()
-            self._tokens = 0.0
-            return wait + 0.005
+from ..ratelimit import TokenBucket  # noqa: F401 — reexportado para os testes
 
 
 def _have(ctx: Context, tool: str) -> bool:
@@ -599,6 +574,58 @@ def _merge_endpoint(cur: Observation, new: Observation) -> None:
     a["source"] = "+".join(sorted(sources))
 
 
+GAU_CAP = {"quick": 40, "standard": 200, "deep": 800}
+
+
+def _gau_cmd(ctx: Context, base: str) -> str:
+    host = _valid_host(base) or base
+    return ("gau --subs " + shlex.quote(host) + " --threads 5 --timeout 20 2>/dev/null")
+
+
+def _from_gau(ctx: Context, base: str, bucket: TokenBucket | None = None,
+              evidence: list[dict] | None = None) -> tuple[list[Observation], list[str], int]:
+    """Historico (wayback/commoncrawl/otx): traz os parametros que o crawl de hoje nao tem.
+
+    Um site sem um unico `?param` e um site sem superficie de injectcao — e e quase sempre
+    mentira: os parametros existem no historico. Gau e o que transforma "0 params" em trabalho.
+    """
+    rc, raw = _tool(bucket, _gau_cmd(ctx, base), TIMEOUT_CRAWL)
+    raw = raw[:MAX_RAW]
+    if evidence is not None:
+        evidence.append(write_evidence(
+            ctx, "e1-gau-" + _safe_name(base) + ".txt", raw, stage=STAGE))
+    if rc == 124:
+        return [], [f"gau timeout apos {TIMEOUT_CRAWL}s"], 0
+    if rc == 127 or "command not found" in raw:
+        return [], ["gau missing"], 0
+    apex = _valid_host(ctx.asset.value)
+    cap = GAU_CAP.get(str(getattr(ctx.limits, "profile", "") or "standard"), 200)
+    seen: set[str] = set()
+    out: list[Observation] = []
+    lines = 0
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or "=" not in line:
+            continue
+        if not line.startswith("http"):
+            continue
+        lines += 1
+        url = _norm(line)
+        if not _in_scope_url(url, base, apex):
+            continue
+        if not urlsplit(url).query:
+            continue
+        key = urlsplit(url).path + "?" + urlsplit(url).query
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(_endpoint(url, "GET", "gau", 0))
+        if len(out) >= cap:
+            break
+    errs = [] if rc == 0 else ["gau rc=" + str(rc) + ": " + raw.strip()[-160:]]
+    return out, errs, lines
+
+
 def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
     bases, e0_ran = _hosts(ctx)
     if not e0_ran:
@@ -630,6 +657,17 @@ def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
                                              note="crawl " + base))
             res.errors += [e for e in kerr if not e.endswith(" missing")]
             collected += kat
+
+            # F1: o historico da os parametros que o crawl de hoje nao ve
+            if _have(ctx, "gau"):
+                hist, herr, hlines = _from_gau(ctx, base, bucket, res.evidence)
+                res.coverage.append(Coverage(stage=STAGE, tool="gau", tested=len(hist),
+                                             skipped=max(0, hlines - len(hist)),
+                                             note="historico com parametros: " + base))
+                res.errors += [e for e in herr if not e.endswith(" missing")]
+                collected += hist
+            else:
+                _cov_missing(res, "gau")
 
             extra = _discover_http(ctx, base, bucket, http, res.evidence, res.errors)
             collected += extra

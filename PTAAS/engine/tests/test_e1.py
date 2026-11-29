@@ -259,7 +259,7 @@ class TestRun(Base):
             res = self.run_stage(_ctx(tmp, [_host()], rps=5), http=fake_http(robots="", sitemap=""),
                                  calls=calls)
         self.assertTrue(res.observations)
-        self.assertEqual(len(calls), 3)                    # katana, upload, ffuf
+        self.assertEqual(len(calls), 4)                    # katana, gau, upload, ffuf
         stamps = [c[0] for c in calls]
         deltas = [b - a for a, b in zip(stamps, stamps[1:])]
         self.assertGreaterEqual(min(deltas), 0.2, f"intervalo abaixo de 200 ms: {deltas}")

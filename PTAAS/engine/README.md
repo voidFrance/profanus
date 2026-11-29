@@ -1,7 +1,59 @@
-# profanus engine (F0)
+# profanus engine (F0 + F1 + F2)
 
 Motor de pentest do Profanus PTaaS. Plano: `../PLANO-ENGINE.md` e, para a varredura
 completa, `../docs/PLAN-SCAN-COMPLETO.md`.
+
+## O que mudou no F1 (injecção)
+
+O F0 provava cabeçalhos e redirects. O F1 ataca parâmetros com marcador, e cada classe
+traz a sua prova:
+
+- **`profanus/oast.py`** — uma sessão `interactsh-client` no tisme por run, com **token
+  por unidade** (`pf<hex>.<sessão>`). A prova de um SSRF/CMDi cego é o call-back; o E4
+  reexecuta o pedido e exige que o **contador suba** (um hit antigo não prova nada).
+- **`profanus/probes.py`** — oito sondas: `xss` (reflexão verbatim, **só no contexto em
+  que executa**: html/attr/script), `sqli` (erro, booleana, tempo), `ssti`, `lfi`,
+  `crlf`, `ssrf`, `cmdi`. Nenhuma devolve achado sem os quatro elementos: pedido,
+  agulha, pedido irmão que difere, controlo que falha.
+- **`witness.py`** ganhou `compare` (o pedido irmão) e `baseline_url`, `elapsed` na
+  resposta, e os verificadores `verbatim`, `error_signature`, `bool_diff`, `time_delta`,
+  `oast_hit`, `len_lt`.
+- **`plan.py`** emite as unidades de injecção com tecto por classe e perfil; com
+  `units_max`, o orçamento reparte-se pelas classes (round-robin) em vez de gastar tudo
+  numa — a matriz de cobertura depende disso.
+- **`tests/lab.py`** — um alvo de laboratório em processo (uma rota por falha, mais
+  `/bom`, o alvo limpo). `tests/test_probes.py` mede cada sonda; `tests/test_funnel_lab.py`
+  corre **E3→E4 de ponta a ponta** e exige: as oito classes provadas e zero achados
+  contra `/bom`.
+
+## O que mudou no F2 (acesso)
+
+O F1 prova injecção num parâmetro. O F2 prova **quem** faz o quê — e para isso precisa de
+contas, de um marcador por conta, e de um controlo que o F1 não tinha: a mesma conta a
+pedir o próprio recurso.
+
+- **`profanus/access.py`** — o intake (`--accounts`, um JSON). Contas com login POST e
+  `capture` (`cookie`, `json:token`, `header:x-auth`), `id` próprio, papel, e um **marcador**
+  (regex sobre a página da própria conta). Superfície declarada: `surface.idor`, `.admin`,
+  `.graphql`, `.reset`, `.login`, `.post` (+ `admin_marker`).
+- **O transporte** (`witness.http_full`) passou a aceitar `headers`, `method` e `body`: sem
+  Cookie, sem Bearer e sem POST nenhuma classe de acesso era provável. Os `Set-Cookie`
+  repetidos (sessão **e** csrf) deixaram de se perder no caminho.
+- **`profanus/access_probes.py`** — dez classes com testemunho: `idor`, `bfla`, `bypass403`,
+  `jwt`, `csrf`, `graphql`, `massassign`, `reset`, `ratelimit`, `enum`. Cada uma declara a
+  sua pré-condição (`ready`), e o relatório diz *Não testado: precisa de 2 contas com
+  marcador* em vez de *Passou*.
+- **`profanus/stages/e3b_access.py`** — etapa própria (o E3 conta por endpoint/param; o E3b
+  conta por conta e superfície). `plan.merge_rows` só lhe deixa reescrever as suas linhas.
+- **`tests/lab2.py`** — a app de duas contas, com uma falha por classe, **e a mesma app
+  curada** (`hardened=True`): é o `/bom` do F2. `tests/test_access.py` exige que as dez
+  classes mordam, que cada testemunho reexecute (2/2 com controlo 0/2), que a app curada
+  dê zero, e que o funil E3b→E4 prove IDOR e BFLA com as instâncias listadas.
+
+Os dois controlos que o F2 aprendeu por medição: no bypass de 403, o **cabeçalho do truque
+não vai no controlo** (senão o controlo passa por construção); no mass assignment, o
+controlo é o perfil de **outra** conta (o segundo POST já encontrava o valor que o primeiro
+tinha gravado).
 
 ## O que mudou no F0
 
@@ -49,6 +101,10 @@ python3 -m profanus run --asset domain=exemplo.pt --stages e0,e1,e2,e3,e4,e5 --o
 # contra o host real (só quando pedido)
 python3 -m profanus run --asset domain=exemplo.pt --remote tisme --profile standard --out /tmp/r-live
 
+# acesso (F2): duas contas, papeis e superficie num JSON
+python3 -m profanus run --asset domain=app.cliente.pt --remote tisme \
+  --accounts ../docs/accounts.example.json --stages e0,e1,e3,e3b,e4,e5 --out /tmp/r-acesso
+
 # testes (sem rede)
 cd .. && python3 -m pytest engine/tests -q
 ```
@@ -67,3 +123,16 @@ Cada run escreve `run.json`, `stage-eN.json`, `report.{md,json,sarif}`, `evidenc
 6. 5 req/s por omissão; timeout 20 s; run ≤ 15 min; orçamento de unidades por perfil.
 7. Nenhum stage importa outro stage: comunicam por `ctx.state`.
 8. **Uma classe não testada nunca aparece como limpa**: o relatório diz *Não testado*.
+
+## Ritmo, prazo e esquema (o que o run real ensinou)
+
+Tres correccoes que so apareceram a bater em alvos reais:
+
+1. **`--rps` era uma promessa so do E1.** O E3 fazia 600 pedidos sem ritmo: 15 minutos
+   num alvo lento. Agora `profanus/ratelimit.py` empresta o `TokenBucket` ao E3 tambem.
+2. **O run tem tecto** (`--run-minutes`, omissao 15). Passado o prazo, o E3 corta o plano
+   e a cobertura diz quantas unidades ficaram de fora — nao finge que testou.
+3. **O esquema nao se adivinha.** O E3 montava `https://` para todos os hosts; um alvo
+   http-only respondia status 0 e o scan inteiro saia "sem achados" em silencio. Agora
+   testa `https` e cai para `http`, e o que fica e o que respondeu.
+
