@@ -82,3 +82,57 @@ abaixo de 1,0 em `tests/corpus/baseline.json`) ou se um achado sair sem `witness
 O alvo real **entra como medição, não como portão**: ele depende de docker, de rede e de um
 serviço que demora 40 s a subir — um portão que falha por infraestrutura ensina a ignorar o
 portão. O que o CI guarda dos laboratórios é o que o motor controla.
+
+## DVWA 1.10 (security=low) — segundo alvo real, 29/11
+
+**Receita (reproduzivel no tisme):**
+
+```bash
+docker run -d --name profanus-dvwa -p 127.0.0.1:8081:80 vulnerables/web-dvwa
+# setup COM o user_token (sem ele o POST redireciona e a base fica vazia):
+curl -s -c j -b j http://127.0.0.1:8081/setup.php -o s.html
+T=$(grep -o 'user_token" value="[a-f0-9]*' s.html | tail -1 | cut -d'"' -f3)
+curl -s -c j -b j -d "create_db=Create+/+Reset+Database&user_token=$T" http://127.0.0.1:8081/setup.php
+curl -s -c j -b j http://127.0.0.1:8081/login.php -o l.html
+T=$(grep -o 'user_token" value="[a-f0-9]*' l.html | tail -1 | cut -d'"' -f3)
+curl -s -c j -b j -d "username=admin&password=password&Login=Login&user_token=$T" http://127.0.0.1:8081/login.php
+```
+
+O motor corre no portatil, com tunel `ssh -N -L 127.0.0.1:8081:127.0.0.1:8081 tisme@tisme-mcp`, e a sessao
+(`PHPSESSID=...; security=low`) entra no **transporte** (`http_full`), que e o caminho que as sondas usam.
+
+**Medido (perfil standard, 6 endpoints declarados com query):**
+
+| classe | achado | instância | verdict |
+|---|---|---|---|
+| lfi | LFI/traversal (`page`) | `/vulnerabilities/fi/?page=include.php` | 2/2 ok |
+| xss | XSS refletido (`name`) | `/vulnerabilities/xss_r/` | 2/2 ok |
+| sqli | SQLi por erro (`id`) | `/vulnerabilities/sqli/?id=1&Submit=Submit` | 2/2 ok |
+| sqli | SQLi por erro (`username`) | `/vulnerabilities/brute/?username=admin&...` | 2/2 ok |
+| headers | Server revela versão, CSP, anti-framing, Referrer-Policy, nosniff | home | 2/2 ok |
+
+Total: **9 candidatos, 9 promovidos, 0 falsos positivos**. Nenhuma das falhas plantadas do DVWA foi
+reportada sem existir, e as que o motor viu são reais (o `id=1'` devolve o erro do MariaDB; o `name`
+reflete verbatim).
+
+**Falsos negativos, por nome** (o que o motor NÃO viu neste alvo):
+
+- **XSS armazenado** (`xss_s`) — precisa de um browser a executar; é a classe `domxss` (E3c), opt-in, e não
+  correu neste run.
+- **File upload**, **CSRF**, **insecure captcha** — precisam de multipart, de um POST com sessão (E3b) e de
+  estado; a matriz de injecção não os cobre.
+- **Brute force** como classe (`ratelimit`) — precisa de `surface.login` no intake (E3b), que aqui não houve.
+- **SQLi cega** (`sqli_blind`) — o probe de erro não a apanha e o de tempo não estava no orçamento do
+  perfil standard (2 de 82 unidades eram `sqli_time`).
+
+**Dois bugs do motor que este alvo expôs** (ambos corrigidos):
+
+1. O wrapper de ritmo do E3 (`TokenBucket`) **engolia os cabeçalhos**: `def http(url, timeout, origin)`.
+   Sem sessão, o DVWA respondia com o login e **82 unidades davam 0 candidatos**. Passou a `**kw`.
+2. `witness.fetch` só passava `headers`/`method`/`body` se a assinatura do transporte os nomeasse — um
+   `**kw` não contava. Agora conta. Sem estes dois, "sessão aplicada a todas as sondas" (F2 no papel)
+   era falso: só o E3b tinha sessão.
+
+**O que fica a faltar para o DVWA valer como gate de CI:** o E1 não faz crawl autenticado (o katana vê o
+login), portanto a superfície tem de ser declarada à mão. Isso é a próxima peça — o intake alimenta o E3b,
+mas ainda não o E1.

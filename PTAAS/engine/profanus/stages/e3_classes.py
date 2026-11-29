@@ -333,9 +333,12 @@ def run(ctx):
         bucket = TokenBucket(ctx.limits.rps)
         _raw = http
 
-        def http(url, timeout=20, origin=None):            # noqa: F811 — o transporte com ritmo
+        # `**kw` de proposito: sem ele o wrapper engolia `headers` e um alvo que exige sessao
+        # (DVWA, qualquer app autenticada) respondia com o login e nenhuma sonda mordia —
+        # medido a 29/11: 82 unidades, 0 candidatos, com o alvo a devolver o erro de SQL a mao.
+        def http(url, timeout=20, origin=None, **kw):      # noqa: F811 — o transporte com ritmo
             bucket.take()
-            return _raw(url, timeout=timeout, origin=origin)
+            return _raw(url, timeout=timeout, origin=origin, **kw)
     deadline = float(ctx.state.get("deadline") or 0)
     urls: list[str] = []
     for h in [x for x in hosts if x][:3] or [ctx.asset.value]:

@@ -97,15 +97,19 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
     # recebe so o que a sua assinatura declara, e nada parte.
     kw: dict[str, Any] = {"timeout": timeout, "origin": origin}
     try:
-        accepts = set(inspect.signature(fn).parameters)
+        params = inspect.signature(fn).parameters
+        accepts = set(params)
+        var_kw = any(p.kind is p.VAR_KEYWORD for p in params.values())
     except (TypeError, ValueError):
-        accepts = {"timeout", "origin"}
-    if hdrs and "headers" in accepts:
+        accepts, var_kw = {"timeout", "origin"}, False
+    # `**kw` conta como aceitar: um wrapper com ritmo (o do E3) recebe o resto por ali.
+    # Sem isto, a sessao de uma conta nao chegava a sonda nenhuma (medido no DVWA).
+    if hdrs and ("headers" in accepts or var_kw):
         kw["headers"] = hdrs
     method = str(request.get("method") or "GET").upper()
-    if method != "GET" and "method" in accepts:
+    if method != "GET" and ("method" in accepts or var_kw):
         kw["method"] = method
-    if request.get("body") not in (None, "") and "body" in accepts:
+    if request.get("body") not in (None, "") and ("body" in accepts or var_kw):
         kw["body"] = request["body"]
     try:
         status, headers, body = fn(url, **kw)
@@ -161,7 +165,10 @@ def _v_cors_reflect(expect: dict, resp: dict) -> tuple[bool, str]:
     if expect.get("wildcard_with_credentials"):
         ok = acao == "*" and acac == "true"
         return ok, "acao=" + (acao or "-") + " acac=" + (acac or "-")
-    ok = acao == origin or (acao == "*" and acac == "true")
+    # r09 do corpus: reflexo com `ACAC: false` nao e achado — o browser nao manda
+    # credenciais, o atacante le o que ja era publico. Exigir credenciais e o que separa
+    # "CORS reflete qualquer origem" de ruido (RESEARCH-ANTI-FP, P0-6).
+    ok = bool(origin) and acao in (origin, "*") and acac == "true"
     return ok, "acao=" + (acao or "-") + " acac=" + (acac or "-")
 
 
@@ -352,8 +359,27 @@ def _v_len_lt(expect: dict, resp: dict, other: dict | None = None, base: dict | 
     return ratio <= lim, "len=%d base=%d razao=%.2f" % (resp.get("len", 0), base["len"], ratio)
 
 
+def _v_context(expect: dict, resp: dict) -> tuple[bool, str]:
+    """O reflexo caiu no contexto em que o payload EXECUTA? (r25 do corpus)
+
+    E a mesma regra que o probe de XSS aplica (`probes.context_at` + `COMPAT`): um
+    `<script>` refletido dentro de um atributo citado nao executa, e por isso nao e XSS por
+    mais verbatim que seja. Sem isto, `verbatim` sozinho da falso positivo.
+    """
+    from . import probes
+    needle = str(expect.get("needle") or "")
+    text = _text(resp)
+    if not needle or needle not in text:
+        return False, "payload ausente do corpo"
+    where = probes.context_at(text, needle)
+    want = str(expect.get("payload_context") or "html")
+    allow = probes.COMPAT.get(want, {want})
+    return where in allow, "contexto " + (where or "?") + " (payload pede " + want + ")"
+
+
 VERIFIERS: dict[str, Callable[..., tuple[bool, str]]] = {
     "header_absent": _v_header_absent,
+    "context": _v_context,
     "header_value": _v_header_value,
     "cors_reflect": _v_cors_reflect,
     "location_host": _v_location_host,
