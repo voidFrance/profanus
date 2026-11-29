@@ -12,7 +12,7 @@ export function ScrollFade({ children, className = "" }: { children: ReactNode; 
   const scale = useTransform(scrollYProgress, [0, 1], [1, 0.9]);
   const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   return (
-    <motion.div ref={ref} className={className} style={reduced ? undefined : { y, scale, opacity }}>
+    <motion.div ref={ref} className={className} style={reduced ? {} : { y, scale, opacity }}>
       {children}
     </motion.div>
   );
