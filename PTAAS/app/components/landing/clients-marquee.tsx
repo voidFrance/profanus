@@ -19,7 +19,7 @@ function ClientTile({ client, hidden }: { client: Client; hidden: boolean }) {
         target="_blank"
         rel="noopener noreferrer"
         tabIndex={hidden ? -1 : undefined}
-        className="lg-pane group flex items-center gap-3 rounded-[18px] py-2 pl-2 pr-5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+        className="lg-pane group flex items-center gap-3 rounded-sm border border-border-hairline py-2 pl-2 pr-5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
         aria-label={`${client.name}, ${client.about} (abre o site)`}
       >
         <span aria-hidden="true" className="lg-sheen" />
@@ -54,8 +54,9 @@ function ClientTile({ client, hidden }: { client: Client; hidden: boolean }) {
           </svg>
         </span>
         <span className="client-name flex flex-col leading-tight">
-          <span className="text-[14px] font-medium text-alabaster-300 transition-colors duration-(--motion-dur-2) group-hover:text-alabaster-100">
+          <span className="text-[14px] font-medium text-alabaster-300 underline-offset-4 transition-colors duration-(--motion-dur-2) group-hover:text-alabaster-100 group-hover-fine:underline group-hover-fine:decoration-1">
             {client.name}
+            <span aria-hidden="true" className="ml-1.5 text-ember">↗</span>
           </span>
           <span className="text-[11.5px] text-alabaster-400">{client.about}</span>
         </span>
