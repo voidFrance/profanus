@@ -4,10 +4,10 @@
  * canonical e Open Graph apontem para o domínio realmente servido.
  */
 export function publicBaseUrl(): URL {
-  const raw = process.env.PROFANUS_BASE_URL ?? "https://profanus.security";
+  const raw = process.env.PROFANUS_BASE_URL ?? "https://profanus.com.br";
   try {
     return new URL(raw);
   } catch {
-    return new URL("https://profanus.security");
+    return new URL("https://profanus.com.br");
   }
 }

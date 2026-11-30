@@ -13,7 +13,7 @@
 # "cannot have 'servers' global options with duplicate listener addresses".
 
 {
-	email admin@profanus.security
+	email admin@profanus.com.br
 
 	servers {
 		protocols h1 h2 h3
@@ -32,7 +32,7 @@
 	}
 }
 
-profanus.security, www.profanus.security {
+profanus.com.br, www.profanus.com.br {
 	encode zstd gzip
 
 	# Acesso com rotação nativa (não depende de logrotate para este ficheiro).

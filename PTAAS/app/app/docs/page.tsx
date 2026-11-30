@@ -152,7 +152,7 @@ export default function DocsPage() {
               Cria a organização e a primeira conta. O registo devolve a sessão
               num cookie; o utilizador fica como proprietário.
             </p>
-            <Code label="registo">{`BASE=https://profanus.security
+            <Code label="registo">{`BASE=https://profanus.com.br
 curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
   -H 'content-type: application/json' \\
   -d '{"email":"ops@exemplo.com","password":"TrocarJa12345","orgName":"Exemplo"}'`}</Code>

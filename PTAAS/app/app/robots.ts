@@ -18,7 +18,7 @@ import type { MetadataRoute } from 'next';
  * rotas que existem: /, /precos e /docs.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.security';
+  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.com.br';
   const privatePaths = [
     '/api/',
     '/runs/',
