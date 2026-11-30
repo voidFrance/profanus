@@ -10,7 +10,7 @@ export function Kbd({
   return (
     <kbd
       className={[
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-border-strong bg-surface-subtle px-1 font-mono text-[10px] leading-none text-alabaster-400",
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-border-strong bg-surface-elevated px-1 font-mono text-[10px] leading-none text-text-meta",
         className,
       ]
         .filter(Boolean)

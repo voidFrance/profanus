@@ -65,6 +65,26 @@ function summarize(violations: Violation[]): string {
 async function scan(page: Page, route: string): Promise<Violation[]> {
   await page.goto(`${GATE_URL}${route}`, { waitUntil: 'networkidle' });
 
+  // Passe de scroll antes do scan: o estado LEGÍVEL da página é pós-reveal —
+  // o ScrollStatement acende as palavras com o scroll (scroll-reveal.tsx:22,
+  // opacity 0.16 -> 1; reduced-motion/AT leem tudo aceso, :46). O passe termina
+  // no FUNDO da página (sem volta ao topo): com progresso de scroll = 1, todas
+  // as palavras ficam acesas — o estado em que o conteúdo é lido. Sem isso o
+  // gate escanearia conteúdo pré-reveal (falso-positivo).
+  await page.evaluate(async () => {
+    await new Promise((done) => {
+      let y = 0;
+      const step = () => {
+        y += 600;
+        window.scrollTo(0, y);
+        if (y < document.body.scrollHeight) setTimeout(step, 80);
+        else done(null);
+      };
+      step();
+    });
+  });
+  await page.waitForTimeout(300);
+
   // Passe 1: ruleset default. Passe 2: regras default-disabled relevantes,
   // habilitadas via options.rules[id].enabled (withRules/withTags NÃO
   // habilitam default-disabled — provado pelo teste de sanidade da suíte).

@@ -487,12 +487,20 @@ details[open] .faq-plus {
 }
 
 /* Como funciona (história com scroll) */
+/* a11y (WCAG 1.4.3 AA): o estado inativo NÃO usa opacity (alabaster-100 a 0.28
+   caía para 2.22:1/#484847) — usa tokens de texto com contraste verificado:
+   alabaster-300 = 7.95:1 e alabaster-400 = 6.28:1 sobre ink #050506. */
 .hiw-step {
-  transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+  transition: color 400ms var(--ease-out), transform 400ms var(--ease-out);
 }
 .hiw-step[data-active="false"] {
-  opacity: 0.28;
   transform: translateX(-4px);
+}
+.hiw-step[data-active="false"] h3 {
+  color: var(--color-alabaster-300);
+}
+.hiw-step[data-active="false"] p {
+  color: var(--color-alabaster-400);
 }
 /* feixe de luz a percorrer o caminho (como o animated-beam da Magic UI) */
 .hiw-beam {

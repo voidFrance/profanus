@@ -40,7 +40,8 @@ try {
       });
     });
     await page.waitForTimeout(800);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // Sem volta ao topo: com o scroll no fundo, o ScrollStatement fica aceso
+    // (progresso = 1) e o fullPage reflete o estado de leitura.
     await page.waitForTimeout(400);
     const file = resolve(outdir, `${prefix}-home-fullpage-${width}.png`);
     await page.screenshot({ path: file, fullPage: true });

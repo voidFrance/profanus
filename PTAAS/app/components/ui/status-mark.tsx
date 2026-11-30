@@ -16,7 +16,7 @@ export type StatusKind = "queued" | "running" | "done" | "error" | "verified" | 
 export type SeverityKind = "crit" | "high" | "med" | "low" | "info";
 
 const STATUS_COLOR: Record<StatusKind, string> = {
-  queued: "text-alabaster-400",
+  queued: "text-text-meta",
   pending: "text-state-running",
   running: "text-state-running",
   done: "text-state-verified",
@@ -75,7 +75,7 @@ export function StatusMark({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-alabaster-300 ${className}`}>
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-text-secondary ${className}`}>
       <StatusGlyph kind={kind} />
       <span>{children}</span>
     </span>
@@ -128,7 +128,7 @@ export function SeverityMark({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-alabaster-100 ${className}`}>
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-text-primary ${className}`}>
       <SeverityGlyph kind={kind} />
       <span>{children}</span>
     </span>
