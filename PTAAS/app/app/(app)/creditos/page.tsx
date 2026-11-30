@@ -4,84 +4,16 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { DataTable, DataTbody, DataTd, DataTh, DataThead, DataTr } from "@/app/(app)/_components/table";
 import { getSession } from "@/lib/auth";
+import { getCreditSummary } from "@/lib/queries/credits";
 import { formatDetected } from "@/lib/queries/format";
 
 export const metadata: Metadata = { title: "Créditos" };
 
 /**
- * Contrato de GET /api/credits (fonte desta página).
- * `kind`: purchase | bonus | reservation | settlement | refund | adjustment.
+ * Dados: getCreditSummary (lib/queries/credits.ts) — MESMA FORMA do contrato
+ * GET /api/credits (app/api/credits/route.ts). `kind`:
+ * purchase | bonus | reservation | settlement | refund | adjustment.
  */
-interface CreditTransaction {
-  id: string;
-  kind: string;
-  delta: number;
-  balanceAfter: number;
-  reference: string | null;
-  createdAt: string;
-}
-
-interface CreditPackage {
-  code: string;
-  name: string;
-  priceCents: number;
-  credits: number;
-  bonusCredits: number;
-}
-
-interface CreditSummary {
-  balance: number;
-  transactions: CreditTransaction[];
-  packages: CreditPackage[];
-}
-
-/**
- * MOCK (F2-UI, ordem do dono via CHEFAO): a forma é EXATAMENTE a do contrato
- * GET /api/credits; os valores aterram até a BD subir. Trocar por leitura real
- * (withTenant, mesma forma) — nada aqui muda de estrutura na troca.
- */
-const MOCK: CreditSummary = {
-  balance: 1240,
-  transactions: [
-    {
-      id: "a1f3c2d4-0000-4000-8000-000000000001",
-      kind: "settlement",
-      delta: 140,
-      balanceAfter: 1240,
-      reference: "run-9f3a21c4 (sobra de liquidação)",
-      createdAt: "2026-11-29T18:42:11Z",
-    },
-    {
-      id: "a1f3c2d4-0000-4000-8000-000000000002",
-      kind: "reservation",
-      delta: -360,
-      balanceAfter: 1100,
-      reference: "run-9f3a21c4 (run.standard)",
-      createdAt: "2026-11-29T18:39:02Z",
-    },
-    {
-      id: "a1f3c2d4-0000-4000-8000-000000000003",
-      kind: "bonus",
-      delta: 200,
-      balanceAfter: 1460,
-      reference: "bônus de lançamento",
-      createdAt: "2026-11-28T11:05:47Z",
-    },
-    {
-      id: "a1f3c2d4-0000-4000-8000-000000000004",
-      kind: "purchase",
-      delta: 1000,
-      balanceAfter: 1260,
-      reference: "pacote volume",
-      createdAt: "2026-11-27T09:14:30Z",
-    },
-  ],
-  packages: [
-    { code: "partida", name: "Partida", priceCents: 9900, credits: 500, bonusCredits: 0 },
-    { code: "reserva", name: "Reserva", priceCents: 39900, credits: 2000, bonusCredits: 200 },
-    { code: "volume", name: "Volume", priceCents: 149000, credits: 10000, bonusCredits: 1500 },
-  ],
-};
 
 const KIND_LABEL: Record<string, string> = {
   purchase: "Compra",
@@ -107,7 +39,7 @@ export default async function CreditosPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const data = MOCK; // MOCK (ver nota acima) — trocar pela leitura real da carteira.
+  const data = await getCreditSummary(session.orgId);
 
   return (
     <div className="space-y-6">
