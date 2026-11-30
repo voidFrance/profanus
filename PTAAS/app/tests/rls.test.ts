@@ -31,11 +31,37 @@ if (HAS_DB) {
   }
 }
 
+// Fixtures: orgs 1111/2222 são globais (sem RLS), por isso entram pelo pool com
+// ON CONFLICT. Os dados de tenant entram por withTenant, como a app faz. O
+// DELETE de assets cascata para runs, findings e coverage, o seed é repetível.
 test('SEED fixtures idempotentes', { skip: rlsSkip }, async () => {
+  await pool.query(
+    `INSERT INTO orgs (id, name, slug) VALUES ($1, 'Fixture RLS A', 'fixture-rls-a'), ($2, 'Fixture RLS B', 'fixture-rls-b') ON CONFLICT (id) DO NOTHING`,
+    [A, B],
+  );
   await withTenant(A, (tx) => tx.execute(sql`DELETE FROM assets`));
   await withTenant(B, (tx) => tx.execute(sql`DELETE FROM assets`));
-  await withTenant(A, (tx) => tx.execute(sql`INSERT INTO assets (org_id, kind, value, verify_token) VALUES (${A}, 'domain', 'a.example', 't')`));
-  await withTenant(B, (tx) => tx.execute(sql`INSERT INTO assets (org_id, kind, value, verify_token) VALUES (${B}, 'domain', 'b.example', 't')`));
+
+  const assetA = await withTenant(A, async (tx) => {
+    const r = await tx.execute(sql`INSERT INTO assets (org_id, kind, value, verify_token) VALUES (${A}, 'domain', 'a.example', 't') RETURNING id`);
+    return (r.rows[0] as { id: string }).id;
+  });
+  // Id fixo: os testes de UPDATE/DELETE cross-tenant apontam para ele.
+  await withTenant(B, (tx) => tx.execute(sql`INSERT INTO assets (id, org_id, kind, value, verify_token) VALUES ('b0000000-0000-0000-0000-00000000000b', ${B}, 'domain', 'b.example', 't')`));
+  const assetB = 'b0000000-0000-0000-0000-00000000000b';
+
+  const runA = await withTenant(A, async (tx) => {
+    const r = await tx.execute(sql`INSERT INTO runs (org_id, asset_id, state, profile) VALUES (${A}, ${assetA}, 'done', 'quick') RETURNING id`);
+    return (r.rows[0] as { id: string }).id;
+  });
+  const runB = await withTenant(B, async (tx) => {
+    const r = await tx.execute(sql`INSERT INTO runs (org_id, asset_id, state, profile) VALUES (${B}, ${assetB}, 'done', 'quick') RETURNING id`);
+    return (r.rows[0] as { id: string }).id;
+  });
+
+  await withTenant(A, (tx) => tx.execute(sql`INSERT INTO findings (run_id, org_id, severity, endpoint, confidence, title, evidence_path) VALUES (${runA}, ${A}, 'high', '/a', 'proved', 'A-finding', 'ev/a')`));
+  await withTenant(B, (tx) => tx.execute(sql`INSERT INTO findings (run_id, org_id, severity, endpoint, confidence, title, evidence_path) VALUES (${runB}, ${B}, 'high', '/b', 'proved', 'B-finding', 'ev/b')`));
+  await withTenant(A, (tx) => tx.execute(sql`INSERT INTO coverage (run_id, stage, tested) VALUES (${runA}, 'e1', 1)`));
 });
 
 test('org A só vê os seus assets', { skip: rlsSkip }, async () => {

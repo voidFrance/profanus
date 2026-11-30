@@ -40,6 +40,20 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 # PROFANUS_ADMIN_DATABASE_URL: fallback = credencial real do container de dev
 # (superuser profanus, BD profanus, porta 5433) — confirmada pelo dono em 29/11/2026.
 ADMIN_URL="${PROFANUS_ADMIN_DATABASE_URL:-postgres://profanus:profanus@127.0.0.1:5433/profanus}"
+# Rasto do próprio run: a org criada aqui sai no fim (abort incluído). Por cascata
+# saem o utilizador, o ativo, os runs e os achados. Só apaga a org deste run
+# (ORG), nunca outras. Também para o servidor de produção da porta 3200.
+cleanup_e2e() {
+  if [ -n "${ORG:-}" ]; then
+    if psql "$ADMIN_URL" -q -c "DELETE FROM orgs WHERE id='$ORG'" >/dev/null 2>&1; then
+      echo "limpeza: org $ORG removida (cascata: utilizador, ativo, runs, achados)"
+    else
+      echo "!! limpeza: nao consegui remover a org $ORG"
+    fi
+  fi
+  fuser -k 3200/tcp >/dev/null 2>&1 || true
+}
+trap cleanup_e2e EXIT
 psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -q -f "$APP/db/grants.sql" || { echo "!! grants.sql falhou (ver mensagem acima)"; exit 1; }
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "delete from rate_limits" || { echo "!! reset de rate_limits falhou"; exit 1; }
 cd $APP
