@@ -8,6 +8,8 @@
 // O que NÃO prova: atomicidade real no banco — isso precisa de Postgres.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 import { recoverStale } from './recover.mjs';
 
 /**
@@ -152,4 +154,147 @@ test('ramo RLS: falha de uma org é isolada e logada, não derruba as outras', a
   assert.equal(recovered, 0);
   assert.ok(pool.statements.includes('ROLLBACK'));
   assert.ok(records.some((r) => r.event === 'run.stale_recover_failed' && r.orgId === 'o1'));
+});
+
+// ----------------------------------------------------------------------------
+// Testes contra Postgres real. Pulam sem as duas URLs. Recusam qualquer BD cujo
+// nome não termine em `_test`: o ramo bypass recupera TODOS os runs stale.
+// Corre (BD de teste, migrations 0001-0004 + policies.sql + grants.sql aplicadas):
+//   RECOVER_TEST_ADMIN_URL=postgres://profanus:…@127.0.0.1:5433/profanus_worker_test \
+//   RECOVER_TEST_RLS_URL=postgres://rls:…@127.0.0.1:5433/profanus_worker_test \
+//   node --test worker/recover.test.mjs
+
+const requireFromApp = createRequire(new URL('../app/package.json', import.meta.url));
+const { Pool } = requireFromApp('pg');
+
+const ADMIN_URL = process.env.RECOVER_TEST_ADMIN_URL || '';
+const RLS_URL = process.env.RECOVER_TEST_RLS_URL || '';
+const DB_SKIP =
+  ADMIN_URL && RLS_URL ? false : 'defina RECOVER_TEST_ADMIN_URL e RECOVER_TEST_RLS_URL (BD *_test)';
+
+function assertTestDb(url) {
+  const name = new URL(url).pathname.replace(/^\//, '');
+  if (!/_test$/.test(name)) {
+    throw new Error(`recusado: BD "${name}" não termina em _test`);
+  }
+}
+
+/** Org própria (uuids novos): 1 run stale + reserva, 1 run fresco + reserva. */
+async function seedOrg(admin, balance) {
+  const orgId = randomUUID();
+  const assetId = randomUUID();
+  const staleRun = randomUUID();
+  const freshRun = randomUUID();
+  await admin.query('INSERT INTO orgs (id, name, slug) VALUES ($1, $2, $3)', [
+    orgId,
+    'Recover test',
+    `recover-test-${orgId}`,
+  ]);
+  await admin.query('INSERT INTO credit_wallets (org_id, balance) VALUES ($1, $2)', [orgId, balance]);
+  await admin.query(
+    "INSERT INTO assets (id, org_id, kind, value, verify_token) VALUES ($1, $2, 'domain', $3, 't')",
+    [assetId, orgId, `${orgId.slice(0, 8)}.recover.test`],
+  );
+  await admin.query(
+    "INSERT INTO runs (id, org_id, asset_id, state, started_at) VALUES ($1, $2, $3, 'running', now() - interval '2 hours')",
+    [staleRun, orgId, assetId],
+  );
+  await admin.query(
+    "INSERT INTO runs (id, org_id, asset_id, state, started_at) VALUES ($1, $2, $3, 'running', now())",
+    [freshRun, orgId, assetId],
+  );
+  await admin.query(
+    "INSERT INTO credit_reservations (org_id, run_id, amount, state) VALUES ($1, $2, 15, 'reserved')",
+    [orgId, staleRun],
+  );
+  await admin.query(
+    "INSERT INTO credit_reservations (org_id, run_id, amount, state) VALUES ($1, $2, 15, 'reserved')",
+    [orgId, freshRun],
+  );
+  return { orgId, staleRun, freshRun };
+}
+
+/** Estado lido com o superuser (vê tudo). */
+async function snapshot(admin, orgId) {
+  const runs = await admin.query('SELECT id, state, counters FROM runs WHERE org_id = $1', [orgId]);
+  const res = await admin.query('SELECT run_id, state FROM credit_reservations WHERE org_id = $1', [orgId]);
+  const wallet = await admin.query('SELECT balance FROM credit_wallets WHERE org_id = $1', [orgId]);
+  const refunds = await admin.query(
+    "SELECT reference, count(*)::int AS n FROM credit_transactions WHERE org_id = $1 AND kind = 'refund' GROUP BY reference",
+    [orgId],
+  );
+  const byRun = (rows, id) => rows.find((r) => r.id === id || r.run_id === id);
+  return {
+    balance: wallet.rows[0].balance,
+    run: (id) => byRun(runs.rows, id),
+    reservation: (id) => byRun(res.rows, id)?.state,
+    refunds: (id) => refunds.rows.find((r) => r.reference === id)?.n ?? 0,
+  };
+}
+
+async function cleanup(admin, orgIds) {
+  for (const orgId of orgIds) {
+    await admin.query('DELETE FROM orgs WHERE id = $1', [orgId]);
+  }
+}
+
+test('BD bypass (superuser): stale → error + refund atómico; fresco intocado; sem re-refund', { skip: DB_SKIP }, async () => {
+  assertTestDb(ADMIN_URL);
+  const admin = new Pool({ connectionString: ADMIN_URL, max: 2 });
+  const { orgId, staleRun, freshRun } = await seedOrg(admin, 70);
+  try {
+    const { records, log } = collectLogs();
+    const n = await recoverStale(admin, async () => [], 60, true, log);
+    assert.ok(n >= 1, 'esperava ao menos o run stale recuperado');
+
+    const s = await snapshot(admin, orgId);
+    assert.equal(s.run(staleRun).state, 'error');
+    assert.equal(s.run(staleRun).counters.worker_lost, 1);
+    assert.equal(s.reservation(staleRun), 'refunded');
+    assert.equal(s.refunds(staleRun), 1);
+    assert.equal(s.balance, 85, 'saldo 70 + refund 15');
+    assert.equal(s.run(freshRun).state, 'running', 'run fresco não pode ser tocado');
+    assert.equal(s.reservation(freshRun), 'reserved');
+    assert.ok(records.some((r) => r.event === 'credit.refunded' && r.runId === staleRun && r.amount === 15));
+
+    // Segunda passagem: nada a recuperar para este org, nenhum refund extra.
+    await recoverStale(admin, async () => [], 60, true, log);
+    const s2 = await snapshot(admin, orgId);
+    assert.equal(s2.balance, 85);
+    assert.equal(s2.refunds(staleRun), 1);
+  } finally {
+    await cleanup(admin, [orgId]);
+    await admin.end();
+  }
+});
+
+test('BD RLS (rls NOBYPASSRLS): mesma garantia com org posta; outra org intocada', { skip: DB_SKIP }, async () => {
+  assertTestDb(RLS_URL);
+  const admin = new Pool({ connectionString: ADMIN_URL, max: 2 });
+  const rls = new Pool({ connectionString: RLS_URL, max: 2 });
+  const mine = await seedOrg(admin, 70);
+  const other = await seedOrg(admin, 70);
+  try {
+    const { records, log } = collectLogs();
+    const n = await recoverStale(rls, async () => [mine.orgId], 60, false, log);
+    assert.equal(n, 1, 'só o run stale da org passada');
+
+    const s = await snapshot(admin, mine.orgId);
+    assert.equal(s.run(mine.staleRun).state, 'error');
+    assert.equal(s.reservation(mine.staleRun), 'refunded');
+    assert.equal(s.refunds(mine.staleRun), 1);
+    assert.equal(s.balance, 85);
+    assert.equal(s.run(mine.freshRun).state, 'running');
+    assert.ok(records.some((r) => r.event === 'run.stale_recovered' && r.runId === mine.staleRun));
+
+    // A outra org não está na lista: o run stale dela continua running, sem refund.
+    const o = await snapshot(admin, other.orgId);
+    assert.equal(o.run(other.staleRun).state, 'running');
+    assert.equal(o.reservation(other.staleRun), 'reserved');
+    assert.equal(o.balance, 70);
+  } finally {
+    await cleanup(admin, [mine.orgId, other.orgId]);
+    await admin.end();
+    await rls.end();
+  }
 });
