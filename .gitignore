@@ -43,3 +43,6 @@ Thumbs.db
 
 # Artefatos de sessão do Playwright MCP (snapshots/console de QA)
 .playwright-mcp/
+
+# Settings locais do Claude Code (por usuário; as skills versionam)
+.claude/settings.local.json
