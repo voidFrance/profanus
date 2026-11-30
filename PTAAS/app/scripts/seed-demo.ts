@@ -442,6 +442,16 @@ async function main(): Promise<void> {
 
     await client.query(`SELECT set_config('app.org_id', $1, true)`, [tenantId]);
 
+    // Carteira inicial da org (F1): 100 créditos na primeira semente. DO NOTHING
+    // no re-run — a semente é idempotente e não pode reaver saldo gasto por
+    // demos anteriores; top-up é ação de operador, não do seed.
+    await client.query(
+      `INSERT INTO credit_wallets (org_id, balance)
+       VALUES ($1, 100)
+       ON CONFLICT (org_id) DO NOTHING`,
+      [tenantId],
+    );
+
     const users: Array<{ id: string; email: string; role: string }> = [
       { id: stableUuid('user-conselho'), email: 'conselho@profanus.test', role: 'owner' },
       { id: stableUuid('user-analista'), email: 'analista@profanus.test', role: 'analyst' },
