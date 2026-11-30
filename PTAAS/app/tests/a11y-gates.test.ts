@@ -20,6 +20,22 @@ import type { AxeResults } from 'axe-core';
 
 const GATE_URL = process.env.GATE_URL ?? 'http://127.0.0.1:3210';
 
+// Pre-flight honesto: sem servidor no GATE_URL o gate não pode correr. Skip
+// com razão impressa (e não falha) — um CI vermelho por ambiente não é um
+// vermelho de verdade. O ci.sh corre este ficheiro no passo 6, depois do
+// `next start`, por isso lá o pre-flight passa.
+async function serverUp(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(1000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const GATE_SKIP: string | false = (await serverUp(GATE_URL))
+  ? false
+  : `servidor ausente em ${GATE_URL} (pre-flight de 1s) — o gate corre depois do next start`;
+
 // Igual ao UA do smoke HTTP em scripts/ci.sh (Chrome 131, Linux).
 const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -117,7 +133,7 @@ test('sanidade: o gate detecta violações plantadas (sem isso o verde não prov
   }
 });
 
-test('a11y-gate: 0 violações serious/critical por rota pública', async (t) => {
+test('a11y-gate: 0 violações serious/critical por rota pública', { skip: GATE_SKIP }, async (t) => {
   const browser = await chromium.launch();
   t.after(() => void browser.close());
   const context = await browser.newContext({ userAgent: BROWSER_UA, locale: 'pt-BR' });

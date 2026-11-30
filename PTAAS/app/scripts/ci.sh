@@ -85,7 +85,9 @@ if command -v psql >/dev/null 2>&1; then
 else
   echo 'aviso: psql ausente; limites de registo/login podem acumular entre runs'
 fi
-( cd "$APP_DIR" && NODE_ENV=test node --test tests/*.test.ts ) 2>&1 | tee "$LOG_DIR/2-app-tests.log"
+# O gate de a11y (a11y-gates) fica fora deste passo: precisa do `next start` do
+# passo 5 e corre no passo 6.
+( cd "$APP_DIR" && NODE_ENV=test node --test $(ls tests/*.test.ts | grep -v 'a11y-gates') ) 2>&1 | tee "$LOG_DIR/2-app-tests.log"
 
 # 3. Testes do engine --------------------------------------------------------
 log '3/6 engine pytest'
