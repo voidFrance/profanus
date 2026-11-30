@@ -242,3 +242,29 @@ trabalho foram de teste/ambiente (registo 429 e CSP em dev), tratadas acima.
    BD `profanus` — confirmado pelo dono; é o que `app/scripts/e2e.sh:22` usa para
    aplicar `app/db/grants.sql`). Reexecução dos testes de RLS pendente da subida
    da BD.
+
+---
+
+## 8. Gate de a11y (Orbita, 29/11/2026)
+
+`tests/a11y-gates.test.ts` (axe-core 4.14.1 via @axe-core/playwright) + LHCI
+(`lighthouserc.json`), acoplados como etapa 6 do `scripts/ci.sh`.
+
+- **Achado W02 (contraste ember no dashboard) está MORTO — verificado com
+  scan autenticado em 29/11/2026**: `/dashboard`, `/assets`, `/runs` e
+  `/findings` saíram com ZERO violações de `color-contrast` (a correção do W02
+  chegou; o console inteiro limpo no bloco 1.4.3).
+- Passe de 29/11/2026 (com a BD de dev no ar, build prod `.next-prod`,
+  porta 3200): **9/9 verde** — 5 rotas públicas + 4 do console com 0 violações
+  serious/critical, após 2 correções mínimas: (1) `landing.css` — o estado
+  inativo do how-it-works saiu de `opacity: 0.28` (2.22:1) para os tokens
+  `alabaster-300` (7.95:1) / `alabaster-400` (6.28:1); (2) nomes acessíveis
+  passaram a incluir o texto visível (P-chip via `after:content-['P']` no
+  nav-dock/brand-lockup/console-nav; "profanus@dev — início" no site-shell;
+  "Sair — terminar sessão" no logout-button) — o axe compara o texto visível
+  com o nome e um glifo de texto decorativo (o "P" do chip) fora do nome
+  derruba a regra, mesmo com `aria-hidden` (comprovado por réplica).
+- Exclusão documentada no gate: `.clients-viewport` (marquee em animação
+  contínua torna a extração de texto do axe dependente da fase — flake;
+  labels dos tiles textualmente corretos). Decisão de produto pendente com a
+  lane da landing.
