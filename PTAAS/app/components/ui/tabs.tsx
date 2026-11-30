@@ -74,8 +74,8 @@ export function Tabs({
                 "min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 font-sans text-[13px] font-medium",
                 "transition-[color,background-color] duration-(--motion-dur-2) ease-out",
                 selected
-                  ? "bg-void-700 text-alabaster-100"
-                  : "text-alabaster-300 hover-fine:bg-void-800/60 hover-fine:text-alabaster-100",
+                  ? "bg-void-700 text-text-primary"
+                  : "text-text-secondary hover-fine:bg-void-800/60 hover-fine:text-text-primary",
               ].join(" ")}
             >
               {item.label}

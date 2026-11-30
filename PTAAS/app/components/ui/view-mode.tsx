@@ -128,8 +128,8 @@ export function ViewModeSwitch() {
               className={[
                 "h-8 rounded-[4px] px-3 text-[12.5px] font-medium transition-colors duration-(--motion-dur-2)",
                 active
-                  ? "bg-surface-interactive text-alabaster-100"
-                  : "text-alabaster-400 hover-fine:text-alabaster-100",
+                  ? "bg-surface-interactive text-text-primary"
+                  : "text-text-meta hover-fine:text-text-primary",
               ].join(" ")}
             >
               {LABELS[value]}

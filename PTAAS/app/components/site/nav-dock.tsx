@@ -36,15 +36,13 @@ export function NavDock({ active, className = "" }: NavDockProps) {
       <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 rounded-xl border border-void-700/80 bg-void-900/75 px-2.5 backdrop-blur-[6px] max-[1023px]:backdrop-blur-none">
         <Link
           href="/"
-          aria-label="Profanus — início"
+          aria-label="PROFANUS — início"
           className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85"
         >
           <span
             aria-hidden="true"
-            className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember"
-          >
-            P
-          </span>
+            className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember after:content-['P']"
+          />
           <Wordmark size={104} className="hidden min-[700px]:block" />
         </Link>
 

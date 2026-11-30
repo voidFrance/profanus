@@ -26,7 +26,7 @@ export function SiteShell({ current, children }: SiteShellProps) {
           {/* Prompt-line (DESIGN.md §5.2): `profanus@dev:~$ █` — sem pílula */}
           <Link
             href="/"
-            aria-label="Profanus — início"
+            aria-label="profanus@dev — início"
             className="flex shrink-0 items-center gap-1.5 rounded-sm font-mono text-[13px] text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
           >
             <span className="text-ember-text">profanus@dev</span>

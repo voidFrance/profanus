@@ -79,9 +79,9 @@ export function SplitWords({
                 className="split-word inline-block"
                 initial={reduced ? false : { opacity: 0, y: "0.32em", "--wdth": 125, "--wght": 220 }}
                 {...(onView
-                  ? { whileInView: target, viewport: { once: true, margin: "0px 0px -10% 0px" } }
+                  ? { whileInView: target, viewport: { once: true, margin: "0px 0px 20% 0px" } }
                   : { animate: target })}
-                transition={{ duration: 1.05, ease: EASE_OUT, delay: delay + i * stagger }}
+                transition={{ duration: 0.45, ease: EASE_OUT, delay: delay + i * stagger }}
               >
                 {word}
               </motion.span>

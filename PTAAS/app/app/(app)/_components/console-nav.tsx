@@ -61,15 +61,13 @@ export function ConsoleNav({ orgName }: ConsoleNavProps) {
         <div className="flex h-14 items-center justify-between gap-2 rounded-xl border border-border-hairline bg-surface-elevated/90 px-2.5 backdrop-blur-[6px] max-[1023px]:backdrop-blur-none">
           <Link
             href="/dashboard"
-            aria-label="Profanus — painel"
+            aria-label="PROFANUS — painel"
             className="flex shrink-0 items-center gap-2.5 rounded-lg px-1 py-1 transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
           >
             <span
               aria-hidden="true"
-              className="grid size-7 place-items-center rounded-[6px] bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember"
-            >
-              P
-            </span>
+              className="grid size-7 place-items-center rounded-[6px] bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember after:content-['P']"
+            />
             <Wordmark size={104} className="hidden min-[520px]:block" />
           </Link>
 

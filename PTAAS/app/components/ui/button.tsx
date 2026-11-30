@@ -18,8 +18,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "btn btn-primary glare border border-ember bg-ember text-on-ember",
   outline:
-    "btn btn-outline border border-border-strong bg-surface-elevated text-alabaster-100 hover-fine:border-alabaster-400/50",
-  ghost: "btn btn-ghost border border-transparent bg-transparent text-alabaster-300 hover-fine:text-alabaster-100",
+    "btn btn-outline border border-border-strong bg-surface-elevated text-text-primary hover-fine:border-text-meta/50",
+  ghost: "btn btn-ghost border border-transparent bg-transparent text-text-secondary hover-fine:text-text-primary",
 };
 
 const SIZE: Record<ButtonSize, string> = {

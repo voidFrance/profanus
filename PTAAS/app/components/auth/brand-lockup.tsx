@@ -9,7 +9,7 @@ export function BrandLockup({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/"
-      aria-label="Profanus — início"
+      aria-label="PROFANUS — início"
       className={[
         "inline-flex items-center gap-2.5 rounded-md",
         "transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85",
@@ -20,10 +20,8 @@ export function BrandLockup({ className = "" }: { className?: string }) {
     >
       <span
         aria-hidden="true"
-        className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember"
-      >
-        P
-      </span>
+        className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember after:content-['P']"
+      />
       <Wordmark size={112} />
     </Link>
   );

@@ -265,7 +265,7 @@ Vocabulário canónico por contexto:
 | typing | hero, empty states, terminal mockup | CSS `steps()` ou rAF; mono = largura estável, zero reflow | loop ≤ 15s; reduced-motion: texto final |
 | output linha a linha | terminal mockup | reveal por linha, ~40ms/linha, ease-out | idem |
 | blink | cursor | `step-end` 1s | 1 por contexto |
-| reveal | secções | `opacity+translateY(26px)` 700ms; blur só na entrada (nunca em loop) | — |
+| reveal | secções | `opacity+translateY(26px)` 450ms; variante blur 550ms (blur só na entrada, nunca em loop; aprovado pelo dono em 29/11 — corrige secções em branco na rolagem rápida) | — |
 | hover | linhas/botões | `translateY(-1px)` + `border-active` | dur-hover |
 | shimmer | skeletons | transform puro | 1.4s |
 | esfera/campo ASCII | hero canvas, dashboard | rAF, pausa fora do viewport (IO), zero alocação por frame, p95 < 1.2ms | reduced-motion: frame estático |

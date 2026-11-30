@@ -159,14 +159,14 @@ export function CodeBlock({
     copyState === "ok" ? "Copiado" : copyState === "fail" ? "Falhou" : "Copiar";
 
   return (
-    <div className="overflow-hidden rounded-[8px] border border-border-hairline bg-surface-base">
+    <div className="overflow-hidden rounded-lg border border-border-hairline bg-surface-base">
       <div className="flex h-9 items-center justify-between gap-3 border-b border-border-hairline bg-surface-elevated px-3">
         <div className="flex min-w-0 items-center gap-2">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-[1px] bg-ember" />
           <span className="truncate font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-300">
             {title}
           </span>
-          <span className="shrink-0 rounded-[4px] border border-border-hairline px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-alabaster-400">
+          <span className="shrink-0 rounded-sm border border-border-hairline px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-alabaster-400">
             {language}
           </span>
         </div>
@@ -177,7 +177,7 @@ export function CodeBlock({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-border-hairline px-2 font-mono text-[10.5px] text-alabaster-300 hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+            className="inline-flex h-6 items-center gap-1 rounded-sm border border-border-hairline px-2 font-mono text-[10.5px] text-alabaster-300 hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
           >
             {copyState === "ok" ? (
               <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -189,12 +189,17 @@ export function CodeBlock({
         </div>
       </div>
 
-      <pre
-        tabIndex={0}
-        aria-label={`${title}, ${language}`}
-        className="m-0 overflow-auto py-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember"
-        style={{ maxHeight }}
-      >
+      <div className="relative">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-[linear-gradient(to_left,var(--color-surface-base),transparent)]"
+        />
+        <pre
+          tabIndex={0}
+          aria-label={`${title}, ${language}`}
+          className="m-0 overflow-auto py-2 pr-2 [scrollbar-color:var(--color-void-600)_transparent] [scrollbar-width:thin] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-sm [&::-webkit-scrollbar-thumb]:bg-void-600 [&::-webkit-scrollbar-track]:bg-transparent"
+          style={{ maxHeight }}
+        >
         <code className="block w-max min-w-full">
           {lines.map((line, i) => {
             const isProof = activeHighlights.some((h) => line.includes(h));
@@ -219,7 +224,8 @@ export function CodeBlock({
             );
           })}
         </code>
-      </pre>
+        </pre>
+      </div>
     </div>
   );
 }

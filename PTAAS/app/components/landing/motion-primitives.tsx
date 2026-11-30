@@ -52,9 +52,9 @@ export function Reveal({
           y: 0,
           ...(blur ? { filter: "blur(0px)" } : {}),
         },
-        viewport: { once: true, margin: "0px 0px -12% 0px" },
+        viewport: { once: true, margin: "0px 0px 15% 0px" },
         transition: {
-          duration: blur ? 0.8 : 0.7,
+          duration: blur ? 0.55 : 0.45,
           ease: EASE_OUT,
           delay,
         },
