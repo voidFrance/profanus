@@ -30,7 +30,7 @@ const SIZE: Record<ButtonSize, string> = {
 
 const BASE =
   "group inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[6px] font-sans font-medium " +
-  "cursor-pointer transition-[border-color,color,transform] duration-(--motion-dur-hover) ease-out active:scale-[0.97] " +
+  "cursor-pointer transition-[border-color,color,scale] duration-(--motion-dur-hover) ease-out active:scale-[0.97] " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember " +
   "disabled:pointer-events-none";
 

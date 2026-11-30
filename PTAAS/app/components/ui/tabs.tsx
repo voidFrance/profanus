@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 
 export interface TabItem {
   id: string;
@@ -27,6 +28,13 @@ export function Tabs({
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeIndex = items.findIndex((item) => item.id === value);
   const focusableIndex = activeIndex >= 0 ? activeIndex : 0;
+  const reduced = useReducedMotion();
+  // Teclado não anima (DESIGN.md §6.1): o indicador salta quando a troca vem de seta.
+  const [source, setSource] = useState<"init" | "pointer" | "keyboard">("init");
+  const indicatorTransition =
+    reduced || source !== "pointer"
+      ? { duration: 0 }
+      : { type: "spring" as const, stiffness: 520, damping: 42, mass: 0.7 };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (items.length === 0) return;
@@ -39,6 +47,7 @@ export function Tabs({
     else return;
 
     e.preventDefault();
+    setSource("keyboard");
     const nextItem = items[nextIndex];
     if (!nextItem) return;
     onValueChange(nextItem.id);
@@ -68,16 +77,27 @@ export function Tabs({
               aria-controls={`${baseId}-panel-${item.id}`}
               data-state={selected ? "active" : "inactive"}
               tabIndex={idx === focusableIndex ? 0 : -1}
-              onClick={() => onValueChange(item.id)}
+              onClick={() => {
+                setSource("pointer");
+                onValueChange(item.id);
+              }}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={[
-                "min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 font-sans text-[13px] font-medium",
-                "transition-[color,background-color] duration-(--motion-dur-2) ease-out",
+                "relative isolate min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 font-sans text-[13px] font-medium",
+                "transition-[color,background-color,scale] duration-(--motion-dur-2) ease-out active:scale-[0.97]",
                 selected
-                  ? "bg-void-700 text-text-primary"
+                  ? "text-text-primary"
                   : "text-text-secondary hover-fine:bg-void-800/60 hover-fine:text-text-primary",
               ].join(" ")}
             >
+              {selected ? (
+                <motion.span
+                  aria-hidden="true"
+                  layoutId={`${baseId}-tab-indicator`}
+                  transition={indicatorTransition}
+                  className="absolute inset-0 -z-10 rounded-md bg-void-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.35)]"
+                />
+              ) : null}
               {item.label}
             </button>
           );
@@ -93,7 +113,8 @@ export function Tabs({
             aria-labelledby={`${baseId}-tab-${item.id}`}
             tabIndex={selected ? 0 : undefined}
             hidden={!selected}
-            className="pt-4"
+            data-switched={source === "pointer" ? "" : undefined}
+            className="tab-panel pt-4"
           >
             {selected ? item.content : null}
           </div>
