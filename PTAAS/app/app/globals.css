@@ -873,3 +873,13 @@ code {
     animation: none;
   }
 }
+
+/* Painel de aba: troca de conteúdo só funde, sem deslocar (DESIGN.md §6.8). */
+@keyframes profanus-tab-panel-in {
+  from {
+    opacity: 0;
+  }
+}
+.tab-panel[data-switched]:not([hidden]) {
+  animation: profanus-tab-panel-in var(--motion-dur-2) var(--ease-out) both;
+}

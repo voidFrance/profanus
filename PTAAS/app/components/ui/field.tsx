@@ -42,13 +42,14 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
             </span>
           ) : null}
         </label>
+        <div className="relative">
         <input
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={[
-            "h-11 w-full min-w-0 rounded-sm border bg-ink-2 px-3 font-mono text-sm text-text sm:h-10",
+            "peer h-11 w-full min-w-0 rounded-sm border bg-ink-2 px-3 font-mono text-sm text-text sm:h-10",
             "placeholder:text-text-dim",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             "transition-colors duration-(--motion-dur-1) ease-out",
@@ -59,6 +60,17 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
           ].join(" ")}
           {...props}
         />
+        {/* Traço de foco: desenha da esquerda, confirma onde o cursor está. */}
+        <span
+          aria-hidden="true"
+          className={[
+            "pointer-events-none absolute inset-x-px bottom-0 h-px origin-left scale-x-0",
+            "transition-[scale] duration-(--motion-dur-2) ease-out",
+            "peer-focus-visible:scale-x-100 motion-reduce:transition-none",
+            error ? "bg-crit" : "bg-ember-hot",
+          ].join(" ")}
+        />
+        </div>
         {showHint ? (
           <p id={hintId} className="font-mono text-xs text-text-dim">
             {hint}

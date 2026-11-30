@@ -135,10 +135,6 @@
   content: "";
 }
 
-.faq-plus {
-  transition: transform var(--motion-dur-2) var(--ease-out);
-}
-
 details[open] .faq-plus {
   transform: rotate(45deg);
 }
@@ -818,5 +814,30 @@ details[open] .faq-plus {
   }
   .lg-sheen::before {
     display: none;
+  }
+}
+
+/* FAQ: a resposta assenta enquanto a caixa abre; o "+" gira com mola. */
+.faq-plus {
+  transition: transform var(--motion-dur-3) var(--ease-spring);
+}
+.faq-list details > p {
+  transition:
+    opacity var(--motion-dur-3) var(--ease-out),
+    translate var(--motion-dur-3) var(--ease-out);
+}
+.faq-list details:not([open]) > p {
+  opacity: 0;
+  translate: 0 -4px;
+}
+@starting-style {
+  .faq-list details[open] > p {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-list details > p {
+    translate: none !important;
   }
 }

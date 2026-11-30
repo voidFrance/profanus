@@ -38,7 +38,7 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
           }
         }}
         className={[
-          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm border p-0.5",
+          "group relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm border p-0.5",
           "after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
           "transition-colors duration-(--motion-dur-1) ease-out cursor-pointer",
           "disabled:opacity-50 disabled:pointer-events-none",
@@ -52,8 +52,12 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
         <span
           aria-hidden="true"
           className={[
-            "block h-4 w-4 rounded-none transition-transform duration-(--motion-dur-1) ease-out",
-            checked ? "translate-x-5 bg-ember-hot" : "translate-x-0 bg-text-dim",
+            "block h-4 w-4 rounded-none transition-[translate,scale,background-color] duration-(--motion-dur-2) ease-(--ease-drawer)",
+            // Pressionar estica o polegar na direção em que ele vai andar.
+            "group-active:scale-x-[1.25]",
+            checked
+              ? "origin-right translate-x-5 bg-ember-hot"
+              : "origin-left translate-x-0 bg-text-dim",
           ].join(" ")}
         />
       </button>
