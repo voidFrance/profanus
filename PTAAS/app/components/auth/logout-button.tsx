@@ -45,7 +45,7 @@ export function LogoutButton() {
         size="sm"
         loading={pending}
         onClick={handleLogout}
-        aria-label="Terminar sessão"
+        aria-label="Sair — terminar sessão"
       >
         <Icon name="log-out" className="size-3.5" />
         Sair
