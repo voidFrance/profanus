@@ -53,6 +53,7 @@ Referências de vibe (não copiar): `charm.sh`/charmbracelet (TUI), opencode/cru
    `run-048`, nomes de gates não aparecem em títulos, eyebrows, chips ou
    tickers — vivem no detalhe do achado e no `.md`. Na UI: "varredura",
    "coleta", "teste", "prova".
+   <!-- 29/11/2026: dono confirmou a regra na prática — CWE sai da lista de achados, vive só no detalhe; aplicada pela Onça -->
 2. **Uma eyebrow por página, no máximo.**
 3. **Máximo 3 elementos por bloco** (título, uma linha de apoio, conteúdo).
 4. **Uma CTA primária por ecrã.** Secundária só se há segundo caminho real.
@@ -227,6 +228,11 @@ Notação: token/técnica. "—" = estado não aplicável à classe.
 | **toast** | `bg-void-900 border-hairline` + borda esq. 2px (ok verde / erro carmesim) | — | — | dismiss 6s, pausa em hover | — | — | — | — | — |
 | **toggle** | `bg-void-800 border-hairline` | `border-strong` | knob desloca (dur-1) | ring | on: knob carmesim + `aria-checked` | opacity .5 | — | — | — |
 
+> **Excepção aprovada (29/11/2026):** a tabela de findings usa *selected* = `bg-void-850/60` +
+> marcador de 2px **à direita**, em vez de `bg-ember/10` + `border-l-2 ember` — a barra de
+> severidade (3px) ocupa a margem esquerda. Desvio consciente aprovado pelo orquestrador;
+> ver §5.1. O resto da matriz aplica na íntegra.
+
 **Empty state canónico** (novo componente `EmptyState`):
 
 ```
@@ -282,6 +288,7 @@ conteúdo, parallax, contadores decorativos. `prefers-reduced-motion: reduce`
 | **Tabela de runs** (âncora) | `(app)/runs` + `ui/table.tsx` | densa (§2.5), header sticky mono 11px uppercase, status como exit code (`✓ ok`/`● running` braille/`✗ fail`), duração/custo em `text-num`, linha inteira clicável → run. Loading: linha skeleton; empty: `EmptyState` |
 | **Timeline de fases** | `runs/_components/phase-timeline.tsx` | mantém-se; node running com halo **carmesim** (era âmbar = colidia com sev-high); labels sem códigos internos (§1.2) |
 | **Card de achado** | `(app)/findings` | linha-comando: `severity ▪ titulo` + meta `text-meta`; badge §3; detalhe atrás de "ver evidência" |
+| **Tabela de findings** | `findings/_components/findings-table.tsx` | hover/pressed/foco v2 aplicados (2887398); *selected* = desvio aprovado de §3: `bg-void-850/60` + marcador 2px à direita (a barra de severidade 3px ocupa a margem esquerda); chips com `rounded-sm` (2px); **CWE fora da lista — vive no detalhe do achado** (§1.2, confirmado pelo dono 29/11) |
 | **Lista de achados** | `(app)/findings/_components/findings-table.tsx` | ≥640px tabela densa (header mono 11px, corpo mono 13px); <640px lista de registros, 2 linhas (§2.8); CWE só na página do achado. Larguras de coluna (px, fixas): severidade 150, alvo 160, endpoint 240, confiança 130, detectado 120; `min-w` tabela 920; `max-w` título 380, alvo 160, endpoint 240, confiança 130. Linha ativa: `aria-current="true"` + outline carmesim 2px |
 | **Diff de evidência** | `ui/code-block.tsx` + `findings/[id]` | blocos raio 2px, gutters, cores `diff-add/del`, header `path — line 42` mono 11px |
 | **Dashboard** | `(app)/dashboard` + `ascii-radar.tsx` | esfera ASCII como viz de terminal; stats só as que provam, em `text-num` |
