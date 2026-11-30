@@ -78,7 +78,7 @@ Não avançar sem §11 verde.
 | Python | 3.11+ | `python3 --version` |
 | utilitários | curl, openssl, tar, logrotate, ca-certificates | — |
 | opcional | docker (só se a BD for container), fail2ban, arch-audit | — |
-| DNS | `A`/`AAAA` para `profanus.security` e `www` | `dig +short profanus.security` |
+| DNS | `A`/`AAAA` para `profanus.com.br` e `www` | `dig +short profanus.com.br` |
 | portas | 80 e 443 alcançáveis da Internet (ACME HTTP-01) | firewall do fornecedor |
 
 Instalação (Arch):
@@ -147,9 +147,9 @@ PROFANUS_KEY=<openssl rand -hex 32>
 PROFANUS_HMAC=<openssl rand -base64 48>
 
 # Allowlist de Host (o Caddy só encaminha estes; a app recusa o resto com 421)
-PROFANUS_HOSTS=profanus.security,www.profanus.security
+PROFANUS_HOSTS=profanus.com.br,www.profanus.com.br
 # Usado por /robots.txt e /sitemap.xml — TEM de ser o domínio real
-PROFANUS_BASE_URL=https://profanus.security
+PROFANUS_BASE_URL=https://profanus.com.br
 
 NODE_ENV=production
 
@@ -170,8 +170,8 @@ umask 077
   echo "DATABASE_URL=postgres://pf_app:$(openssl rand -base64 24 | tr -d '/+=')@127.0.0.1:5433/profanus"
   echo "PROFANUS_KEY=$(openssl rand -hex 32)"
   echo "PROFANUS_HMAC=$(openssl rand -base64 48 | tr -d '\n')"
-  echo "PROFANUS_HOSTS=profanus.security,www.profanus.security"
-  echo "PROFANUS_BASE_URL=https://profanus.security"
+  echo "PROFANUS_HOSTS=profanus.com.br,www.profanus.com.br"
+  echo "PROFANUS_BASE_URL=https://profanus.com.br"
   echo "NODE_ENV=production"
 } | sudo tee /etc/profanus/profanus.env >/dev/null
 sudo chown root:profanus /etc/profanus/profanus.env
@@ -577,7 +577,7 @@ sudo logrotate --debug /etc/logrotate.d/profanus
 
 ## 11. Verificação depois de subir
 
-Correr com `BASE=https://profanus.security`.
+Correr com `BASE=https://profanus.com.br`.
 
 ### 11.1 Serviços e portas
 
@@ -604,8 +604,8 @@ curl -sS -D - "$BASE/api/healthz" -o /dev/null | grep -Ei '^(HTTP|cache-control)
 curl -sS -D - "$BASE/api/ready"   -o /dev/null | grep -Ei '^(HTTP|cache-control)'
 
 # directo ao Next, sem Caddy (com a allowlist activa, o Host tem de ser da lista)
-curl -fsS -H 'Host: profanus.security' http://127.0.0.1:3100/api/healthz
-curl -fsS -H 'Host: profanus.security' http://127.0.0.1:3100/api/ready
+curl -fsS -H 'Host: profanus.com.br' http://127.0.0.1:3100/api/healthz
+curl -fsS -H 'Host: profanus.com.br' http://127.0.0.1:3100/api/ready
 
 curl -fsS "$BASE/robots.txt" | head -20          # 200 = app + build OK
 curl -fsS "$BASE/sitemap.xml" | head -20
@@ -660,7 +660,7 @@ done | sort | uniq -c
 ### 11.6 Chave de API a funcionar
 
 ```bash
-BASE=https://profanus.security
+BASE=https://profanus.com.br
 JAR=$(mktemp)
 curl -sS -c "$JAR" -X POST "$BASE/api/auth/register" \
   -H 'content-type: application/json' -H "origin: $BASE" \
@@ -731,7 +731,7 @@ ls -1 /srv/profanus/releases
 sudo ln -sfn /srv/profanus/releases/<anterior>/app /srv/profanus/app.new
 sudo mv -Tf /srv/profanus/app.new /srv/profanus/app
 sudo systemctl restart profanus
-curl -fsS https://profanus.security/robots.txt >/dev/null && echo OK
+curl -fsS https://profanus.com.br/robots.txt >/dev/null && echo OK
 ```
 
 ### Base de dados
@@ -837,7 +837,7 @@ Validação feita nesta máquina (28/11/2026):
 |---|---|---|---|
 | A1 | `app/.env.example` | faltavam `PROFANUS_HOSTS`, `PROFANUS_BASE_URL`, `PROFANUS_KEY_PREVIOUS` e as do worker | **fechado (W08)**: exemplo completo, comentado, sem valores reais |
 | A2 | `app/lib/client-ip.ts:25-28` vs `SECURITY.md:27` | `PROFANUS_TRUST_PROXY` não existe no código; `X-Real-IP` é aceite sem condição | **aberto (app)**: documentado em §3 e §15; a proteção é o bind em loopback |
-| A3 | `app/app/robots.ts:17`, `app/app/sitemap.ts:5` | default `profanus.com.br` ≠ hosts servidos (`profanus.security`) | aberto (W10) |
+| A3 | `app/app/robots.ts:17`, `app/app/sitemap.ts:5` | default `profanus.com.br` ≠ hosts servidos (`profanus.com.br`) | aberto (W10) |
 | A4 | `app/app/sitemap.ts:9-10` | anuncia `/precos` e `/docs`, que não existem → 404 no sitemap | aberto (W10) |
 | A5 | `app/db/migrations/` | sem `meta/_journal.json`; `drizzle-kit migrate` não é usável | **fechado como decisão**: processo oficial é `psql -f` (§4.4) |
 | A6 | ausente | não havia endpoint de prontidão com ping à BD (`/healthz` do Caddy é estático) | **fechado (W08)**: `GET /api/ready`, 200/503, prazo 2 s |
@@ -850,7 +850,7 @@ Validação feita nesta máquina (28/11/2026):
 
 **Operador (root, esta máquina/cliente):**
 
-1. Criar DNS `A/AAAA` de `profanus.security` e `www`; abrir 80/443 no firewall do
+1. Criar DNS `A/AAAA` de `profanus.com.br` e `www`; abrir 80/443 no firewall do
    fornecedor.
 2. Criar utilizador `profanus`, diretórios, role/base e escrever `/etc/profanus/profanus.env`.
 3. Compilar o Caddy com `mholt/caddy-ratelimit` (§7.1) — sem isto a stack não sobe.
@@ -864,7 +864,7 @@ Validação feita nesta máquina (28/11/2026):
    `/healthz` estático do Caddy continua a ser só liveness do proxy.
 2. Sitemap: criar `/precos` e `/docs` ou removê-los do `sitemap.ts` — **aberto** (W10).
 3. Alinhar o default `PROFANUS_BASE_URL` (`app/app/sitemap.ts:5`, `app/app/robots.ts:17`)
-   com `https://profanus.security` — **aberto** (W10); valor esperado em §3.
+   com `https://profanus.com.br` — **aberto** (W10); valor esperado em §3.
 4. `PROFANUS_TRUST_PROXY` / confiança em `X-Real-IP` — **aberto**: não implementado;
    `app/lib/client-ip.ts:25-28` aceita `X-Real-IP` sem condição. Não expor o Next
    directamente; ver §3.

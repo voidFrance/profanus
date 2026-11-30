@@ -11,7 +11,7 @@ import type { MetadataRoute } from 'next';
  * `PROFANUS_BASE_URL` é a fonte de verdade e deve ser o domínio real.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.security';
+  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.com.br';
   const now = new Date();
   return [
     { url: base + '/', lastModified: now, changeFrequency: 'weekly', priority: 1 },
