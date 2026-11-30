@@ -1,7 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 const ROWS = 8;
-const COLUMN_WIDTHS = ["w-16", "w-56", "w-24", "w-36", "w-20", "w-16"];
+/** Mesmas colunas e larguras de `FindingsTable` (findings/_components/findings-table.tsx). */
+const GRID =
+  "grid grid-cols-[150px_minmax(0,1fr)_160px_240px_130px_120px] items-center gap-0";
+const CELL_WIDTHS = ["w-16", "w-3/4", "w-20", "w-3/4", "w-16", "w-14"];
 
 export default function FindingsLoading() {
   return (
@@ -22,25 +25,21 @@ export default function FindingsLoading() {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-[8px] border border-border-hairline">
-        <div className="flex h-9 items-center gap-6 border-b border-border-hairline bg-surface-elevated px-4">
-          {COLUMN_WIDTHS.map((width, index) => (
-            <Skeleton key={index} className={`h-2.5 ${width}`} />
-          ))}
-        </div>
-        {Array.from({ length: ROWS }, (_, row) => (
-          <div
-            key={row}
-            className="flex h-11 items-center gap-6 border-b border-border-hairline px-4 last:border-b-0"
-          >
-            {COLUMN_WIDTHS.map((width, col) => (
-              <Skeleton
-                key={col}
-                className={`h-3 ${width}`}
-              />
+      <div className="overflow-x-auto rounded-[8px] border border-border-hairline">
+        <div className="min-w-[920px]">
+          <div className={`${GRID} h-9 border-b border-border-hairline bg-surface-elevated px-4`}>
+            {CELL_WIDTHS.map((_, index) => (
+              <Skeleton key={index} className="h-2.5 w-14" />
             ))}
           </div>
-        ))}
+          {Array.from({ length: ROWS }, (_, row) => (
+            <div key={row} className={`${GRID} h-11 border-b border-border-hairline px-4 last:border-b-0`}>
+              {CELL_WIDTHS.map((width, col) => (
+                <Skeleton key={col} className={`h-3 ${width}`} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
