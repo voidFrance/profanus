@@ -1,6 +1,8 @@
 // Créditos — prova do ledger, do débito idempotente e do fechamento único.
-// Corre: DATABASE_URL=postgres://rls:profanus@127.0.0.1:5433/profanus node --test tests/credits.test.ts
-// Sem DATABASE_URL os testes fazem skip (não fingem). Assume 0004 + policies aplicados.
+// Corre: node --env-file=.env --test tests/credits.test.ts   (a partir de app/)
+// O role do .env é NOBYPASSRLS: cada toque a tabela de tenant passa por
+// withTenant — os testes provam o RLS em vez de contorná-lo. Sem
+// DATABASE_URL, skip honesto. Assume 0004 + policies + grants aplicados.
 import { register } from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +15,8 @@ import {
 } from '../lib/credits.ts';
 
 const HAS_DB = !!process.env.DATABASE_URL;
-const A = '33333333-3333-3333-3333-333333333333';
-const RUN_PREFIX = '44444444-4444-4444-4444-44444444444';
+const A = '33333333-3333-4333-8333-333333333333';
+const RUN_PREFIX = '44444444-4444-4444-8944-44444444444';
 
 /** Primeira linha de um result, com falha clara quando não há nenhuma. */
 function firstRow(res: { rows: unknown[] }): any {
@@ -22,41 +24,66 @@ function firstRow(res: { rows: unknown[] }): any {
   return res.rows[0];
 }
 
-/** Org + carteira + custos, idempotente: limpa o rastro dos testes anteriores. */
-async function seedOrgWithWallet(balance: number) {
-  await pool.query(
-    `INSERT INTO orgs (id, name, slug) VALUES (${A}::uuid, 'Org Creditos', 'org-creditos')
-     ON CONFLICT (id) DO NOTHING`,
+/** Saldo atual da carteira da org (dentro do tenant — a tabela sofre FORCE RLS). */
+async function balanceOf(orgId: string): Promise<number> {
+  const rows = await withTenant(orgId, (tx) =>
+    tx.execute(sql`SELECT balance FROM credit_wallets WHERE org_id = ${orgId}::uuid`),
   );
-  // Runs de teste primeiro (cascata limpa reservations), depois o ledger.
-  await pool.query(`DELETE FROM runs WHERE id::text LIKE ${RUN_PREFIX + '%'}::text`);
+  return firstRow(rows).balance;
+}
+
+/** Estado do run de teste (dentro do tenant). */
+async function runState(runId: string): Promise<string> {
+  const rows = await withTenant(A, (tx) =>
+    tx.execute(sql`SELECT state FROM runs WHERE id = ${runId}::uuid`),
+  );
+  return firstRow(rows).state;
+}
+
+/** Org (global, sem RLS) + carteira + custos; idempotente: limpa o rastro anterior. */
+async function seedOrgWithWallet(balance: number) {
+  await pool.query(`DELETE FROM orgs WHERE slug = 'org-creditos'`);
+  await pool.query(
+    `INSERT INTO orgs (id, name, slug) VALUES ('${A}'::uuid, 'Org Creditos', 'org-creditos')`,
+  );
+  // Runs de teste primeiro (cascata limpa reservations), depois o ledger e os assets.
+  await withTenant(A, (tx) =>
+    tx.execute(sql`DELETE FROM runs WHERE id::text LIKE ${RUN_PREFIX + '%'}`),
+  );
   await withTenant(A, (tx) =>
     tx.execute(sql`DELETE FROM credit_transactions WHERE reference LIKE ${RUN_PREFIX + '%'}`),
   );
   await withTenant(A, (tx) =>
     tx.execute(sql`DELETE FROM assets WHERE value = 'credits.example'`),
   );
-  await pool.query(
-    `INSERT INTO credit_wallets (org_id, balance) VALUES (${A}::uuid, ${balance})
-     ON CONFLICT (org_id) DO UPDATE SET balance = ${balance}`,
+  await withTenant(A, (tx) =>
+    tx.execute(
+      sql`INSERT INTO credit_wallets (org_id, balance) VALUES (${A}::uuid, ${balance})
+          ON CONFLICT (org_id) DO UPDATE SET balance = ${balance}`,
+    ),
   );
 }
 
-/** Cria um run pendente "dono" da reserva (FK run_id). */
+/** Cria um run pendente "dono" da reserva (FK run_id), dentro do tenant. */
 async function seedRun(suffix: string): Promise<string> {
   const runId = RUN_PREFIX + suffix;
-  const asset = await pool.query(
-    `INSERT INTO assets (org_id, kind, value, verify_token)
-     SELECT org_id, 'domain', 'credits.example', 't' FROM orgs WHERE id = ${A}::uuid
-     RETURNING id`,
+  await withTenant(A, (tx) =>
+    tx.execute(
+      sql`INSERT INTO assets (org_id, kind, value, verify_token)
+          SELECT id, 'domain', 'credits.example', 't' FROM orgs WHERE id = ${A}::uuid`,
+    ),
   );
-  await pool.query(
-    `INSERT INTO runs (id, org_id, asset_id, state)
-     VALUES (${runId}::uuid, ${A}::uuid, ${firstRow(asset).id}::uuid, 'pending')`,
+  await withTenant(A, (tx) =>
+    tx.execute(
+      sql`INSERT INTO runs (id, org_id, asset_id, state)
+          SELECT ${runId}::uuid, ${A}::uuid, a.id, 'pending'
+          FROM assets a WHERE a.value = 'credits.example' AND a.org_id = ${A}::uuid`,
+    ),
   );
   return runId;
 }
 
+/** credit_costs é global (sem RLS): config de preços viva. */
 async function seedCosts() {
   await pool.query(
     `INSERT INTO credit_costs (key, credits, note) VALUES ('run.standard', 15, 'teste')
@@ -67,6 +94,7 @@ async function seedCosts() {
 test('SEED custos, org e carteira (100 creditos)', { skip: !HAS_DB }, async () => {
   await seedCosts();
   await seedOrgWithWallet(100);
+  assert.equal(await balanceOf(A), 100);
 });
 
 test('reserva debita a carteira e grava ledger', { skip: !HAS_DB }, async () => {
@@ -104,8 +132,7 @@ test('settle fecha a reserva sem mexer no saldo; segunda chamada e no-op', { ski
   );
   assert.equal(Number(firstRow(second).amount), 0);
 
-  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet).balance, 85);
+  assert.equal(await balanceOf(A), 85);
 
   const settlements = await withTenant(A, (tx) =>
     tx.execute(
@@ -131,8 +158,8 @@ test('refund devolve o saldo; corrida de fechamento paga uma vez', { skip: !HAS_
   );
   assert.equal(Number(firstRow(again).amount), 0);
 
-  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet).balance, 85);
+  // Refund DEVOLVE: 100 - 15 = 85 na reserva; +15 no refund = 100 de volta.
+  assert.equal(await balanceOf(A), 100);
 
   const refunds = await withTenant(A, (tx) =>
     tx.execute(
@@ -161,18 +188,17 @@ test('org B nao fecha reserva da org A (prova de posse no org_id)', { skip: !HAS
     t.skip('role e superuser/BYPASSRLS: RLS nao se aplica a este role');
     return;
   }
-  const B = '55555555-5555-5555-5555-555555555555';
+  const B = '55555555-5555-4555-8555-555555555555';
   // Org B (sem carteira): a funcao nao encontra a reserva de A quando recebe o
   // org de quem pergunta — zero linhas, saldo de A intacto.
-  const before = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
+  const before = await balanceOf(A);
   const result = await withTenant(B, (tx) =>
     tx.execute(
       sql`SELECT credit_close_run(${RUN_PREFIX + '1'}::uuid, 'done', ${B}::uuid) AS amount`,
     ),
   );
   assert.equal(Number(firstRow(result).amount), 0);
-  const after = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(after).balance, firstRow(before).balance);
+  assert.equal(await balanceOf(A), before);
 });
 
 test('guard: run done nao volta a error nem re-refunda (contrato do updateRunDirect)', { skip: !HAS_DB }, async () => {
@@ -200,13 +226,16 @@ test('guard: run done nao volta a error nem re-refunda (contrato do updateRunDir
   );
   assert.equal(Number(firstRow(close).amount), 0);
 
-  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet).balance, 85);
+  assert.equal(await balanceOf(A), 85);
 });
 
 test('recovery: error + refund na mesma transacao (ou tudo, ou nada)', { skip: !HAS_DB }, async () => {
   await seedOrgWithWallet(100);
   const runId = await seedRun('6');
+  // Orfão real: o claim do worker pôs o run em 'running' antes de morrer.
+  await withTenant(A, (tx) =>
+    tx.execute(sql`UPDATE runs SET state = 'running' WHERE id = ${runId}::uuid AND state = 'pending'`),
+  );
   await withTenant(A, (tx) => reserveForRun(tx, A, runId, 'standard')); // 85
 
   // Forma do recoverStale (path RLS): UPDATE error e close no mesmo tx. Falha no
@@ -220,10 +249,8 @@ test('recovery: error + refund na mesma transacao (ou tudo, ou nada)', { skip: !
     throw new Error('rollback proposital');
   }).catch(() => {});
 
-  const run = await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`);
-  assert.equal(firstRow(run).state, 'running');
-  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet).balance, 85);
+  assert.equal(await runState(runId), 'running');
+  assert.equal(await balanceOf(A), 85);
 
   // Caminho feliz: error + refund persistem juntos.
   await withTenant(A, async (tx) => {
@@ -232,10 +259,8 @@ test('recovery: error + refund na mesma transacao (ou tudo, ou nada)', { skip: !
     );
     await tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid)`);
   });
-  const run2 = await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`);
-  assert.equal(firstRow(run2).state, 'error');
-  const wallet2 = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet2).balance, 100);
+  assert.equal(await runState(runId), 'error');
+  assert.equal(await balanceOf(A), 100);
 });
 
 test('reserva duplicada morre antes de debitar (achado 4 do Corvo)', { skip: !HAS_DB }, async () => {
@@ -250,8 +275,7 @@ test('reserva duplicada morre antes de debitar (achado 4 do Corvo)', { skip: !HA
     (err: unknown) => err instanceof DuplicateReservationError,
   );
 
-  const wallet = await pool.query(`SELECT balance FROM credit_wallets WHERE org_id = ${A}::uuid`);
-  assert.equal(firstRow(wallet).balance, 85);
+  assert.equal(await balanceOf(A), 85);
 
   const reservations = await withTenant(A, (tx) =>
     tx.execute(
@@ -270,7 +294,9 @@ test('state_conflict: error final em run done → 409 SEM nenhuma escrita (achad
 
   await seedOrgWithWallet(100);
   const runId = await seedRun('8');
-  await pool.query(`UPDATE runs SET state = 'done', finished_at = now() WHERE id = ${runId}::uuid`);
+  await withTenant(A, (tx) =>
+    tx.execute(sql`UPDATE runs SET state = 'done', finished_at = now() WHERE id = ${runId}::uuid`),
+  );
 
   const body = JSON.stringify({
     runId,
@@ -296,14 +322,19 @@ test('state_conflict: error final em run done → 409 SEM nenhuma escrita (achad
   );
   assert.equal(res.status, 409);
 
-  const count = async (table: string) =>
-    Number(firstRow(await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE run_id = ${runId}::uuid`)).n);
+  // Contagem DENTRO do tenant: prova real de zero-escrita (fora do tenant o RLS
+  // esconderia as linhas e o count seria 0 por razão errada).
+  const count = async (table: string) => {
+    const rows = await withTenant(A, (tx) =>
+      tx.execute(sql`SELECT count(*)::int AS n FROM ${sql.raw(table)} WHERE run_id = ${runId}::uuid`),
+    );
+    return firstRow(rows).n;
+  };
   assert.equal(await count('coverage'), 0, 'coverage nao pode ser gravada num 409');
   assert.equal(await count('phases'), 0, 'phases nao pode ser gravada num 409');
   assert.equal(await count('findings'), 0, 'findings nao pode ser gravados num 409');
 
-  const run = firstRow(await pool.query(`SELECT state FROM runs WHERE id = ${runId}::uuid`));
-  assert.equal(run.state, 'done');
+  assert.equal(await runState(runId), 'done');
 });
 
 test.after(async () => {
