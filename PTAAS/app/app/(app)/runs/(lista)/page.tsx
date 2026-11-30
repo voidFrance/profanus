@@ -120,7 +120,7 @@ export default async function RunsPage({
                 return (
                   <DataTr
                     key={run.id}
-                    className="group relative hover-fine:bg-surface-interactive focus-within:bg-surface-interactive"
+                    className="group relative hover-fine:bg-void-850/60 active:bg-void-800 has-[:focus-visible]:bg-void-850/60"
                   >
                     <DataTd className="py-2.5">
                       <span
@@ -155,12 +155,14 @@ export default async function RunsPage({
                     <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
                       <span className="text-alabaster-100">{run.findingsCount}</span>
                       {run.critCount > 0 ? (
-                        <span className="ml-2 text-sev-critical">{run.critCount} críticos</span>
+                        <span className="ml-2 text-sev-critical">
+                          {run.critCount} {run.critCount === 1 ? "crítico" : "críticos"}
+                        </span>
                       ) : null}
                     </DataTd>
-                    </DataTr>
-                  );
-                })}
+                  </DataTr>
+                );
+              })}
             </DataTbody>
           </DataTable>
         </RunsKeyboardNav>

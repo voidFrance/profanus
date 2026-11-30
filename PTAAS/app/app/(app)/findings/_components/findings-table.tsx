@@ -139,9 +139,10 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                   data-active={isActive ? "true" : undefined}
                   onClick={(event) => openRow(event, row.id)}
                   className={[
-                    "h-11 cursor-pointer border-b border-border-hairline last:border-b-0",
-                    "hover-fine:bg-surface-subtle",
-                    "data-[active=true]:bg-surface-subtle data-[active=true]:outline data-[active=true]:-outline-offset-1 data-[active=true]:outline-1 data-[active=true]:outline-ember",
+                    "group h-11 cursor-pointer border-b border-border-hairline last:border-b-0",
+                    "hover-fine:bg-void-850/60 active:bg-void-800",
+                    "data-[active=true]:bg-void-850/60 data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-ember",
+                    "has-[:focus-visible]:bg-void-850/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ember",
                   ].join(" ")}
                 >
                   <td className="relative py-0 pl-4 pr-3">
@@ -149,12 +150,17 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                       aria-hidden="true"
                       className={`absolute inset-y-0 left-0 w-[3px] ${SEVERITY_BAR[row.severity]}`}
                     />
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 right-0 hidden w-[2px] bg-ember group-data-[active=true]:block group-has-[:focus-visible]:block"
+                    />
                     <SeverityBadge severity={row.severity} />
                   </td>
                   <td className="max-w-[380px] px-3 py-0">
                     <Link
                       href={href as Route}
-                      className="block truncate rounded-sm text-[13.5px] font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                      title={row.title}
+                      className="block truncate rounded-sm text-[13.5px] font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline-none"
                     >
                       {row.title}
                     </Link>
@@ -187,8 +193,10 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                       </span>
                     </div>
                   </td>
-                  <td className="px-3 py-0 text-[12px] text-alabaster-300">
-                    {row.confidence ?? "—"}
+                  <td className="max-w-[130px] px-3 py-0 text-[12px] text-alabaster-300">
+                    <span className="block truncate" title={row.confidence ?? undefined}>
+                      {row.confidence ?? "—"}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-0 text-right">
                     <time
