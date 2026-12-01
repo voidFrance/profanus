@@ -1,15 +1,12 @@
-"use client";
-
 import { Reveal } from "@/components/landing/motion-primitives";
-import { DrawMark, SplitWords } from "@/components/landing/motion-kit";
-import { AnimatedIcon } from "@/components/ui/animated-icon";
+import { SectionShell } from "@/components/landing/section-shell";
 
 const TESTED = [
-  { text: "Superfície HTTP, rotas e parâmetros documentados.", icon: "search" },
-  { text: "Autenticação, sessão e autorização entre organizações.", icon: "shield" },
-  { text: "Injeção e parsing: SQL, comandos, templates e XML.", icon: "alert" },
-  { text: "Lógica de negócio, idempotência e corridas.", icon: "link" },
-  { text: "Dependências expostas e configuração de borda.", icon: "cloud" },
+  "Superfície HTTP, rotas e parâmetros documentados.",
+  "Autenticação, sessão e autorização entre organizações.",
+  "Injeção e parsing: SQL, comandos, templates e XML.",
+  "Lógica de negócio, idempotência e corridas.",
+  "Dependências expostas e configuração de borda.",
 ] as const;
 
 const EXCLUDED = [
@@ -19,74 +16,50 @@ const EXCLUDED = [
   "Redes internas e qualquer alvo sem posse comprovada.",
 ] as const;
 
-/** Cobertura e limites na única secção em papel da página. */
+/** Cobertura e limites: duas colunas sobre void, "+" ember-text e "×" a400. */
 export function Coverage() {
   return (
-    <section
-      id="cobertura"
-      aria-labelledby="cobertura-title"
-      className="landing-section paper px-5 sm:px-6"
-    >
-      <div className="mx-auto max-w-[1180px]">
-        <Reveal>
-          <h2
-            id="cobertura-title"
-            className="type-display max-w-3xl text-balance text-h2 text-paper-ink"
-          >
-            <SplitWords
-              segments={[
-                { text: "O que testamos." },
-                {
-                  text: "E o que fica de fora.",
-                  className: "type-whisper text-blood",
-                },
-              ]}
-            />
-          </h2>
-          <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-paper-ink-2">
-            A varredura cobre o que pode ser verificado sem escrever no seu
-            sistema. Se um teste exigir efeito colateral, ele não roda.
+    <SectionShell id="cobertura" titleId="cobertura-title" index="05" label="Cobertura" className="border-t border-void-700">
+      <Reveal>
+        <h2 id="cobertura-title" className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
+          O que testamos.
+          <span className="block text-ember-text">E o que fica de fora.</span>
+        </h2>
+        <p className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300">
+          A varredura cobre o que pode ser verificado sem escrever no seu
+          sistema. Se um teste exigir efeito colateral, ele não roda.
+        </p>
+      </Reveal>
+
+      <div className="mt-8 grid gap-px border border-void-700 bg-void-700 md:grid-cols-2">
+        <div className="bg-void-950 p-4 sm:p-8">
+          <h3 className="font-mono text-micro font-medium uppercase text-alabaster-100">O que testamos</h3>
+          <ul className="mt-5 space-y-3">
+            {TESTED.map((item) => (
+              <li key={item} className="flex gap-3 text-body text-alabaster-100">
+                <span aria-hidden="true" className="w-3 shrink-0 font-mono text-ember-text">+</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-void-950 p-4 sm:p-8">
+          <h3 className="font-mono text-micro font-medium uppercase text-alabaster-300">E o que fica de fora</h3>
+          <ul className="mt-5 space-y-3">
+            {EXCLUDED.map((item) => (
+              <li key={item} className="flex gap-3 text-body text-alabaster-300">
+                <span aria-hidden="true" className="w-3 shrink-0 font-mono text-alabaster-400">×</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 border-t border-void-700 pt-4 font-mono text-micro text-alabaster-400">
+            Sem varredura destrutiva, sem credential stuffing, sem
+            post-exploitation fora do escopo autorizado.
           </p>
-        </Reveal>
-
-        <div className="mt-12 grid gap-10 md:grid-cols-2 md:gap-16">
-          <Reveal delay={0.08}>
-            <div className="border-t border-paper-200 pt-5">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-blood">
-                Entra na varredura
-              </h3>
-              <ul className="mt-5 space-y-3.5">
-                {TESTED.map((item, i) => (
-                  <li key={item.text} className="flex gap-3 text-[15px] leading-relaxed">
-                    <AnimatedIcon name={item.icon} delay={150 + i * 140} className="mt-[0.15em] size-5 shrink-0 text-blood" />
-                    <span className="text-paper-ink">{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.16}>
-            <div className="border-t border-paper-200 pt-5">
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper-ink-2">
-                Fica de fora
-              </h3>
-              <ul className="mt-5 space-y-3.5">
-                {EXCLUDED.map((item, i) => (
-                  <li key={item} className="flex gap-3 text-[15px] leading-relaxed">
-                    <DrawMark kind="cross" delay={300 + i * 110} className="mt-[0.3em] size-4 shrink-0 text-paper-ink-2/70" />
-                    <span className="text-paper-ink-2">{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-6 border-t border-paper-200 pt-4 font-mono text-[10px] leading-relaxed tracking-[0.02em] text-paper-ink-2">
-                Sem varredura destrutiva, sem credential stuffing, sem
-                post-exploitation fora do escopo autorizado.
-              </p>
-            </div>
-          </Reveal>
         </div>
       </div>
-    </section>
+    </SectionShell>
   );
 }

@@ -1,151 +1,129 @@
-"use client";
-
-import { useRef } from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
-import type { TargetAndTransition, Transition } from "motion/react";
-import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { AsciiStage } from "@/components/ascii/ascii-stage";
-import { Tilt3D } from "@/components/landing/tilt-3d";
 import { ConsoleFrame } from "@/components/landing/console-frame";
 import { HeroTerminal } from "@/components/landing/hero-terminal";
-import { Magnetic } from "@/components/landing/motion-primitives";
-import { SplitWords } from "@/components/landing/motion-kit";
-import { Icon } from "@/components/ui/icon";
+import { HeroField } from "@/components/landing/hero-field";
+import { Crosshair } from "@/components/hud/frame";
+import { SectionLabel } from "@/components/hud/section-label";
+import { SysClock } from "@/components/hud/sys-clock";
+import { TerminalCursor } from "@/components/fx/terminal-cursor";
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const ENTER: Transition = { duration: 0.7, ease: EASE_OUT };
-
-function enter(
-  reduced: boolean,
-  delay: number,
-  from: TargetAndTransition = { opacity: 0, y: 26 },
-) {
-  return {
-    initial: from,
-    animate: { opacity: 1, y: 0 },
-    transition: reduced ? { duration: 0 } : { ...ENTER, delay },
-  };
-}
+/** Atraso da entrada CSS (`.hero-enter`, landing.css). */
+const enter = (ms: number) => ({ style: { "--d": `${ms}ms` } as CSSProperties });
 
 /**
- * Herói editorial: promessa à esquerda, produto visível à direita.
- * Esfera halftone reativa atrás do frame; o frame flutua devagar e faz
- * parallax com o scroll (só transform).
+ * Herói (componente de servidor): manchete em display, prova à direita; o
+ * frame sobrepõe a manchete a partir de 1024. A entrada é CSS e termina
+ * visível sem JS; as ilhas cliente são só o campo WebGL, o relógio e a consola.
  */
 export function Hero() {
-  const reduced = useReducedMotion();
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const floatRef = useRef<HTMLDivElement | null>(null);
-  const floatInView = useInView(floatRef);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
-  const frameY = useTransform(scrollYProgress, [0, 1], [0, -52]);
 
   return (
     <section
-      ref={sectionRef}
       aria-labelledby="hero-title"
-      className="relative isolate overflow-hidden px-5 pt-32 sm:px-6 lg:pt-36"
-      style={{ paddingBottom: "clamp(8rem, 10vw, 9rem)" }}
+      className="relative isolate px-4 pb-20 pt-28 md:px-5 lg:px-8 lg:pb-32 lg:pt-32"
     >
-      <div aria-hidden="true" className="hero-aura pointer-events-none absolute inset-0 -z-10" />
+      {/* Grade exposta: réguas verticais e cruzes nos cantos. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
+        <div className="mx-auto grid h-full max-w-[1280px] grid-cols-4 border-x border-void-700/60">
+          <span className="border-r border-void-700/60" />
+          <span className="border-r border-void-700/60" />
+          <span className="border-r border-void-700/60" />
+          <span />
+        </div>
+      </div>
 
-      <div className="mx-auto grid w-full max-w-[1180px] items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-12">
-        <div className="relative z-10">
-          <h1
-            id="hero-title"
-            className="type-display text-balance text-[length:clamp(2.5rem,4.6vw,4rem)] leading-[0.98] text-alabaster-100"
-          >
-            <SplitWords
-              onView={false}
-              lineBreaks
-              stagger={0.07}
-              segments={[
-                { text: "A superfície muda." },
-                {
-                  text: "A prova acompanha.",
-                  className:
-                    "mt-1 pb-1 type-whisper text-ember-hot",
-                },
-              ]}
-            />
-          </h1>
+      <div className="relative mx-auto max-w-[1280px]">
+        <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+          <div className="lg:col-span-12">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-void-700 pt-2 text-micro font-medium uppercase tabular-nums">
+              <SectionLabel index="01" className="max-w-64 flex-1 border-t-0 pt-0">
+                Superfície
+              </SectionLabel>
+              <p className="flex items-center gap-2 text-alabaster-400">
+                <span>SIS_HORA</span>
+                <SysClock className="text-alabaster-100" />
+                <span>UTC</span>
+              </p>
+            </div>
+          </div>
 
-          <motion.p
-            {...enter(Boolean(reduced), 0.45, { opacity: 0, y: 18 })}
-            className="mt-6 max-w-[34rem] text-pretty text-base leading-relaxed text-alabaster-300"
-          >
-            Verificação contínua da superfície de ataque. Cada achado chega com o
-            pedido, a resposta e o hash — pronto para colar no ticket.
-          </motion.p>
+          <div className="relative z-20 lg:col-start-1 lg:col-end-9 lg:row-start-2">
+            <h1
+              id="hero-title"
+              className="font-display text-display font-bold uppercase text-balance text-alabaster-100"
+            >
+              <span className="hero-line" style={{ "--i": 0 } as CSSProperties}>
+                A superfície muda.
+              </span>
+              <span className="hero-line text-ember-text" style={{ "--i": 1 } as CSSProperties}>
+                A prova acompanha.
+              </span>
+            </h1>
 
-          <motion.div
-            {...enter(Boolean(reduced), 0.55, { opacity: 0, y: 18 })}
-            className="mt-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6"
-          >
-            <Magnetic className="inline-flex">
+            <p
+              {...enter(260)}
+              className="hero-enter mt-8 max-w-[34rem] text-pretty text-body text-alabaster-300"
+            >
+              Verificação contínua da superfície de ataque. Cada achado chega com o
+              pedido, a resposta e o hash — pronto para colar no ticket.
+            </p>
+
+            <div
+              {...enter(320)}
+              className="hero-enter mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center"
+            >
               <Link
                 href="/#pedido"
-                className="glare inline-flex h-12 items-center justify-center rounded-md border border-ember bg-ember px-6 text-sm font-medium text-on-ember transition-transform duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0"
+                className="group inline-flex h-11 items-center justify-center gap-2 bg-ember px-5 font-mono text-micro font-medium uppercase text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100"
               >
                 Pedir varredura
+                <span
+                  aria-hidden="true"
+                  className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
+                >
+                  ↗
+                </span>
               </Link>
-            </Magnetic>
-            <Link
-              href="/#exemplo"
-              className="group inline-flex h-12 items-center gap-2 text-sm text-alabaster-300 underline decoration-void-600 decoration-1 underline-offset-[6px] transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 hover-fine:decoration-ember"
-            >
-              Ver um relatório de exemplo
-              <Icon
-                name="arrow-right"
-                className="size-3.5 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
-              />
-            </Link>
-          </motion.div>
-
-          <motion.div
-            {...enter(Boolean(reduced), 0.7, { opacity: 0, y: 12 })}
-            className="mt-6"
-          >
-            <HeroTerminal />
-          </motion.div>
-        </div>
-
-        <motion.div
-          {...enter(Boolean(reduced), 0.18, { opacity: 0, y: 34 })}
-          className="relative z-10 lg:justify-self-end"
-        >
-          <AsciiStage
-            scene="orb"
-            cell={10}
-            scan={false}
-            label="Orbe 3D em caracteres, a girar atrás da consola."
-            className="hero-orb -z-10"
-          />
-          <motion.div
-            {...(reduced
-              ? { style: { y: 0 } }
-              : { style: { y: frameY } })}
-            className="w-full max-w-[540px]"
-          >
-            <div
-              ref={floatRef}
-              className="console-float"
-              data-paused={floatInView ? "false" : "true"}
-            >
-              <Tilt3D max={8}>
-                <ConsoleFrame />
-              </Tilt3D>
+              <Link
+                href="/#exemplo"
+                className="inline-flex h-11 items-center font-mono text-micro font-medium uppercase text-alabaster-300 underline decoration-void-600 decoration-1 underline-offset-[6px] transition-colors duration-140 ease-smooth hover-fine:text-alabaster-100 hover-fine:decoration-ember"
+              >
+                Ver um relatório de exemplo
+              </Link>
             </div>
+
+            <div {...enter(380)} className="hero-enter mt-8 space-y-3">
+              <HeroTerminal />
+              <p className="flex items-center text-micro font-medium uppercase text-alabaster-300">
+                <span aria-hidden="true" className="mr-2 text-ember-text">
+                  &gt;
+                </span>
+                POSSE PRIMEIRO
+                <TerminalCursor className="ml-1 text-ember" />
+              </p>
+            </div>
+          </div>
+
+          <HeroField className="relative z-0 hidden h-[15rem] lg:col-start-9 lg:col-end-13 lg:row-start-2 lg:block" />
+
+          <div
+            {...enter(180)}
+            className="hero-enter relative z-10 min-w-0 lg:col-start-7 lg:col-end-13 lg:row-start-2 lg:mt-[11rem]"
+          >
+            <ConsoleFrame />
             <p className="sr-only">
               Prévia da consola: doze alvos monitorados, um achado crítico e duas
               varreduras a correr. A lista mostra três alvos, com severidade
               crítica, alta e média.
             </p>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
+
+        <div className="hidden lg:block">
+          <Crosshair corner="tl" />
+          <Crosshair corner="tr" />
+        </div>
       </div>
     </section>
   );

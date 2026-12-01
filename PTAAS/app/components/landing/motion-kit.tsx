@@ -3,7 +3,7 @@
 /**
  * Kit de movimento da landing (v2.2).
  *
- * Contrato da casa: só transform/opacity (blur apenas na entrada), tudo
+ * Contrato da casa: só transform/opacity , tudo
  * colapsa para o estado final com prefers-reduced-motion, SSR já traz o
  * texto final (sem JS a página fica completa), zero alocação por frame.
  */
@@ -14,11 +14,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode,
 } from "react";
 import { motion, useInView, useReducedMotion } from "motion/react";
+import { DUR, EASE_SMOOTH, STAGGER } from "@/lib/motion";
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 /**
  * `useReducedMotion` seguro para SSR: o servidor não conhece a preferência,
@@ -39,14 +38,15 @@ export function useReducedSafe(): boolean {
 type Segment = { text: string; className?: string };
 
 /**
- * Divide segmentos em palavras e revela cada uma (sobe + desfoca → nítida).
+ * Divide segmentos em palavras e revela cada uma com o wipe da esquerda
+ * (clip-path 240ms; em reduced-motion só opacidade).
  * O texto continua a ser um só nó de leitura para leitores de ecrã: as
  * palavras são `inline-block` dentro do mesmo heading.
  */
 export function SplitWords({
   segments,
   delay = 0,
-  stagger = 0.045,
+  stagger = STAGGER,
   onView = true,
   lineBreaks = false,
 }: {
@@ -68,20 +68,25 @@ export function SplitWords({
         const content = words.map((word, w) => {
           const i = index++;
           const last = w === words.length - 1;
-          // eixos finais da palavra (Mona Sans variável): título expandido e
-          // pesado; contraponto (type-whisper) condensado e leve
-          const whisper = (segment.className ?? "").includes("type-whisper");
-          const axes = whisper ? { wdth: 76, wght: 330 } : { wdth: 112, wght: 680 };
-          const target = { opacity: 1, y: "0em", "--wdth": axes.wdth, "--wght": axes.wght };
+          const hidden = reduced
+            ? { opacity: 0 }
+            : { opacity: 0, clipPath: "inset(0 100% 0 0)" };
+          const shown = reduced
+            ? { opacity: 1 }
+            : { opacity: 1, clipPath: "inset(0 0% 0 0)" };
           return (
             <Fragment key={w}>
               <motion.span
-                className="split-word inline-block"
-                initial={reduced ? false : { opacity: 0, y: "0.32em", "--wdth": 125, "--wght": 220 }}
+                className="inline-block"
+                initial={hidden}
                 {...(onView
-                  ? { whileInView: target, viewport: { once: true, margin: "0px 0px 20% 0px" } }
-                  : { animate: target })}
-                transition={{ duration: 0.45, ease: EASE_OUT, delay: delay + i * stagger }}
+                  ? { whileInView: shown, viewport: { once: true, margin: "0px 0px 20% 0px" } }
+                  : { animate: shown })}
+                transition={{
+                  duration: reduced ? 0.12 : DUR.reveal,
+                  ease: EASE_SMOOTH,
+                  delay: reduced ? 0 : delay + i * Math.min(stagger, STAGGER * 2),
+                }}
               >
                 {word}
               </motion.span>
@@ -281,77 +286,5 @@ export function CountTo({
     <span ref={ref} className={`tabular-nums ${className ?? ""}`} aria-label={final}>
       {final}
     </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* PointerGlow — luz que segue o ponteiro dentro de um cartão          */
-/* ------------------------------------------------------------------ */
-
-/**
- * Escreve `--gx`/`--gy` no elemento; o CSS (`.pointer-glow`) desenha a luz
- * num `::before`. Só ponteiro fino; sem rAF, sem re-render.
- */
-export function PointerGlow({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`pointer-glow ${className ?? ""}`}
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse") return;
-        const el = event.currentTarget;
-        const rect = el.getBoundingClientRect();
-        el.style.setProperty("--gx", `${event.clientX - rect.left}px`);
-        el.style.setProperty("--gy", `${event.clientY - rect.top}px`);
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* DrawMark — ✓ / ✗ que se desenham ao entrar                          */
-/* ------------------------------------------------------------------ */
-
-export function DrawMark({
-  kind,
-  delay = 0,
-  className,
-}: {
-  kind: "check" | "cross";
-  delay?: number;
-  className?: string;
-}) {
-  const ref = useRef<SVGSVGElement | null>(null);
-  const inView = useInView(ref, { once: true, margin: "0px 0px -10% 0px" });
-  const reduced = useReducedSafe();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  // SSR / sem JS / reduced: desenhado. Com JS: escondido até entrar.
-  const state = !mounted || reduced ? "static" : inView ? "true" : "false";
-  return (
-    <svg
-      ref={ref}
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className={`draw-mark ${className ?? ""}`}
-      data-in={state}
-      style={{ "--dm-d": `${delay}ms` } as CSSProperties}
-    >
-      {kind === "check" ? (
-        <path d="M3 8.5l3.2 3.2L13 4.8" pathLength={1} />
-      ) : (
-        <>
-          <path d="M4 4l8 8" pathLength={1} />
-          <path d="M12 4l-8 8" pathLength={1} style={{ "--dm-d2": "90ms" } as CSSProperties} />
-        </>
-      )}
-    </svg>
   );
 }

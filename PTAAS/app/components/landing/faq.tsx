@@ -1,5 +1,5 @@
 import { Reveal } from "@/components/landing/motion-primitives";
-import { Icon } from "@/components/ui/icon";
+import { SectionShell } from "@/components/landing/section-shell";
 
 const QUESTIONS = [
   {
@@ -27,40 +27,30 @@ const QUESTIONS = [
 /** Perguntas: quatro `<details>`, sem acordeão de JavaScript. */
 export function Faq() {
   return (
-    <section
-      id="perguntas"
-      aria-labelledby="perguntas-title"
-      className="landing-section relative px-5 sm:px-6"
-    >
-      <div className="mx-auto max-w-[1180px]">
-        <Reveal>
-          <h2
-            id="perguntas-title"
-            className="type-display text-h2 text-alabaster-100"
-          >
-            Perguntas.{" "}
-            <span className="type-whisper text-ember-hot">
-              Respostas curtas.
-            </span>
-          </h2>
-        </Reveal>
+    <SectionShell id="perguntas" titleId="perguntas-title" index="07" label="Perguntas" className="border-t border-void-700">
+      <Reveal>
+        <h2 id="perguntas-title" className="font-display text-h2 font-bold uppercase text-alabaster-100">
+          Perguntas.
+          <span className="block text-ember-text">Respostas curtas.</span>
+        </h2>
+      </Reveal>
 
-        <Reveal delay={0.08} className="mt-10 max-w-3xl">
-          <div className="faq-list">
-            {QUESTIONS.map((item) => (
-              <details key={item.question} className="group border-b border-void-700">
-                <summary className="faq-summary flex cursor-pointer items-center justify-between gap-6 py-5 text-left text-[15px] font-medium text-alabaster-100 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-ember-hot">
-                  <span>{item.question}</span>
-                  <Icon name="plus" className="faq-plus size-4 text-ember" />
-                </summary>
-                <p className="max-w-2xl pb-5 text-sm leading-relaxed text-alabaster-300">
-                  {item.answer}
-                </p>
-              </details>
-            ))}
-          </div>
-        </Reveal>
+      <div className="faq-list mt-8 max-w-3xl border-t border-void-700">
+        {QUESTIONS.map((item) => (
+          <details key={item.question} className="group border-b border-void-700">
+            <summary className="faq-summary flex min-h-14 cursor-pointer items-center justify-between gap-6 py-4 text-left font-mono text-h3 text-alabaster-100 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:text-ember-text">
+              <span>{item.question}</span>
+              <span
+                aria-hidden="true"
+                className="faq-plus grid size-6 shrink-0 place-items-center border border-line-ui font-mono text-body leading-none text-ember-text"
+              >
+                +
+              </span>
+            </summary>
+            <p className="max-w-[72ch] pb-5 text-body text-alabaster-300">{item.answer}</p>
+          </details>
+        ))}
       </div>
-    </section>
+    </SectionShell>
   );
 }
