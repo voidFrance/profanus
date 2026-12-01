@@ -26,7 +26,7 @@ export default function AppError({
 
       <ErrorNotice
         title="A leitura falhou"
-        description="Tente novamente. Se o erro persistir, verifique a ligação ao motor e o registo do run."
+        description="Tente novamente. Se o erro persistir, verifique a conexão com o motor e o log do run."
         digest={error.digest}
         action={
           <>

@@ -114,7 +114,7 @@ function crownPoint(theta: number, out: { x: number; y: number; nx: number; ny: 
 
 export function Sentinel({
   className = "",
-  label = "Gravura a nanquim de uma sentinela encapuzada com coroa de arame farpado e a palma erguida; ataques informáticos partem-se contra a palma.",
+  label = "Gravura a nanquim de uma sentinela encapuzada com coroa de arame farpado e a palma erguida; ataques cibernéticos se partem contra a palma.",
 }: SentinelProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const staticRef = useRef<HTMLCanvasElement | null>(null);

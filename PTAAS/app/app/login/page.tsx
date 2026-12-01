@@ -8,7 +8,7 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
   title: "Entrar",
-  description: "Entra no console da tua organização no Profanus.",
+  description: "Entre no console da sua organização no Profanus.",
   robots: { index: false, follow: false },
 };
 
@@ -26,17 +26,17 @@ export default function LoginPage() {
           Entrar
         </h1>
         <p className="mt-2 text-body text-alabaster-300">
-          Acede ao console da tua organização. A sessão fica neste dispositivo.
+          Acesse o console da sua organização. A sessão fica neste dispositivo.
         </p>
 
         <Suspense
-          fallback={<p className="mt-6 text-body text-alabaster-400">A carregar formulário…</p>}
+          fallback={<p className="mt-6 text-body text-alabaster-400">Carregando formulário…</p>}
         >
           <LoginForm />
         </Suspense>
 
         <p className="mt-6 border-t border-void-700 pt-5 text-body text-alabaster-300">
-          Ainda não tens conta?{" "}
+          Ainda não tem conta?{" "}
           <Link
             href="/registro"
             className="text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"

@@ -32,7 +32,7 @@ const PLANS = [
   {
     code: "operado",
     name: "Operado",
-    pitch: "Um operador dedicado revê os críticos e acompanha a correção.",
+    pitch: "Um operador dedicado revisa os críticos e acompanha a correção.",
     price: 9800,
     targets: "Até 100 alvos",
     cadence: "Reverificação a cada 6 h",

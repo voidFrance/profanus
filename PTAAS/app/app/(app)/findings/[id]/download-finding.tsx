@@ -48,7 +48,7 @@ function toMarkdown(finding: FindingDownloadData): string {
     "## Correção",
     finding.remediation ?? "—",
     "",
-    "## Ficheiro de evidência",
+    "## Arquivo de evidência",
     `\`${finding.evidencePath}\``,
     "",
   ].join("\n");
@@ -72,7 +72,7 @@ export function DownloadFinding({ finding }: { finding: FindingDownloadData }) {
   return (
     <Button variant="outline" size="md" onClick={handleDownload}>
       <BtnIcon name="download" />
-      Descarregar .md
+      Baixar .md
     </Button>
   );
 }

@@ -150,7 +150,7 @@ export default async function FindingsPage({
 
       {all.length === 0 ? (
         <EmptyState
-          title="Sem achados registados"
+          title="Sem achados registrados"
           description="Uma varredura concluída sem diferenças entre o comportamento observado e o esperado não produz achados. Veja os alvos para iniciar uma nova varredura."
           action={<PrimaryLink href="/assets">Ver alvos</PrimaryLink>}
         />
@@ -166,7 +166,7 @@ export default async function FindingsPage({
 
       {page.nextCursor !== null ? (
         <p className="font-mono text-micro text-alabaster-400">
-          Mostrando os primeiros 100 achados. Contagens e filtros aplicam-se a esta amostra.
+          Mostrando os primeiros 100 achados. Contagens e filtros se aplicam a esta amostra.
         </p>
       ) : null}
     </div>

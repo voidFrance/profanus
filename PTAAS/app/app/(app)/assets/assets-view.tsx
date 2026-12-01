@@ -56,18 +56,18 @@ function createErrorMessage(body: ApiBody | null, kind: AssetKind): string {
         ? "Domínio inválido. Indique um hostname público, sem esquema nem caminho."
         : "Endereço IP inválido. Indique um IPv4 ou IPv6 público.";
     case "unauthorized":
-      return "Sessão expirada. Entre novamente para registar alvos.";
+      return "Sessão expirada. Entre novamente para cadastrar alvos.";
     case "forbidden":
-      return "Sem permissão para registar alvos nesta organização.";
+      return "Sem permissão para cadastrar alvos nesta organização.";
     case "rate_limited":
       return "Limite de criação de alvos atingido. Tente novamente mais tarde.";
     case "idempotency_conflict":
     case "conflict":
       return "Este pedido já foi submetido com dados diferentes. Tente novamente.";
     case "internal_error":
-      return "Falha interna ao registar o alvo. Tente novamente.";
+      return "Falha interna ao cadastrar o alvo. Tente novamente.";
     default:
-      return "Não foi possível registar o alvo. Tente novamente.";
+      return "Não foi possível cadastrar o alvo. Tente novamente.";
   }
 }
 
@@ -186,7 +186,7 @@ export function AssetsView({
       setKindInput("domain");
       closeDialog(true);
     } catch {
-      setFormError("Sem ligação ao servidor. Verifique a rede e tente novamente.");
+      setFormError("Sem conexão com o servidor. Verifique a rede e tente novamente.");
     } finally {
       setCreating(false);
     }
@@ -198,21 +198,21 @@ export function AssetsView({
     <div className="space-y-6">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {copy
-          ? `${copy.status === "copied" ? "Registo TXT copiado" : "Falha ao copiar o registo TXT"} para ${copyAsset?.value ?? "o alvo"}.`
+          ? `${copy.status === "copied" ? "Registro TXT copiado" : "Falha ao copiar o registro TXT"} para ${copyAsset?.value ?? "o alvo"}.`
           : ""}
       </p>
 
       <PageHeader
         title="Alvos"
-        description="Superfície autorizada. A posse é provada por registo TXT antes da primeira varredura."
+        description="Superfície autorizada. A posse é provada por registro TXT antes da primeira varredura."
         action={<Button onClick={() => setDialogOpen(true)}>Novo alvo</Button>}
       />
 
       {assets.length === 0 ? (
         <EmptyState
-          title="Nenhum alvo registado"
-          description="Registe o primeiro domínio, publique o registo TXT e confirme a posse para desbloquear as varreduras."
-          action={<Button onClick={() => setDialogOpen(true)}>Registar alvo</Button>}
+          title="Nenhum alvo cadastrado"
+          description="Cadastre o primeiro domínio, publique o registro TXT e confirme a posse para desbloquear as varreduras."
+          action={<Button onClick={() => setDialogOpen(true)}>Cadastrar alvo</Button>}
         />
       ) : (
         <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto frame">
@@ -290,7 +290,7 @@ export function AssetsView({
                         <td colSpan={6} className="px-4 pb-3.5 pt-0">
                           <div className="flex flex-wrap items-center gap-2 border border-void-700 bg-surface-base px-3 py-2">
                             <span className="font-mono text-micro uppercase text-alabaster-400">
-                              Registo TXT
+                              Registro TXT
                             </span>
                             <code
                               className="min-w-0 flex-1 truncate font-mono text-micro text-alabaster-100 select-all"

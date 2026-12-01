@@ -205,8 +205,9 @@ ProofStack3D) · /05 Cobertura (testamos "+" / fica de fora "×") · statement �
 - Loading "Carregando evidência_" · erro "O console não respondeu. Nada foi
   alterado." · 404 "Este endereço não está na superfície." / "Este registro não
   existe nesta organização."
-- Copy existente mistura pt-PT e pt-BR ("consola", "monitorizada"); pendente de
-  decisão, não alterado nesta versão.
+- Idioma: pt-BR em todo o produto, tratando o usuário por "você" (decidido em
+  2026-12-01). Glossário: senha (não palavra-passe), console, baixar, arquivo,
+  conexão, usuário, cadastro/cadastrar (conta e alvo), registro TXT, log do run.
 
 ## 11 · Proibido
 

@@ -9,7 +9,7 @@ const CELL_WIDTHS = ["w-16", "w-3/4", "w-20", "w-3/4", "w-16", "w-14"];
 export default function FindingsLoading() {
   return (
     <div className="space-y-6" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">A carregar a lista de achados</span>
+      <span className="sr-only">Carregando a lista de achados</span>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">

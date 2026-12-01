@@ -37,11 +37,11 @@ const SIM_MESSAGES: Record<RunPhase["id"], string[]> = {
     "Sonda SSRF em POST /v1/webhooks/test bloqueada por EGRESS-ACL",
   ],
   E4: [
-    "Execução paralela (8x) em POST /v1/pix/debit — lock atómico confirmado",
+    "Execução paralela (8x) em POST /v1/pix/debit — lock atômico confirmado",
     "Teste de idempotência Idempotency-Key passou",
   ],
   E5: [
-    "A gerar provas determinísticas SHA-256",
+    "Gerando provas determinísticas SHA-256",
     "Pacote de evidência selado e disponível em /findings",
   ],
 };

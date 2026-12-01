@@ -94,7 +94,7 @@ export function RegisterForm() {
       router.replace("/dashboard");
       router.refresh();
     } catch {
-      setFormError("Sem ligação ao servidor. Verifique a rede e tente de novo.");
+      setFormError("Sem conexão com o servidor. Verifique a rede e tente de novo.");
     } finally {
       setPending(false);
     }
@@ -140,7 +140,7 @@ export function RegisterForm() {
       />
 
       <Field
-        label="Palavra-passe"
+        label="Senha"
         name="password"
         type="password"
         autoComplete="new-password"

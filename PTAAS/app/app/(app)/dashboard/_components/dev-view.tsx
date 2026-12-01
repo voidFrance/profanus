@@ -96,7 +96,7 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
         </div>
       ) : (
         <p className="px-4 py-5 text-body text-alabaster-400">
-          Ainda sem varreduras. A primeira arranca depois de confirmar a posse de um alvo.
+          Ainda sem varreduras. A primeira começa depois de você confirmar a posse de um alvo.
         </p>
       )}
     </section>
@@ -132,7 +132,7 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
       icon: "radar" as const,
       label: "Varreduras em curso",
       value: runningNow,
-      note: runningNow > 0 ? "A mais recente está a correr" : "Nenhuma a correr agora",
+      note: runningNow > 0 ? "A mais recente está em execução" : "Nenhuma em execução agora",
       tone: runningNow > 0 ? "text-state-running" : undefined,
     },
   ];

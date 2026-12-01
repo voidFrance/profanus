@@ -75,7 +75,7 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
         className="max-h-80 overflow-y-auto px-4 py-3 font-mono text-micro leading-[1.75] tabular-nums"
       >
         {lines.length === 0 ? (
-          <p className="text-alabaster-400">Sem eventos de fase registados ainda.</p>
+          <p className="text-alabaster-400">Sem eventos de fase registrados ainda.</p>
         ) : (
           <ol>
             {lines.map((line) => (

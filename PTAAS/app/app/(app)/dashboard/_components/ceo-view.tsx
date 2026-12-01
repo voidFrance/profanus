@@ -24,7 +24,7 @@ function plural(count: number, singular: string, pluralForm: string): string {
 /** Frase em português simples, montada só a partir das contagens reais. */
 function buildSummary(data: DashboardData, criticalAssets: number): string {
   if (data.assetsTotal === 0) {
-    return "Nenhum alvo cadastrado. Registe um domínio para começar a medir a exposição.";
+    return "Nenhum alvo cadastrado. Cadastre um domínio para começar a medir a exposição.";
   }
   if (data.openFindings === 0) {
     return `Nenhum achado aberto em ${data.assetsTotal} ${plural(data.assetsTotal, "alvo", "alvos")}. ${data.pendingCount} ${plural(data.pendingCount, "alvo aguarda", "alvos aguardam")} prova de posse.`;
