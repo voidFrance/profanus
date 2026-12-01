@@ -1,67 +1,67 @@
-"use client";
-
 import Link from "next/link";
-import { Magnetic, Reveal } from "@/components/landing/motion-primitives";
-import { SplitWords } from "@/components/landing/motion-kit";
-import { HalftoneField } from "@/components/halftone-field";
+import { Reveal } from "@/components/landing/motion-primitives";
+import { HazardBand } from "@/components/hud/hazard-band";
+import { Readout } from "@/components/hud/readout";
+import { SectionLabel } from "@/components/hud/section-label";
+import { StatusStrip } from "@/components/hud/status-strip";
+import { SysClock } from "@/components/hud/sys-clock";
 
-/** CTA final: âncora `#pedido` usada pelo nav e pelos planos. */
+/** Pedido: faixa de 3 células sob a faixa de perigo. Âncora `#pedido` usada pelo nav e pelos planos. */
 export function FinalCta() {
   return (
-    <section
-      id="pedido"
-      aria-labelledby="pedido-title"
-      className="landing-section relative overflow-hidden border-t border-void-700/60 px-5 sm:px-6"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 surface-heat opacity-80"
-      />
-      <div aria-hidden="true" className="cta-halftone pointer-events-none absolute inset-0">
-        <HalftoneField className="absolute inset-0" />
-      </div>
-      <div aria-hidden="true" className="radar-rings">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="relative mx-auto max-w-2xl text-center">
-        <Reveal>
-          <h2
-            id="pedido-title"
-            className="type-display text-balance text-h2 text-alabaster-100"
-          >
-            <SplitWords
-              segments={[
-                { text: "Comece pela posse." },
-                {
-                  text: "O resto é prova.",
-                  className: "type-whisper text-ember-hot",
-                },
-              ]}
-            />
-          </h2>
-          <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-alabaster-300">
-            Aponte um domínio, confirme a posse e receba a primeira varredura com
-            evidência. Sem agente instalado, sem cartão.
-          </p>
-        </Reveal>
+    <section id="pedido" aria-labelledby="pedido-title" className="relative scroll-mt-16 border-t border-void-700">
+      <HazardBand />
+      <div className="px-4 pb-24 pt-12 md:px-5 lg:px-8 lg:pb-32 lg:pt-20">
+        <div className="mx-auto max-w-[1280px]">
+          <SectionLabel index="08" className="max-w-64">Pedido</SectionLabel>
 
-        <Reveal delay={0.1}>
-          <div className="mt-8 flex flex-col items-center gap-6">
-            <Magnetic className="inline-flex">
+          <div className="mt-8 grid gap-px border border-void-700 bg-void-700 lg:grid-cols-3">
+            <div className="flex flex-col justify-between gap-8 bg-void-950 p-4 sm:p-8">
+              <Reveal>
+                <h2
+                  id="pedido-title"
+                  className="text-balance font-display text-h2 font-bold uppercase text-alabaster-100"
+                >
+                  Comece pela posse.
+                  <span className="block text-ember-text">O resto é prova.</span>
+                </h2>
+              </Reveal>
               <Link
                 href="/registro"
-                className="glare inline-flex h-12 items-center justify-center rounded-md border border-ember bg-ember px-7 text-sm font-medium text-on-ember transition-transform duration-(--motion-dur-hover) ease-out hover-fine:-translate-y-px active:translate-y-0"
+                className="group inline-flex h-11 w-fit items-center justify-center gap-2 bg-ember px-5 font-mono text-micro font-medium uppercase text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100"
               >
                 Pedir varredura
+                <span
+                  aria-hidden="true"
+                  className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
+                >
+                  ↗
+                </span>
               </Link>
-            </Magnetic>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
-              só superfícies com posse comprovada
-            </p>
+            </div>
+
+            <div className="flex flex-col gap-3 bg-void-950 p-4 sm:p-8">
+              <p className="flex items-baseline gap-2 text-micro font-medium uppercase tabular-nums text-alabaster-400">
+                <span>SIS_HORA</span>
+                <SysClock className="text-alabaster-100" />
+                <span>UTC</span>
+              </p>
+              <StatusStrip />
+              <Readout k="MODO" v="SOMENTE LEITURA" />
+              <Readout k="LIMITE" v="TAXA LIMITADA" />
+            </div>
+
+            <div className="flex flex-col justify-between gap-6 bg-void-950 p-4 sm:p-8">
+              <p className="text-pretty text-body text-alabaster-300">
+                Aponte um domínio, confirme a posse e receba a primeira varredura com
+                evidência. Sem agente instalado, sem cartão.
+              </p>
+              <p className="text-balance font-mono text-micro font-medium uppercase text-alabaster-400">
+                só superfícies com posse comprovada
+              </p>
+            </div>
           </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   );

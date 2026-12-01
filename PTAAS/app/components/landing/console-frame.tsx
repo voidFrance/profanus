@@ -1,15 +1,17 @@
 "use client";
 
 import { useReducedSafe } from "@/components/landing/motion-kit";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInView } from "motion/react";
+import { Frame } from "@/components/hud/frame";
+import { Readout, ScanMeter } from "@/components/hud/readout";
 
 type ChipTone = "crit" | "high" | "med";
 
 const CHIP_CLASS: Record<ChipTone, string> = {
-  crit: "border-crit/40 bg-crit/10 text-crit",
-  high: "border-high/40 bg-high/10 text-high",
-  med: "border-med/40 bg-med/10 text-med",
+  crit: "border-crit text-crit",
+  high: "border-high text-high",
+  med: "border-med text-med",
 };
 
 const TARGETS: ReadonlyArray<{
@@ -47,39 +49,22 @@ const LEAVE_AT = 42;
 function SeverityChip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-sm border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${CHIP_CLASS[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 border px-1.5 py-0.5 font-mono text-micro font-medium uppercase ${CHIP_CLASS[tone]}`}
     >
+      <span aria-hidden="true" className="size-1.5 bg-current" />
       {children}
     </span>
   );
 }
 
-/** Ícone de varredura em curso — eos-icons `loading` (MIT, via ThinkUI), SMIL puro. */
+/** Marca de varredura em curso: bloco quadrado a piscar (estático em reduced-motion). */
 function ScanSpinner() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3 text-ember-hot">
-      <path
-        fill="currentColor"
-        opacity=".35"
-        d="M12 2A10 10 0 1 0 22 12A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8A8 8 0 0 1 12 20Z"
-      />
-      <path fill="currentColor" d="M20 12h2A10 10 0 0 0 12 2V4A8 8 0 0 1 20 12Z">
-        <animateTransform
-          attributeName="transform"
-          dur="0.9s"
-          from="0 12 12"
-          repeatCount="indefinite"
-          to="360 12 12"
-          type="rotate"
-        />
-      </path>
-    </svg>
-  );
+  return <span aria-hidden="true" className="cursor-blink size-1.5 w-1.5 text-ember-text" />;
 }
 
 /**
- * Frame de consola em miniatura, vivo: um alvo novo entra, é varrido,
- * resolve em severidade e sai; o contador "atualizado há" corre.
+ * Frame de consola em miniatura (HUD), vivo: um alvo novo entra, é varrido,
+ * resolve em severidade e sai. Dados simulados, marcados como exemplo.
  * Pausa fora do viewport e com o separador oculto. Reduced-motion e SSR
  * mostram o frame estático (os três alvos de sempre).
  */
@@ -113,95 +98,57 @@ export function ConsoleFrame({ className = "" }: { className?: string }) {
     ? Math.min(1, Math.max(0, (phase - ENTER_AT) / (RESOLVE_AT - ENTER_AT)))
     : 0;
   const scanning = showNew && !resolved;
-  const seconds = live ? 40 + Math.floor(tick / 4) % 20 : 40;
+
+  const pct = live ? (showNew ? Math.round(progress * 100) : 100) : 64;
+  const targets = showNew ? 13 : 12;
+  const running = scanning ? 3 : 2;
 
   return (
-    <div ref={rootRef} className={`relative ${className}`}>
-      {/* Halo de calor atrás do metal — luz, não decoração. */}
-      <div
-        aria-hidden="true"
-        className="console-halo pointer-events-none absolute -inset-10 z-0"
-      />
-      <div className="beam relative z-10 overflow-hidden rounded-xl border border-void-700 bg-void-900">
-        {/* Barra do browser. */}
-        <div className="flex h-9 items-center gap-2 border-b border-void-700 bg-void-850 px-3">
-          <span aria-hidden="true" className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-void-600" />
-            <span className="size-2 rounded-full bg-void-700" />
-            <span className="size-2 rounded-full bg-void-800" />
+    <div ref={rootRef} className={className}>
+      <Frame crosshairs header={`> VARREDURA ${pct}%`} meta="//ALVO_04">
+        <div className="flex items-center gap-2 border-b border-void-700 bg-void-850 px-3 py-2">
+          <span aria-hidden="true" className="flex items-center gap-1">
+            <span className="size-2 bg-void-600" />
+            <span className="size-2 bg-void-700" />
+            <span className="size-2 bg-void-800" />
           </span>
-          <span className="mx-auto flex h-5 w-full max-w-[15rem] items-center justify-center gap-1.5 overflow-hidden rounded-sm border border-void-700 bg-void-900 px-2 font-mono text-[9px] text-alabaster-400">
-            <span aria-hidden="true" className="size-1 rounded-full bg-ok" />
+          <span className="mx-auto flex h-5 w-full max-w-[15rem] items-center justify-center gap-1.5 overflow-hidden border border-void-700 bg-void-900 px-2 font-mono text-micro text-alabaster-400">
+            <span aria-hidden="true" className="size-1 bg-ok" />
             <span className="truncate">app.profanus.io/alvos</span>
           </span>
           <span aria-hidden="true" className="w-10" />
         </div>
 
-        <div className="p-4 sm:p-5">
+        <div className="p-3 sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] font-medium text-alabaster-100">Alvos</p>
-            <p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
-              <span aria-hidden="true" className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-60 motion-reduce:hidden" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-ok" />
-              </span>
-              ao vivo
+            <p className="font-mono text-body font-medium text-alabaster-100">Alvos</p>
+            <p className="flex items-center gap-2 font-mono text-micro font-medium uppercase text-alabaster-400">
+              <span aria-hidden="true" className="size-1.5 bg-ok" />
+              exemplo
             </p>
           </div>
 
-          <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-void-700 bg-void-700">
-            {[
-              { label: "Alvos", value: showNew ? 13 : 12, warm: false },
-              { label: "Achados críticos", value: 1, warm: true },
-              { label: "Varreduras a correr", value: scanning ? 3 : 2, warm: false },
-            ].map((metric) => (
-              <div key={metric.label} className="min-w-0 bg-void-900 p-3">
-                <dt className="font-mono text-[9px] uppercase leading-tight tracking-[0.12em] text-alabaster-400">
-                  {metric.label}
-                </dt>
-                <dd
-                  className={`mt-1.5 text-xl font-medium leading-none tabular-nums ${
-                    metric.warm ? "text-ember-hot" : "text-alabaster-100"
-                  }`}
-                >
-                  <span key={metric.value} className={live ? "console-row-in inline-block" : undefined}>
-                    {metric.value}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border border-void-700 px-3 py-2 font-mono text-micro tabular-nums">
+            <Readout k="ALVOS" v={<span key={targets} className={live ? "console-row-in inline-block" : undefined}>{targets}</span>} />
+            <Readout k="CRÍTICOS" v={1} />
+            <Readout k="EM CURSO" v={<span key={running} className={live ? "console-row-in inline-block" : undefined}>{running}</span>} />
+          </div>
 
-          <div
-            className="relative mt-4 overflow-hidden rounded-md border border-void-700"
-            data-paused={inView ? "false" : "true"}
-          >
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-void-700 bg-void-850 px-3 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-alabaster-400">
+          <div className="mt-3 border border-void-700">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-void-700 bg-void-850 px-3 py-2 font-mono text-micro font-medium uppercase text-alabaster-400">
               <span>Alvo</span>
               <span>Severidade</span>
             </div>
-            <ul className="relative divide-y divide-void-700">
+            <ul className="divide-y divide-void-700">
               {showNew ? (
-                <li className="console-row-in grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-ember/[0.04] px-3 py-2.5">
+                <li className="console-row-in grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-ember-wash px-3 py-3">
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-[10.5px] leading-tight text-alabaster-100">
-                      checkout.loja.com.br
-                    </p>
+                    <p className="truncate font-mono text-micro text-alabaster-100">checkout.loja.com.br</p>
                     {resolved ? (
-                      <p className="mt-1 truncate font-mono text-[9px] text-alabaster-400">
-                        verificado · agora
-                      </p>
+                      <p className="mt-1 truncate font-mono text-micro text-alabaster-400">verificado · agora</p>
                     ) : (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span className="h-[3px] w-24 overflow-hidden rounded-full bg-void-700">
-                          <span
-                            className="console-progress block h-full w-full rounded-full bg-ember"
-                            style={{ transform: `scaleX(${progress})` } as CSSProperties}
-                          />
-                        </span>
-                        <span className="font-mono text-[9px] tabular-nums text-alabaster-400">
-                          {Math.round(progress * 100)}%
-                        </span>
+                      <div className="mt-2 max-w-[14rem]">
+                        <ScanMeter value={progress} label="VARREDURA" cells={16} />
                       </div>
                     )}
                   </div>
@@ -210,38 +157,32 @@ export function ConsoleFrame({ className = "" }: { className?: string }) {
                       <SeverityChip tone="high">alta</SeverityChip>
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ember-hot">
+                    <span className="flex items-center gap-2 font-mono text-micro font-medium uppercase text-ember-text">
                       <ScanSpinner />a varrer
                     </span>
                   )}
                 </li>
               ) : null}
               {TARGETS.slice(0, showNew ? 2 : 3).map((target) => (
-                <li
-                  key={target.host}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5"
-                >
+                <li key={target.host} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3">
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-[10.5px] leading-tight text-alabaster-100">
+                    <p className="truncate font-mono text-micro text-alabaster-100" title={target.host}>
                       {target.host}
                     </p>
-                    <p className="mt-1 truncate font-mono text-[9px] text-alabaster-400">
-                      {target.state}
-                    </p>
+                    <p className="mt-1 truncate font-mono text-micro text-alabaster-400">{target.state}</p>
                   </div>
                   <SeverityChip tone={target.tone}>{target.label}</SeverityChip>
                 </li>
               ))}
             </ul>
-            {scanning ? <div aria-hidden="true" className="console-scan" /> : null}
           </div>
 
-          <p className="mt-3 flex items-center justify-between gap-3 font-mono text-[9px] text-alabaster-400">
-            <span className="tabular-nums">atualizado há {seconds} s</span>
-            <span>próxima 18:00</span>
+          <p className="mt-3 flex items-center justify-between gap-3 font-mono text-micro text-alabaster-400">
+            <span>dados simulados</span>
+            <span className="tabular-nums">próxima 18:00</span>
           </p>
         </div>
-      </div>
+      </Frame>
     </div>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Reveal } from "@/components/landing/motion-primitives";
-import { Scramble, SplitWords, TypeLines } from "@/components/landing/motion-kit";
+import { SectionShell } from "@/components/landing/section-shell";
+import { Frame } from "@/components/hud/frame";
+import { Scramble, TypeLines } from "@/components/landing/motion-kit";
 import {
   buildFindingMarkdown,
   DEMO_FINDING,
@@ -39,34 +41,11 @@ function useEvidenceHash(finding: DemoFinding): string | null {
   return hash;
 }
 
-/** Selo "prova selada": line-md `check-all` (MIT, via ThinkUI), SMIL puro. */
+/** Selo "prova selada": quadrado cheio + legenda (cantos retos, traço 1.5). */
 function SealedCheck() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 text-ok">
-      <path
-        fill="none"
-        stroke="currentColor"
-        strokeDasharray="24"
-        strokeDashoffset="24"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        d="M2 13.5l4 4l10.75 -10.75"
-      >
-        <animate fill="freeze" attributeName="stroke-dashoffset" begin="0.2s" dur="0.5s" values="24;0" />
-      </path>
-      <path
-        fill="none"
-        stroke="currentColor"
-        strokeDasharray="24"
-        strokeDashoffset="24"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        d="M7.5 13.5l4 4l10.75 -10.75"
-      >
-        <animate fill="freeze" attributeName="stroke-dashoffset" begin="0.7s" dur="0.3s" to="0" />
-      </path>
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 text-ok" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square">
+      <path d="M3 8.5l3.2 3.2L13 4.8" />
     </svg>
   );
 }
@@ -76,22 +55,24 @@ function EvidencePanel({
   body,
   highlight,
   start = 0,
+  className = "",
 }: {
   label: string;
   body: string;
   highlight?: ReadonlyArray<string>;
   start?: number;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0 bg-void-950">
-      <p className="flex items-center gap-2 border-b border-void-700 px-4 py-2.5 font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
-        <span aria-hidden="true" className="size-1 rounded-full bg-ember" />
+    <div className={`min-w-0 bg-void-950 ${className}`}>
+      <p className="flex items-center gap-2 border-b border-void-700 px-4 py-2 font-mono text-micro font-medium uppercase text-alabaster-400">
+        <span aria-hidden="true" className="size-1.5 bg-ember" />
         {label}
       </p>
       <pre
         tabIndex={0}
         aria-label={`Evidência: ${label}`}
-        className="max-h-64 overflow-auto p-4 font-mono text-[11px] leading-[1.7] text-alabaster-300"
+        className="max-h-64 overflow-auto p-4 font-mono text-micro normal-case leading-[1.7] tracking-normal text-alabaster-300"
       >
         <TypeLines body={body} {...(highlight ? { highlight } : {})} start={start} />
       </pre>
@@ -121,60 +102,45 @@ export function FindingArtifact() {
   }
 
   return (
-    <section
-      id="exemplo"
-      aria-labelledby="exemplo-title"
-      className="landing-section relative border-t border-void-700/60 px-5 sm:px-6"
-    >
-      <div className="mx-auto max-w-[1180px]">
-        <Reveal>
-          <h2
-            id="exemplo-title"
-            className="type-display max-w-3xl text-balance text-h2 text-alabaster-100"
-          >
-            <SplitWords
-              segments={[
-                { text: "Um achado real." },
-                {
-                  text: "O relatório é o produto.",
-                  className: "type-whisper text-ember-hot",
-                },
-              ]}
-            />
-          </h2>
-          <p className="mt-5 max-w-2xl text-pretty text-base leading-relaxed text-alabaster-300">
-            Sem parágrafo redigido à mão. Cada achado chega com o pedido, a
-            resposta, o impacto e a correção — mais um hash que sela a prova.
-            Este é o arquivo que entra no ticket.
-          </p>
-        </Reveal>
+    <SectionShell id="exemplo" titleId="exemplo-title" index="03" label="Um achado de exemplo" className="border-t border-void-700">
+      <Reveal>
+        <h2 id="exemplo-title" className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
+          Um achado de exemplo.
+          <span className="block text-ember-text">O relatório é o produto.</span>
+        </h2>
+        <p className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300">
+          Sem parágrafo redigido à mão. Cada achado chega com o pedido, a
+          resposta, o impacto e a correção — mais um hash que sela a prova.
+          Este é o arquivo que entra no ticket.
+        </p>
+      </Reveal>
 
-        <Reveal delay={0.12} className="mt-10">
-          <article className="overflow-hidden rounded-lg border border-void-700 bg-void-900 shadow-[0_40px_120px_-40px_color-mix(in_srgb,var(--color-ember)_28%,transparent)]">
-            <header className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-7">
+      <div className="mt-8">
+        <Frame variant="accent" crosshairs header={`${DEMO_FINDING.id.replace("-", "_").toUpperCase()}.md · SHA-256`} meta={DEMO_FINDING.discoveredAt}>
+          <article>
+            <header className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-8">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
+                <p className="font-mono text-micro font-medium uppercase text-alabaster-400">
                   {DEMO_FINDING.id} · {DEMO_FINDING.target}
                 </p>
-                <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-alabaster-100">
-                  {DEMO_FINDING.title}
-                </h3>
-                <p className="mt-1.5 break-all font-mono text-[11px] text-alabaster-400">
-                  {DEMO_FINDING.endpoint}
-                </p>
+                <h3 className="mt-2 font-mono text-h3 text-alabaster-100">{DEMO_FINDING.title}</h3>
+                <p className="mt-2 break-all font-mono text-micro text-alabaster-400">{DEMO_FINDING.endpoint}</p>
               </div>
-              <span className="inline-flex shrink-0 items-center rounded-sm border border-crit/40 bg-crit/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-crit">
+              <span className="inline-flex shrink-0 items-center gap-1.5 border border-crit px-2 py-1 font-mono text-micro font-medium uppercase text-crit">
+                <span aria-hidden="true" className="size-1.5 bg-crit" />
                 crítica
               </span>
             </header>
 
-            <div className="grid gap-px border-y border-void-700 bg-void-700 md:grid-cols-2">
+            <div className="grid gap-px border-y border-void-700 bg-void-700 md:grid-cols-12">
               <EvidencePanel
+                className="md:col-span-8"
                 label="Pedido"
                 body={DEMO_FINDING.request}
                 highlight={["ten_99281a/ledger"]}
               />
               <EvidencePanel
+                className="md:col-span-4"
                 label="Resposta"
                 body={DEMO_FINDING.response}
                 highlight={['"balance_brl"', '"pix_e2e"']}
@@ -182,13 +148,11 @@ export function FindingArtifact() {
               />
             </div>
 
-            <div className="bg-void-850/50 p-5 sm:p-7">
+            <div className="p-4 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="font-mono text-xs text-alabaster-100">
-                    {DEMO_FINDING.id}.md
-                  </span>
-                  <span className="rounded-sm border border-void-700 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-alabaster-400">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="truncate font-mono text-micro font-medium text-alabaster-100">{DEMO_FINDING.id}.md</span>
+                  <span className="border border-void-700 px-1.5 py-0.5 font-mono text-micro font-medium uppercase text-alabaster-400">
                     markdown
                   </span>
                 </div>
@@ -196,33 +160,25 @@ export function FindingArtifact() {
                   type="button"
                   onClick={download}
                   disabled={!hash}
-                  className="inline-flex h-11 shrink-0 items-center justify-center rounded-md border border-ember/40 bg-ember/10 px-3.5 text-xs font-medium text-ember-hot sm:h-9 transition-colors duration-(--motion-dur-2) ease-out hover-fine:bg-ember/20 disabled:cursor-wait disabled:opacity-60"
+                  className="inline-flex h-11 shrink-0 items-center justify-center border border-line-ui px-4 font-mono text-micro font-medium uppercase text-alabaster-100 transition-colors duration-140 ease-smooth hover-fine:border-alabaster-400 hover-fine:bg-void-800 active:translate-y-px disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-alabaster-400 sm:h-9"
                 >
-                  Descarregar .md
+                  {hash ? "Descarregar .md" : "Calculando hash_"}
                 </button>
               </div>
 
               <dl className="mt-5 grid gap-5 md:grid-cols-2 md:gap-8">
                 <div>
-                  <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
-                    Impacto
-                  </dt>
-                  <dd className="mt-1.5 text-sm leading-relaxed text-alabaster-300">
-                    {DEMO_FINDING.impact}
-                  </dd>
+                  <dt className="font-mono text-micro font-medium uppercase text-alabaster-400">Impacto</dt>
+                  <dd className="mt-2 text-body text-alabaster-300">{DEMO_FINDING.impact}</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
-                    Correção
-                  </dt>
-                  <dd className="mt-1.5 text-sm leading-relaxed text-alabaster-300">
-                    {DEMO_FINDING.remediation}
-                  </dd>
+                  <dt className="font-mono text-micro font-medium uppercase text-alabaster-400">Correção</dt>
+                  <dd className="mt-2 text-body text-alabaster-300">{DEMO_FINDING.remediation}</dd>
                 </div>
               </dl>
 
               <div className="mt-5 border-t border-void-700 pt-4">
-                <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-alabaster-400">
+                <p className="flex items-center gap-2 font-mono text-micro font-medium uppercase text-alabaster-400">
                   Prova · sha256
                   {hash ? (
                     <span className="inline-flex items-center gap-1 text-ok">
@@ -231,17 +187,17 @@ export function FindingArtifact() {
                     </span>
                   ) : null}
                 </p>
-                <code className="mt-1.5 block break-all font-mono text-[10.5px] leading-relaxed text-ember-hot">
+                <code className="mt-2 block break-all border-l-2 border-ember bg-ember-wash px-3 py-2 font-mono text-micro normal-case tracking-normal text-ember-text">
                   {hash ? <Scramble text={hash} duration={1.6} /> : "a calcular no browser…"}
                 </code>
-                <p className="mt-1.5 font-mono text-[9px] text-alabaster-400">
+                <p className="mt-2 font-mono text-micro text-alabaster-400">
                   calculado sobre pedido + resposta · dados do cliente substituídos
                 </p>
               </div>
             </div>
           </article>
-        </Reveal>
+        </Frame>
       </div>
-    </section>
+    </SectionShell>
   );
 }

@@ -1,4 +1,3 @@
-import { TerminalCursor } from "@/components/fx/terminal-cursor";
 import { RevealLine, TypedCommand, TypeRevealFx } from "@/components/fx/type-reveal";
 
 /**
@@ -14,23 +13,22 @@ import { RevealLine, TypedCommand, TypeRevealFx } from "@/components/fx/type-rev
  */
 export function HeroTerminal() {
   return (
-    <div className="mt-6 max-w-[34rem] font-mono text-[12px] leading-[1.8]">
+    <div className="max-w-[34rem] font-mono text-micro leading-[1.8] normal-case tracking-normal">
       <TypeRevealFx />
       <p className="text-alabaster-100">
-        <span aria-hidden="true" className="mr-1.5 text-ember">
+        <span aria-hidden="true" className="mr-2 text-ember-text">
           $
         </span>
         <TypedCommand text="profanus scan --alvo checkout.loja.com.br" delay={900} />
       </p>
       <RevealLine delay={2600} className="text-alabaster-300">
-        <span aria-hidden="true" className="mr-1.5 text-ember">
+        <span aria-hidden="true" className="mr-2 text-ember-text">
           »
         </span>
         posse confirmada · prova com sha-256 · somente leitura
       </RevealLine>
       <RevealLine delay={3000} className="text-alabaster-400">
-        done in 4.2s · <span className="text-state-verified">exit 0</span>
-        <TerminalCursor className="ml-1.5 text-ember" />
+        done in 4.2s · <span className="text-ok">exit 0</span>
       </RevealLine>
     </div>
   );

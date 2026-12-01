@@ -1,65 +1,77 @@
-"use client";
-
-import { useReducedSafe } from "@/components/landing/motion-kit";
-import { useRef } from "react";
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "motion/react";
 import { Wordmark } from "@/components/brand/wordmark";
+import { HazardBand } from "@/components/hud/hazard-band";
+import { StatusStrip } from "@/components/hud/status-strip";
+import { TerminalCursor } from "@/components/fx/terminal-cursor";
 
-const LINKS = [
-  { label: "Documentação", href: "/docs" },
-  { label: "Preços", href: "/precos" },
-  { label: "Entrar", href: "/login" },
+const COLUMNS = [
+  {
+    title: "Navegação",
+    links: [
+      { label: "Como funciona", href: "/#como-funciona" },
+      { label: "Planos", href: "/#planos" },
+      { label: "Perguntas", href: "/#perguntas" },
+    ],
+  },
+  {
+    title: "Recursos",
+    links: [
+      { label: "Documentação", href: "/docs" },
+      { label: "Preços", href: "/precos" },
+    ],
+  },
+  {
+    title: "Conta",
+    links: [
+      { label: "Entrar", href: "/login" },
+      { label: "Registro", href: "/registro" },
+    ],
+  },
 ] as const;
 
-/**
- * Rodapé: marca, três caminhos, o aviso de escopo e o letreiro PROFANUS
- * gigante que sobe do chão à medida que o rodapé entra (só transform +
- * opacity). Reduced-motion: letreiro já pousado.
- */
+/** Rodapé: colunas de terminal, faixa de estado e a faixa de perigo com "> POSSE PRIMEIRO_". */
 export function Footer() {
-  const ref = useRef<HTMLElement | null>(null);
-  const reduced = useReducedSafe();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["55%", "8%"]);
-  const opacity = useTransform(scrollYProgress, [0, 0.6, 1], [0, 0.6, 1]);
-
   return (
-    <footer ref={ref} className="relative overflow-hidden border-t border-void-700 px-5 pt-10 sm:px-6">
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          href="/"
-          aria-label="Profanus — início"
-          className="inline-flex w-fit items-center"
-        >
-          <Wordmark size={112} />
-        </Link>
-
-        <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          {LINKS.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className="text-[13px] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100"
-            >
-              {link.label}
+    <footer className="relative border-t border-void-700">
+      <div className="px-4 py-12 md:px-5 lg:px-8">
+        <div className="mx-auto grid max-w-[1280px] gap-8 md:grid-cols-2 lg:grid-cols-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <Link href="/" aria-label="Profanus — início" className="inline-flex w-fit items-center">
+              <Wordmark size={112} />
             </Link>
+            <p className="font-mono text-micro text-alabaster-400">
+              © 2026 Profanus · verificação apenas com posse comprovada
+            </p>
+          </div>
+
+          {COLUMNS.map((col) => (
+            <nav key={col.title} aria-label={col.title} className="flex flex-col gap-1">
+              <h2 className="mb-2 border-t border-void-700 pt-2 font-mono text-micro font-medium uppercase text-alabaster-400">
+                {col.title}
+              </h2>
+              {col.links.map((link) => (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  className="inline-flex h-9 w-fit items-center font-mono text-micro font-medium uppercase text-alabaster-300 transition-colors duration-140 ease-smooth hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
           ))}
-        </nav>
-
-        <p className="font-mono text-[10px] leading-relaxed tracking-[0.04em] text-alabaster-400">
-          © 2026 Profanus · verificação apenas com posse comprovada
-        </p>
+        </div>
+        <div className="mx-auto mt-8 max-w-[1280px]">
+          <StatusStrip />
+        </div>
       </div>
 
-      <div aria-hidden="true" className="mt-10 flex justify-center">
-        <motion.p
-          className="footer-giant whitespace-nowrap"
-          style={reduced ? { y: "8%" } : { y, opacity }}
-        >
-          PROFANUS
-        </motion.p>
-      </div>
+      <HazardBand>
+        <span className="inline-flex items-center">
+          &gt; POSSE PRIMEIRO
+          <TerminalCursor className="ml-1 text-ember" />
+        </span>
+      </HazardBand>
     </footer>
   );
 }
