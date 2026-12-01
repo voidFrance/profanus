@@ -302,7 +302,7 @@ export const FINDINGS: FindingItem[] = [
       "}",
     ].join("\n"),
     impact:
-      "Qualquer utilizador autenticado no tenant ten_0011b consegue enumerar e ler saldos e chaves Pix E2E de outros tenants apenas substituindo o parâmetro tenant_id na rota.",
+      "Qualquer usuário autenticado no tenant ten_0011b consegue enumerar e ler saldos e chaves Pix E2E de outros tenants apenas substituindo o parâmetro tenant_id na rota.",
     remediation:
       "Derivar org_id exclusivamente da sessão autenticada no servidor e aplicar predicado AND org_id = $session_org_id (em conjunto com policy RLS no Postgres) antes de consultar o ledger.",
   },
@@ -361,9 +361,9 @@ export const FINDINGS: FindingItem[] = [
       '{"error":"upstream_timeout","resolved_ip":"169.254.169.254"}',
     ].join("\n"),
     impact:
-      "O servidor resolve e tenta abrir ligação TCP para endereços link-local/RFC1918, permitindo mapeamento de portas internas e acesso potencial a metadados.",
+      "O servidor resolve e tenta abrir conexão TCP para endereços link-local/RFC1918, permitindo mapeamento de portas internas e acesso potencial a metadados.",
     remediation:
-      "Resolver DNS antes da ligação, rejeitar intervalos loopback/link-local/RFC1918/ULA e conectar diretamente no IP validado desativando redirects.",
+      "Resolver DNS antes da conexão, rejeitar intervalos loopback/link-local/RFC1918/ULA e conectar diretamente no IP validado desativando redirects.",
   },
 ];
 

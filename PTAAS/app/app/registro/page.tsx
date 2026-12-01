@@ -7,7 +7,7 @@ import { RegisterForm } from "@/components/auth/register-form";
 
 export const metadata: Metadata = {
   title: "Criar organização",
-  description: "Cria a organização e a primeira conta no Profanus.",
+  description: "Crie a organização e a primeira conta no Profanus.",
   robots: { index: false, follow: false },
 };
 
@@ -31,7 +31,7 @@ export default function RegisterPage() {
         <RegisterForm />
 
         <p className="mt-6 border-t border-void-700 pt-5 text-body text-alabaster-300">
-          Já tens conta?{" "}
+          Já tem conta?{" "}
           <Link
             href="/login"
             className="text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"

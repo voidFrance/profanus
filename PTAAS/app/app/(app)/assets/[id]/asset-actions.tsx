@@ -94,11 +94,11 @@ export function AssetActions({
 
       setVerifyState("pending");
       setMessage(
-        "TXT ainda não encontrado. Publique o registo e aguarde a propagação DNS; repita a verificação.",
+        "TXT ainda não encontrado. Publique o registro e aguarde a propagação DNS; repita a verificação.",
       );
     } catch {
       setVerifyState("error");
-      setMessage("Sem ligação ao servidor. Verifique a rede e tente novamente.");
+      setMessage("Sem conexão com o servidor. Verifique a rede e tente novamente.");
     }
   };
 
@@ -138,7 +138,7 @@ export function AssetActions({
             Prove a posse
           </h2>
           <p className="mt-1 max-w-xl text-body leading-relaxed text-alabaster-300">
-            Publique este registo TXT no DNS do domínio. A propagação pode levar alguns minutos.
+            Publique este registro TXT no DNS do domínio. A propagação pode levar alguns minutos.
           </p>
         </div>
         <OwnershipBadge verified={false} />
@@ -154,7 +154,7 @@ export function AssetActions({
         <button
           type="button"
           onClick={() => void handleCopy()}
-          aria-label={`Copiar registo TXT de ${value}`}
+          aria-label={`Copiar registro TXT de ${value}`}
           className="inline-flex h-7 shrink-0 items-center border border-void-700 px-2 font-mono text-micro uppercase text-alabaster-400 transition-[color,border-color,scale] duration-(--motion-dur-1) ease-smooth active:scale-[0.98] hover-fine:border-void-600 hover-fine:text-alabaster-100"
         >
           {copyState === "copied" ? "Copiado" : copyState === "failed" ? "Falhou" : "Copiar"}

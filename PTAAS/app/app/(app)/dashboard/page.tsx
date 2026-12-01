@@ -28,7 +28,7 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Painel"
-        description="A superfície monitorizada e o que precisa de atenção agora."
+        description="A superfície monitorada e o que precisa de atenção agora."
         action={
           <>
             <ViewModeSwitch />

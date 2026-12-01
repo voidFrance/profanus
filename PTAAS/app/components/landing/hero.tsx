@@ -113,8 +113,8 @@ export function Hero() {
           >
             <ConsoleFrame />
             <p className="sr-only">
-              Prévia da consola: doze alvos monitorados, um achado crítico e duas
-              varreduras a correr. A lista mostra três alvos, com severidade
+              Prévia do console: doze alvos monitorados, um achado crítico e duas
+              varreduras em execução. A lista mostra três alvos, com severidade
               crítica, alta e média.
             </p>
           </div>

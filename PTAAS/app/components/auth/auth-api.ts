@@ -16,14 +16,14 @@ export interface AuthResult {
 }
 
 const MESSAGES: Record<string, string> = {
-  unauthorized: 'Email ou palavra-passe incorretos.',
+  unauthorized: 'E-mail ou senha incorretos.',
   forbidden: 'Pedido bloqueado. Recarregue a página e tente de novo.',
-  rate_limited: 'Demasiadas tentativas. Aguarde um minuto e tente de novo.',
+  rate_limited: 'Muitas tentativas. Aguarde um minuto e tente de novo.',
   validation_failed: 'Dados inválidos. Verifique os campos.',
-  conflict: 'Este email já está registado.',
+  conflict: 'Este e-mail já está cadastrado.',
   bad_request: 'Dados inválidos. Verifique os campos.',
   invalid_json: 'Dados inválidos. Verifique os campos.',
-  payload_too_large: 'Pedido demasiado grande.',
+  payload_too_large: 'Pedido grande demais.',
   unsupported_media_type: 'Formato de pedido inválido.',
   internal_error: 'Falha temporária no servidor. Tente de novo.',
 };
@@ -32,10 +32,10 @@ const MESSAGES: Record<string, string> = {
 export function authErrorMessage(status: number, body: AuthFailureBody | null): string {
   const mapped = body?.code ? MESSAGES[body.code] : undefined;
   if (mapped) return mapped;
-  if (status === 401) return 'Email ou palavra-passe incorretos.';
+  if (status === 401) return 'E-mail ou senha incorretos.';
   if (status === 403) return 'Pedido bloqueado. Recarregue a página e tente de novo.';
-  if (status === 409) return 'Este email já está registado.';
-  if (status === 429) return 'Demasiadas tentativas. Aguarde um minuto e tente de novo.';
+  if (status === 409) return 'Este e-mail já está cadastrado.';
+  if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente de novo.';
   if (status >= 500) return 'Falha temporária no servidor. Tente de novo.';
   return 'Não foi possível concluir o pedido. Tente de novo.';
 }

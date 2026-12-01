@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function RunDetailLoading() {
   return (
     <div className="space-y-8" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">A carregar o detalhe do run</span>
+      <span className="sr-only">Carregando o detalhe do run</span>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-3">

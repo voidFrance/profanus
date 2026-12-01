@@ -5,7 +5,7 @@ import { AsciiStage } from "@/components/ascii/ascii-stage";
 import type { SceneName } from "@/components/ascii/scenes";
 
 const SCENES: ReadonlyArray<{ name: SceneName; title: string; note: string }> = [
-  { name: "orb", title: "Orbe", note: "Esfera com bandas a correr e anel equatorial em brasa." },
+  { name: "orb", title: "Orbe", note: "Esfera com bandas correndo e anel equatorial em brasa." },
   { name: "torus", title: "Órbita", note: "Dois anéis cruzados: o radar em rotação." },
   { name: "shield", title: "Selo", note: "Escudo extrudido com ✓ em relevo: posse comprovada." },
 ];

@@ -42,7 +42,7 @@ export default async function AssetDetailPage({
       <PageHeader
         back={{ href: "/assets", label: "Alvos" }}
         title={<span className="break-all font-mono text-h2 sm:text-h2">{asset.value}</span>}
-        description={`${kindLabel} · registado em ${formatDetected(asset.createdAt)}`}
+        description={`${kindLabel} · cadastrado em ${formatDetected(asset.createdAt)}`}
       />
 
       <dl
@@ -96,7 +96,7 @@ export default async function AssetDetailPage({
 
         {runs.length === 0 ? (
           <p className="px-4 py-8 text-body text-alabaster-400">
-            Sem varreduras registadas para este alvo.
+            Sem varreduras registradas para este alvo.
           </p>
         ) : (
           <DataTable aria-label="Varreduras do alvo" minWidth={680}>

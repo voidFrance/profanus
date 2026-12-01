@@ -87,11 +87,11 @@ export default async function RunsPage({
 
       {runs.length === 0 ? (
         <EmptyState
-          title={stateFilter ? "Nenhum run neste estado" : "Sem varreduras registadas"}
+          title={stateFilter ? "Nenhum run neste estado" : "Sem varreduras registradas"}
           description={
             stateFilter
               ? "O filtro atual não devolve execuções. Volte a todos os runs para ver o histórico completo."
-              : "Um run arranca depois de a posse do alvo estar confirmada por registo TXT."
+              : "Um run começa depois que a posse do alvo é confirmada por registro TXT."
           }
           prompt={stateFilter ? undefined : "aguardando posse do alvo"}
           action={

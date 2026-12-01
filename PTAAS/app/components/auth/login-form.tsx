@@ -34,7 +34,7 @@ export function LoginForm() {
 
     const trimmedEmail = email.trim();
     const nextEmailError = EMAIL_RE.test(trimmedEmail) ? null : "Indique um email válido.";
-    const nextPasswordError = password.length > 0 ? null : "Indique a palavra-passe.";
+    const nextPasswordError = password.length > 0 ? null : "Informe a senha.";
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setFormError(null);
@@ -51,7 +51,7 @@ export function LoginForm() {
       router.replace(safeNextPath(searchParams.get("next")) as Route);
       router.refresh();
     } catch {
-      setFormError("Sem ligação ao servidor. Verifique a rede e tente de novo.");
+      setFormError("Sem conexão com o servidor. Verifique a rede e tente de novo.");
       setFailures((n) => n + 1);
     } finally {
       setPending(false);
@@ -83,7 +83,7 @@ export function LoginForm() {
 
       <Field
         ref={passwordRef}
-        label="Palavra-passe"
+        label="Senha"
         name="password"
         type="password"
         autoComplete="current-password"

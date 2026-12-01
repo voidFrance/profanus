@@ -129,8 +129,8 @@ export default async function FindingDetailPage({
     });
   }
 
-  const impact = finding.impact ?? "O motor não registou impacto para este achado.";
-  const remediation = finding.remediation ?? "O motor não registou correção para este achado.";
+  const impact = finding.impact ?? "O motor não registrou impacto para este achado.";
+  const remediation = finding.remediation ?? "O motor não registrou correção para este achado.";
   const detailJson = JSON.stringify(finding.detail, null, 2);
 
   return (
@@ -275,7 +275,7 @@ export default async function FindingDetailPage({
             </h2>
             <p className="max-w-3xl text-body leading-relaxed text-alabaster-300">
               {finding.description ??
-                "O motor não registou descrição para este achado. A prova abaixo é a fonte primária."}
+                "O motor não registrou descrição para este achado. A prova abaixo é a fonte primária."}
             </p>
           </section>
 
@@ -342,12 +342,12 @@ export default async function FindingDetailPage({
               id="files-title"
               className="text-body font-medium text-alabaster-100"
             >
-              Ficheiros de evidência
+              Arquivos de evidência
             </h2>
             <div className="frame px-5 py-3">
               {evidence.length === 0 ? (
                 <p className="break-all py-1.5 font-mono text-micro text-alabaster-300">
-                  {finding.evidencePath || "Sem ficheiro indexado."}
+                  {finding.evidencePath || "Sem arquivo indexado."}
                 </p>
               ) : (
                 <ul className="divide-y divide-void-700">

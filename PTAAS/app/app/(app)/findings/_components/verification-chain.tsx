@@ -50,7 +50,7 @@ export function VerificationChain({ gates }: { gates: GateEntry[] }) {
               {gate.name}
             </p>
             <p className="mt-0.5 text-body leading-relaxed text-alabaster-300">
-              {gate.reason || "Sem motivo registado."}
+              {gate.reason || "Sem motivo registrado."}
             </p>
           </div>
         </li>

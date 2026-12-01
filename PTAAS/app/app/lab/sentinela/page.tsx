@@ -19,7 +19,7 @@ export default function SentinelLabPage() {
           </h1>
           <p className="mt-5 max-w-md text-pretty text-paper-ink-2">
             Gravura a nanquim gerada por código: hachura de espessura variável em três direções,
-            calculada para a resolução do seu ecrã. Os ataques partem-se contra a palma.
+            calculada para a resolução do sua tela. Os ataques se partem contra a palma.
             Clique ou toque na gravura para lançar um.
           </p>
         </div>

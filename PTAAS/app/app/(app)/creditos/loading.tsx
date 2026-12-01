@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function CreditosLoading() {
   return (
     <div className="space-y-6" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">A carregar a carteira de créditos</span>
+      <span className="sr-only">Carregando a carteira de créditos</span>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-8 w-24 rounded-none" />

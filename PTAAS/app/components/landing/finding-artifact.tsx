@@ -162,7 +162,7 @@ export function FindingArtifact() {
                   disabled={!hash}
                   className="inline-flex h-11 shrink-0 items-center justify-center border border-line-ui px-4 font-mono text-micro font-medium uppercase text-alabaster-100 transition-colors duration-140 ease-smooth hover-fine:border-alabaster-400 hover-fine:bg-void-800 active:translate-y-px disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-alabaster-400 sm:h-9"
                 >
-                  {hash ? "Descarregar .md" : "Calculando hash_"}
+                  {hash ? "Baixar .md" : "Calculando hash_"}
                 </button>
               </div>
 
@@ -188,7 +188,7 @@ export function FindingArtifact() {
                   ) : null}
                 </p>
                 <code className="mt-2 block break-all border-l-2 border-ember bg-ember-wash px-3 py-2 font-mono text-micro normal-case tracking-normal text-ember-text">
-                  {hash ? <Scramble text={hash} duration={1.6} /> : "a calcular no browser…"}
+                  {hash ? <Scramble text={hash} duration={1.6} /> : "calculando no navegador…"}
                 </code>
                 <p className="mt-2 font-mono text-micro text-alabaster-400">
                   calculado sobre pedido + resposta · dados do cliente substituídos

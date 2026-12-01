@@ -10,22 +10,22 @@ export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
   title: "Documentação",
   description:
-    "Quickstart do Profanus em quatro passos: criar conta, registar alvo, provar posse e pedir varredura. Comandos curl, limites de taxa e perguntas frequentes.",
+    "Quickstart do Profanus em quatro passos: criar conta, cadastrar alvo, provar posse e pedir varredura. Comandos curl, limites de taxa e perguntas frequentes.",
   alternates: { canonical: "/docs" },
   openGraph: {
     title: "Documentação · Profanus",
     description:
-      "Do registo à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
+      "Do cadastro à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
     url: "/docs",
   },
 };
 
 const LIMITS = [
-  { scope: "Registo", limit: "10 por IP / hora" },
+  { scope: "Cadastro", limit: "10 por IP / hora" },
   { scope: "Login", limit: "20 por IP · 10 por email / 15 min" },
-  { scope: "Criar alvo", limit: "20 por utilizador · 60 por IP / hora" },
-  { scope: "Verificar posse", limit: "30 por utilizador · 60 por IP / hora" },
-  { scope: "Pedir varredura", limit: "6 por utilizador · 20 por IP / hora" },
+  { scope: "Criar alvo", limit: "20 por usuário · 60 por IP / hora" },
+  { scope: "Verificar posse", limit: "30 por usuário · 60 por IP / hora" },
+  { scope: "Pedir varredura", limit: "6 por usuário · 20 por IP / hora" },
   {
     scope: "Leituras (alvos, runs, achados, relatório)",
     limit: "240 por minuto · 480 por IP",
@@ -40,7 +40,7 @@ const LIMITS = [
 const FAQ = [
   {
     q: "O que é testado?",
-    a: "Reconhecimento passivo, superfície e endpoints, versões e CVEs por fingerprint, classes de falha (cabeçalhos, TLS, CORS, cookies) e confirmação. As fases correm por ordem e só publicam achados com prova reproduzida; a cobertura diz o que ficou de fora.",
+    a: "Reconhecimento passivo, superfície e endpoints, versões e CVEs por fingerprint, classes de falha (cabeçalhos, TLS, CORS, cookies) e confirmação. As fases rodam em ordem e só publicam achados com prova reproduzida; a cobertura diz o que ficou de fora.",
   },
   {
     q: "O que não é testado?",
@@ -48,17 +48,17 @@ const FAQ = [
   },
   {
     q: "Quanto tempo demora uma varredura?",
-    a: "Depende do número de hosts e do ritmo do motor. A varredura fica em fila até o worker a pegar, passa a em curso e termina com sucesso ou com erro. Esta página não promete um SLA de execução.",
+    a: "Depende do número de hosts e do ritmo do motor. A varredura fica em fila até o worker pegá-la, passa a em curso e termina com sucesso ou com erro. Esta página não promete um SLA de execução.",
   },
   {
     q: "Posso automatizar com uma chave de API?",
-    a: "Sim. Cria a chave em POST /api/keys com sessão; o token completo só aparece uma vez. Usa Authorization: Bearer <token>. Chamadas com Bearer não passam por CSRF e cada chave tem o seu próprio balde de limites.",
+    a: "Sim. Crie a chave em POST /api/keys com sessão; o token completo só aparece uma vez. Use Authorization: Bearer <token>. Chamadas com Bearer não passam por CSRF e cada chave tem o seu próprio balde de limites.",
   },
 ] as const;
 
 const INDEX = [
   { id: "criar-conta", label: "Criar conta" },
-  { id: "registar-alvo", label: "Registar alvo" },
+  { id: "cadastrar-alvo", label: "Cadastrar alvo" },
   { id: "provar-posse", label: "Provar posse" },
   { id: "pedir-varredura", label: "Pedir varredura" },
   { id: "limites", label: "Limites" },
@@ -136,10 +136,10 @@ export default function DocsPage() {
             className="max-w-3xl text-balance font-display text-display uppercase text-alabaster-100"
           >
             Documentação.
-            <span className="mt-1 block text-alabaster-300">Do registo à prova.</span>
+            <span className="mt-1 block text-alabaster-300">Do cadastro à prova.</span>
           </h1>
           <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
-            Cria a conta, regista o alvo, prova a posse e pede a varredura. Os
+            Crie a conta, cadastre o alvo, prove a posse e peça a varredura. Os
             comandos abaixo são os mesmos que o console usa.
           </p>
         </div>
@@ -164,22 +164,22 @@ export default function DocsPage() {
         <div className="flex min-w-0 max-w-[72ch] flex-col lg:col-span-8 lg:col-start-4">
           <Step id="criar-conta" n="01" title="Criar conta">
             <p>
-              Cria a organização e a primeira conta. O registo devolve a sessão
-              num cookie; o utilizador fica como proprietário.
+              Crie a organização e a primeira conta. O cadastro devolve a sessão
+              num cookie; o usuário fica como proprietário.
             </p>
-            <Code label="registo">{`BASE=https://profanus.com.br
+            <Code label="cadastro">{`BASE=https://profanus.com.br
 curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
   -H 'content-type: application/json' \\
   -d '{"email":"ops@exemplo.com","password":"TrocarJa12345","orgName":"Exemplo"}'`}</Code>
             <Note>
               A resposta é <C>201</C> com <C>{"{ user, org }"}</C>. A
-              palavra-passe tem 12 a 128 caracteres, com minúscula, maiúscula e
-              dígito. Já tens conta? <C>POST /api/auth/login</C> com{" "}
+              senha tem 12 a 128 caracteres, com minúscula, maiúscula e
+              dígito. Já tem conta? <C>POST /api/auth/login</C> com{" "}
               <C>email</C> e <C>password</C> substitui este passo.
             </Note>
           </Step>
 
-          <Step id="registar-alvo" n="02" title="Registar alvo">
+          <Step id="cadastrar-alvo" n="02" title="Cadastrar alvo">
             <p>
               Um alvo é um domínio ou um IP público. O valor é normalizado para
               minúsculas e sem ponto final; não aceita esquema, caminho nem
@@ -198,15 +198,15 @@ curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
 
           <Step id="provar-posse" n="03" title="Provar posse">
             <p>
-              Publica o token num TXT em <C>_profanus.&lt;domínio&gt;</C> (ou no
-              apex) e pede a verificação. O verificador aceita o token cru ou
+              Publique o token num TXT em <C>_profanus.&lt;domínio&gt;</C> (ou no
+              apex) e peça a verificação. O verificador aceita o token cru ou
               com o prefixo <C>profanus-verify=</C>.
             </p>
             <Code label="DNS · TXT">{`_profanus.api.exemplo.com.br. 300 IN TXT "profanus-verify=<verifyToken>"`}</Code>
             <p>
-              Sem acesso ao DNS, serve o token em{" "}
-              <C>/.well-known/profanus-verify.txt</C>. Tem de responder{" "}
-              <C>2xx</C>, sem redireccionamentos, em menos de 4 segundos e com
+              Sem acesso ao DNS, sirva o token em{" "}
+              <C>/.well-known/profanus-verify.txt</C>. Precisa responder{" "}
+              <C>2xx</C>, sem redirecionamentos, em menos de 4 segundos e com
               no máximo 4 KiB.
             </p>
             <Code label="verificar posse">{`curl -sS -b cookies.txt -X POST "$BASE/api/assets/<assetId>/verify" \\
@@ -217,21 +217,21 @@ curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
               ainda não ter propagado. Domínios tentam TXT e só depois o
               .well-known, quando todos os endereços resolvidos são públicos;
               IPs tentam HTTPS e, em fallback, HTTP. Limite: 30 verificações por
-              hora e por utilizador.
+              hora e por usuário.
             </Note>
           </Step>
 
           <Step id="pedir-varredura" n="04" title="Pedir varredura">
             <p>
-              Com a posse verificada, pede a varredura. O run nasce{" "}
-              <C>pending</C>; o worker reclama-o e passa a <C>running</C>,
+              Com a posse verificada, peça a varredura. O run nasce{" "}
+              <C>pending</C>; o worker o assume e passa a <C>running</C>,
               terminando em <C>done</C> ou <C>error</C>.
             </p>
             <Code label="pedir varredura">{`curl -sS -b cookies.txt -X POST "$BASE/api/runs" \\
   -H 'content-type: application/json' -H "origin: $BASE" \\
   -H 'idempotency-key: exemplo-2026-11-28-01' \\
   -d '{"assetId":"<assetId>"}'`}</Code>
-            <Code label="acompanhar e descarregar">{`curl -sS -b cookies.txt "$BASE/api/runs/<runId>"
+            <Code label="acompanhar e baixar">{`curl -sS -b cookies.txt "$BASE/api/runs/<runId>"
 curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
             <Note>
               <C>201</C> com o run em <C>pending</C>. O{" "}
@@ -240,7 +240,7 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
               <C>200</C> <C>text/markdown</C> quando o run termina; antes disso,
               é <C>409</C> com <C>code: &quot;conflict&quot;</C>. A API aceita o
               pedido com posse pendente, mas o serviço só cobre superfícies com
-              posse comprovada — prova primeiro.
+              posse comprovada — prove primeiro.
             </Note>
           </Step>
 
@@ -337,7 +337,7 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
 
             <p className="mt-5 text-body text-alabaster-400">
               Operação, backup e proxy ficam em <C>docs/OPERACAO.md</C>. Para
-              contratar, passa por{" "}
+              contratar, passe por{" "}
               <Link
                 href="/precos"
                 className="text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"

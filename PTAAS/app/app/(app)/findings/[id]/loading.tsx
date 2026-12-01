@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function FindingDetailLoading() {
   return (
     <div className="space-y-6" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">A carregar o detalhe do achado</span>
+      <span className="sr-only">Carregando o detalhe do achado</span>
 
       <header className="space-y-3">
         <Skeleton className="h-3 w-40" />

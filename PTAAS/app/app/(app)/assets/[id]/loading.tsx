@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function AssetDetailLoading() {
   return (
     <div className="space-y-6" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">A carregar o alvo</span>
+      <span className="sr-only">Carregando o alvo</span>
 
       <div className="space-y-2.5">
         <Skeleton className="h-3 w-16 rounded-none" />

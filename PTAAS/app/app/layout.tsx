@@ -24,7 +24,7 @@ const jetbrains = JetBrains_Mono({
 
 const TITLE = "Profanus — verificação contínua de superfície, com prova";
 const DESCRIPTION =
-  "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefacto .md pronto para IA.";
+  "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefato .md pronto para IA.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://profanus.example"),
