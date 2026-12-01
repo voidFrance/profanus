@@ -133,7 +133,7 @@ passou a conter `.crt-scan`, `.crt-noise`, `.crt-vignette` e `.animate-marquee`.
 - `app/layout.tsx:63` — `themeColor: "#060607"` (excepção aceitável: metadata do
   browser exige literal; não é estilo de componente).
 
-Fallbacks hex em `components/ascii-radar.tsx` (`readTokenColor(..., "#hex")`) não
+Fallbacks hex em `readToken(..., "#hex")` (`components/webgl/*`, cenas 3D) não
 contam como violação: só actuam se a var não existir.
 
 Sugestão (para os donos): trocar inline por

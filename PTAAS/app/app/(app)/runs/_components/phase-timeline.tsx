@@ -8,6 +8,7 @@ import {
   phaseDurationMs,
   readablePhase,
 } from "@/app/(app)/runs/_components/run-model";
+import { ScanMeter } from "@/components/hud/readout";
 import { toDate } from "@/lib/queries/format";
 
 const KIND: Record<RunPhaseItem["state"], StatusKind> = {
@@ -40,7 +41,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
   return (
     <ol
       aria-label="Fases da varredura"
-      className="phase-rail rounded-[8px] border border-border-hairline bg-surface-elevated px-4 pt-5 sm:px-5"
+      className="phase-rail frame px-4 pt-5 sm:px-5"
     >
       {rows.map(({ phase, name, ms }, index) => {
         const start = toDate(phase.startedAt);
@@ -58,11 +59,11 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
           >
             {/* nó + segmento do trilho */}
             <span aria-hidden="true" className="relative flex justify-center pt-[3px]">
-              <span className="phase-node relative z-10 flex size-[18px] items-center justify-center rounded-full bg-surface-elevated">
+              <span className="phase-node relative z-10 flex size-[18px] items-center justify-center bg-void-900">
                 <StatusGlyph kind={KIND[phase.state]} />
               </span>
               {index < rows.length - 1 ? (
-                <span className="absolute bottom-[-6px] top-[26px] w-[2px] rounded-full bg-border-hairline">
+                <span className="absolute bottom-[-6px] top-[26px] w-[2px] bg-void-700">
                   <span
                     className="phase-fill absolute inset-0 origin-top bg-ember"
                     style={{ transform: `scaleY(${segment === "full" ? 1 : segment === "partial" ? 0.5 : 0})` } as CSSProperties}
@@ -74,15 +75,15 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
             {/* nome, estado e contadores */}
             <div className="min-w-0 pb-6">
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className={`text-[14px] font-medium ${phase.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}>
+                <span className={`text-body font-medium ${phase.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}>
                   {name}
                 </span>
-                <span className={`text-[13px] ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
+                <span className={`text-body ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
                   {STATE_LABEL[phase.state]}
                 </span>
               </p>
               {counters.length > 0 ? (
-                <p className="mt-1 text-[12.5px] tabular-nums text-alabaster-400">
+                <p className="mt-1 text-micro tabular-nums text-alabaster-400">
                   {counters.map((c, i) => (
                     <span key={c.text} className={c.alert ? "text-sev-critical" : undefined}>
                       {i > 0 ? ", " : ""}
@@ -94,21 +95,27 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
             </div>
 
             {/* início */}
-            <p className="hidden pt-[1px] font-mono text-[12px] tabular-nums text-alabaster-400 sm:block">
+            <p className="hidden pt-[1px] font-mono text-micro tabular-nums text-alabaster-400 sm:block">
               {start ? clockUtc(start) : ""}
             </p>
 
             {/* duração + barra relativa */}
             <div className="col-start-2 -mt-4 mb-6 flex items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[3px]">
-              <span aria-hidden="true" className="relative h-1 flex-1 overflow-hidden rounded-full bg-surface-interactive">
-                {ratio > 0 ? (
-                  <span
-                    className={`absolute inset-0 origin-left rounded-full ${isRunning ? "phase-bar-live bg-state-running" : "bg-alabaster-400/50"}`}
-                    style={{ transform: `scaleX(${ratio})` } as CSSProperties}
-                  />
-                ) : null}
-              </span>
-              <span className="w-14 text-right font-mono text-[12px] tabular-nums text-alabaster-300">
+              {isRunning ? (
+                <span className="flex-1">
+                  <ScanMeter value={ratio} label={`${name} em curso`} cells={12} />
+                </span>
+              ) : (
+                <span aria-hidden="true" className="relative h-1 flex-1 overflow-hidden bg-void-800">
+                  {ratio > 0 ? (
+                    <span
+                      className="absolute inset-0 origin-left bg-alabaster-400/50"
+                      style={{ transform: `scaleX(${ratio})` } as CSSProperties}
+                    />
+                  ) : null}
+                </span>
+              )}
+              <span className="w-14 text-right font-mono text-micro tabular-nums text-alabaster-300">
                 {ms !== null && ms > 0 ? formatMs(ms) : ""}
               </span>
             </div>

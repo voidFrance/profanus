@@ -25,15 +25,15 @@ export default function FindingsLoading() {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-[8px] border border-border-hairline">
+      <div className="overflow-x-auto border border-void-700">
         <div className="min-w-[920px]">
-          <div className={`${GRID} h-9 border-b border-border-hairline bg-surface-elevated px-4`}>
+          <div className={`${GRID} h-9 border-b border-void-700 bg-void-900 px-4`}>
             {CELL_WIDTHS.map((_, index) => (
               <Skeleton key={index} className="h-2.5 w-14" />
             ))}
           </div>
           {Array.from({ length: ROWS }, (_, row) => (
-            <div key={row} className={`${GRID} h-11 border-b border-border-hairline px-4 last:border-b-0`}>
+            <div key={row} className={`${GRID} h-11 border-b border-void-700 px-4 last:border-b-0`}>
               {CELL_WIDTHS.map((width, col) => (
                 <Skeleton key={col} className={`h-3 ${width}`} />
               ))}

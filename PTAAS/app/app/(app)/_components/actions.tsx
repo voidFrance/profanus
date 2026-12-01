@@ -26,15 +26,15 @@ export function ArrowLink({ href, children, className = "" }: LinkProps) {
     <Link
       href={href}
       className={[
-        "group inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-alabaster-300",
-        "transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100",
+        "group inline-flex items-center gap-1 whitespace-nowrap text-body font-medium text-alabaster-300",
+        "transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:text-alabaster-100",
         className,
       ].join(" ")}
     >
       {children}
       <Icon
         name="arrow-right"
-        className="size-3.5 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
+        className="size-3.5 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
       />
     </Link>
   );

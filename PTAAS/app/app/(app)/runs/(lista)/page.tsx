@@ -62,7 +62,7 @@ export default async function RunsPage({
 
       <nav
         aria-label="Filtrar runs por estado"
-        className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border-hairline bg-surface-elevated p-1"
+        className="flex max-w-full flex-wrap items-center gap-1 border border-void-700 bg-void-900 p-1"
       >
         {FILTERS.map((filter) => {
           const active = filter.state === stateFilter;
@@ -72,11 +72,11 @@ export default async function RunsPage({
               href={filterHref(filter.state)}
               aria-current={active ? "page" : undefined}
               className={[
-                "min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium",
-                "transition-[color,background-color] duration-(--motion-dur-2) ease-out",
+                "min-h-8 shrink-0 whitespace-nowrap px-3 py-1.5 text-body font-medium",
+                "transition-[color,background-color] duration-(--motion-dur-2) ease-smooth",
                 active
-                  ? "bg-surface-interactive text-alabaster-100"
-                  : "text-alabaster-300 hover-fine:bg-surface-subtle hover-fine:text-alabaster-100",
+                  ? "bg-void-800 text-alabaster-100"
+                  : "text-alabaster-300 hover-fine:bg-void-850 hover-fine:text-alabaster-100",
               ].join(" ")}
             >
               {filter.label}
@@ -125,7 +125,7 @@ export default async function RunsPage({
                     <DataTd className="py-2.5">
                       <span
                         aria-hidden="true"
-                        className="mr-1.5 inline-block font-mono text-ember opacity-0 transition-opacity duration-(--motion-dur-1) ease-out group-hover:opacity-100 group-focus-within:opacity-100"
+                        className="mr-1.5 inline-block font-mono text-ember opacity-0 transition-opacity duration-(--motion-dur-1) ease-smooth group-hover:opacity-100 group-focus-within:opacity-100"
                       >
                         $
                       </span>
@@ -141,18 +141,18 @@ export default async function RunsPage({
                         href={`/runs/${run.id}` as Route}
                         data-run-link
                         title={run.assetValue}
-                        className="block truncate text-[13.5px] font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
+                        className="block truncate text-body font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
                       >
                         {run.assetValue}
                       </Link>
                     </DataTd>
-                    <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
+                    <DataTd className="whitespace-nowrap py-2.5 text-micro text-alabaster-300 tabular-nums">
                       {formatDetected(run.startedAt)}
                     </DataTd>
-                    <DataTd className="whitespace-nowrap py-2.5 font-mono text-xs text-alabaster-300 tabular-nums">
+                    <DataTd className="whitespace-nowrap py-2.5 font-mono text-micro text-alabaster-300 tabular-nums">
                       {formatDuration(run.startedAt, run.finishedAt)}
                     </DataTd>
-                    <DataTd className="whitespace-nowrap py-2.5 text-xs tabular-nums">
+                    <DataTd className="whitespace-nowrap py-2.5 text-micro tabular-nums">
                       <span className="text-alabaster-100">{run.findingsCount}</span>
                       {run.critCount > 0 ? (
                         <span className="ml-2 text-sev-critical">

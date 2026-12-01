@@ -1,0 +1,287 @@
+"""profanus/kb.py — o grafo profanus-kb como base de conhecimento do motor.
+
+Um ficheiro (`graph.json`, ~13 mil nós e ~52 mil arestas) responde ao que o relatório precisa
+além da prova: o que corrigir (mitigação do CWE), que controlo falhou (NIST 800-53), como o
+cliente teria detectado (Sigma, CAR, estratégia de detecção do ATT&CK e o canal de log), que
+contramedida aplicar (D3FEND) e o que se sabe da exploração do CVE (KEV, EPSS, maturidade,
+ferramentas que o atacam).
+
+A KB é **opcional**: sem `graph.json` no disco o motor segue exatamente como antes e `KB.get()`
+devolve `None`. O caminho vem de `PROFANUS_KB` (o próprio graph.json ou a pasta do repo); sem
+a variável procuramos `~/Projects/profanus-kb/graph.json` e a pasta irmã do motor.
+
+Toda resposta é ordenada e pura: o relatório tem de sair byte a byte igual para a mesma entrada.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections import defaultdict
+from typing import Any
+
+DEFAULT_PATHS = (
+    "~/Projects/profanus-kb/graph.json",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "profanus-kb", "graph.json"),
+)
+
+_STOP = frozenset("the of and for with from into via during using used use to in on by a an as at is are be not no all any its their this that which when".split())
+_WORD = re.compile(r"[a-z0-9]{3,}")
+
+
+def _tokens(*names: str) -> set[str]:
+    """Palavras significativas de um nome, para casar a regra Sigma com a fraqueza ("Cross Site
+    Scripting Strings" com "Cross-Site Scripting (XSS)"). Sem isto a regra mostrada é a mais
+    severa, não a mais próxima."""
+    out: set[str] = set()
+    for name in names:
+        out.update(w for w in _WORD.findall(name.lower()) if w not in _STOP)
+    return out
+
+
+def _sentence(text: str, limit: int) -> str:
+    """Uma frase de correção, sem citações [REF-n] nem reticências do XML."""
+    t = re.sub(r"\[[^\]]*\]", "", str(text)).strip()
+    t = re.split(r"\.\s|…", t)[0].strip(" .;,")
+    return t if len(t) <= limit else t[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+_SIGMA_MAX = 5
+_DET_MAX = 3
+_LOG_MAX = 5
+_CAPEC_MAX = 3
+_TEC_MAX = 8
+
+
+def resolve_path() -> str | None:
+    """O graph.json a usar: `PROFANUS_KB` (ficheiro ou pasta), senão os caminhos por omissão."""
+    cands = [os.environ["PROFANUS_KB"]] if os.environ.get("PROFANUS_KB") else []
+    cands += [os.path.expanduser(p) for p in DEFAULT_PATHS]
+    for c in cands:
+        path = os.path.join(c, "graph.json") if os.path.isdir(c) else c
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+class KB:
+    """O grafo em memória. Construído uma vez por processo (`KB.get()`)."""
+
+    _me: "KB | None" = None
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        self.meta: dict[str, Any] = raw.get("meta") or {}
+        self.n: dict[str, dict] = {x["id"]: x for x in raw.get("nodes") or []}
+        out: dict[tuple[str, str], list[str]] = defaultdict(list)
+        inn: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for e in raw.get("edges") or []:
+            out[(e["s"], e["rel"])].append(e["t"])
+            inn[(e["t"], e["rel"])].append(e["s"])
+        self._out = {k: sorted(set(v)) for k, v in out.items()}
+        self._in = {k: sorted(set(v)) for k, v in inn.items()}
+        self.edges = len(raw.get("edges") or [])
+        # Raridade das palavras nos títulos das regras Sigma: casar "forgery" vale mais que casar
+        # "server" (que aparece em dezenas de regras).
+        df: dict[str, int] = defaultdict(int)
+        for x in self.n.values():
+            if x.get("type") == "sigma":
+                for w in _tokens(str(x.get("label") or ""), str(x.get("path") or "")):
+                    df[w] += 1
+        self._df = df
+
+    @classmethod
+    def get(cls) -> "KB | None":
+        if cls._me is None:
+            path = resolve_path()
+            if not path:
+                return None
+            cls._me = cls(path)
+        return cls._me
+
+    @classmethod
+    def reset(cls) -> None:
+        cls._me = None
+
+    # -- travessia -------------------------------------------------------
+
+    def o(self, nid: str, rel: str) -> list[str]:
+        return self._out.get((nid, rel), [])
+
+    def i(self, nid: str, rel: str) -> list[str]:
+        return self._in.get((nid, rel), [])
+
+    def label(self, nid: str) -> str:
+        return str(self.n.get(nid, {}).get("label") or nid)
+
+    def pairs(self, ids: list[str], limit: int | None = None) -> list[tuple[str, str]]:
+        ids = ids if limit is None else ids[:limit]
+        return [(i, self.label(i)) for i in ids]
+
+    def of_type(self, ids: list[str], typ: str) -> list[str]:
+        return [i for i in ids if self.n.get(i, {}).get("type") == typ]
+
+    # -- o que o relatório pergunta --------------------------------------
+
+    def cwe(self, cwe_id: str, cve: str | None = None) -> dict[str, Any] | None:
+        n = self.n.get(cwe_id)
+        if not n or n.get("type") != "cwe":
+            return None
+        capecs = self.of_type(self.o(cwe_id, "AttackedBy"), "capec")
+        tecs = sorted({t for c in capecs for t in self.of_type(self.o(c, "MapsTo"), "attack-tecnica")}
+                       | set(self.of_type(self._bridge(cwe_id), "attack-tecnica")))
+        # As arestas entram na técnica: regra/tática → Detects → técnica, controle → Mitigates →
+        # técnica, contramedida D3FEND → Counters → técnica. Ler na direção errada dá zero.
+        sig = [s for s in self.i_any(tecs, "Detects") if self.n.get(s, {}).get("type") == "sigma"]
+        car = [s for s in self.i_any(tecs, "Detects") if self.n.get(s, {}).get("type") == "car"]
+        det = self.of_type(self.i_any(tecs, "Detects"), "attack-detecao")
+        logs = sorted({lg for d in det for lg in (self.n[d].get("logs") or [])})
+        # Palavras da fraqueza (CWE + CAPEC): casam a regra Sigma e o controle NIST mais próximos, em
+        # vez de mostrar o mais severo/alfabético.
+        words = _tokens(str(n.get("label") or ""), *(self.label(c) for c in capecs))
+        nist_ids = self.of_type(self.i_any(tecs, "Mitigates"), "nist-control")
+        nist = sorted(self.pairs(nist_ids), key=lambda p: (
+            -len(words & _tokens(p[1], str(self.n[p[0]].get("desc") or ""))),
+            -sum(1 for t in tecs if p[0] in self.i(t, "Mitigates")), p[0]))
+        d3 = self.pairs(self.of_type(self.i_any(tecs, "Counters"), "d3fend"), 4)
+        mitig = self.pairs(self.of_type(self.i_any(tecs, "Mitigates"), "attack-mitigacao"), 4)
+        low = (cve or "").lower()
+        sigma = sorted(sig, key=lambda s: (-self._rarity(words, self.label(s), str(self.n[s].get("path") or ""))
+                                            - (1000 if low and low in (self.label(s) + str(self.n[s].get("path"))).lower() else 0),
+                                           0 if "/webserver_generic/" in str(self.n[s].get("path")) else 1,
+                                           _LEVEL.get(str(self.n[s].get("level")), 9), s))
+        return {
+            "id": cwe_id, "name": n.get("label"), "abstraction": n.get("abstraction", ""),
+            "mapping": n.get("mapping", ""), "top25": n.get("top25") or [],
+            "kev_count": n.get("kev_count") or 0, "engine": bool(n.get("engine")),
+            "mitigation": list(n.get("mitigation") or []), "detection_methods": list(n.get("detection") or []),
+            "capec": self.pairs(capecs, _CAPEC_MAX), "techniques": self.pairs(tecs, _TEC_MAX),
+            "sigma": self.pairs(sigma, _SIGMA_MAX), "sigma_total": len(sig), "car": self.pairs(car, _SIGMA_MAX),
+            "det": self.pairs(det, _DET_MAX), "logs": logs[:_LOG_MAX],
+            "nist": nist, "d3fend": d3, "attack_mitigations": mitig,
+        }
+
+    def _rarity(self, words: set[str], *names: str) -> int:
+        """Quanto o nome da regra/controle casa com a fraqueza, pesado pela raridade da palavra
+        (soma de 1000/df). Empate é sempre resolvido por id, então a ordem é determinística."""
+        return sum(1000 // max(1, self._df.get(w, 1)) for w in words & _tokens(*names))
+
+    def _bridge(self, cwe_id: str, depth: int = 8) -> list[str]:
+        """Técnicas por que a fraqueza é explorada: a ponte `ExploitedAs` dela ou do ancestral mais
+        próximo (CWE filho de CWE web também é web; o CAPEC 3.9 não mapeia XSS/SQLi/SSTI)."""
+        seen, out, stack = {cwe_id}, set(self.o(cwe_id, "ExploitedAs")), [cwe_id]
+        while stack and len(seen) < depth:
+            for parent in self.o(stack.pop(), "ChildOf"):
+                if parent in seen or parent not in self.n:
+                    continue
+                seen.add(parent)
+                out.update(self.o(parent, "ExploitedAs"))
+                stack.append(parent)
+        return sorted(out)
+
+    def o_any(self, ids: list[str], rel: str) -> list[str]:
+        return self._any(ids, rel, self.o)
+
+    def i_any(self, ids: list[str], rel: str) -> list[str]:
+        return self._any(ids, rel, self.i)
+
+    @staticmethod
+    def _any(ids: list[str], rel: str, step) -> list[str]:
+        seen: set[str] = set()
+        for i in ids:
+            seen.update(step(i, rel))
+        return sorted(seen)
+
+    def fix(self, cwe_id: str) -> str:
+        """A correção a escrever no relatório, do detalhe do CWE para o genérico."""
+        c = self.cwe(cwe_id)
+        if not c:
+            return ""
+        if c["mitigation"]:
+            return _sentence(c["mitigation"][0], 190)
+        if c["attack_mitigations"]:
+            return "Mitigação ATT&CK: " + ", ".join(f"{i} {n}" for i, n in c["attack_mitigations"][:2])
+        return ""
+
+    def technique(self, tid: str) -> dict[str, Any] | None:
+        n = self.n.get(tid)
+        if not n or n.get("type") != "attack-tecnica":
+            return None
+        det = self.i(tid, "Detects")
+        return {
+            "id": tid, "name": n.get("label"), "tactics": self.pairs(n.get("tactics") or []),
+            "platforms": n.get("platforms") or [], "art_tests": n.get("art_tests") or 0,
+            "sigma": self.pairs([s for s in det if self.n.get(s, {}).get("type") == "sigma"], _SIGMA_MAX),
+            "sigma_count": int(n.get("sigma_rules") or 0),
+            "car": self.pairs([s for s in det if self.n.get(s, {}).get("type") == "car"], _SIGMA_MAX),
+            "det": self.pairs([s for s in det if self.n.get(s, {}).get("type") == "attack-detecao"], _DET_MAX),
+            "logs": sorted({lg for d in self.of_type(det, "attack-detecao") for lg in (self.n[d].get("logs") or [])})[:_LOG_MAX],
+            "nist": self.pairs(self.of_type(self.i(tid, "Mitigates"), "nist-control"), 6),
+            "d3fend": self.pairs(self.of_type(self.i(tid, "Counters"), "d3fend"), 4),
+            "software": [self.label(s) for s in self.i(tid, "Uses")][:6],
+        }
+
+    def cve(self, cve_id: str) -> dict[str, Any] | None:
+        n = self.n.get(cve_id)
+        if not n or n.get("type") != "cve":
+            return None
+        tools = [t for r in ("Exploits", "Scans", "Detects") for t in self.i(cve_id, r)]
+        return {
+            "id": cve_id, "name": n.get("label"), "vendor": n.get("vendor", ""), "product": n.get("product", ""),
+            "kev": bool(n.get("kev")), "kev_added": n.get("kev_added", ""), "ransomware": bool(n.get("ransomware")),
+            "epss": n.get("epss"), "epss_pct": n.get("epss_pct"), "cvss": n.get("cvss"),
+            "maturity": n.get("exploit_maturity", ""), "cwe": self.pairs(self.o(cve_id, "HasWeakness")),
+            "tools": self.pairs(tools, 8), "nuclei": bool(n.get("nuclei")),
+        }
+
+    def product(self, vendor: str, product: str) -> list[str]:
+        """CVEs do KEV cujo vendor/product batem (igual ou por substring, sem distinguir maiúsculas)."""
+        v, p = (vendor or "").strip().lower(), (product or "").strip().lower()
+        if not p:
+            return []
+        hit = []
+        for nid, n in self.n.items():
+            if n.get("type") != "cve":
+                continue
+            nv, np_ = str(n.get("vendor", "")).lower(), str(n.get("product", "")).lower()
+            if (not v or v in nv or nv in v) and (p == np_ or p in np_ or np_ in p):
+                hit.append(nid)
+        return sorted(hit, reverse=True)
+
+    def summary(self) -> dict[str, Any]:
+        return {"path": self.path, "nodes": len(self.n), "edges": self.edges,
+                "meta": {k: v for k, v in self.meta.items() if isinstance(v, (str, int, float))}}
+
+
+_LEVEL = {"critical": 0, "high": 1, "medium": 2, "low": 3, "informational": 4}
+
+_META_KEY = "_meta"
+
+
+def _cli(argv: list[str]) -> None:
+    kb = KB.get()
+    if kb is None:
+        print("sem graph.json: defina PROFANUS_KB ou clone o profanus-kb")
+        return
+    if not argv or argv[0] in ("--info", "-i"):
+        print(json.dumps(kb.summary(), ensure_ascii=False, indent=1))
+        return
+    q = argv[0].upper()
+    out: Any
+    if q.startswith("CWE-"):
+        out = kb.cwe(q) and {**kb.cwe(q), "fix": kb.fix(q)}  # type: ignore[dict-item]
+    elif q.startswith("CVE-"):
+        out = kb.cve(q)
+    elif q.startswith("T") and q[1:].isdigit():
+        out = kb.technique(q)
+    else:
+        out = {"product": kb.product(argv[0], " ".join(argv[1:]) or argv[0])}
+    print(json.dumps(out, ensure_ascii=False, indent=1, sort_keys=True))
+
+
+if __name__ == "__main__":
+    import sys
+
+    _cli(sys.argv[1:])

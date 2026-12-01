@@ -50,19 +50,19 @@ export default async function CreditosPage() {
 
       <section
         aria-label="Saldo da carteira"
-        className="surface-forged rounded-lg border border-border-hairline p-6"
+        className="bg-void-900 border border-void-700 p-6"
       >
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-alabaster-400">
+        <p className="font-mono text-micro uppercase text-alabaster-400">
           <span aria-hidden="true" className="mr-1.5 text-ember">
             $
           </span>
           cat carteira
         </p>
-        <p className="mt-2 font-mono text-4xl font-medium leading-none tabular-nums text-alabaster-100">
+        <p className="mt-2 font-display text-h2 leading-none tabular-nums text-alabaster-100">
           {data.balance}
-          <span className="ml-2 text-base font-normal text-alabaster-400">créditos</span>
+          <span className="ml-2 text-body font-normal text-alabaster-400">créditos</span>
         </p>
-        <p className="mt-3 max-w-prose text-[13px] leading-relaxed text-alabaster-300">
+        <p className="mt-3 max-w-prose text-body leading-relaxed text-alabaster-300">
           Cada varredura reserva créditos pelo perfil escolhido; a sobra volta na
           liquidação. O extrato abaixo registra cada movimento.
         </p>
@@ -71,7 +71,7 @@ export default async function CreditosPage() {
       <section aria-labelledby="pacotes-title">
         <h2
           id="pacotes-title"
-          className="font-mono text-[11px] uppercase tracking-[0.16em] text-alabaster-400"
+          className="font-mono text-micro uppercase text-alabaster-400"
         >
           Pacotes
         </h2>
@@ -79,15 +79,15 @@ export default async function CreditosPage() {
           {data.packages.map((pkg) => (
             <article
               key={pkg.code}
-              className="flex flex-col rounded-lg border border-border-hairline bg-surface-elevated p-4"
+              className="flex flex-col frame p-4"
             >
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-alabaster-400">
+              <p className="font-mono text-micro uppercase text-alabaster-400">
                 {pkg.name}
               </p>
-              <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-alabaster-100">
+              <p className="mt-2 font-display text-h2 tabular-nums text-alabaster-100">
                 {brl(pkg.priceCents)}
               </p>
-              <p className="mt-1.5 text-[13px] tabular-nums text-alabaster-300">
+              <p className="mt-1.5 text-body tabular-nums text-alabaster-300">
                 {pkg.credits} créditos
                 {pkg.bonusCredits > 0 ? (
                   <span className="ml-1.5 text-ember-hot">+{pkg.bonusCredits} bônus</span>
@@ -97,11 +97,11 @@ export default async function CreditosPage() {
                 type="button"
                 disabled
                 title="Compra pelo gateway chega na próxima fase"
-                className="mt-4 inline-flex h-9 cursor-not-allowed items-center justify-center rounded-md border border-border-hairline bg-surface-interactive font-mono text-[13px] text-alabaster-100 opacity-50"
+                className="mt-4 inline-flex h-9 cursor-not-allowed items-center justify-center border border-void-700 bg-void-800 font-mono text-body text-alabaster-100 opacity-50"
               >
                 Comprar
               </button>
-              <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+              <p className="mt-2 font-mono text-micro uppercase text-alabaster-400">
                 gateway em breve
               </p>
             </article>
@@ -112,7 +112,7 @@ export default async function CreditosPage() {
       <section aria-labelledby="extrato-title">
         <h2
           id="extrato-title"
-          className="font-mono text-[11px] uppercase tracking-[0.16em] text-alabaster-400"
+          className="font-mono text-micro uppercase text-alabaster-400"
         >
           Extrato
         </h2>
@@ -137,25 +137,25 @@ export default async function CreditosPage() {
               <DataTbody>
                 {data.transactions.map((tx) => (
                   <DataTr key={tx.id}>
-                    <DataTd className="whitespace-nowrap py-2.5 text-xs text-alabaster-300 tabular-nums">
+                    <DataTd className="whitespace-nowrap py-2.5 text-micro text-alabaster-300 tabular-nums">
                       {formatDetected(tx.createdAt)}
                     </DataTd>
-                    <DataTd className="py-2.5 text-[13px] text-alabaster-100">
+                    <DataTd className="py-2.5 text-body text-alabaster-100">
                       {KIND_LABEL[tx.kind] ?? tx.kind}
                     </DataTd>
-                    <DataTd className="py-2.5 font-mono text-[13px] tabular-nums">
+                    <DataTd className="py-2.5 font-mono text-body tabular-nums">
                       <Delta value={tx.delta} />
                     </DataTd>
-                    <DataTd className="py-2.5 font-mono text-[13px] tabular-nums text-alabaster-300">
+                    <DataTd className="py-2.5 font-mono text-body tabular-nums text-alabaster-300">
                       {tx.balanceAfter}
                     </DataTd>
                     <DataTd className="max-w-56 py-2.5">
                       {tx.reference ? (
-                        <span className="block truncate font-mono text-xs text-alabaster-400" title={tx.reference}>
+                        <span className="block truncate font-mono text-micro text-alabaster-400" title={tx.reference}>
                           {tx.reference}
                         </span>
                       ) : (
-                        <span className="text-xs text-alabaster-400">—</span>
+                        <span className="text-micro text-alabaster-400">—</span>
                       )}
                     </DataTd>
                   </DataTr>

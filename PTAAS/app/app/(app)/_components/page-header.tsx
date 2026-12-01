@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { Icon } from "@/components/ui/icon";
 
 export interface PageHeaderProps {
   title: ReactNode;
@@ -27,7 +26,7 @@ export function PageHeader({
   return (
     <header
       className={[
-        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
+        "flex flex-col gap-4 border-b border-void-700 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
         className,
       ].join(" ")}
     >
@@ -35,22 +34,32 @@ export function PageHeader({
         {back ? (
           <Link
             href={back.href}
-            className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+            className="mb-3 inline-flex items-center gap-1.5 font-mono text-micro font-medium uppercase text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
           >
-            <Icon name="arrow-left" className="size-3.5" />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="square"
+            >
+              <path d="M14 8H2M7 3L2 8l5 5" />
+            </svg>
             {back.label}
           </Link>
         ) : null}
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-alabaster-100 sm:text-[28px] sm:leading-tight">
+        <h1 className="text-balance font-display text-h2 uppercase text-alabaster-100">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-alabaster-400">
+          <p className="mt-2 max-w-2xl text-body text-alabaster-300">
             {description}
           </p>
         ) : null}
         {meta ? (
-          <div className="mt-2 font-mono text-[10.5px] tracking-[0.04em] text-alabaster-400 tabular-nums">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-micro font-medium uppercase text-alabaster-400 tabular-nums">
             {meta}
           </div>
         ) : null}

@@ -107,22 +107,22 @@ export function AssetActions({
       <section
         key="verified"
         aria-labelledby="ownership-title"
-        className="fx-enter flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-void-700 bg-void-900 px-5 py-4"
+        className="fx-enter flex flex-wrap items-center justify-between gap-4 frame px-5 py-4"
       >
         <div className="flex min-w-0 items-center gap-3">
           <OwnershipBadge verified />
           <div className="min-w-0">
-            <h2 id="ownership-title" className="text-sm font-medium text-alabaster-100">
+            <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
               Posse confirmada
             </h2>
-            <p className="mt-0.5 text-xs text-alabaster-400">
+            <p className="mt-0.5 text-micro text-alabaster-400">
               {verifiedAtLabel
                 ? `Verificado em ${verifiedAtLabel}.`
                 : "O alvo está pronto para a próxima varredura."}
             </p>
           </div>
         </div>
-        <p className="text-xs text-alabaster-400">{value}</p>
+        <p className="text-micro text-alabaster-400">{value}</p>
       </section>
     );
   }
@@ -130,23 +130,23 @@ export function AssetActions({
   return (
     <section
       aria-labelledby="ownership-title"
-      className="rounded-[10px] border border-void-700 bg-void-900 p-5"
+      className="frame p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="ownership-title" className="text-base font-medium text-alabaster-100">
+          <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
             Prove a posse
           </h2>
-          <p className="mt-1 max-w-xl text-sm leading-relaxed text-alabaster-300">
+          <p className="mt-1 max-w-xl text-body leading-relaxed text-alabaster-300">
             Publique este registo TXT no DNS do domínio. A propagação pode levar alguns minutos.
           </p>
         </div>
         <OwnershipBadge verified={false} />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-void-700 bg-void-950 px-3 py-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border border-void-700 bg-void-950 px-3 py-2">
         <code
-          className="min-w-0 flex-1 break-all font-mono text-xs text-alabaster-300"
+          className="min-w-0 flex-1 break-all font-mono text-micro text-alabaster-300"
           style={{ userSelect: "all" }}
         >
           {record}
@@ -155,7 +155,7 @@ export function AssetActions({
           type="button"
           onClick={() => void handleCopy()}
           aria-label={`Copiar registo TXT de ${value}`}
-          className="inline-flex h-7 shrink-0 items-center rounded-sm border border-void-700 px-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-alabaster-400 transition-[color,border-color,scale] duration-(--motion-dur-1) ease-out active:scale-[0.98] hover-fine:border-void-600 hover-fine:text-alabaster-100"
+          className="inline-flex h-7 shrink-0 items-center border border-void-700 px-2 font-mono text-micro uppercase text-alabaster-400 transition-[color,border-color,scale] duration-(--motion-dur-1) ease-smooth active:scale-[0.98] hover-fine:border-void-600 hover-fine:text-alabaster-100"
         >
           {copyState === "copied" ? "Copiado" : copyState === "failed" ? "Falhou" : "Copiar"}
         </button>
@@ -173,7 +173,7 @@ export function AssetActions({
           <p
             role="status"
             className={[
-              "text-xs",
+              "text-micro",
               verifyState === "error"
                 ? "text-crit"
                 : verifyState === "verified"

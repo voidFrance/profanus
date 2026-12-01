@@ -11,8 +11,8 @@ export function BrandLockup({ className = "" }: { className?: string }) {
       href="/"
       aria-label="PROFANUS — início"
       className={[
-        "inline-flex items-center gap-2.5 rounded-md",
-        "transition-opacity duration-(--motion-dur-2) ease-out hover-fine:opacity-85",
+        "inline-flex items-center gap-2",
+        "transition-opacity duration-140 ease-smooth hover:opacity-85",
         className,
       ]
         .filter(Boolean)
@@ -20,7 +20,7 @@ export function BrandLockup({ className = "" }: { className?: string }) {
     >
       <span
         aria-hidden="true"
-        className="grid size-7 place-items-center rounded-sm bg-ember font-sans text-[15px] font-semibold leading-none text-on-ember after:content-['P']"
+        className="grid size-7 place-items-center bg-ember font-display text-body font-bold leading-none text-on-ember after:content-['P']"
       />
       <Wordmark size={112} />
     </Link>

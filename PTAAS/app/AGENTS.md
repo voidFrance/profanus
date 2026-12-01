@@ -62,14 +62,14 @@ Copy em pt-BR, técnica e seca. Sem emojis. Sem exclamações. Números em `tabu
 
 `components/ascii-field.tsx` — campo ASCII em canvas que reage ao ponteiro:
 - grelha de células ~7×10px, rampa `" .:-=+*#%@"`, DPR-aware;
-- luminância base de um campo (esfera/anéis, como em `ascii-radar.tsx`);
+- luminância base de um campo (esfera/anéis);
 - o ponteiro injecta energia com queda `1/r^1.6` num raio ~120px; a energia decai com
   constante ~0.25s; células quentes sobem na rampa, ganham croma `ember-hot` e deslocam o
   glifo na direcção do gradiente (glifos direccionais `| / - \ _`);
 - clique = burst; sair = decaimento suave; teclado (setas) move o atractor; foco visível;
 - `prefers-reduced-motion`: frame estático, ponteiro inerte;
 - pausa fora do viewport (`IntersectionObserver`); zero alocação por frame; alvo p95 < 1.2ms.
-`components/ascii-radar.tsx` continua a existir para o dashboard (mesmo motor, palette nova).
+O dashboard já não usa ASCII: o mapa de superfície é WebGL (`app/(app)/dashboard/_components/surface-map-scene.tsx`, ver DESIGN.md §6.8).
 
 ## 3. POSSE DE FICHEIROS (não tocar no que não é teu)
 
@@ -77,7 +77,8 @@ Copy em pt-BR, técnica e seca. Sem emojis. Sem exclamações. Números em `tabu
 |---|---|
 | `tokens` | `design/*`, `app/globals.css`, `components/ui/*` |
 | `landing` | `app/page.tsx`, `app/layout.tsx`, `components/landing/*` |
-| `ascii` | `components/ascii-field.tsx`, `components/ascii-radar.tsx` |
+| `ascii` | `components/ascii-field.tsx` |
+| `webgl` | `components/webgl/*`, `components/landing/proof-stack-3d.tsx`, `app/(app)/dashboard/_components/surface-map-*.tsx` |
 | `motion` | `components/fx/*`, `app/(app)/dashboard/page.tsx`, `app/(app)/assets/page.tsx`, `app/(app)/runs/[id]/page.tsx`, `app/(app)/findings/[id]/page.tsx`, `app/(app)/layout.tsx` |
 | `qa` | `tests/*`, `QA.md` (e correções mínimas, avisadas) |
 | `findings` (CHEFAO) | `app/(app)/findings/_components/*`, `app/(app)/findings/(lista)/*`, `app/(app)/findings/error.tsx` |

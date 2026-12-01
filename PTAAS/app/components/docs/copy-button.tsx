@@ -25,7 +25,7 @@ export function CopyButton({ text }: { text: string }) {
       type="button"
       onClick={copy}
       aria-live="polite"
-      className="inline-flex h-8 min-w-20 items-center justify-center gap-1.5 rounded-sm border border-void-600 px-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-300 transition-[color,background-color,border-color,transform] duration-(--motion-dur-1) ease-out active:scale-[0.98] hover-fine:border-alabaster-400 hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+      className="inline-flex h-8 min-w-20 items-center justify-center gap-1.5 border border-line-ui px-2.5 font-mono text-micro font-medium uppercase text-alabaster-300 transition-[color,background-color,border-color,transform] duration-(--motion-dur-1) ease-smooth active:scale-[0.98] motion-reduce:active:scale-100 hover-fine:border-alabaster-400 hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
     >
       <Icon name={icon} className="size-3.5" />
       {label}

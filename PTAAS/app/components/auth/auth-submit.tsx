@@ -6,9 +6,8 @@ interface AuthSubmitProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
 }
 
 /**
- * CTA primária dos ecrãs de entrada: ember sólido, glare no hover e anel de
- * espera discreto. Não usa o `[...]` da primitiva antiga — o estado de loading
- * é um spinner, não um código de terminal.
+ * CTA primária dos ecrãs de entrada: ember sólido, rótulo mantido e cursor
+ * "_" a piscar enquanto espera (aria-busy).
  */
 export function AuthSubmit({
   pending,
@@ -23,24 +22,21 @@ export function AuthSubmit({
       disabled={pending || disabled}
       aria-busy={pending || undefined}
       className={[
-        "glare inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-ember",
-        "bg-ember font-sans text-sm font-medium text-on-ember",
-        "transition-transform duration-(--motion-dur-hover) ease-out",
-        "hover-fine:-translate-y-px active:translate-y-0",
-        "disabled:pointer-events-none disabled:opacity-60",
+        "inline-flex h-11 w-full items-center justify-center gap-2 border border-ember",
+        "bg-ember font-mono text-micro font-medium uppercase text-on-ember",
+        "transition-[background-color,color,border-color] duration-140 ease-smooth",
+        "hover:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100",
+        "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-alabaster-400 disabled:hover:bg-void-850 disabled:active:translate-y-0",
         className,
       ]
         .filter(Boolean)
         .join(" ")}
       {...props}
     >
-      {pending ? (
-        <span
-          aria-hidden="true"
-          className="size-3.5 animate-spin rounded-full border-2 border-on-ember/30 border-t-on-ember motion-reduce:animate-none"
-        />
-      ) : null}
       {children}
+      {pending ? (
+        <span aria-hidden="true" className="cursor-blink" />
+      ) : null}
     </button>
   );
 }

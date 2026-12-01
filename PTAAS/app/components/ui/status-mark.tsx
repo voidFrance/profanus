@@ -30,19 +30,19 @@ export function StatusGlyph({ kind, className = "" }: { kind: StatusKind; classN
   if (kind === "queued") {
     return (
       <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2.2 2.1" />
+        <rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2.2 2.1" />
       </svg>
     );
   }
   if (kind === "running" || kind === "pending") {
     return (
       <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeOpacity=".28" strokeWidth="1.4" />
+        <rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" strokeOpacity=".28" strokeWidth="1.4" />
         {kind === "running" ? (
-          <path className="status-spin" d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <path className="status-spin" d="M7 1.5h5.5V7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" />
         ) : (
           // pendente: meio círculo cheio (à espera de uma ação)
-          <path d="M7 3.2a3.8 3.8 0 0 1 0 7.6z" fill="currentColor" />
+          <path d="M7 3.5h3.5v7H7z" fill="currentColor" />
         )}
       </svg>
     );
@@ -50,16 +50,16 @@ export function StatusGlyph({ kind, className = "" }: { kind: StatusKind; classN
   if (kind === "error") {
     return (
       <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <circle cx="7" cy="7" r="6.2" fill="currentColor" />
-        <path className="status-draw" pathLength={1} d="M4.9 4.9l4.2 4.2M9.1 4.9l-4.2 4.2" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.5" strokeLinecap="round" />
+        <rect x="0.8" y="0.8" width="12.4" height="12.4" fill="currentColor" />
+        <path className="status-draw" pathLength={1} d="M4.9 4.9l4.2 4.2M9.1 4.9l-4.2 4.2" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.5" strokeLinecap="square" />
       </svg>
     );
   }
   // done / verified
   return (
     <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-      <circle cx="7" cy="7" r="6.2" fill="currentColor" />
-      <path className="status-draw" pathLength={1} d="M4.3 7.2l1.9 1.9 3.6-3.9" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="0.8" y="0.8" width="12.4" height="12.4" fill="currentColor" />
+      <path className="status-draw" pathLength={1} d="M4.3 7.2l1.9 1.9 3.6-3.9" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.6" strokeLinecap="square" strokeLinejoin="miter" />
     </svg>
   );
 }
@@ -75,7 +75,7 @@ export function StatusMark({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-text-secondary ${className}`}>
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-body text-text-secondary ${className}`}>
       <StatusGlyph kind={kind} />
       <span>{children}</span>
     </span>
@@ -106,7 +106,7 @@ export function SeverityGlyph({ kind, className = "" }: { kind: SeverityKind; cl
             y={12.5 - h}
             width="2.2"
             height={h}
-            rx="0.6"
+            rx="0"
             fill={on ? "currentColor" : "none"}
             stroke="currentColor"
             strokeOpacity={on ? 1 : 0.35}
@@ -128,7 +128,7 @@ export function SeverityMark({
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-text-primary ${className}`}>
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-body text-text-primary ${className}`}>
       <SeverityGlyph kind={kind} />
       <span>{children}</span>
     </span>

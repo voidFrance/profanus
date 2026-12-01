@@ -46,3 +46,5 @@ Thumbs.db
 
 # Settings locais do Claude Code (por usuário; as skills versionam)
 .claude/settings.local.json
+
+.next-overhaul/

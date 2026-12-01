@@ -10,14 +10,14 @@ export function SignalStrip({ cells }: { cells: SignalCell[] }) {
   return (
     <dl
       aria-label="Sinais do achado"
-      className="flex flex-wrap divide-x divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated"
+      className="flex flex-wrap divide-x divide-void-700 frame"
     >
       {cells.map((cell) => (
         <div key={cell.label} className="min-w-[120px] flex-1 px-4 py-3">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+          <dt className="font-mono text-micro uppercase text-alabaster-400">
             {cell.label}
           </dt>
-          <dd className="mt-1 break-all font-mono text-[13px] tabular-nums text-alabaster-100">
+          <dd className="mt-1 break-all font-mono text-body tabular-nums text-alabaster-100">
             {cell.value}
           </dd>
         </div>

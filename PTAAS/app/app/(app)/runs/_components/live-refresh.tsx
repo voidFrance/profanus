@@ -48,7 +48,7 @@ export function LiveRefresh({ running }: { running: boolean }) {
     <span className="inline-flex items-center gap-1.5 text-state-running">
       <span
         aria-hidden="true"
-        className="size-1.5 animate-pulse rounded-full bg-state-running motion-reduce:animate-none"
+        className="size-1.5 animate-pulse bg-state-running motion-reduce:animate-none"
       />
       ao vivo
     </span>

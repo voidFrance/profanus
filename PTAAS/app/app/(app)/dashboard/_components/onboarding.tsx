@@ -21,12 +21,12 @@ export function Onboarding() {
   return (
     <section
       aria-labelledby="onboarding-title"
-      className="rounded-lg border border-dashed border-border-strong bg-surface-elevated px-5 py-8 sm:px-8"
+      className="border border-dashed border-line-ui bg-void-900 px-5 py-8 sm:px-8"
     >
-      <h2 id="onboarding-title" className="text-lg font-semibold tracking-tight text-alabaster-100">
+      <h2 id="onboarding-title" className="text-h3 font-semibold text-alabaster-100">
         A superfície está vazia
       </h2>
-      <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-alabaster-400">
+      <p className="mt-1.5 max-w-prose text-body leading-relaxed text-alabaster-400">
         Três passos até à primeira varredura. Nada é testado antes da prova de posse.
       </p>
 
@@ -34,14 +34,14 @@ export function Onboarding() {
         {STEPS.map((step, index) => (
           <li
             key={step.title}
-            className="flex gap-3 rounded-[6px] border border-border-hairline bg-surface-subtle p-4"
+            className="flex gap-3 border border-void-700 bg-void-850 p-4"
           >
-            <span className="font-mono text-xs tabular-nums text-ember">
+            <span className="font-mono text-micro tabular-nums text-ember">
               0{index + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-alabaster-100">{step.title}</span>
-              <span className="mt-1 block text-xs leading-relaxed text-alabaster-400">{step.body}</span>
+              <span className="block text-body font-medium text-alabaster-100">{step.title}</span>
+              <span className="mt-1 block text-micro leading-relaxed text-alabaster-400">{step.body}</span>
             </span>
           </li>
         ))}

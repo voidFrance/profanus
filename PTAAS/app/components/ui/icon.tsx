@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
 /**
- * Ícones de UI: stroke 1.75, grelha 24, `currentColor`.
+ * Ícones de UI: stroke 1.5, pontas retas, grelha 24, `currentColor`.
  * Desenho próprio no padrão Lucide (LICENSE ISC — https://lucide.dev/license).
  * Nenhuma dependência nova; a cor vem sempre das classes de texto do chamador.
  */
@@ -45,8 +45,8 @@ const PATHS: Record<IconName, ReactNode> = {
   check: <path d="M20 6 9 17l-5-5" />,
   copy: (
     <>
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      <rect width="14" height="14" x="8" y="8" rx="0" ry="0" />
+      <path d="M4 16H2V2h14v2" />
     </>
   ),
   x: (
@@ -65,7 +65,7 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   "log-out": (
     <>
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M9 21H3V3h6" />
       <path d="m16 17 5-5-5-5" />
       <path d="M21 12H9" />
     </>
@@ -80,7 +80,7 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M15 3h6v6" />
       <path d="M10 14 21 3" />
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      <path d="M18 13v8H3V6h8" />
     </>
   ),
   shield: (
@@ -118,7 +118,7 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
 export function Icon({
   name,
   className,
-  strokeWidth = 1.75,
+  strokeWidth = 1.5,
   ...props
 }: IconProps) {
   return (
@@ -129,8 +129,8 @@ export function Icon({
       fill="none"
       stroke="currentColor"
       strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       focusable="false"
       aria-hidden="true"
       className={className ? `shrink-0 ${className}` : "size-4 shrink-0"}

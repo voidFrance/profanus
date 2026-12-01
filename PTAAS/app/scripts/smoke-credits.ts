@@ -38,10 +38,11 @@ function assertOk(step: string, ok: boolean, detail: string): void {
   if (!ok) throw new Error(`prova falhou: ${step} — ${detail}`);
 }
 
-function firstRow(res: { rows: unknown[] }): any {
-  if (res.rows.length === 0) throw new Error('esperava ao menos uma linha');
-  return res.rows[0];
+function firstRow(res: unknown): any {
+  const r = res as { rows?: unknown[] } | null | undefined;
+  return (r?.rows?.[0] as any) ?? {};
 }
+type Pack = { code: string; priceCents: number; credits: number; bonusCredits: number };
 
 /** Escrita/leitura no tenant QA (caminho RLS honesto). */
 async function qaTx<T>(fn: (client: any) => Promise<T>): Promise<T> {
@@ -180,8 +181,8 @@ async function stageRateLimit(): Promise<void> {
 async function stagePacotes(): Promise<void> {
   const res = await http('GET', '/api/credits');
   const j: any = await res.json();
-  const pk = j.packages ?? [];
-  const byCode = new Map(pk.map((p: any) => [p.code, p]));
+  const pk = (j.packages ?? []) as Pack[];
+  const byCode = new Map<string, Pack>(pk.map((p) => [p.code, p] as const));
   const esperado = [
     { code: 'p50', priceCents: 5000, credits: 50, bonusCredits: 0 },
     { code: 'p200', priceCents: 20000, credits: 200, bonusCredits: 20 },

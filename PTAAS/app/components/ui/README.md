@@ -2,7 +2,7 @@
 
 Componentes React puros + Tailwind v4, sem dependências externas de UI, usando exclusivamente os tokens de `design/tokens.json` (`app/globals.css`).
 
-- `button.tsx` — `Button` (`primary` | `outline` | `ghost`; `sm` 34px | `md` 40px | `lg` 48px; `loading`, `forwardRef`)
+- `button.tsx` — `Button` (`primary` | `outline` | `ghost`; `sm` 32px | `md` 36px | `lg` 44px; `loading`, `forwardRef`)
 - `field.tsx` — `Field` (`label`, `input`, `hint`, `error` com `aria-describedby` e `aria-invalid`)
 - `toggle.tsx` — `Toggle` (`role="switch"`, `aria-checked`)
 - `tabs.tsx` — `Tabs` (`role="tablist"`, navegação por setas, `Home` e `End`)

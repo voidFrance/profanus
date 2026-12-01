@@ -18,10 +18,10 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Falha ao carregar"
-        description="A rota existe, mas a leitura não terminou. Nada foi alterado no estado do console."
+        description="O console não respondeu. Nada foi alterado."
       />
 
       <ErrorNotice
@@ -31,11 +31,11 @@ export default function AppError({
         action={
           <>
             <Button size="sm" onClick={reset}>
-              Tentar novamente
+              Tentar de novo
             </Button>
             <Link
               href="/dashboard"
-              className="inline-flex h-[34px] items-center rounded-md border border-void-600 bg-void-900 px-3 text-xs font-medium text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:bg-void-850"
+              className="inline-flex h-9 items-center border border-line-ui bg-void-900 px-3 font-mono text-micro font-medium uppercase text-alabaster-100 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800"
             >
               Voltar ao painel
             </Link>

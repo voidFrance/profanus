@@ -19,14 +19,7 @@ import { NavDock, type NavDockActive } from "@/components/site/nav-dock";
 
 ## Estrutura fixa
 
-- **2 links:** `Como funciona` → `/#como-funciona`, `Planos` → `/#planos`.
-- **2 acções:** `Entrar` (ghost) → `/login`, `Pedir varredura` (primário ember + `glare`) → `/#pedido`.
-- Marca: símbolo `P` 28×28 em `ember` + `<Wordmark />` (PROFANUS, tracking .22em).
-- `<700px`: só marca + CTA; wordmark, links e `Entrar` desaparecem.
-
-## Layout
-
-Fixa a `top: 14px`, `max-w-[1180px]`, `rounded-xl` (12px), `border-void-700`,
-`bg-void-900/75` + `backdrop-blur-xl`, altura 56px. Ao usar a landing, deixar
-`padding-top` no primeiro bloco para a pílula não tapar conteúdo. Não colocar
-outro nav fixo na mesma página.
+- Barra fixa de 64px, largura total, células com divisórias de 1px `void-700`.
+- Células: marca (quadrado `P` ember + Wordmark), links "Como funciona" / "Planos" separados por "+", SIS_HORA (`SysClock`, ≥1280), "Entrar" (≥640) e "Pedir varredura ↗" (primário).
+- `<1024`: marca + CTA + botão "Menu" (`<details>`) com os links.
+- Sem cantos arredondados, sem blur, sem sombra. Deixar `padding-top` ≥ 64px no primeiro bloco.

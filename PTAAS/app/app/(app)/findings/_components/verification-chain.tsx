@@ -30,13 +30,13 @@ export function VerificationChain({ gates }: { gates: GateEntry[] }) {
           {index < gates.length - 1 ? (
             <span
               aria-hidden="true"
-              className="absolute left-[9px] top-6 bottom-0 w-px bg-border-hairline"
+              className="absolute left-[9px] top-6 bottom-0 w-px bg-void-700"
             />
           ) : null}
           <span
             aria-hidden="true"
             className={[
-              "relative z-[1] mt-0.5 flex size-[19px] shrink-0 items-center justify-center rounded-[4px] border font-mono text-[11px] leading-none",
+              "relative z-[1] mt-0.5 flex size-[19px] shrink-0 items-center justify-center border font-mono text-micro leading-none",
               gate.pass
                 ? "border-state-verified/35 bg-state-verified/12 text-state-verified"
                 : "border-state-error/35 bg-state-error/12 text-state-error",
@@ -45,11 +45,11 @@ export function VerificationChain({ gates }: { gates: GateEntry[] }) {
             {gate.pass ? "✓" : "✗"}
           </span>
           <div className="min-w-0">
-            <p className="font-mono text-[12px] text-alabaster-100">
+            <p className="font-mono text-micro text-alabaster-100">
               <span className="sr-only">{gate.pass ? "Passou: " : "Falhou: "}</span>
               {gate.name}
             </p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-alabaster-300">
+            <p className="mt-0.5 text-body leading-relaxed text-alabaster-300">
               {gate.reason || "Sem motivo registado."}
             </p>
           </div>

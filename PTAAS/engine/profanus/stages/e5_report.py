@@ -14,6 +14,7 @@ import time
 from typing import Any, Iterator
 
 from ..contract import Context, Coverage, Finding, StageResult, prove_file, sha256_file, to_json
+from ..kb import KB
 
 REPORT_VERSION = 1
 SEVERITIES = ("critical", "high", "medium", "low", "info")
@@ -275,13 +276,59 @@ def _impact(f: Finding) -> str:
 
 
 def _remediation(f: Finding) -> str:
-    text = f.remediation or REMEDIATION.get(f.cwe[0] if f.cwe else "", "Ver a referência do CWE")
+    cwe = f.cwe[0] if f.cwe else ""
+    kb = KB.get()
+    text = (f.remediation or REMEDIATION.get(cwe, "")
+            or (kb.fix(cwe) if kb and cwe else "") or "Ver a referência do CWE")
     if f.cwe and f.cwe[0].startswith("CWE-"):
         text += " — https://cwe.mitre.org/data/definitions/" + f.cwe[0].split("-")[1] + ".html"
     return text
 
 
+def _kb_lines(f: Finding) -> list[str]:
+    """A perna azul do achado, do grafo: que técnica o explora, o que o detectaria, que controle falhou."""
+    kb = KB.get()
+    cwe = f.cwe[0] if f.cwe else ""
+    c = kb.cwe(cwe, cve=(f.cve or [None])[0]) if kb and cwe else None
+    if not c:
+        return []
+    out: list[str] = []
+    x = f.evidence.get("kb") if isinstance(f.evidence.get("kb"), dict) else None
+    if x and (x.get("maturity") or x.get("tools")):
+        bits = [f"maturidade `{x.get('maturity')}`"] if x.get("maturity") else []
+        if x.get("kev"):
+            bits.insert(0, "no KEV (explorado a sério)")
+        if x.get("epss") is not None:
+            bits.append(f"EPSS {float(x['epss']):.3f}")
+        if x.get("tools"):
+            bits.append("ferramentas: " + ", ".join(x["tools"][:4]))
+        out.append("**Exploração conhecida:** " + "; ".join(bits))
+    if c["techniques"]:
+        out.append("**Exploração (ATT&CK):** " + "; ".join(f"{i} {n}" for i, n in c["techniques"][:3]))
+    detect: list[str] = []
+    if c["sigma"]:
+        detect.append(f"Sigma ({c.get('sigma_total') or len(c['sigma'])} regra(s), p.ex. {c['sigma'][0][1]!r})")
+    if c["car"]:
+        detect.append("CAR (" + ", ".join(n for _, n in c["car"][:2]) + ")")
+    if c["det"]:
+        detect.append("estratégia ATT\u0026CK " + ", ".join(i for i, _ in c["det"][:2]))
+    if detect:
+        out.append("**Detecção (blue team):** " + "; ".join(detect)
+                   + ((" — canal: " + "; ".join(c["logs"][:2])) if c["logs"] else ""))
+    ctrl: list[str] = []
+    if c["nist"]:
+        ctrl.append("NIST 800-53 " + "; ".join(f"{i.replace('NIST-', '')} {n}" for i, n in c["nist"][:3]))
+    if c["d3fend"]:
+        ctrl.append("D3FEND " + ", ".join(i for i, _ in c["d3fend"][:3]))
+    if c["attack_mitigations"]:
+        ctrl.append("ATT\u0026CK " + ", ".join(i for i, _ in c["attack_mitigations"][:2]))
+    if ctrl:
+        out.append("**Controles:** " + "; ".join(ctrl))
+    return out
+
+
 def _finding_md(ctx: Context, f: Finding) -> str:
+    kb_lines = _kb_lines(f)
     out = [
         "### " + f.id + " — " + f.title, "",
         "- **Severidade:** " + f.severity + " (CVSS " + str(f.cvss) + ")",
@@ -300,6 +347,7 @@ def _finding_md(ctx: Context, f: Finding) -> str:
         "**Descrição:** " + _description(f), "",
         "**Impacto:** " + _impact(f), "",
         "**Correção:** " + _remediation(f), "",
+        *kb_lines, *([""] if kb_lines else []),
         "**Evidência:**", "",
         "```http",
         str(f.evidence.get("request", "(ver ficheiro de evidência)"))[:1200],
@@ -334,6 +382,19 @@ que tinha de falhar — sem controlo negativo, uma comparação entre duas respo
 O que este relatório **não** promete: cobertura total das CVEs conhecidas. Só 6,2% das CVEs dos produtos mais comuns
 têm template público; o que não tem prova sai como "por versão" e está marcado como tal.
 """
+
+
+def _kb_note() -> str:
+    """A secção que diz com que base o relatório foi cruzado (e com que números)."""
+    kb = KB.get()
+    if kb is None:
+        return ""
+    s = kb.summary()
+    return ("\n## Base de conhecimento\n\nCada achado é cruzado com o grafo **profanus-kb** ("
+            f"{s['nodes']:,} nós, {s['edges']:,} arestas): mitigação do CWE, técnica ATT\u0026CK que o explora, "
+            "regras Sigma e estratégia de detecção com o canal de log, controle NIST 800-53 e contramedida "
+            "D3FEND. As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
+            "sem o grafo no disco o relatório sai exatamente como antes.\n")
 
 
 def _metrics_dict(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
@@ -413,7 +474,7 @@ def run(ctx: Context) -> StageResult:
         "## Achados", "",
     ]
     md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])
-    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD]
+    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD, _kb_note()]
     text = "\n".join(md)
 
     ctx.state["metrics"] = _metrics_dict(ctx, findings)

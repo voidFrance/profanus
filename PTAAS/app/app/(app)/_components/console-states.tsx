@@ -19,22 +19,22 @@ export function TableSkeleton({ label, columns, rows = 4, minWidth = 760 }: Tabl
       role="status"
       aria-live="polite"
       aria-busy="true"
-      className="relative overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated"
+      className="relative overflow-x-auto border border-void-700 bg-void-900"
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" style={{ minWidth }}>
-        <div className="flex gap-4 border-b border-border-hairline px-4 py-3">
+        <div className="flex gap-4 border-b border-void-700 bg-void-850 px-4 py-3">
           {Array.from({ length: columns }, (_, i) => (
-            <Skeleton key={i} className="h-2.5 flex-1 rounded-[4px]" />
+            <Skeleton key={i} className="h-2.5 flex-1" />
           ))}
         </div>
         {Array.from({ length: rows }, (_, row) => (
           <div
             key={row}
-            className="flex items-center gap-4 border-b border-border-hairline/70 px-4 py-3.5 last:border-b-0"
+            className="flex items-center gap-4 h-10 border-b border-void-700 px-4 last:border-b-0"
           >
             {Array.from({ length: columns }, (_, col) => (
-              <Skeleton key={col} className="h-3 flex-1 rounded-[4px]" />
+              <Skeleton key={col} className="h-3 flex-1" />
             ))}
           </div>
         ))}
@@ -54,17 +54,17 @@ interface EmptyStateProps {
 /** Vazio explícito: o que falta, porquê e uma saída. */
 export function EmptyState({ title, description, action, prompt }: EmptyStateProps) {
   return (
-    <section className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-strong bg-surface-elevated px-6 py-14 text-center">
+    <section className="flex flex-col items-center justify-center border border-void-700 bg-void-900 px-6 py-14 text-center">
       <span
         aria-hidden="true"
-        className="mb-4 grid size-9 place-items-center rounded-[6px] border border-border-hairline bg-surface-subtle"
+        className="mb-4 grid size-9 place-items-center border border-void-700 bg-void-850"
       >
         <span className="size-1.5 bg-ember" />
       </span>
-      <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-alabaster-400">{description}</p>
+      <h2 className="text-h3 text-alabaster-100">{title}</h2>
+      <p className="mt-2 max-w-md text-body text-alabaster-400">{description}</p>
       {prompt ? (
-        <p aria-hidden="true" className="mt-4 font-mono text-xs text-alabaster-300">
+        <p aria-hidden="true" className="mt-4 font-mono text-micro text-alabaster-300">
           <span className="text-ember">$</span> {prompt}
           <TerminalCursor className="ml-0.5" />
         </p>
@@ -97,15 +97,15 @@ export function ErrorNotice({ title, description, digest, action, onRetry }: Err
   return (
     <section
       role="alert"
-      className="rounded-lg border border-sev-critical/40 bg-surface-elevated px-5 py-6 sm:px-6"
+      className="border border-void-700 border-t-2 border-t-sev-critical bg-void-900 px-5 py-6 sm:px-6"
     >
       <div className="flex items-center gap-2.5">
         <span aria-hidden="true" className="size-1.5 bg-sev-critical" />
-        <h2 className="text-base font-medium text-alabaster-100">{title}</h2>
+        <h2 className="text-h3 text-alabaster-100">{title}</h2>
       </div>
-      <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-alabaster-300">{description}</p>
+      <p className="mt-2 max-w-prose text-body text-alabaster-300">{description}</p>
       {digest ? (
-        <p className="mt-2 font-mono text-[10.5px] text-alabaster-400">
+        <p className="mt-2 font-mono text-micro text-alabaster-400">
           Referência <span className="text-alabaster-300">{digest}</span>
         </p>
       ) : null}

@@ -15,6 +15,8 @@
   "dependencies": {
     "@base-ui/react": "^1.0.0",
     "@node-rs/argon2": "^2.0.2",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "drizzle-orm": "0.45.4",
     "motion": "^12.0.0",
     "next": "^15.5.0",
@@ -22,6 +24,7 @@
     "postcss": "8.5.34",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "three": "0.187.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -31,6 +34,7 @@
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.1.0",
+    "@types/three": "0.187.0",
     "drizzle-kit": "^0.31.0",
     "playwright": "1.65.1",
     "tailwindcss": "^4.1.0",

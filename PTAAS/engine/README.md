@@ -193,6 +193,24 @@ Cada run escreve `run.json`, `stage-eN.json`, `report.{md,json,sarif}`, `evidenc
 7. Nenhum stage importa outro stage: comunicam por `ctx.state`.
 8. **Uma classe não testada nunca aparece como limpa**: o relatório diz *Não testado*.
 
+## Base de conhecimento (profanus-kb)
+
+O relatório não é só o que o motor provou: cada achado é cruzado com o grafo `profanus-kb`
+(`~/Projects/profanus-kb/graph.json`, ~13,4 mil nós) por `profanus/kb.py`.
+
+- **Correção**: mitigações do CWE (do XML do CWE) quando o motor não tem texto próprio.
+- **Exploração (ATT&CK)**: técnica que explora a fraqueza (CWE→CAPEC→técnica, e a ponte
+  inferida CWE→T1190 para as fraquezas de aplicação web).
+- **Detecção (blue team)**: regras Sigma e estratégia de detecção do ATT&CK, com o canal de
+  log que precisa existir para o cliente ver o ataque.
+- **Controles**: NIST 800-53 e contramedida D3FEND na cadeia da técnica.
+
+A KB é **opcional**: o caminho vem de `PROFANUS_KB` (o `graph.json` ou a pasta do repo) e,
+na falta do ficheiro, o relatório sai exatamente como antes (coberto por `tests/test_kb.py`).
+Para consultar o grafo à mão: `python3 -m profanus.kb CWE-79` (ou `CVE-…`, `T1190`, `--info`).
+As pontes inferidas (GTFOBins→ATT&CK, D3FEND→ATT&CK, CWE→T1190, Sigma de log web→T1190) estão
+marcadas no grafo e nomeadas no README do profanus-kb.
+
 ## Ritmo, prazo e esquema (o que o run real ensinou)
 
 Tres correccoes que so apareceram a bater em alvos reais:

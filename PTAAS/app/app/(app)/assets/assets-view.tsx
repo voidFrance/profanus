@@ -71,7 +71,7 @@ function createErrorMessage(body: ApiBody | null, kind: AssetKind): string {
   }
 }
 
-const TH = "whitespace-nowrap px-4 py-3 text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-alabaster-400";
+const TH = "whitespace-nowrap px-4 py-3 text-left font-mono text-micro font-medium uppercase text-alabaster-400";
 
 export function AssetsView({
   initialAssets,
@@ -215,9 +215,9 @@ export function AssetsView({
           action={<Button onClick={() => setDialogOpen(true)}>Registar alvo</Button>}
         />
       ) : (
-        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border-hairline bg-surface-elevated">
-          <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-[13px] text-alabaster-100">
-            <thead className="border-b border-border-hairline bg-surface-elevated">
+        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto frame">
+          <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-body text-alabaster-100">
+            <thead className="border-b border-void-700 bg-void-900">
               <tr>
                 <th scope="col" className={TH}>Alvo</th>
                 <th scope="col" className={TH}>Tipo</th>
@@ -235,20 +235,20 @@ export function AssetsView({
 
               return (
                 <Fragment key={asset.id}>
-                  <tbody className="border-b border-border-hairline/70 last:border-b-0">
-                    <tr className="group transition-colors duration-(--motion-dur-1) ease-out hover-fine:bg-surface-subtle has-[a:focus-visible]:bg-surface-subtle">
+                  <tbody className="border-b border-void-700/70 last:border-b-0">
+                    <tr className="row-rail group transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 has-[a:focus-visible]:bg-void-850">
                       <td className="relative max-w-72 px-4 py-3.5 align-middle">
                         <Link
                           data-row-link
                           href={`/assets/${asset.id}` as Route}
                           title={asset.value}
-                          className="block truncate font-mono text-[13px] text-alabaster-100 after:absolute after:inset-0 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ember focus-visible:underline-offset-4"
+                          className="block truncate font-mono text-body text-alabaster-100 after:absolute after:inset-0 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ember focus-visible:underline-offset-4"
                         >
                           {asset.value}
                         </Link>
                       </td>
                       <td className="px-4 py-3.5 align-middle">
-                        <span className="whitespace-nowrap rounded-[4px] border border-border-hairline px-1.5 py-[3px] font-mono text-[10.5px] uppercase tracking-[0.08em] text-alabaster-300">
+                        <span className="whitespace-nowrap border border-void-700 px-1.5 py-[3px] font-mono text-micro uppercase text-alabaster-300">
                           {KIND_LABEL[asset.kind] ?? asset.kind}
                         </span>
                       </td>
@@ -258,29 +258,29 @@ export function AssetsView({
                       <td className="px-4 py-3.5 align-middle">
                         {asset.lastRun ? (
                           <span className="flex flex-col gap-0.5">
-                            <span className="whitespace-nowrap text-xs text-alabaster-100">
+                            <span className="whitespace-nowrap text-micro text-alabaster-100">
                               {RUN_STATE_LABEL[asset.lastRun.state] ?? asset.lastRun.state}
                             </span>
-                            <span className="whitespace-nowrap font-mono text-[10.5px] tabular-nums text-alabaster-400">
+                            <span className="whitespace-nowrap font-mono text-micro tabular-nums text-alabaster-400">
                               {asset.lastRun.startedAtLabel}
                             </span>
                           </span>
                         ) : (
-                          <span className="text-xs text-alabaster-400">—</span>
+                          <span className="text-micro text-alabaster-400">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3.5 align-middle">
                         {asset.maxSeverity ? (
                           <SeverityBadge severity={asset.maxSeverity} />
                         ) : (
-                          <span className="text-xs text-alabaster-400">—</span>
+                          <span className="text-micro text-alabaster-400">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-right align-middle">
                         <Icon
                           name="arrow-right"
                           aria-hidden="true"
-                          className="ml-auto size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-out group-hover-fine:translate-x-0.5"
+                          className="ml-auto size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
                         />
                       </td>
                     </tr>
@@ -288,12 +288,12 @@ export function AssetsView({
                     {verified ? null : (
                       <tr>
                         <td colSpan={6} className="px-4 pb-3.5 pt-0">
-                          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-border-hairline bg-surface-base px-3 py-2">
-                            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-alabaster-400">
+                          <div className="flex flex-wrap items-center gap-2 border border-void-700 bg-surface-base px-3 py-2">
+                            <span className="font-mono text-micro uppercase text-alabaster-400">
                               Registo TXT
                             </span>
                             <code
-                              className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-alabaster-100 select-all"
+                              className="min-w-0 flex-1 truncate font-mono text-micro text-alabaster-100 select-all"
                               title={txtRecord(asset.verifyToken)}
                             >
                               {txtRecord(asset.verifyToken)}
@@ -302,7 +302,7 @@ export function AssetsView({
                               type="button"
                               onClick={() => void handleCopyToken(asset)}
                               aria-label={`Copiar token TXT de ${asset.value}`}
-                              className="inline-flex h-7 shrink-0 items-center rounded-[4px] border border-border-hairline px-2.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-alabaster-300 transition-[color,background-color,transform] duration-(--motion-dur-1) ease-out active:scale-[0.98] hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                              className="inline-flex h-7 shrink-0 items-center border border-void-700 px-2.5 font-mono text-micro uppercase text-alabaster-300 transition-[color,background-color,transform] duration-(--motion-dur-1) ease-smooth active:scale-[0.98] hover-fine:border-line-ui hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
                             >
                               {copyStatus === "copied"
                                 ? "Copiado"
@@ -331,7 +331,7 @@ export function AssetsView({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="asset-kind"
-              className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400"
+              className="font-mono text-micro uppercase text-alabaster-400"
             >
               Tipo
             </label>
@@ -342,7 +342,7 @@ export function AssetsView({
                 setKindInput(event.target.value === "ip" ? "ip" : "domain");
                 if (formError) setFormError(undefined);
               }}
-              className="h-10 w-full rounded-md border border-border-hairline bg-surface-subtle px-3 font-sans text-sm text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-border-strong focus-visible:border-ember focus-visible:outline-none"
+              className="h-10 w-full border border-void-700 bg-void-850 px-3 font-sans text-body text-alabaster-100 transition-colors duration-(--motion-dur-2) hover-fine:border-line-ui focus-visible:border-ember focus-visible:outline-none"
             >
               <option value="domain">Domínio</option>
               <option value="ip">Endereço IP</option>
@@ -362,7 +362,7 @@ export function AssetsView({
             required
           />
 
-          <div className="flex items-center justify-end gap-2 border-t border-border-hairline pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-void-700 pt-4">
             <Button variant="ghost" onClick={() => closeDialog()}>
               Cancelar
             </Button>

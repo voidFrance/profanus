@@ -21,7 +21,7 @@ export default function FindingDetailLoading() {
         </div>
       </header>
 
-      <div className="flex flex-wrap divide-x divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated">
+      <div className="flex flex-wrap divide-x divide-void-700 frame">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="min-w-[120px] flex-1 space-y-2 px-4 py-3">
             <Skeleton className="h-2.5 w-16" />
@@ -33,17 +33,17 @@ export default function FindingDetailLoading() {
       <div className="space-y-3">
         <Skeleton className="h-3 w-20" />
         <div className="grid gap-3 lg:grid-cols-2">
-          <Skeleton className="h-64 rounded-[8px]" />
-          <Skeleton className="h-64 rounded-[8px]" />
+          <Skeleton className="h-64 rounded-none" />
+          <Skeleton className="h-64 rounded-none" />
         </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Skeleton className="h-28 rounded-[8px]" />
-        <Skeleton className="h-28 rounded-[8px]" />
+        <Skeleton className="h-28 rounded-none" />
+        <Skeleton className="h-28 rounded-none" />
       </div>
 
-      <Skeleton className="h-12 rounded-[8px]" />
+      <Skeleton className="h-12 rounded-none" />
     </div>
   );
 }
