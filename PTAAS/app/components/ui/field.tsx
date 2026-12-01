@@ -30,14 +30,14 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
         .join(" ") || undefined;
 
     return (
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-2">
         <label
           htmlFor={inputId}
-          className="font-mono text-xs uppercase tracking-wider text-text-dim"
+          className="text-micro font-medium uppercase text-text-secondary"
         >
           {label}
           {props.required ? (
-            <span aria-hidden="true" className="ml-1 text-crit">
+            <span aria-hidden="true" className="ml-1 text-sev-critical">
               *
             </span>
           ) : null}
@@ -49,13 +49,13 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={[
-            "peer h-11 w-full min-w-0 rounded-sm border bg-ink-2 px-3 font-mono text-sm text-text sm:h-10",
-            "placeholder:text-text-dim",
-            "disabled:opacity-50 disabled:cursor-not-allowed",
+            "peer h-11 w-full min-w-0 rounded-none border bg-void-900 px-3 font-mono text-body text-text-primary sm:h-10",
+            "placeholder:text-text-meta",
+            "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-950 disabled:text-text-meta",
             "transition-colors duration-(--motion-dur-1) ease-out",
             error
-              ? "border-crit focus-visible:border-crit"
-              : "border-line hover-fine:border-ember/60 focus-visible:border-ember",
+              ? "border-sev-critical focus-visible:border-sev-critical"
+              : "border-line-ui hover-fine:border-text-meta focus-visible:border-ember-hot",
             className,
           ].join(" ")}
           {...props}
@@ -67,18 +67,18 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
             "pointer-events-none absolute inset-x-px bottom-0 h-px origin-left scale-x-0",
             "transition-[scale] duration-(--motion-dur-2) ease-out",
             "peer-focus-visible:scale-x-100 motion-reduce:transition-none",
-            error ? "bg-crit" : "bg-ember-hot",
+            error ? "bg-sev-critical" : "bg-ember-hot",
           ].join(" ")}
         />
         </div>
         {showHint ? (
-          <p id={hintId} className="font-mono text-xs text-text-dim">
+          <p id={hintId} className="mt-1 text-micro text-text-meta">
             {hint}
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} role="alert" className="font-mono text-xs text-crit">
-            {error}
+          <p id={errorId} role="alert" className="mt-1 text-micro uppercase text-ember-text">
+            ERRO — {error}
           </p>
         ) : null}
       </div>

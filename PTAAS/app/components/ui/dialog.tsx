@@ -112,7 +112,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
 
   return (
     <div
-      className={`fixed inset-0 z-(--z-modal) flex items-center justify-center bg-ink/85 p-4 ${closing ? "backdrop-out" : "backdrop-in"}`}
+      className={`fixed inset-0 z-(--z-modal) flex items-center justify-center bg-void-950/85 p-4 ${closing ? "backdrop-out" : "backdrop-in"}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
@@ -124,17 +124,17 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
         aria-labelledby={titleId}
         data-state={closing ? "closed" : "open"}
         tabIndex={-1}
-        className={`${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-sm border border-blood bg-ink-2 surface-forged p-6 shadow-md`}
+        className={`${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain chamfer border border-void-600 bg-void-900 p-5`}
       >
-        <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
-          <h2 id={titleId} className="font-mono text-sm uppercase tracking-wider text-text">
+        <div className="mb-4 flex items-center justify-between border-b border-void-700 pb-3">
+          <h2 id={titleId} className="text-micro font-medium uppercase text-text-primary">
             {title}
           </h2>
           <button
             type="button"
             onClick={() => onCloseRef.current()}
             aria-label="Fechar"
-            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-sm px-2 py-1 font-mono text-xs text-text-dim transition-colors duration-(--motion-dur-1) ease-out hover-fine:bg-ink-3 hover-fine:text-ember cursor-pointer"
+            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-none px-2 py-1 text-micro uppercase text-text-meta transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800 hover-fine:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember cursor-pointer"
           >
             [ESC]
           </button>

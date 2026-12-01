@@ -51,19 +51,19 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
 
   return (
     <RowKeyboard className="space-y-5">
-      <p className="rounded-lg border border-border-hairline bg-surface-elevated px-4 py-4 text-[15px] leading-relaxed text-alabaster-100">
+      <p className="frame px-4 py-4 text-body leading-relaxed text-alabaster-100">
         {buildSummary(data, criticalAssets)}
       </p>
 
       <section
         aria-labelledby="exposure-title"
-        className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
+        className="frame p-4 sm:p-5"
       >
         <header className="flex items-center justify-between gap-4">
-          <h2 id="exposure-title" className="text-[13px] font-medium text-alabaster-100">
+          <h2 id="exposure-title" className="text-body font-medium text-alabaster-100">
             Exposição atual
           </h2>
-          <span className="font-mono text-xs tabular-nums text-alabaster-300">
+          <span className="font-mono text-micro tabular-nums text-alabaster-300">
             {total} abertos
           </span>
         </header>
@@ -71,7 +71,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
         <div
           role="img"
           aria-label={`${SEGMENTS.map((seg) => `${counts[seg.key]} ${seg.label.toLowerCase()}`).join(", ")}; ${total} achados abertos`}
-          className="mt-4 flex h-3 w-full gap-px overflow-hidden rounded-[4px] border border-border-hairline bg-surface-subtle"
+          className="mt-4 flex h-3 w-full gap-px overflow-hidden border border-void-700 bg-void-850"
         >
           {SEGMENTS.map((seg) =>
             counts[seg.key] > 0 ? (
@@ -89,13 +89,13 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           {SEGMENTS.map((seg) => (
             <li
               key={seg.key}
-              className="flex items-center justify-between gap-3 rounded-[6px] border border-border-hairline px-3 py-2.5"
+              className="flex items-center justify-between gap-3 border border-void-700 px-3 py-2.5"
             >
-              <span className="flex items-center gap-2 text-[13px] text-alabaster-100">
-                <span aria-hidden="true" className={`size-2 rounded-[1px] ${seg.bar}`} />
+              <span className="flex items-center gap-2 text-body text-alabaster-100">
+                <span aria-hidden="true" className={`size-2 ${seg.bar}`} />
                 {seg.label}
               </span>
-              <span className="font-mono text-[13px] tabular-nums text-alabaster-100">
+              <span className="font-mono text-body tabular-nums text-alabaster-100">
                 {counts[seg.key]}
                 <span className="text-alabaster-400"> · {percent(counts[seg.key], total)}%</span>
               </span>
@@ -107,29 +107,29 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
       <div className="grid gap-5 md:grid-cols-2">
         <section
           aria-labelledby="risk-title"
-          className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
+          className="frame p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="risk-title" className="text-[13px] font-medium text-alabaster-100">
+            <h2 id="risk-title" className="text-body font-medium text-alabaster-100">
               Alvos em risco
             </h2>
-            <span className="font-mono text-xs tabular-nums text-alabaster-300">
+            <span className="font-mono text-micro tabular-nums text-alabaster-300">
               {atRisk.length} de {data.assetsTotal}
             </span>
           </header>
           {atRisk.length > 0 ? (
-            <ul className="mt-3 divide-y divide-border-hairline/70">
+            <ul className="mt-3 divide-y divide-void-700">
               {atRisk.map((asset) => (
                 <li key={asset.id}>
                   <Link
                     data-row-link
                     href={`/assets/${asset.id}` as Route}
-                    className="flex items-center justify-between gap-3 py-2.5 transition-colors duration-(--motion-dur-1) ease-out hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                    className="flex items-center justify-between gap-3 py-2.5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
                   >
-                    <span className="min-w-0 truncate font-mono text-[13px] text-alabaster-100">
+                    <span className="min-w-0 truncate font-mono text-body text-alabaster-100">
                       {asset.value}
                     </span>
-                    <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.12em] text-alabaster-400">
+                    <span className="shrink-0 font-mono text-micro uppercase text-alabaster-400">
                       {asset.maxSeverity === "crit" ? "Crítica" : "Alta"}
                     </span>
                   </Link>
@@ -137,28 +137,28 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-alabaster-400">Nenhum alvo com severidade crítica ou alta.</p>
+            <p className="mt-3 text-body text-alabaster-400">Nenhum alvo com severidade crítica ou alta.</p>
           )}
         </section>
 
         <section
           aria-labelledby="coverage-title"
-          className="rounded-lg border border-border-hairline bg-surface-elevated p-4 sm:p-5"
+          className="frame p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="coverage-title" className="text-[13px] font-medium text-alabaster-100">
+            <h2 id="coverage-title" className="text-body font-medium text-alabaster-100">
               Cobertura
             </h2>
             <ArrowLink href="/assets">Ver alvos</ArrowLink>
           </header>
-          <p className="mt-3 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-alabaster-100">
+          <p className="mt-3 font-display text-h2 uppercase leading-none tabular-nums text-alabaster-100">
             {verifiedPercent}%
           </p>
-          <p className="mt-2 text-sm text-alabaster-400 tabular-nums">
+          <p className="mt-2 text-body text-alabaster-400 tabular-nums">
             {data.verifiedCount} de {data.assetsTotal} {plural(data.assetsTotal, "alvo verificado", "alvos verificados")}
             {data.pendingCount > 0 ? ` · ${data.pendingCount} pendentes` : ""}
           </p>
-          <div aria-hidden="true" className="mt-4 flex h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-subtle">
+          <div aria-hidden="true" className="mt-4 flex h-1.5 w-full overflow-hidden bg-void-850">
             <span className="bg-state-verified" style={{ flexGrow: data.verifiedCount, flexBasis: 0 }} />
             <span className="bg-state-running/60" style={{ flexGrow: data.pendingCount, flexBasis: 0 }} />
           </div>

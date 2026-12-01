@@ -38,13 +38,13 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
           }
         }}
         className={[
-          "group relative inline-flex h-6 w-11 shrink-0 items-center rounded-sm border p-0.5",
+          "group relative inline-flex h-5 w-9 shrink-0 items-center rounded-none border p-0.5",
           "after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
-          "transition-colors duration-(--motion-dur-1) ease-out cursor-pointer",
-          "disabled:opacity-50 disabled:pointer-events-none",
+          "transition-colors duration-(--motion-dur-2) ease-smooth cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember",
+          "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850",
           checked
-            ? "border-ember bg-ember/20"
-            : "border-line bg-ink-2 hover-fine:border-ember/60",
+            ? "border-ember bg-ember-wash"
+            : "border-line-ui bg-void-900 hover-fine:not-disabled:border-text-meta",
           className,
         ].join(" ")}
         {...props}
@@ -52,12 +52,10 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
         <span
           aria-hidden="true"
           className={[
-            "block h-4 w-4 rounded-none transition-[translate,scale,background-color] duration-(--motion-dur-2) ease-(--ease-drawer)",
-            // Pressionar estica o polegar na direção em que ele vai andar.
-            "group-active:scale-x-[1.25]",
+            "block size-3.5 rounded-none transition-[translate,background-color] duration-(--motion-dur-2) ease-snap motion-reduce:transition-none",
             checked
-              ? "origin-right translate-x-5 bg-ember-hot"
-              : "origin-left translate-x-0 bg-text-dim",
+              ? "translate-x-4 bg-ember"
+              : "translate-x-0 bg-text-meta group-disabled:bg-void-600",
           ].join(" ")}
         />
       </button>

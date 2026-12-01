@@ -41,33 +41,33 @@ export default async function AssetDetailPage({
     <div className="fx-stagger space-y-6">
       <PageHeader
         back={{ href: "/assets", label: "Alvos" }}
-        title={<span className="break-all font-mono text-[24px] sm:text-[26px]">{asset.value}</span>}
+        title={<span className="break-all font-mono text-h2 sm:text-h2">{asset.value}</span>}
         description={`${kindLabel} · registado em ${formatDetected(asset.createdAt)}`}
       />
 
       <dl
         aria-label="Dados do alvo"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border-hairline bg-border-hairline sm:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden border border-void-700 bg-void-700 sm:grid-cols-4"
       >
-        <div className="bg-surface-elevated px-4 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Tipo</dt>
-          <dd className="mt-1.5 text-sm text-alabaster-100">{kindLabel}</dd>
+        <div className="bg-void-900 px-4 py-3.5">
+          <dt className="font-mono text-micro uppercase text-alabaster-400">Tipo</dt>
+          <dd className="mt-1.5 text-body text-alabaster-100">{kindLabel}</dd>
         </div>
-        <div className="bg-surface-elevated px-4 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Posse</dt>
+        <div className="bg-void-900 px-4 py-3.5">
+          <dt className="font-mono text-micro uppercase text-alabaster-400">Posse</dt>
           <dd className="mt-1.5">
             <OwnershipBadge verified={asset.verifiedAt !== null} />
           </dd>
         </div>
-        <div className="bg-surface-elevated px-4 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Verificado em</dt>
-          <dd className="mt-1.5 font-mono text-xs tabular-nums text-alabaster-100">
+        <div className="bg-void-900 px-4 py-3.5">
+          <dt className="font-mono text-micro uppercase text-alabaster-400">Verificado em</dt>
+          <dd className="mt-1.5 font-mono text-micro tabular-nums text-alabaster-100">
             {verifiedAtLabel ?? "—"}
           </dd>
         </div>
-        <div className="bg-surface-elevated px-4 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">Achados</dt>
-          <dd className="mt-1.5 font-mono text-xs tabular-nums">
+        <div className="bg-void-900 px-4 py-3.5">
+          <dt className="font-mono text-micro uppercase text-alabaster-400">Achados</dt>
+          <dd className="mt-1.5 font-mono text-micro tabular-nums">
             <span className="text-alabaster-100">{findingsCount}</span>
             {critCount > 0 ? (
               <span className="text-sev-critical"> · {critCount} críticos</span>
@@ -85,17 +85,17 @@ export default async function AssetDetailPage({
 
       <section
         aria-labelledby="asset-runs-title"
-        className="overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated"
+        className="frame"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-border-hairline px-4 py-3">
-          <h2 id="asset-runs-title" className="text-[13px] font-medium text-alabaster-100">
+        <header className="flex items-center justify-between gap-4 border-b border-void-700 px-4 py-3">
+          <h2 id="asset-runs-title" className="text-body font-medium text-alabaster-100">
             Varreduras
           </h2>
-          <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">{runs.length}</span>
+          <span className="font-mono text-micro tabular-nums text-alabaster-400">{runs.length}</span>
         </header>
 
         {runs.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-alabaster-400">
+          <p className="px-4 py-8 text-body text-alabaster-400">
             Sem varreduras registadas para este alvo.
           </p>
         ) : (
@@ -117,13 +117,13 @@ export default async function AssetDetailPage({
                   <DataTd>
                     <RunStatus state={run.state} />
                   </DataTd>
-                  <DataTd className="whitespace-nowrap font-mono text-xs text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-micro text-alabaster-300 tabular-nums">
                     {formatDetected(run.startedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap font-mono text-xs text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-micro text-alabaster-300 tabular-nums">
                     {formatDuration(run.startedAt, run.finishedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap font-mono text-xs tabular-nums">
+                  <DataTd className="whitespace-nowrap font-mono text-micro tabular-nums">
                     <span className="text-alabaster-100">{run.findingsCount}</span>
                     {run.critCount > 0 ? (
                       <span className="text-alabaster-400">

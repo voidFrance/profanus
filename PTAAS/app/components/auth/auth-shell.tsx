@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SysClock } from "@/components/hud/sys-clock";
 import { PublicFooter } from "./public-footer";
 
 interface AuthShellProps {
@@ -6,24 +7,26 @@ interface AuthShellProps {
 }
 
 /**
- * Moldura dos ecrãs de entrada: obsidiana com calor a subir da base, sem nav
- * e sem CRT. A única acção é o formulário; o rodapé é o mesmo das páginas
+ * Moldura dos ecrãs de entrada: campo void-950 com grão, sem nav. Uma banda
+ * "> ACESSO_" com a hora do sistema encima o painel; o rodapé é o das páginas
  * públicas e a marca vive dentro do painel.
  */
 export function AuthShell({ children }: AuthShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-void-950 text-alabaster-100">
-      {/* Luz física: a brasa sobe da base e morre antes do painel. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 surface-heat"
-      />
-
       <main
         id="conteudo"
-        className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6 sm:py-16"
+        className="flex flex-1 items-center justify-center px-4 py-8 md:px-6 md:py-13"
       >
-        {children}
+        <div className="flex w-full max-w-[420px] flex-col items-stretch">
+          <div className="flex items-center justify-between gap-3 border border-b-0 border-void-700 bg-void-900 px-3 py-2">
+            <p className="hud-micro text-ember-text">
+              &gt; ACESSO<span aria-hidden="true" className="cursor-blink ml-1 h-3" />
+            </p>
+            <SysClock className="hud-micro tabular-nums" />
+          </div>
+          {children}
+        </div>
       </main>
 
       <PublicFooter />

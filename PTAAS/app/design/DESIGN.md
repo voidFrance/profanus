@@ -1,14 +1,13 @@
 # Profanus — apontamento de fonte de verdade
 
-O design system do Profanus foi **consolidado num único documento** (direção
-A — terminal-editorial, aprovada pelo dono em 29/11/2026):
+O design system vive num único documento:
 
-> **`/home/teteu/Projects/profanus/DESIGN.md`** — v2, fonte de verdade única.
+> **`/home/teteu/Projects/profanus/DESIGN.md`** — v4 "exposed ledger"
+> (2026-11-30), fonte de verdade única.
 
-Este ficheiro não é mais lido como spec. O conteúdo anterior (editorial
-técnico de 28/11) foi absorvido pelo v2 — em especial o **orçamento de ruído**
-(v2 §1.2) e o inventário de componentes (v2 §5).
+Este ficheiro não é lido como spec.
 
-Espelho canónico dos tokens: `design/tokens.json` (v2.0, consistente com o
-DESIGN.md). Arquivo histórico da direção ember:
-`design/DESIGN-EMBER-legado.md`.
+- Tokens: `app/globals.css` (`@theme static`) é a implementação;
+  `design/tokens.json` (v3.0) é o espelho.
+- Histórico: `design/DESIGN-v3-proof-legado.md` (v3 "a prova é o objeto"),
+  `design/DESIGN-EMBER-legado.md` (direção ember original).

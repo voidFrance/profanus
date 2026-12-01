@@ -5,7 +5,7 @@ export function FormAlert({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-md border border-crit/40 bg-crit/10 px-3 py-2 text-[13px] leading-relaxed text-crit"
+      className="border border-crit border-l-2 bg-void-900 px-3 py-2 font-mono text-body text-crit"
     >
       {children}
     </p>

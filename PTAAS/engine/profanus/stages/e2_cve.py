@@ -88,6 +88,20 @@ def _candidate(comp: dict, product_key: str, entry: dict, host: str) -> Candidat
     )
 
 
+def _kb_enrich(c: Candidate) -> None:
+    """O que o grafo sabe da exploração deste CVE (maturidade, ferramentas públicas) entra na
+    evidência do candidato. Só acrescenta chaves: sem grafo, o candidato fica como estava."""
+    from ..kb import KB
+
+    kb = KB.get()
+    cve = (c.cve or [""])[0]
+    row = kb.cve(cve) if kb and cve else None
+    if not row:
+        return
+    c.evidence["kb"] = {"maturity": row["maturity"], "kev": row["kev"], "epss": row["epss"],
+                        "tools": [t for t, _ in row["tools"]], "nuclei": row["nuclei"]}
+
+
 def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage=STAGE)
@@ -128,6 +142,7 @@ def run(ctx: Context) -> StageResult:
             if ranges and not any(_in_range(comp["version"], r) for r in ranges):
                 continue
             c = _candidate(comp, key, entry, comp["host"])
+            _kb_enrich(c)
             res.candidates.append(c)
             by_cve[c.cve[0]] = {"name": comp["name"], "version": comp["version"],
                                 "cpe": product.get("cpe", ""), "product_key": key,

@@ -30,10 +30,11 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <>
+    <div className="grain scanlines relative isolate bg-void-950 text-alabaster-100">
       <ScrollProgress />
       <NavDock />
-      <main className="overflow-x-clip bg-void-950 text-alabaster-100">
+      <div className="mx-auto max-w-[1440px] border-x border-void-700">
+      <main className="overflow-x-clip">
         <Hero />
         <ClientsMarquee />
         <FindingArtifact />
@@ -45,6 +46,7 @@ export default function Home() {
         <FinalCta />
       </main>
       <Footer />
-    </>
+      </div>
+    </div>
   );
 }

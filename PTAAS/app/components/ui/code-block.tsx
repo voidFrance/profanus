@@ -122,7 +122,7 @@ function rowClass(language: string, line: string, isProof: boolean): string {
     if (line.startsWith("-")) return "bg-diff-del/10 text-diff-del";
   }
   if (isProof) {
-    return "bg-ember/[0.08] shadow-[inset_2px_0_0_var(--color-ember)] text-alabaster-100";
+    return "bg-ember/[0.08] border-l-2 border-ember text-alabaster-100";
   }
   return "";
 }
@@ -159,29 +159,29 @@ export function CodeBlock({
     copyState === "ok" ? "Copiado" : copyState === "fail" ? "Falhou" : "Copiar";
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border-hairline bg-surface-base">
-      <div className="flex h-9 items-center justify-between gap-3 border-b border-border-hairline bg-surface-elevated px-3">
+    <div className="overflow-hidden rounded-none border border-void-700 bg-void-950">
+      <div className="flex h-9 items-center justify-between gap-3 border-b border-void-700 bg-void-850 px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-[1px] bg-ember" />
-          <span className="truncate font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-300">
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-none bg-ember" />
+          <span className="truncate text-micro font-medium uppercase text-alabaster-300">
             {title}
           </span>
-          <span className="shrink-0 rounded-sm border border-border-hairline px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.08em] text-alabaster-400">
+          <span className="shrink-0 rounded-none border border-void-700 px-1.5 text-micro uppercase text-alabaster-400">
             {language}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {meta ? (
-            <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">{meta}</span>
+            <span className="text-micro tabular-nums text-alabaster-400">{meta}</span>
           ) : null}
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex h-6 items-center gap-1 rounded-sm border border-border-hairline px-2 font-mono text-[10.5px] text-alabaster-300 hover-fine:border-border-strong hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+            className="inline-flex h-6 items-center gap-1 rounded-none border border-line-ui px-2 text-micro uppercase text-alabaster-300 transition-[border-color,color,scale] duration-(--motion-dur-1) ease-snap active:scale-[0.97] motion-reduce:active:scale-100 hover-fine:border-alabaster-400 hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
           >
             {copyState === "ok" ? (
               <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path d="M2.5 6.5l2.25 2.25 4.75-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M2.5 6.5l2.25 2.25 4.75-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" strokeLinejoin="miter" />
               </svg>
             ) : null}
             <span aria-live="polite">{copyLabel}</span>
@@ -192,12 +192,12 @@ export function CodeBlock({
       <div className="relative">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-[linear-gradient(to_left,var(--color-surface-base),transparent)]"
+          className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-8 bg-void-950/60"
         />
         <pre
           tabIndex={0}
           aria-label={`${title}, ${language}`}
-          className="m-0 overflow-auto py-2 pr-2 [scrollbar-color:var(--color-void-600)_transparent] [scrollbar-width:thin] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-sm [&::-webkit-scrollbar-thumb]:bg-void-600 [&::-webkit-scrollbar-track]:bg-transparent"
+          className="m-0 overflow-auto py-2 pr-2 [scrollbar-color:var(--color-void-600)_transparent] [scrollbar-width:thin] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-thumb]:bg-void-600 [&::-webkit-scrollbar-track]:bg-transparent"
           style={{ maxHeight }}
         >
         <code className="block w-max min-w-full">
@@ -213,11 +213,11 @@ export function CodeBlock({
               >
                 <span
                   aria-hidden="true"
-                  className="select-none pr-3 text-right font-mono text-[11px] tabular-nums text-alabaster-400/60"
+                  className="select-none pr-3 text-right text-micro tabular-nums text-alabaster-400"
                 >
                   {i + 1}
                 </span>
-                <span className="whitespace-pre font-mono text-[12px] leading-[1.75]">
+                <span className="whitespace-pre font-mono text-micro leading-[1.75] tracking-normal">
                   {renderSegments(tokenize(language, line, i))}
                 </span>
               </span>

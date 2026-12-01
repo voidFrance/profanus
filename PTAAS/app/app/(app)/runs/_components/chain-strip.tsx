@@ -25,11 +25,11 @@ export function ChainStrip({ steps }: { steps: ChainStep[] }) {
   return (
     <section
       aria-labelledby="chain-title"
-      className="rounded-[8px] border border-border-hairline bg-surface-elevated p-4"
+      className="frame p-4"
     >
       <h2
         id="chain-title"
-        className="mb-3 text-[13px] font-medium text-alabaster-300"
+        className="mb-3 text-body font-medium text-alabaster-300"
       >
         Cadeia da varredura
       </h2>
@@ -41,20 +41,20 @@ export function ChainStrip({ steps }: { steps: ChainStep[] }) {
               {previous ? (
                 <span
                   aria-hidden="true"
-                  className={`mx-1.5 h-px w-5 shrink-0 sm:w-8 ${previous.state === "done" ? "bg-ember" : "bg-border-hairline"}`}
+                  className={`mx-1.5 h-px w-5 shrink-0 sm:w-8 ${previous.state === "done" ? "bg-ember" : "bg-void-700"}`}
                 />
               ) : null}
               <div
                 aria-current={step.state === "running" ? "step" : undefined}
-                className={`flex min-w-0 items-center gap-2.5 rounded-[8px] border bg-surface-base px-3 py-2 ${step.state === "running" ? "border-state-running/40" : "border-border-hairline"}`}
+                className={`flex min-w-0 items-center gap-2.5 border bg-surface-base px-3 py-2 ${step.state === "running" ? "border-state-running/40" : "border-void-700"}`}
               >
                 <Marker state={step.state} />
                 <span className="min-w-0">
                   <span className="sr-only">{step.stateLabel}: </span>
-                  <span className="block truncate text-[13px] font-medium text-alabaster-100">
+                  <span className="block truncate text-body font-medium text-alabaster-100">
                     {step.label}
                   </span>
-                  <span className="block font-mono text-[10.5px] tabular-nums text-alabaster-400">
+                  <span className="block font-mono text-micro tabular-nums text-alabaster-400">
                     {step.duration ?? step.stateLabel}
                   </span>
                 </span>

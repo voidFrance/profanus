@@ -72,12 +72,12 @@ function Panel({
   return (
     <section
       aria-label={title}
-      className={`rounded-[8px] border border-border-hairline bg-surface-elevated p-5 ${className}`}
+      className={`frame p-5 ${className}`}
     >
-      <h2 className="text-[13px] font-medium text-alabaster-100">
+      <h2 className="text-body font-medium text-alabaster-100">
         {title}
       </h2>
-      <div className="mt-2.5 text-[14px] leading-relaxed text-alabaster-300">{children}</div>
+      <div className="mt-2.5 text-body leading-relaxed text-alabaster-300">{children}</div>
     </section>
   );
 }
@@ -138,11 +138,11 @@ export default async function FindingDetailPage({
       <header className="space-y-3">
         <nav
           aria-label="Caminho"
-          className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-alabaster-400"
+          className="flex items-center gap-2 font-mono text-micro uppercase text-alabaster-400"
         >
           <Link
             href="/findings"
-            className="transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+            className="transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember-hot"
           >
             Achados
           </Link>
@@ -155,10 +155,10 @@ export default async function FindingDetailPage({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-2.5">
             <SeverityBadge severity={finding.severity} />
-            <h1 className="text-balance text-2xl font-semibold tracking-tight text-alabaster-100 sm:text-[28px] sm:leading-tight">
+            <h1 className="text-balance font-display text-h2 uppercase text-alabaster-100">
               {finding.title}
             </h1>
-            <p className="break-all font-mono text-[11.5px] tabular-nums text-alabaster-400">
+            <p className="break-all font-mono text-micro tabular-nums text-alabaster-400">
               <span className="text-alabaster-300">{asset.value}</span>
               <span aria-hidden="true"> · </span>
               {method ? <span className="text-alabaster-300">{method} </span> : null}
@@ -170,7 +170,7 @@ export default async function FindingDetailPage({
               <Link
                 href={`/runs/${run.id}`}
                 title={run.id}
-                className="text-alabaster-300 transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember"
+                className="text-alabaster-300 transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember-hot"
               >
                 {shortId(run.id)}
               </Link>
@@ -216,17 +216,17 @@ export default async function FindingDetailPage({
           <div className="space-y-4">
             <section
               aria-label="Resumo executivo"
-              className="rounded-[8px] border border-border-hairline bg-surface-elevated p-6"
+              className="frame p-6"
             >
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-400">
+              <p className="font-mono text-micro uppercase text-alabaster-400">
                 Severidade
               </p>
               <p
-                className={`mt-2 text-[44px] font-semibold leading-none tracking-tight tabular-nums ${SEVERITY_TEXT[finding.severity]}`}
+                className={`mt-2 text-display font-semibold leading-none tabular-nums ${SEVERITY_TEXT[finding.severity]}`}
               >
                 {SEVERITY_LABEL[finding.severity]}
               </p>
-              <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-alabaster-100">
+              <p className="mt-5 max-w-2xl text-body leading-relaxed text-alabaster-100">
                 {impact}
               </p>
             </section>
@@ -235,28 +235,28 @@ export default async function FindingDetailPage({
             </Panel>
           </div>
 
-          <dl className="self-start divide-y divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated">
+          <dl className="self-start divide-y divide-void-700 frame">
             <div className="px-5 py-4">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+              <dt className="font-mono text-micro uppercase text-alabaster-400">
                 Alvo afetado
               </dt>
-              <dd className="mt-1 break-all font-mono text-[13px] text-alabaster-100">
+              <dd className="mt-1 break-all font-mono text-body text-alabaster-100">
                 {asset.value}
               </dd>
             </div>
             <div className="px-5 py-4">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+              <dt className="font-mono text-micro uppercase text-alabaster-400">
                 Estado
               </dt>
-              <dd className="mt-1 text-[14px] text-alabaster-100">
+              <dd className="mt-1 text-body text-alabaster-100">
                 Confirmado com prova reproduzível
               </dd>
             </div>
             <div className="px-5 py-4">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-alabaster-400">
+              <dt className="font-mono text-micro uppercase text-alabaster-400">
                 Tempo em aberto
               </dt>
-              <dd className="mt-1 font-mono text-[13px] tabular-nums text-alabaster-100">
+              <dd className="mt-1 font-mono text-body tabular-nums text-alabaster-100">
                 {openDuration(finding.discoveredAt, now)}
               </dd>
             </div>
@@ -269,11 +269,11 @@ export default async function FindingDetailPage({
           <section aria-labelledby="description-title" className="space-y-2">
             <h2
               id="description-title"
-              className="text-[13px] font-medium text-alabaster-100"
+              className="text-body font-medium text-alabaster-100"
             >
               Descrição
             </h2>
-            <p className="max-w-3xl text-[14px] leading-relaxed text-alabaster-300">
+            <p className="max-w-3xl text-body leading-relaxed text-alabaster-300">
               {finding.description ??
                 "O motor não registou descrição para este achado. A prova abaixo é a fonte primária."}
             </p>
@@ -282,7 +282,7 @@ export default async function FindingDetailPage({
           <section aria-labelledby="evidence-title" className="space-y-3">
             <h2
               id="evidence-title"
-              className="text-[13px] font-medium text-alabaster-100"
+              className="text-body font-medium text-alabaster-100"
             >
               Evidência
             </h2>
@@ -295,7 +295,7 @@ export default async function FindingDetailPage({
                   highlight={path ? [path] : []}
                 />
               ) : (
-                <div className="rounded-[8px] border border-border-hairline bg-surface-base px-4 py-8 text-[13px] text-alabaster-400">
+                <div className="border border-void-700 bg-surface-base px-4 py-8 text-body text-alabaster-400">
                   Pedido não capturado no detalhe estruturado.
                 </div>
               )}
@@ -307,7 +307,7 @@ export default async function FindingDetailPage({
                   highlight={sensitiveLines(response)}
                 />
               ) : (
-                <div className="rounded-[8px] border border-border-hairline bg-surface-base px-4 py-8 text-[13px] text-alabaster-400">
+                <div className="border border-void-700 bg-surface-base px-4 py-8 text-body text-alabaster-400">
                   Resposta não capturada no detalhe estruturado.
                 </div>
               )}
@@ -327,11 +327,11 @@ export default async function FindingDetailPage({
             <section aria-labelledby="chain-title" className="space-y-3">
               <h2
                 id="chain-title"
-                className="text-[13px] font-medium text-alabaster-100"
+                className="text-body font-medium text-alabaster-100"
               >
                 Cadeia de verificação
               </h2>
-              <div className="rounded-[8px] border border-border-hairline bg-surface-elevated p-5">
+              <div className="frame p-5">
                 <VerificationChain gates={gates} />
               </div>
             </section>
@@ -340,23 +340,23 @@ export default async function FindingDetailPage({
           <section aria-labelledby="files-title" className="space-y-3">
             <h2
               id="files-title"
-              className="text-[13px] font-medium text-alabaster-100"
+              className="text-body font-medium text-alabaster-100"
             >
               Ficheiros de evidência
             </h2>
-            <div className="rounded-[8px] border border-border-hairline bg-surface-elevated px-5 py-3">
+            <div className="frame px-5 py-3">
               {evidence.length === 0 ? (
-                <p className="break-all py-1.5 font-mono text-[11px] text-alabaster-300">
+                <p className="break-all py-1.5 font-mono text-micro text-alabaster-300">
                   {finding.evidencePath || "Sem ficheiro indexado."}
                 </p>
               ) : (
-                <ul className="divide-y divide-border-hairline">
+                <ul className="divide-y divide-void-700">
                   {evidence.map((file) => (
                     <li key={file.path} className="py-2.5">
-                      <p className="break-all font-mono text-[11px] text-alabaster-300">
+                      <p className="break-all font-mono text-micro text-alabaster-300">
                         {file.path}
                       </p>
-                      <p className="mt-0.5 break-all font-mono text-[10px] tabular-nums text-alabaster-400">
+                      <p className="mt-0.5 break-all font-mono text-micro tabular-nums text-alabaster-400">
                         {file.sha256}
                         <span aria-hidden="true"> · </span>
                         {formatBytes(file.bytes)}
@@ -374,9 +374,9 @@ export default async function FindingDetailPage({
             </div>
           </section>
 
-          <details className="group overflow-hidden rounded-[8px] border border-border-hairline bg-surface-elevated">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember [&::-webkit-details-marker]:hidden">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-alabaster-300">
+          <details className="group frame">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--motion-dur-2) hover-fine:text-alabaster-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot [&::-webkit-details-marker]:hidden">
+              <span className="font-mono text-micro uppercase text-alabaster-300">
                 Inspector
                 <span className="ml-2 normal-case tracking-normal text-alabaster-400">
                   finding.detail
@@ -389,7 +389,7 @@ export default async function FindingDetailPage({
                 ▾
               </span>
             </summary>
-            <div className="border-t border-border-hairline p-3">
+            <div className="border-t border-void-700 p-3">
               <CodeBlock title="detail.json" language="json" code={detailJson} maxHeight={520} />
             </div>
           </details>

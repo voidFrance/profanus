@@ -45,14 +45,14 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
   return (
     <section
       aria-labelledby="telemetry-title"
-      className="overflow-hidden rounded-[8px] border border-border-hairline bg-surface-base"
+      className="overflow-hidden border border-void-700 bg-surface-base"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline bg-surface-elevated px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-void-700 bg-void-900 px-4 py-3">
         <div className="flex items-center gap-3">
-          <h2 id="telemetry-title" className="text-sm font-medium text-alabaster-100">
+          <h2 id="telemetry-title" className="text-body font-medium text-alabaster-100">
             Telemetria
           </h2>
-          <span className="font-mono text-[10.5px] tabular-nums text-alabaster-400">
+          <span className="font-mono text-micro tabular-nums text-alabaster-400">
             {lines.length} {lines.length === 1 ? "evento" : "eventos"}
           </span>
         </div>
@@ -72,7 +72,7 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
         role="log"
         aria-label="Log de telemetria da varredura"
         aria-live="off"
-        className="max-h-80 overflow-y-auto px-4 py-3 font-mono text-[12px] leading-[1.75] tabular-nums"
+        className="max-h-80 overflow-y-auto px-4 py-3 font-mono text-micro leading-[1.75] tabular-nums"
       >
         {lines.length === 0 ? (
           <p className="text-alabaster-400">Sem eventos de fase registados ainda.</p>
@@ -81,7 +81,7 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
             {lines.map((line) => (
               <li
                 key={line.id}
-                className="grid grid-cols-[auto_4ch_minmax(0,1fr)] items-baseline gap-x-3 rounded-[4px] px-1 hover-fine:bg-surface-subtle"
+                className="grid grid-cols-[auto_4ch_minmax(0,1fr)] items-baseline gap-x-3 px-1 hover-fine:bg-void-850"
               >
                 <span className="tabular-nums text-alabaster-400/80">{line.time}</span>
                 <span className={LEVEL[line.level].cls}>{LEVEL[line.level].text}</span>

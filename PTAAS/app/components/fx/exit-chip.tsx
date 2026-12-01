@@ -21,7 +21,7 @@ export function ExitChip({ code, ok }: { code: number; ok: boolean }) {
   return (
     <span
       data-exit={code}
-      className={`font-mono text-[10.5px] tabular-nums ${
+      className={`font-mono text-micro uppercase tabular-nums ${
         ok ? "text-state-verified" : "text-state-error"
       }`}
     >

@@ -141,9 +141,9 @@ export function AnimatedIcon({
       aria-hidden={label ? undefined : true}
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       style={{ "--ai-delay": `${delay}ms` } as CSSProperties}
     >
       {ICONS[name].map((s, i) => (

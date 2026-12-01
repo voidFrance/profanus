@@ -56,9 +56,18 @@ const FAQ = [
   },
 ] as const;
 
+const INDEX = [
+  { id: "criar-conta", label: "Criar conta" },
+  { id: "registar-alvo", label: "Registar alvo" },
+  { id: "provar-posse", label: "Provar posse" },
+  { id: "pedir-varredura", label: "Pedir varredura" },
+  { id: "limites", label: "Limites" },
+  { id: "faq", label: "Perguntas" },
+] as const;
+
 function C({ children }: { children: ReactNode }) {
   return (
-    <code className="rounded-sm border border-void-700 bg-void-850 px-1.5 py-0.5 font-mono text-[0.85em] text-alabaster-100">
+    <code className="border border-void-700 bg-void-850 px-1 font-mono text-micro normal-case tracking-normal text-alabaster-100">
       {children}
     </code>
   );
@@ -66,12 +75,12 @@ function C({ children }: { children: ReactNode }) {
 
 function Code({ label, children }: { label: string; children: string }) {
   return (
-    <figure className="mt-1 overflow-hidden rounded-lg border border-void-700 bg-void-900">
-      <figcaption className="flex items-center justify-between gap-3 border-b border-void-800 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
+    <figure className="mt-1 overflow-hidden border border-void-700 bg-void-900">
+      <figcaption className="hud-micro flex items-center justify-between gap-3 border-b border-void-700 px-3 py-2">
         {label}
         <CopyButton text={children} />
       </figcaption>
-      <pre className="overflow-x-auto p-4 font-mono text-[12.25px] leading-[1.75] text-alabaster-300">
+      <pre className="overflow-x-auto p-3 font-mono text-micro normal-case tracking-normal leading-6 text-alabaster-300">
         <code>{children}</code>
       </pre>
     </figure>
@@ -80,7 +89,7 @@ function Code({ label, children }: { label: string; children: string }) {
 
 function Note({ children }: { children: ReactNode }) {
   return (
-    <p className="border-l-2 border-ember/60 pl-4 text-[13px] leading-relaxed text-alabaster-300">
+    <p className="border-l border-line-ui pl-3 text-body text-alabaster-300">
       {children}
     </p>
   );
@@ -101,16 +110,16 @@ function Step({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-28 border-t border-void-800 py-12 first:border-t-0 first:pt-0"
+      className="scroll-mt-20 border-t border-void-700 py-8 first:border-t-0 first:pt-0"
     >
-      <p className="font-mono text-[11px] tracking-[0.16em] text-ember-hot">{n}</p>
       <h2
         id={`${id}-title`}
-        className="mt-3 text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+        className="flex items-baseline gap-3 font-display text-h2 uppercase text-alabaster-100"
       >
+        <span className="hud-micro tabular-nums">/{n}</span>
         {title}
       </h2>
-      <div className="mt-4 flex flex-col gap-4 text-[15px] leading-[1.65] text-alabaster-300">
+      <div className="mt-5 flex flex-col gap-4 text-body text-alabaster-300">
         {children}
       </div>
     </section>
@@ -120,33 +129,39 @@ function Step({
 export default function DocsPage() {
   return (
     <SiteShell current="docs">
-      <section
-        aria-labelledby="docs-title"
-        className="relative overflow-hidden border-b border-void-800"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 surface-heat"
-        />
-        <div className="relative mx-auto max-w-[1080px] px-6 pb-14 pt-32 sm:pb-20 sm:pt-36">
+      <section aria-labelledby="docs-title" className="border-b border-void-700">
+        <div className="mx-auto max-w-[1280px] px-4 pb-13 pt-24 md:px-6 lg:px-8 lg:pt-32">
           <h1
             id="docs-title"
-            className="max-w-3xl text-balance text-[clamp(2.6rem,5.4vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.035em] text-alabaster-100"
+            className="max-w-3xl text-balance font-display text-display uppercase text-alabaster-100"
           >
             Documentação.
-            <span className="mt-1 block type-whisper text-[0.95em] leading-[1.02] text-ember-hot">
-              Do registo à prova.
-            </span>
+            <span className="mt-1 block text-alabaster-300">Do registo à prova.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-alabaster-300">
+          <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
             Cria a conta, regista o alvo, prova a posse e pede a varredura. Os
             comandos abaixo são os mesmos que o console usa.
           </p>
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1080px] px-6 pb-16 pt-12 sm:pt-16">
-        <div className="flex max-w-[760px] flex-col">
+      <div className="mx-auto grid max-w-[1280px] gap-8 px-4 py-13 md:px-6 lg:grid-cols-12 lg:gap-6 lg:px-8 lg:py-24">
+        <nav aria-label="Índice" className="lg:col-span-3">
+          <ol className="flex flex-wrap gap-x-5 gap-y-2 lg:sticky lg:top-20 lg:flex-col lg:gap-0 lg:border-l lg:border-void-700">
+            {INDEX.map((item, i) => (
+              <li key={item.id}>
+                <a
+                  href={`#${item.id}`}
+                  className="hud-micro block py-1 transition-colors duration-140 ease-smooth hover:text-alabaster-100 lg:border-l-2 lg:border-transparent lg:py-2 lg:pl-3 lg:hover:border-ember"
+                >
+                  <span className="tabular-nums">/{String(i + 1).padStart(2, "0")}</span>{" "}
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="flex min-w-0 max-w-[72ch] flex-col lg:col-span-8 lg:col-start-4">
           <Step id="criar-conta" n="01" title="Criar conta">
             <p>
               Cria a organização e a primeira conta. O registo devolve a sessão
@@ -232,22 +247,22 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
           <section
             id="limites"
             aria-labelledby="limites-title"
-            className="scroll-mt-28 border-t border-void-800 pt-12"
+            className="scroll-mt-20 border-t border-void-700 pt-8"
           >
             <h2
               id="limites-title"
-              className="text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+              className="font-display text-h2 uppercase text-alabaster-100"
             >
               Limites
             </h2>
-            <p className="mt-3 text-[15px] leading-[1.65] text-alabaster-300">
+            <p className="mt-5 text-body text-alabaster-300">
               Por rota e por identidade. Ao exceder, a resposta é <C>429</C>{" "}
               com <C>Retry-After</C> e <C>X-RateLimit-Reset</C>.
             </p>
 
-            <div className="mt-6 overflow-hidden rounded-lg border border-void-700 bg-void-900">
+            <div className="mt-5 overflow-hidden border border-void-700 bg-void-900">
               <table
-                className="w-full border-collapse text-left font-mono text-xs"
+                className="w-full border-collapse text-left font-mono text-micro normal-case tracking-normal"
                 style={{ tableLayout: "fixed" }}
               >
                 <caption className="sr-only">
@@ -267,7 +282,7 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-void-800">
+                <tbody className="divide-y divide-void-700">
                   {LIMITS.map((row) => (
                     <tr key={row.scope}>
                       <th
@@ -285,7 +300,7 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
               </table>
             </div>
 
-            <p className="mt-3 text-xs leading-relaxed text-alabaster-400">
+            <p className="mt-3 text-micro normal-case tracking-normal text-alabaster-400">
               Em produção, o Caddy aplica ainda 120 pedidos por 10 segundos por
               IP e 20 por 60 segundos em <C>/api/auth/*</C>.
             </p>
@@ -294,38 +309,38 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
           <section
             id="faq"
             aria-labelledby="faq-title"
-            className="mt-12 scroll-mt-28 border-t border-void-800 pt-12"
+            className="mt-8 scroll-mt-20 border-t border-void-700 pt-8"
           >
             <h2
               id="faq-title"
-              className="text-2xl font-medium tracking-[-0.02em] text-alabaster-100"
+              className="font-display text-h2 uppercase text-alabaster-100"
             >
               Perguntas
             </h2>
 
-            <div className="mt-6 border-t border-void-700">
+            <div className="mt-5 border-t border-void-700">
               {FAQ.map((item) => (
                 <details key={item.q} className="group border-b border-void-700">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[15px] font-medium text-alabaster-100 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-body font-medium text-alabaster-100 [&::-webkit-details-marker]:hidden">
                     {item.q}
                     <Icon
                       name="plus"
-                      className="size-4 text-ember-hot transition-transform duration-(--motion-dur-hover) ease-out group-open:rotate-45"
+                      className="size-4 text-ember-text transition-transform duration-140 ease-snap group-open:rotate-45 motion-reduce:transition-none motion-reduce:group-open:rotate-0"
                     />
                   </summary>
-                  <p className="max-w-[68ch] pb-5 text-sm leading-relaxed text-alabaster-300">
+                  <p className="max-w-[68ch] pb-5 text-body text-alabaster-300">
                     {item.a}
                   </p>
                 </details>
               ))}
             </div>
 
-            <p className="mt-6 text-[13px] leading-relaxed text-alabaster-400">
+            <p className="mt-5 text-body text-alabaster-400">
               Operação, backup e proxy ficam em <C>docs/OPERACAO.md</C>. Para
               contratar, passa por{" "}
               <Link
                 href="/precos"
-                className="text-ember-hot underline decoration-ember/40 underline-offset-4 transition-colors duration-(--motion-dur-2) ease-out hover-fine:text-alabaster-100 hover-fine:decoration-ember-hot"
+                className="text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
               >
                 Planos
               </Link>

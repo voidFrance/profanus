@@ -1,24 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { JetBrains_Mono, Mona_Sans } from "next/font/google";
+import { Chakra_Petch, JetBrains_Mono } from "next/font/google";
 import tokens from "@/design/tokens.json";
 import "./globals.css";
 
 /**
- * Tipografia: Mona Sans (variável em largura 75–125 e peso 200–900) para
- * títulos e interface — a largura é usada como voz (títulos expandidos,
- * contraponto condensado) e é animada nos títulos; JetBrains Mono para
- * dados técnicos (CWE, hashes, horários, payloads), com números tabulares.
+ * Tipografia: Chakra Petch 600/700 em caixa alta só para display;
+ * JetBrains Mono para todo o resto (corpo, dados, HUD), com zero cortado
+ * e números tabulares.
  */
-const mona = Mona_Sans({
-  subsets: ["latin"],
-  axes: ["wdth"],
-  variable: "--font-mona",
+const chakra = Chakra_Petch({
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "700"],
+  variable: "--font-chakra",
   display: "swap",
 });
 
 const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-jetbrains",
   display: "swap",
 });
@@ -78,9 +77,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme="dark"
-      className={`${mona.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${chakra.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
-      <body className="min-h-dvh bg-ink font-sans text-text antialiased selection:bg-ember/30 selection:text-text">
+      <body className="min-h-dvh bg-ink font-sans text-text antialiased">
         {children}
       </body>
     </html>

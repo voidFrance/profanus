@@ -4,15 +4,12 @@ import { PrimaryLink } from "@/app/(app)/_components/actions";
 
 export default function AppNotFound() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Rota não encontrada"
-        description="O endereço não corresponde a nenhum alvo, run ou achado deste console."
-      />
+    <div className="space-y-8">
+      <PageHeader title="404" description="Este registro não existe nesta organização." />
 
       <EmptyState
         title="Nada para mostrar aqui"
-        description="Volte ao painel para retomar a superfície monitorizada ou abra a lista de alvos."
+        description="Este registro não existe nesta organização. Nenhum pedido foi enviado daqui."
         action={<PrimaryLink href="/dashboard">Voltar ao painel</PrimaryLink>}
       />
     </div>

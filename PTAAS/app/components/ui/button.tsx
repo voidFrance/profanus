@@ -11,28 +11,40 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 /*
  * Um só sistema de botões (e de links com cara de botão).
- * Hover: um preenchimento sobe de baixo (.btn::before, só transform); o
- * ícone vetorial do botão reage (BtnIcon). Clique: o botão afunda 3%.
+ * Primário: preenchimento ember, tinta on-ember; hover ember-hot, clique blood.
+ * Clique: escala .97 em 90ms (só opacidade com movimento reduzido).
  * Alturas: sm 32 · md 36 · lg 44 — vizinhos usam sempre o mesmo tamanho.
+ * O lg primário leva chanfro; nele o foco desenha para dentro (o clip cortaria).
  */
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "btn btn-primary glare border border-ember bg-ember text-on-ember",
+  primary:
+    "border border-ember bg-ember text-on-ember hover-fine:not-disabled:border-ember-hot hover-fine:not-disabled:bg-ember-hot " +
+    "active:not-disabled:border-blood active:not-disabled:bg-blood active:not-disabled:text-text-primary",
   outline:
-    "btn btn-outline border border-border-strong bg-surface-elevated text-text-primary hover-fine:border-text-meta/50",
-  ghost: "btn btn-ghost border border-transparent bg-transparent text-text-secondary hover-fine:text-text-primary",
+    "border border-line-ui bg-void-900 text-text-primary hover-fine:not-disabled:border-text-meta hover-fine:not-disabled:bg-void-800",
+  ghost:
+    "border border-transparent bg-transparent text-text-secondary underline decoration-transparent underline-offset-4 " +
+    "hover-fine:not-disabled:text-text-primary hover-fine:not-disabled:decoration-ember",
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-8 gap-1.5 px-2.5 text-[12.5px]",
-  md: "h-9 gap-2 px-3.5 text-[13px]",
-  lg: "h-11 gap-2 px-5 text-[15px]",
+  sm: "h-8 gap-2 px-3",
+  md: "h-9 gap-2 px-3",
+  lg: "h-11 gap-2 px-5",
 };
 
 const BASE =
-  "group inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-[6px] font-sans font-medium " +
-  "cursor-pointer transition-[border-color,color,scale] duration-(--motion-dur-hover) ease-out active:scale-[0.97] " +
+  "group relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-none font-mono text-micro font-semibold uppercase " +
+  "cursor-pointer transition-[border-color,background-color,color,text-decoration-color,scale,opacity] duration-(--motion-dur-1) ease-snap " +
+  "active:not-disabled:scale-[0.97] motion-reduce:active:not-disabled:scale-100 motion-reduce:active:not-disabled:opacity-80 " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember " +
-  "disabled:pointer-events-none";
+  "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-text-meta disabled:no-underline";
+
+function shape(variant: ButtonVariant, size: ButtonSize) {
+  return variant === "primary" && size === "lg"
+    ? "chamfer focus-visible:-outline-offset-2!"
+    : "";
+}
 
 /** Classes de botão para usar em <Link> e <a>. */
 export function buttonClasses({
@@ -40,7 +52,7 @@ export function buttonClasses({
   size = "md",
   className = "",
 }: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
-  return [BASE, VARIANT[variant], SIZE[size], className].join(" ");
+  return [BASE, VARIANT[variant], SIZE[size], shape(variant, size), className].join(" ");
 }
 
 export type BtnIconName = "arrow-right" | "arrow-up-right" | "download" | "refresh" | "plus" | "copy";
@@ -50,9 +62,9 @@ export function BtnIcon({ name, className = "" }: { name: BtnIconName; className
   const common = {
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 1.6,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
+    strokeWidth: 1.5,
+    strokeLinecap: "square" as const,
+    strokeLinejoin: "miter" as const,
   };
   const cls = `btn-icon btn-icon-${name} size-[15px] shrink-0 ${className}`;
   switch (name) {
@@ -121,20 +133,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={[
           BASE,
-          loading ? "opacity-75" : "disabled:opacity-50",
           VARIANT[variant],
           SIZE[size],
+          shape(variant, size),
           className,
         ].join(" ")}
         {...props}
       >
-        {loading ? (
-          <svg aria-hidden="true" viewBox="0 0 14 14" className="size-3.5 shrink-0">
-            <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeOpacity=".3" strokeWidth="1.5" />
-            <path className="status-spin" d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        ) : null}
         {children}
+        {loading ? (
+          <span aria-hidden="true" className="cursor-blink pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
+        ) : null}
       </button>
     );
   },

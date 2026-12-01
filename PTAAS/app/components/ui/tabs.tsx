@@ -60,7 +60,7 @@ export function Tabs({
         role="tablist"
         aria-label={ariaLabel}
         aria-orientation="horizontal"
-        className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-void-700 bg-void-850 p-1"
+        className="flex max-w-full items-stretch gap-1 overflow-x-auto border-b border-void-700"
       >
         {items.map((item, idx) => {
           const selected = item.id === value;
@@ -83,11 +83,12 @@ export function Tabs({
               }}
               onKeyDown={(e) => handleKeyDown(e, idx)}
               className={[
-                "relative isolate min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 font-sans text-[13px] font-medium",
-                "transition-[color,background-color,scale] duration-(--motion-dur-2) ease-out active:scale-[0.97]",
+                "relative isolate flex min-h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none px-3 py-2 text-micro font-medium uppercase",
+                "transition-[color,background-color,scale] duration-(--motion-dur-1) ease-snap active:scale-[0.97] motion-reduce:active:scale-100",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot",
                 selected
-                  ? "text-text-primary"
-                  : "text-text-secondary hover-fine:bg-void-800/60 hover-fine:text-text-primary",
+                  ? "bg-ember-wash text-text-primary"
+                  : "text-text-meta hover-fine:text-text-primary",
               ].join(" ")}
             >
               {selected ? (
@@ -95,9 +96,12 @@ export function Tabs({
                   aria-hidden="true"
                   layoutId={`${baseId}-tab-indicator`}
                   transition={indicatorTransition}
-                  className="absolute inset-0 -z-10 rounded-md bg-void-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.35)]"
+                  className="absolute inset-x-0 -bottom-px h-0.5 bg-ember"
                 />
               ) : null}
+              <span aria-hidden="true" className="tabular-nums text-text-meta">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
               {item.label}
             </button>
           );
@@ -114,7 +118,7 @@ export function Tabs({
             tabIndex={selected ? 0 : undefined}
             hidden={!selected}
             data-switched={source === "pointer" ? "" : undefined}
-            className="tab-panel pt-4"
+            className="tab-panel pt-5"
           >
             {selected ? item.content : null}
           </div>

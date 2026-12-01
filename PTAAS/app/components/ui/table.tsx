@@ -16,11 +16,11 @@ export const Table = forwardRef<HTMLTableElement, TableProps>(function Table(
 ) {
   return (
     <div
-      className={`w-full overflow-x-auto rounded-sm border border-line bg-ink-2 ${wrapperClassName}`}
+      className={`w-full overflow-x-auto rounded-none border border-void-700 bg-void-900 ${wrapperClassName}`}
     >
       <table
         ref={ref}
-        className={`w-full border-collapse font-mono text-xs text-text tabular-nums ${className}`}
+        className={`w-full border-collapse font-mono text-body text-text-secondary tabular-nums [&_td:first-child]:text-text-primary ${className}`}
         {...props}
       />
     </div>
@@ -33,7 +33,7 @@ export function Thead({
 }: HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={`sticky top-0 z-(--z-sticky) bg-ink-2 surface-forged ${className}`}
+      className={`sticky top-0 z-(--z-sticky) bg-void-850 ${className}`}
       {...props}
     />
   );
@@ -43,7 +43,7 @@ export function Tbody({
   className = "",
   ...props
 }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={`divide-y divide-line ${className}`} {...props} />;
+  return <tbody className={`divide-y divide-void-700 ${className}`} {...props} />;
 }
 
 export function Tr({
@@ -52,7 +52,7 @@ export function Tr({
 }: HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={`hover-fine:bg-ember/6 transition-colors duration-(--motion-dur-1) ${className}`}
+      className={`row-rail h-11 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800 aria-selected:bg-ember-wash focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot ${className}`}
       {...props}
     />
   );
@@ -66,7 +66,7 @@ export function Th({
   return (
     <th
       scope={scope}
-      className={`whitespace-nowrap px-3 py-2 text-left font-medium uppercase tracking-wider text-text-dim shadow-[inset_0_-1px_0_var(--color-line)] ${className}`}
+      className={`h-9 whitespace-nowrap border-b border-void-600 bg-void-850 px-3 text-left text-micro font-medium uppercase text-text-meta ${className}`}
       {...props}
     />
   );

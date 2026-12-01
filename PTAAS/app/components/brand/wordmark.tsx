@@ -5,7 +5,7 @@ export interface WordmarkProps {
 }
 
 /**
- * Wordmark PROFANUS v2 — Geist 500, tracking .22em, alabaster.
+ * Wordmark PROFANUS v2 — Chakra Petch 700, tracking .22em, alabaster.
  * SVG para que `width`/CSS continuem a escalar o conjunto (contrato antigo).
  * O símbolo "P" em ember vive no NavDock, não aqui.
  */
@@ -22,11 +22,11 @@ export function Wordmark({ className = "", size = 168 }: WordmarkProps) {
       <text
         x="0"
         y="21.5"
-        fontFamily="var(--font-mona), ui-sans-serif, system-ui, sans-serif"
+        fontFamily="var(--font-chakra), ui-sans-serif, system-ui, sans-serif"
         fontSize="20"
         textLength="138"
         lengthAdjust="spacing"
-        style={{ fontVariationSettings: '"wdth" 118, "wght" 560' }}
+        fontWeight="700"
         fill="var(--color-alabaster-100)"
       >
         PROFANUS

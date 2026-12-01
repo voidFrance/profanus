@@ -46,7 +46,7 @@ export function RunsKeyboardNav({ children }: { children: ReactNode }) {
 
   return (
     <div className="space-y-3">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-alabaster-400">
+      <p className="flex flex-wrap items-center gap-2 text-micro text-alabaster-400">
         <Kbd>j</Kbd>
         <Kbd>k</Kbd>
         <span>navegar</span>

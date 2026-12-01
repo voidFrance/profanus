@@ -113,7 +113,7 @@ export default async function FindingsPage({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <nav
           aria-label="Filtrar achados por severidade"
-          className="flex max-w-full flex-wrap items-center gap-1 rounded-[8px] border border-border-hairline bg-surface-elevated p-1"
+          className="flex max-w-full flex-wrap items-center gap-1 border border-void-700 bg-void-900 p-1"
         >
           {tabs.map((tab) => {
             const active = filter === tab.key;
@@ -123,17 +123,17 @@ export default async function FindingsPage({
                 href={filterHref(tab.key)}
                 aria-current={active ? "page" : undefined}
                 className={[
-                  "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-[4px] px-2.5 text-[13px] font-medium",
-                  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember",
+                  "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap px-2.5 text-body font-medium",
+                  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember-hot",
                   active
-                    ? "bg-surface-interactive text-alabaster-100"
-                    : "text-alabaster-300 hover-fine:bg-surface-subtle hover-fine:text-alabaster-100",
+                    ? "bg-void-800 text-alabaster-100"
+                    : "text-alabaster-300 hover-fine:bg-void-850 hover-fine:text-alabaster-100",
                 ].join(" ")}
               >
                 {tab.label}
                 <span
                   className={[
-                    "font-mono text-[11px] tabular-nums",
+                    "font-mono text-micro tabular-nums",
                     active ? "text-alabaster-300" : "text-alabaster-400",
                   ].join(" ")}
                 >
@@ -143,7 +143,7 @@ export default async function FindingsPage({
             );
           })}
         </nav>
-        <p className="font-mono text-[11px] tabular-nums text-alabaster-400">
+        <p className="font-mono text-micro tabular-nums text-alabaster-400">
           {visible.length} {visible.length === 1 ? "achado" : "achados"}
         </p>
       </div>
@@ -165,7 +165,7 @@ export default async function FindingsPage({
       )}
 
       {page.nextCursor !== null ? (
-        <p className="font-mono text-[11px] text-alabaster-400">
+        <p className="font-mono text-micro text-alabaster-400">
           Mostrando os primeiros 100 achados. Contagens e filtros aplicam-se a esta amostra.
         </p>
       ) : null}
