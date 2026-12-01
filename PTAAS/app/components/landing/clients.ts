@@ -11,12 +11,14 @@ export interface Client {
   about: string;
   url: string;
   logo: string;
+  /** print da página inicial (960×600, 16:10), topo do cartão no carrossel */
+  screen: string;
 }
 
 export const CLIENTS: ReadonlyArray<Client> = [
-  { name: "D0T1", about: "criação de conteúdo automatizada", url: "https://doti.gg/", logo: "/clientes/doti.png" },
-  { name: "OTTO", about: "agente de publicação em redes", url: "https://otto.doti.gg/", logo: "/clientes/otto.png" },
-  { name: "Guara Cloud", about: "cloud brasileira para aplicações", url: "https://guaracloud.com/", logo: "/clientes/guara.png" },
-  { name: "AbacatePay", about: "gateway de pagamento Pix", url: "https://www.abacatepay.com/", logo: "/clientes/abacatepay.png" },
-  { name: "NoctralSpy", about: "receita e downloads de apps", url: "https://noctralspy.com/en", logo: "/clientes/noctralspy.svg" },
+  { name: "D0T1", about: "criação de conteúdo automatizada", url: "https://doti.gg/", logo: "/clientes/doti.png", screen: "/clientes/telas/doti.webp" },
+  { name: "OTTO", about: "agente de publicação em redes", url: "https://otto.doti.gg/", logo: "/clientes/otto.png", screen: "/clientes/telas/otto.webp" },
+  { name: "Guara Cloud", about: "cloud brasileira para aplicações", url: "https://guaracloud.com/", logo: "/clientes/guara.png", screen: "/clientes/telas/guara.webp" },
+  { name: "AbacatePay", about: "gateway de pagamento Pix", url: "https://www.abacatepay.com/", logo: "/clientes/abacatepay.png", screen: "/clientes/telas/abacatepay.webp" },
+  { name: "NoctralSpy", about: "receita e downloads de apps", url: "https://noctralspy.com/en", logo: "/clientes/noctralspy.svg", screen: "/clientes/telas/noctralspy.webp" },
 ];

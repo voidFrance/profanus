@@ -1,4 +1,4 @@
-import { Reveal } from "@/components/landing/motion-primitives";
+import type { CSSProperties } from "react";
 import { SectionShell } from "@/components/landing/section-shell";
 
 const TESTED = [
@@ -19,20 +19,27 @@ const EXCLUDED = [
 /** Cobertura e limites: duas colunas sobre void, "+" ember-text e "×" a400. */
 export function Coverage() {
   return (
-    <SectionShell id="cobertura" titleId="cobertura-title" index="05" label="Cobertura" className="border-t border-void-700">
-      <Reveal>
-        <h2 id="cobertura-title" className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
-          O que testamos.
-          <span className="block text-ember-text">E o que fica de fora.</span>
-        </h2>
-        <p className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300">
-          A varredura cobre o que pode ser verificado sem escrever no seu
-          sistema. Se um teste exigir efeito colateral, ele não roda.
-        </p>
-      </Reveal>
+    <SectionShell id="cobertura" titleId="cobertura-title" className="border-t border-void-700">
+      <h2
+        id="cobertura-title"
+        data-reveal
+        style={{ "--d": 1 } as CSSProperties}
+        className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100"
+      >
+        O que testamos.
+        <span className="block text-ember-text">E o que fica de fora.</span>
+      </h2>
+      <p
+        data-reveal
+        style={{ "--d": 2 } as CSSProperties}
+        className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300"
+      >
+        A varredura cobre o que pode ser verificado sem escrever no seu
+        sistema. Se um teste exigir efeito colateral, ele não roda.
+      </p>
 
       <div className="mt-8 grid gap-px border border-void-700 bg-void-700 md:grid-cols-2">
-        <div className="bg-void-950 p-4 sm:p-8">
+        <div data-reveal style={{ "--d": 3 } as CSSProperties} className="bg-void-950 p-4 sm:p-8">
           <h3 className="font-mono text-micro font-medium uppercase text-alabaster-100">O que testamos</h3>
           <ul className="mt-5 space-y-3">
             {TESTED.map((item) => (
@@ -44,7 +51,7 @@ export function Coverage() {
           </ul>
         </div>
 
-        <div className="bg-void-950 p-4 sm:p-8">
+        <div data-reveal style={{ "--d": 4 } as CSSProperties} className="bg-void-950 p-4 sm:p-8">
           <h3 className="font-mono text-micro font-medium uppercase text-alabaster-300">E o que fica de fora</h3>
           <ul className="mt-5 space-y-3">
             {EXCLUDED.map((item) => (

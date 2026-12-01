@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Reveal } from "@/components/landing/motion-primitives";
+import { useEffect, useState, type CSSProperties } from "react";
 import { SectionShell } from "@/components/landing/section-shell";
 import { Frame } from "@/components/hud/frame";
 import { Scramble, TypeLines } from "@/components/landing/motion-kit";
@@ -102,20 +101,27 @@ export function FindingArtifact() {
   }
 
   return (
-    <SectionShell id="exemplo" titleId="exemplo-title" index="03" label="Um achado de exemplo" className="border-t border-void-700">
-      <Reveal>
-        <h2 id="exemplo-title" className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
-          Um achado de exemplo.
-          <span className="block text-ember-text">O relatório é o produto.</span>
-        </h2>
-        <p className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300">
-          Sem parágrafo redigido à mão. Cada achado chega com o pedido, a
-          resposta, o impacto e a correção — mais um hash que sela a prova.
-          Este é o arquivo que entra no ticket.
-        </p>
-      </Reveal>
+    <SectionShell id="exemplo" titleId="exemplo-title" className="border-t border-void-700">
+      <h2
+        id="exemplo-title"
+        data-reveal
+        style={{ "--d": 1 } as CSSProperties}
+        className="max-w-3xl text-balance font-display text-h2 font-bold uppercase text-alabaster-100"
+      >
+        Um achado de exemplo.
+        <span className="block text-ember-text">O relatório é o produto.</span>
+      </h2>
+      <p
+        data-reveal
+        style={{ "--d": 2 } as CSSProperties}
+        className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300"
+      >
+        Sem parágrafo redigido à mão. Cada achado chega com o pedido, a
+        resposta, o impacto e a correção — mais um hash que sela a prova.
+        Este é o arquivo que entra no ticket.
+      </p>
 
-      <div className="mt-8">
+      <div className="mt-8" data-reveal style={{ "--d": 3 } as CSSProperties}>
         <Frame variant="accent" crosshairs header={`${DEMO_FINDING.id.replace("-", "_").toUpperCase()}.md · SHA-256`} meta={DEMO_FINDING.discoveredAt}>
           <article>
             <header className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-8">

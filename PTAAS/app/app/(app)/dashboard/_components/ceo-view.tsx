@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowLink } from "@/app/(app)/_components/actions";
-import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
 import type { DashboardData } from "../data";
 import type { SeverityCounts } from "@/lib/queries/shared";
+import { NumberTicker } from "@/components/vendor/number-ticker";
+import { STAGGER } from "@/lib/motion";
 
 const SEGMENTS = [
   { key: "crit", label: "Crítica", bar: "bg-sev-critical" },
@@ -50,7 +51,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
   const verifiedPercent = percent(data.verifiedCount, data.assetsTotal);
 
   return (
-    <RowKeyboard className="space-y-5">
+    <div className="space-y-5">
       <p className="frame px-4 py-4 text-body leading-relaxed text-alabaster-100">
         {buildSummary(data, criticalAssets)}
       </p>
@@ -86,7 +87,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
         </div>
 
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {SEGMENTS.map((seg) => (
+          {SEGMENTS.map((seg, index) => (
             <li
               key={seg.key}
               className="flex items-center justify-between gap-3 border border-void-700 px-3 py-2.5"
@@ -96,7 +97,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
                 {seg.label}
               </span>
               <span className="font-mono text-body tabular-nums text-alabaster-100">
-                {counts[seg.key]}
+                <NumberTicker value={counts[seg.key]} delay={index * STAGGER} />
                 <span className="text-alabaster-400"> · {percent(counts[seg.key], total)}%</span>
               </span>
             </li>
@@ -122,7 +123,6 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
               {atRisk.map((asset) => (
                 <li key={asset.id}>
                   <Link
-                    data-row-link
                     href={`/assets/${asset.id}` as Route}
                     className="flex items-center justify-between gap-3 py-2.5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
                   >
@@ -152,7 +152,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
             <ArrowLink href="/assets">Ver alvos</ArrowLink>
           </header>
           <p className="mt-3 font-display text-h2 uppercase leading-none tabular-nums text-alabaster-100">
-            {verifiedPercent}%
+            <NumberTicker value={verifiedPercent} delay={SEGMENTS.length * STAGGER} />%
           </p>
           <p className="mt-2 text-body text-alabaster-400 tabular-nums">
             {data.verifiedCount} de {data.assetsTotal} {plural(data.assetsTotal, "alvo verificado", "alvos verificados")}
@@ -164,6 +164,6 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           </div>
         </section>
       </div>
-    </RowKeyboard>
+    </div>
   );
 }

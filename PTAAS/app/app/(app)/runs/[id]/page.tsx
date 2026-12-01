@@ -1,11 +1,13 @@
-import type { Metadata, Route } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
-import { PhaseStatus, RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
+import { RunStatus } from "@/app/(app)/_components/status";
+import { CallChip } from "@/components/ui/call-chip";
 import { Icon } from "@/components/ui/icon";
 import { DetailFx } from "@/components/fx/detail-fx";
 import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
+import { FindingsLive } from "@/app/(app)/runs/[id]/findings-live";
 import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
 import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
 import { TelemetryPanel } from "@/app/(app)/runs/_components/telemetry-panel";
@@ -19,16 +21,8 @@ import {
 import { getSession } from "@/lib/auth";
 import { formatDuration, formatUtc, shortId } from "@/lib/queries/format";
 import { getRunDetail } from "@/lib/queries/runs";
-import type { FindingSeverity } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Run" };
-
-const SEVERITY_BAR: Record<FindingSeverity, string> = {
-  crit: "bg-sev-critical",
-  high: "bg-sev-high",
-  med: "bg-sev-medium",
-  low: "bg-sev-low",
-};
 
 export default async function RunDetailPage({
   params,
@@ -46,6 +40,7 @@ export default async function RunDetailPage({
   const now = Date.now();
   const donePhases = phases.filter((phase) => phase.state === "done").length;
   const running = run.state === "running";
+  const activePhase = phases.find((phase) => phase.state === "running");
 
   const chainSteps: ChainStep[] = [
     {
@@ -108,7 +103,17 @@ export default async function RunDetailPage({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <RunStatus state={run.state} />
+          {running ? (
+            <CallChip
+              status="running"
+              name="varredura"
+              argument={activePhase ? readablePhase(activePhase.name, activePhase.ordinal).label : undefined}
+              progress={phases.length ? donePhases / phases.length : 0}
+              startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
+            />
+          ) : (
+            <RunStatus state={run.state} />
+          )}
           <RefreshButton label="Atualizar detalhe do run" />
         </div>
       </div>
@@ -156,34 +161,7 @@ export default async function RunDetailPage({
             Esta varredura não produziu achados confirmados.
           </p>
         ) : (
-          <ul className="fx-stagger divide-y divide-void-700 frame">
-            {findings.map((finding) => (
-              <li key={finding.id}>
-                <Link
-                  href={`/findings/${finding.id}` as Route}
-                  className="group flex items-center gap-3 px-4 py-2.5 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-8 w-[3px] shrink-0 ${SEVERITY_BAR[finding.severity]}`}
-                  />
-                  <SeverityBadge severity={finding.severity} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-medium text-alabaster-100">
-                      {finding.title}
-                    </span>
-                    <span className="block truncate font-mono text-micro text-alabaster-400">
-                      {finding.endpoint}
-                    </span>
-                  </span>
-                  <Icon
-                    name="arrow-right"
-                    className="size-3.5 shrink-0 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <FindingsLive findings={findings} />
         )}
       </section>
 

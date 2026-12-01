@@ -27,8 +27,8 @@ export const PLANS: readonly Plan[] = [
     code: "essencial",
     name: "Essencial",
     pitch: "Superfície pequena e conhecida, verificada toda a semana.",
-    price: "R$ 1.900",
-    period: "/mês",
+    price: "1.900",
+    period: "créditos/mês",
     bullets: [
       "5 alvos",
       "varredura semanal",
@@ -41,8 +41,8 @@ export const PLANS: readonly Plan[] = [
     code: "continuo",
     name: "Contínuo",
     pitch: "A superfície não pára. A verificação também não.",
-    price: "R$ 4.900",
-    period: "/mês",
+    price: "4.900",
+    period: "créditos/mês",
     bullets: [
       "25 alvos",
       "varredura diária",
@@ -55,8 +55,8 @@ export const PLANS: readonly Plan[] = [
     code: "operado",
     name: "Operado",
     pitch: "Um operador dedicado revisa os críticos e acompanha a correção.",
-    price: "R$ 9.800",
-    period: "/mês",
+    price: "9.800",
+    period: "créditos/mês",
     from: true,
     bullets: [
       "100 alvos",

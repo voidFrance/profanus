@@ -171,29 +171,66 @@ details[open] .faq-plus {
 }
 
 /* ------------------------------------------------------------------ */
-/* Herói — entrada em CSS: corre na 1.ª pintura, antes da hidratação, */
-/* e o HTML do servidor termina visível mesmo sem JS.                  */
-/* Linha: wipe da esquerda 600ms smooth, 90ms entre linhas.            */
-/* Bloco: sobe 8px + opacidade 240ms smooth, atraso por --d.           */
+/* Boot — cortina com contador mono (000→100) que sobe em corte seco.  */
+/* Coreografia toda em CSS (roda até sem JS): cortina sobe em dur-4    */
+/* após --boot-count e o herói entra por baixo, já em movimento.       */
+/* O JS só marca os dígitos (rAF com o tempo da página).               */
+/* aria-hidden: decorativa; reduced-motion: nem entra em cena.         */
 /* ------------------------------------------------------------------ */
-.hero-line {
-  display: block;
-  animation: hero-wipe var(--motion-dur-5) var(--ease-smooth) both;
-  animation-delay: calc(80ms + var(--i, 0) * 90ms);
+:root {
+  --boot-count: calc(var(--motion-dur-5) * 1.5); /* 900ms */
 }
-@keyframes hero-wipe {
+.boot-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: clip;
+  background: var(--color-void-950);
+  animation:
+    boot-lift var(--motion-dur-4) var(--ease-smooth) var(--boot-count) both,
+    boot-hide 0s linear calc(var(--boot-count) + var(--motion-dur-4) + 40ms) forwards;
+}
+@keyframes boot-lift {
   from {
-    clip-path: inset(0 100% 0 0);
-    transform: translateY(0.08em);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
     transform: none;
   }
+  to {
+    transform: translateY(-100%);
+  }
 }
+@keyframes boot-hide {
+  to {
+    visibility: hidden;
+  }
+}
+.boot-count {
+  font-size: clamp(72px, 14vw, 180px);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.boot-bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-ember);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* ------------------------------------------------------------------ */
+/* Herói — entrada em CSS ancorada no boot: a cortina sobe e as linhas */
+/* sobem por trás de máscara (translateY → corte seco), 90ms por linha.*/
+/* Bloco: sobe 8px + opacidade 240ms smooth, atraso por --d.           */
+/* Sem máscara recortada horizontal: a linha agora sobe de baixo.      */
+/* ------------------------------------------------------------------ */
 .hero-enter {
   animation: hero-rise var(--motion-dur-3) var(--ease-smooth) both;
-  animation-delay: var(--d, 0ms);
+  animation-delay: calc(var(--boot-count) + 80ms + var(--d, 0ms));
 }
 @keyframes hero-rise {
   from {
@@ -218,10 +255,9 @@ details[open] .faq-plus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-line {
-    animation-name: hero-fade;
-    animation-duration: 120ms;
-    animation-delay: 0ms;
+  /* Cortina de boot não entra em cena: conteúdo direto. */
+  .boot-curtain {
+    display: none;
   }
   .hero-enter {
     animation-name: hero-fade;
@@ -374,5 +410,80 @@ details[open] .faq-plus {
     animation: none;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Cartão com elevação no ponteiro fino ou foco por teclado. Sombra em camadas
+   (rim + contacto + ambiente) com tokens void/ember; só `translate`, sem colidir com transform. */
+.lift {
+  --lift-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--color-alabaster-100) 8%, transparent),
+    0 2px 4px color-mix(in oklab, var(--color-void-950) 60%, transparent),
+    0 18px 36px -16px color-mix(in oklab, var(--color-void-950) 85%, transparent),
+    0 28px 56px -28px color-mix(in oklab, var(--color-ember) 16%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition:
+      translate 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lift:hover {
+    translate: 0 -3px;
+    box-shadow: var(--lift-shadow);
+  }
+}
+.lift:has(:focus-visible) {
+  translate: 0 -3px;
+  box-shadow: var(--lift-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lift:hover,
+  .lift:has(:focus-visible) {
+    translate: none;
+  }
+}
+
+/* Brilho diagonal que varre o CTA primário (5.2s, sem atraso; referência noctral-lp-cta-sheen). */
+.cta-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cta-sheen::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--color-alabaster-100) 22%, transparent),
+    transparent
+  );
+  transform: translateX(-180%) skewX(-18deg);
+  animation: landing-cta-sheen 5.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes landing-cta-sheen {
+  0%,
+  62% {
+    opacity: 0;
+    transform: translateX(-180%) skewX(-18deg);
+  }
+  70% {
+    opacity: 0.72;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: translateX(760%) skewX(-18deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-sheen::after {
+    animation: none;
   }
 }

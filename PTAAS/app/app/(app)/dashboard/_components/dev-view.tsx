@@ -4,12 +4,15 @@ import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { normalizeRunState } from "@/lib/queries/shared";
 import { ArrowLink } from "@/app/(app)/_components/actions";
 import { OwnershipBadge, RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
+import { CallChip } from "@/components/ui/call-chip";
+import { MagicBento } from "@/components/ui/magic-bento";
 import { AnimatedIcon, type AnimatedIconName } from "@/components/ui/animated-icon";
-import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
 import type { DashboardAsset, DashboardData, DashboardRun } from "../data";
 import { SEVERITY_BAR, SEVERITY_LABEL } from "./sev";
 import { SurfaceMap3D } from "./surface-map-3d";
+import { NumberTicker } from "@/components/vendor/number-ticker";
+import { STAGGER } from "@/lib/motion";
 
 interface DevViewProps {
   data: DashboardData;
@@ -24,6 +27,7 @@ function MetricCell({
   note,
   tone,
   icon,
+  delay,
 }: {
   href: Route;
   icon: AnimatedIconName;
@@ -31,11 +35,12 @@ function MetricCell({
   value: number;
   note: string;
   tone?: string | undefined;
+  delay: number;
 }) {
   return (
     <Link
       href={href}
-      className="group flex flex-col gap-3 bg-void-900 px-4 py-4 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
+      className="group flex flex-col gap-3 border border-void-700 bg-void-900 px-4 py-4 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
     >
       <span className="flex items-center gap-2 text-body text-alabaster-300">
         <AnimatedIcon name={icon} className={`size-[18px] ${tone ?? "text-alabaster-400"}`} />
@@ -44,7 +49,7 @@ function MetricCell({
       <span
         className={`font-display text-h2 uppercase leading-none tabular-nums ${tone ?? "text-alabaster-100"}`}
       >
-        {value}
+        <NumberTicker value={value} delay={delay} />
       </span>
       <span className="text-micro leading-relaxed text-alabaster-400">{note}</span>
     </Link>
@@ -68,7 +73,15 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
         <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <RunStatus state={normalizeRunState(run.state)} />
+              {normalizeRunState(run.state) === "running" ? (
+                <CallChip
+                  status="running"
+                  name="varredura"
+                  startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
+                />
+              ) : (
+                <RunStatus state={normalizeRunState(run.state)} />
+              )}
               <span className="truncate font-mono text-body text-alabaster-100" title={run.assetValue}>
                 {run.assetValue}
               </span>
@@ -138,15 +151,12 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
   ];
 
   return (
-    <RowKeyboard className="space-y-5">
-      <section
-        aria-label="Resumo"
-        className="grid grid-cols-2 gap-px overflow-hidden border border-void-700 bg-void-700 lg:grid-cols-4"
-      >
-        {cells.map((cell) => (
-          <MetricCell key={cell.label} {...cell} />
+    <div className="space-y-5">
+      <MagicBento aria-label="Resumo" className="grid-cols-2 gap-3 lg:grid-cols-4">
+        {cells.map((cell, index) => (
+          <MetricCell key={cell.label} {...cell} delay={index * STAGGER} />
         ))}
-      </section>
+      </MagicBento>
 
       <SurfaceMap3D
         cells={data.assets.map((a) => ({
@@ -173,7 +183,6 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
             {data.attention.map((finding) => (
               <li key={finding.id}>
                 <Link
-                  data-row-link
                   href={`/findings/${finding.id}` as Route}
                   className="group flex items-center gap-3 px-4 py-3 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
                 >
@@ -217,7 +226,6 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
             return (
               <li key={asset.id}>
                 <Link
-                  data-row-link
                   href={`/assets/${asset.id}` as Route}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
                 >
@@ -239,6 +247,6 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
           })}
         </ul>
       </section>
-    </RowKeyboard>
+    </div>
   );
 }

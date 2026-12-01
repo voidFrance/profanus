@@ -10,7 +10,6 @@ import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
-import { RowKeyboard } from "@/app/(app)/_components/row-keyboard";
 import { OwnershipBadge, SeverityBadge } from "@/app/(app)/_components/status";
 import { csrfHeaders } from "./csrf";
 import { KIND_LABEL, type AssetRow } from "./labels";
@@ -215,7 +214,7 @@ export function AssetsView({
           action={<Button onClick={() => setDialogOpen(true)}>Cadastrar alvo</Button>}
         />
       ) : (
-        <RowKeyboard className="relative w-full min-w-0 max-w-full overflow-x-auto frame">
+        <div className="relative w-full min-w-0 max-w-full overflow-x-auto frame">
           <table aria-label="Tabela de alvos" className="w-full min-w-[860px] border-collapse text-left text-body text-alabaster-100">
             <thead className="border-b border-void-700 bg-void-900">
               <tr>
@@ -239,7 +238,6 @@ export function AssetsView({
                     <tr className="row-rail group transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 has-[a:focus-visible]:bg-void-850">
                       <td className="relative max-w-72 px-4 py-3.5 align-middle">
                         <Link
-                          data-row-link
                           href={`/assets/${asset.id}` as Route}
                           title={asset.value}
                           className="block truncate font-mono text-body text-alabaster-100 after:absolute after:inset-0 focus-visible:outline-none focus-visible:underline focus-visible:decoration-ember focus-visible:underline-offset-4"
@@ -319,7 +317,7 @@ export function AssetsView({
               );
             })}
           </table>
-        </RowKeyboard>
+        </div>
       )}
 
       <Dialog

@@ -49,7 +49,14 @@
   --color-blood: #b41612;
   --color-ember-text: #ff5a4a;
   --color-on-ember: #0a0909;
+  --color-on-blood: #ede8e3;
   --color-ember-wash: color-mix(in srgb, #ec2f24 10%, #0a0909);
+
+  /* Aço — armário de alvos do painel (cena WebGL, lido via readToken) */
+  --color-steel-100: #d5d8da;
+  --color-steel-300: #b8bcbf;
+  --color-steel-500: #858b8f;
+  --color-steel-700: #5b6165;
 
   /* Aliases de migração (não usar em código novo) */
   --color-ink: #0a0909;
@@ -192,7 +199,8 @@
   --motion-dur-5: 600ms;
   --motion-dur-hover: 140ms;
   --motion-dur-enter: 280ms;
-  --motion-dur-marquee: 38s;
+  --motion-dur-marquee: 70s;
+  --marquee-gap: 14px;
 
   --default-transition-duration: 140ms;
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -263,7 +271,7 @@
   height: 1em;
   vertical-align: -0.125em;
   background: currentColor;
-  animation: pf-blink 1s steps(2, jump-none) infinite;
+  animation: pf-blink 1s steps(1) infinite;
 }
 @keyframes pf-blink {
   0%, 49% { opacity: 1; }
@@ -452,7 +460,7 @@
     transform: translateX(0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% - var(--marquee-gap) / 2));
   }
 }
 @utility animate-marquee {
@@ -463,6 +471,12 @@
 }
 @utility animate-marquee-paused {
   animation-play-state: paused;
+}
+@media (hover: hover) and (pointer: fine) {
+  .animate-marquee:hover,
+  .band:hover {
+    animation-play-state: paused;
+  }
 }
 
 /* Estado final estático para quem pediu menos movimento. Fica fora de
@@ -848,4 +862,129 @@ code {
 }
 .tab-panel[data-switched]:not([hidden]) {
   animation: profanus-tab-panel-in var(--motion-dur-2) var(--ease-out) both;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tema claro, padrão do sistema inteiro (`theme-light` no <body>).   */
+/* Remapeia os tokens na raiz para cobrir scrollbar, portais e WebGL  */
+/* (readToken lê de :root). Contraste: texto ≥4.5:1, bordas ≥3:1.     */
+/* ------------------------------------------------------------------ */
+:root:has(.theme-light) {
+  color-scheme: light;
+
+  --color-void-950: #f5f2ee;
+  --color-void-900: #fbfaf7;
+  --color-void-850: #efebe6;
+  --color-void-800: #e6e0da;
+  --color-void-700: #dbd4cd;
+  --color-void-600: #b8afa8;
+  --color-line-ui: #857b76;
+
+  --color-alabaster-100: #1b1615;
+  --color-alabaster-300: #4d4542;
+  --color-alabaster-400: #675e5a;
+
+  --color-ember: #cf2a20;
+  --color-ember-hot: #b3211a;
+  --color-blood: #8c140f;
+  --color-ember-text: #b11c13;
+  --color-on-ember: #fbfaf7;
+  --color-on-blood: #fbfaf7;
+  --color-ember-wash: color-mix(in srgb, #cf2a20 8%, #fbfaf7);
+
+  --color-ink: #f5f2ee;
+  --color-ink-2: #fbfaf7;
+  --color-ink-3: #efebe6;
+  --color-ink-4: #e6e0da;
+  --color-line: #dbd4cd;
+  --color-text: #1b1615;
+  --color-text-dim: #4d4542;
+  --color-ash: #4d4542;
+  --color-volt: #cf2a20;
+
+  --color-ok: #127548;
+  --color-warn: #925600;
+  --color-crit: #bd1f18;
+  --color-high: #ad4a15;
+  --color-med: #85610a;
+  --color-low: #12716b;
+
+  --color-surface-base: #f5f2ee;
+  --color-surface-panel: #fbfaf7;
+  --color-surface-elevated: #fbfaf7;
+  --color-surface-interactive: #e6e0da;
+  --color-surface-subtle: #efebe6;
+  --color-border-hairline: #dbd4cd;
+  --color-border-strong: #b8afa8;
+  --color-border-active: #cf2a20;
+  --color-text-primary: #1b1615;
+  --color-text-secondary: #4d4542;
+  --color-text-meta: #675e5a;
+  --color-text-accent: #b11c13;
+
+  --color-sev-critical: #bd1f18;
+  --color-sev-high: #ad4a15;
+  --color-sev-medium: #85610a;
+  --color-sev-low: #12716b;
+  --color-sev-info: #675e5a;
+
+  --color-state-verified: #127548;
+  --color-state-running: #925600;
+  --color-state-queued: #675e5a;
+  --color-state-fixed: #127548;
+  --color-state-error: #bd1f18;
+
+  --color-diff-add: #127548;
+  --color-diff-del: #bd1f18;
+
+  --grain-opacity: 0.025;
+}
+
+/* ------------------------------------------------------------------ */
+/* Luz quente opcional (components/fx/warm-light.tsx). Filtro âmbar em */
+/* multiply por cima de tudo; inerte a cliques. Entra e sai por        */
+/* opacidade, 600ms ease-smooth — é uma mudança de ambiente, não UI.   */
+/* ------------------------------------------------------------------ */
+:root {
+  --color-warm-light: #ffb54a;
+  --warm-light-opacity: 0.16;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background: var(--color-warm-light);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity var(--motion-dur-5) var(--ease-smooth);
+}
+
+:root[data-warm="on"] body::after {
+  opacity: var(--warm-light-opacity);
+}
+
+/* Onda do rodapé público: deriva lenta, ida e volta, só transform. */
+:root {
+  --ease-sway: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+.footer-wave {
+  animation: footer-wave-drift 22s var(--ease-sway) infinite alternate;
+}
+
+.footer-wave--slow {
+  animation-duration: 31s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes footer-wave-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-25%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-wave { animation: none; }
 }

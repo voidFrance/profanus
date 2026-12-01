@@ -1,0 +1,94 @@
+/* Grelha MagicBento. Cor do brilho = --color-ember em ambos os temas; aresta reta
+   (raio 0) como o resto da consola. Variáveis --mb-* são escritas por célula pelo motor. */
+.magic-bento {
+  --mb-spot-size: 280px;
+  --mb-border-size: 210px;
+  --mb-spot-alpha: 0.07;
+  --mb-glow-alpha: 0.85;
+  display: grid;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.magic-bento__cell {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  scale: var(--mb-press, 1);
+}
+
+.magic-bento__cell > :first-child {
+  height: 100%;
+}
+
+.magic-bento__light,
+.magic-bento__border {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.magic-bento__light {
+  background: radial-gradient(
+    var(--mb-spot-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
+    color-mix(in srgb, var(--color-ember) calc(var(--mb-spot-alpha) * var(--mb-hot, 0) * 100%), transparent) 0%,
+    color-mix(in srgb, var(--color-ember) calc(var(--mb-spot-alpha) * var(--mb-hot, 0) * 59%), transparent) 45%,
+    color-mix(in srgb, var(--color-ember) calc(var(--mb-spot-alpha) * var(--mb-hot, 0) * 10%), transparent) 75%,
+    transparent 100%
+  );
+}
+
+.magic-bento__border {
+  z-index: 2;
+  padding: 1px;
+  background:
+    radial-gradient(
+      var(--mb-border-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
+      color-mix(in srgb, var(--color-ember) calc(var(--mb-glow-alpha) * var(--mb-near, 0) * 100%), transparent) 0%,
+      color-mix(in srgb, var(--color-ember) calc(var(--mb-glow-alpha) * var(--mb-near, 0) * 59%), transparent) 45%,
+      color-mix(in srgb, var(--color-ember) calc(var(--mb-glow-alpha) * var(--mb-near, 0) * 10%), transparent) 75%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle at var(--mb-wx, -999px) var(--mb-wy, -999px),
+      transparent calc(var(--mb-wr, 0px) - 110px),
+      color-mix(in srgb, var(--color-ember) calc(var(--mb-glow-alpha) * var(--mb-wa, 0) * 32%), transparent)
+        calc(var(--mb-wr, 0px) - 52px),
+      color-mix(in srgb, var(--color-ember) calc(var(--mb-glow-alpha) * var(--mb-wa, 0) * 94%), transparent)
+        calc(var(--mb-wr, 0px) - 10px),
+      transparent var(--mb-wr, 0px)
+    );
+  -webkit-mask:
+    linear-gradient(red 0 0) content-box,
+    linear-gradient(red 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(red 0 0) content-box exclude,
+    linear-gradient(red 0 0);
+}
+
+/* Entrada: sobe 12px com mola curta, escalonada por --mb-delay. */
+@media (prefers-reduced-motion: no-preference) {
+  .magic-bento__cell {
+    animation: mb-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--mb-delay, 0ms) both;
+  }
+}
+
+@keyframes mb-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magic-bento__cell {
+    animation: mb-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes mb-fade {
+  from {
+    opacity: 0;
+  }
+}

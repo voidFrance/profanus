@@ -2,7 +2,16 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
-import { DataTable, DataTbody, DataTd, DataTh, DataThead, DataTr } from "@/app/(app)/_components/table";
+import { AnimatedCircularProgressBar } from "@/components/vendor/animated-circular-progress-bar";
+import {
+  DataTable,
+  DataTbody,
+  DataTd,
+  DataTh,
+  DataThead,
+  DataTr,
+} from "@/app/(app)/_components/table";
+import { PixelCard } from "@/components/fx/pixel-card";
 import { getSession } from "@/lib/auth";
 import { getCreditSummary } from "@/lib/queries/credits";
 import { formatDetected } from "@/lib/queries/format";
@@ -25,7 +34,10 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 function brl(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return (cents / 100).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
 }
 
 /** Crédito entra em verde (output semântico); consumo fica neutro — não é erro. */
@@ -40,6 +52,11 @@ export default async function CreditosPage() {
   if (!session) redirect("/login");
 
   const data = await getCreditSummary(session.orgId);
+  // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
+  const lastTopUp = data.transactions.find(
+    (tx) => tx.kind === "purchase" && tx.delta > 0,
+  );
+  const gaugeMax = Math.max(data.balance, lastTopUp?.delta ?? 100);
 
   return (
     <div className="space-y-6">
@@ -58,14 +75,18 @@ export default async function CreditosPage() {
           </span>
           cat carteira
         </p>
-        <p className="mt-2 font-display text-h2 leading-none tabular-nums text-alabaster-100">
-          {data.balance}
-          <span className="ml-2 text-body font-normal text-alabaster-400">créditos</span>
-        </p>
-        <p className="mt-3 max-w-prose text-body leading-relaxed text-alabaster-300">
-          Cada varredura reserva créditos pelo perfil escolhido; a sobra volta na
-          liquidação. O extrato abaixo registra cada movimento.
-        </p>
+        <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-center">
+          <AnimatedCircularProgressBar
+            value={data.balance}
+            max={gaugeMax}
+            unit="créditos"
+            ariaLabel={`Saldo: ${data.balance.toLocaleString("pt-BR")} de ${gaugeMax.toLocaleString("pt-BR")} créditos`}
+          />
+          <p className="max-w-prose text-body leading-relaxed text-alabaster-300">
+            Cada varredura reserva créditos pelo perfil escolhido; a sobra volta
+            na liquidação. O extrato abaixo registra cada movimento.
+          </p>
+        </div>
       </section>
 
       <section aria-labelledby="pacotes-title">
@@ -76,35 +97,36 @@ export default async function CreditosPage() {
           Pacotes
         </h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {data.packages.map((pkg) => (
-            <article
-              key={pkg.code}
-              className="flex flex-col frame p-4"
-            >
-              <p className="font-mono text-micro uppercase text-alabaster-400">
-                {pkg.name}
-              </p>
-              <p className="mt-2 font-display text-h2 tabular-nums text-alabaster-100">
-                {brl(pkg.priceCents)}
-              </p>
-              <p className="mt-1.5 text-body tabular-nums text-alabaster-300">
-                {pkg.credits} créditos
-                {pkg.bonusCredits > 0 ? (
-                  <span className="ml-1.5 text-ember-hot">+{pkg.bonusCredits} bônus</span>
-                ) : null}
-              </p>
-              <button
-                type="button"
-                disabled
-                title="Compra pelo gateway chega na próxima fase"
-                className="mt-4 inline-flex h-9 cursor-not-allowed items-center justify-center border border-void-700 bg-void-800 font-mono text-body text-alabaster-100 opacity-50"
-              >
-                Comprar
-              </button>
-              <p className="mt-2 font-mono text-micro uppercase text-alabaster-400">
-                gateway em breve
-              </p>
-            </article>
+          {data.packages.map((pkg, i) => (
+            <PixelCard key={pkg.code} className="frame" introDelay={i * 90}>
+              <article className="flex h-full flex-col p-4">
+                <p className="font-mono text-micro uppercase text-alabaster-400">
+                  {pkg.name}
+                </p>
+                <p className="mt-2 font-display text-h2 tabular-nums text-alabaster-100">
+                  {brl(pkg.priceCents)}
+                </p>
+                <p className="mt-1.5 text-body tabular-nums text-alabaster-300">
+                  {pkg.credits} créditos
+                  {pkg.bonusCredits > 0 ? (
+                    <span className="ml-1.5 text-ember-hot">
+                      +{pkg.bonusCredits} bônus
+                    </span>
+                  ) : null}
+                </p>
+                <button
+                  type="button"
+                  disabled
+                  title="Compra pelo gateway chega na próxima fase"
+                  className="mt-4 inline-flex h-9 cursor-not-allowed items-center justify-center border border-void-700 bg-void-800 font-mono text-body text-alabaster-100 opacity-50"
+                >
+                  Comprar
+                </button>
+                <p className="mt-2 font-mono text-micro uppercase text-alabaster-400">
+                  gateway em breve
+                </p>
+              </article>
+            </PixelCard>
           ))}
         </div>
       </section>
@@ -151,7 +173,10 @@ export default async function CreditosPage() {
                     </DataTd>
                     <DataTd className="max-w-56 py-2.5">
                       {tx.reference ? (
-                        <span className="block truncate font-mono text-micro text-alabaster-400" title={tx.reference}>
+                        <span
+                          className="block truncate font-mono text-micro text-alabaster-400"
+                          title={tx.reference}
+                        >
                           {tx.reference}
                         </span>
                       ) : (

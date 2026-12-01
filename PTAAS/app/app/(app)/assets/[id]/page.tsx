@@ -78,6 +78,7 @@ export default async function AssetDetailPage({
 
       <AssetActions
         assetId={asset.id}
+        kind={asset.kind}
         value={asset.value}
         verifyToken={asset.verifyToken}
         verifiedAtLabel={verifiedAtLabel}

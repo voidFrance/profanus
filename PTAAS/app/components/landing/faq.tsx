@@ -1,4 +1,4 @@
-import { Reveal } from "@/components/landing/motion-primitives";
+import type { CSSProperties } from "react";
 import { SectionShell } from "@/components/landing/section-shell";
 
 const QUESTIONS = [
@@ -27,17 +27,25 @@ const QUESTIONS = [
 /** Perguntas: quatro `<details>`, sem acordeão de JavaScript. */
 export function Faq() {
   return (
-    <SectionShell id="perguntas" titleId="perguntas-title" index="07" label="Perguntas" className="border-t border-void-700">
-      <Reveal>
-        <h2 id="perguntas-title" className="font-display text-h2 font-bold uppercase text-alabaster-100">
-          Perguntas.
-          <span className="block text-ember-text">Respostas curtas.</span>
-        </h2>
-      </Reveal>
+    <SectionShell id="perguntas" titleId="perguntas-title" className="border-t border-void-700">
+      <h2
+        id="perguntas-title"
+        data-reveal
+        style={{ "--d": 1 } as CSSProperties}
+        className="font-display text-h2 font-bold uppercase text-alabaster-100"
+      >
+        Perguntas.
+        <span className="block text-ember-text">Respostas curtas.</span>
+      </h2>
 
       <div className="faq-list mt-8 max-w-3xl border-t border-void-700">
-        {QUESTIONS.map((item) => (
-          <details key={item.question} className="group border-b border-void-700">
+        {QUESTIONS.map((item, i) => (
+          <details
+            key={item.question}
+            data-reveal
+            style={{ "--d": i } as CSSProperties}
+            className="group border-b border-void-700"
+          >
             <summary className="faq-summary flex min-h-14 cursor-pointer items-center justify-between gap-6 py-4 text-left font-mono text-h3 text-alabaster-100 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:text-ember-text">
               <span>{item.question}</span>
               <span
