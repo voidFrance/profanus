@@ -1,0 +1,743 @@
+/*
+ * Janela de pesquisa do herói (HeroResearch). Movimento só em CSS, sem JS.
+ * Relógio: --t0 = início do primeiro passo; --gap = intervalo entre passos;
+ * cada passo tem --i (0..3). Cores só por token do @theme em globals.css.
+ * Escala: 12px (micro) e 14px (body). Espaços: 4 / 8 / 12 / 20.
+ * linear só no spinner; steps() só na digitação e no caret; resto em cubic-bezier.
+ */
+
+.hr-window {
+  --t0: 1.3s;
+  --gap: 0.6s;
+  width: 100%;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-900);
+  color: var(--color-alabaster-300);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+/* Barra da janela */
+.hr-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-void-700);
+  background: var(--color-void-850);
+}
+
+.hr-dots {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.hr-dots i {
+  width: 8px;
+  height: 8px;
+  background: var(--color-void-600);
+}
+
+.hr-address {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 4px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-950);
+  color: var(--color-alabaster-400);
+}
+
+.hr-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-alabaster-300);
+}
+
+.hr-live i {
+  width: 8px;
+  height: 8px;
+  background: var(--color-ember);
+  animation: hr-pulse 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Consulta e progresso */
+.hr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+
+.hr-query {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-950);
+  color: var(--color-alabaster-100);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+
+.hr-prompt {
+  flex: none;
+  color: var(--color-ember-text);
+}
+
+.hr-typed {
+  display: inline-block;
+  min-width: 0;
+  max-width: calc(20ch + 4px);
+  padding-right: 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-right: 1.5px solid transparent;
+  animation:
+    hr-type 1.2s steps(20, end) 0.3s both,
+    hr-caret 0.7s steps(1) 0.3s 3;
+}
+
+.hr-progress {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hr-progress-label {
+  display: grid;
+  margin: 0;
+  color: var(--color-alabaster-300);
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+}
+
+.hr-progress-label > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+
+.hr-progress-label .is-running {
+  animation: hr-hide 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--t0) + 4 * var(--gap) + 0.4s) forwards;
+}
+
+.hr-progress-label .is-done {
+  color: var(--color-alabaster-100);
+  font-weight: 600;
+  opacity: 0;
+  visibility: hidden;
+  animation: hr-show 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--t0) + 4 * var(--gap) + 0.4s) forwards;
+}
+
+.hr-progress-track {
+  height: 4px;
+  overflow: hidden;
+  background: var(--color-void-800);
+}
+
+.hr-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-ember);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: hr-grow calc(4 * var(--gap) + 0.4s) cubic-bezier(0.4, 0, 0.2, 1) var(--t0) both;
+}
+
+/* Grade de passos */
+.hr-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  border-top: 1px solid var(--color-void-700);
+  background-image: radial-gradient(var(--color-void-700) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@media (max-width: 639px) {
+  .hr-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hr-step {
+  --start: calc(var(--t0) + var(--i) * var(--gap));
+  --done: calc(var(--start) + 1s);
+  --rest:
+    0 1px 2px color-mix(in srgb, var(--color-void-950) 60%, transparent),
+    0 18px 40px -30px color-mix(in srgb, var(--color-void-950) 90%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-950);
+  box-shadow: var(--rest);
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  animation:
+    hr-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--start) both,
+    hr-ring 1s cubic-bezier(0.22, 1, 0.36, 1) var(--start);
+}
+
+/* Conector entre passos (ref: lp3-grow .35s em start + gap). Grade 2x2:
+   passos 1 e 3 ligam à direita, passo 2 desce para a linha seguinte. */
+.hr-step {
+  position: relative;
+}
+
+.hr-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  background: var(--color-ember);
+  animation: hr-grow 0.35s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--start) + var(--gap)) both;
+}
+
+.hr-step:nth-child(odd):not(:last-child)::after {
+  top: 26px;
+  right: -13px;
+  width: 12px;
+  height: 1.5px;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.hr-step:nth-child(2)::after {
+  bottom: -13px;
+  left: 26px;
+  width: 1.5px;
+  height: 12px;
+  transform-origin: top;
+  transform: scaleY(0);
+  animation-name: hr-grow-y;
+}
+
+@keyframes hr-grow-y {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (max-width: 639px) {
+  .hr-step:nth-child(n):not(:last-child)::after {
+    top: auto;
+    right: auto;
+    bottom: -13px;
+    left: 26px;
+    width: 1.5px;
+    height: 12px;
+    transform-origin: top;
+    transform: scaleY(0);
+    animation-name: hr-grow-y;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-step:nth-child(n):not(:last-child)::after {
+    animation: none;
+    transform: none;
+  }
+}
+
+.hr-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+
+.hr-step-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--color-alabaster-100);
+}
+
+.hr-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-850);
+  color: var(--color-alabaster-400);
+  animation: hr-icon-on 0.3s cubic-bezier(0.22, 1, 0.36, 1) var(--done) forwards;
+}
+
+.hr-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hr-status {
+  display: inline-grid;
+  flex: none;
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+}
+
+.hr-status > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.hr-status .is-running {
+  background: color-mix(in srgb, var(--color-ember) 9%, var(--color-void-900));
+  color: var(--color-ember-text);
+  animation: hr-hide 0.2s cubic-bezier(0.22, 1, 0.36, 1) var(--done) forwards;
+}
+
+.hr-status .is-done {
+  background: var(--color-void-800);
+  color: var(--color-alabaster-100);
+  opacity: 0;
+  visibility: hidden;
+  animation: hr-show 0.2s cubic-bezier(0.22, 1, 0.36, 1) var(--done) forwards;
+}
+
+.hr-spin {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--color-ember) 30%, transparent);
+  border-top-color: var(--color-ember);
+  border-radius: 50%;
+  animation: hr-spin 0.7s linear infinite;
+}
+
+.hr-check {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--color-ok);
+}
+
+/* Linhas (passo 1 e 2) */
+.hr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--color-void-700);
+  color: var(--color-alabaster-300);
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+  opacity: 0;
+  animation: hr-rise-sm 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--start) + 0.35s + var(--n) * 120ms) both;
+}
+
+.hr-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hr-row-meter .hr-row-label {
+  flex: 0 0 5.5rem;
+}
+
+.hr-meter {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 4px;
+  overflow: hidden;
+  background: var(--color-void-800);
+}
+
+.hr-bar {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  background: var(--color-alabaster-400);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: hr-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--start) + 0.5s + var(--n) * 120ms) both;
+}
+
+/* Achados (passo 3) */
+.hr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-900);
+  opacity: 0;
+  transform: translateY(24px);
+  animation: hr-card-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--start) + 0.3s + var(--n) * 100ms) both;
+}
+
+.hr-sev {
+  flex: none;
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+  text-transform: uppercase;
+}
+
+.hr-sev-alta {
+  color: var(--color-ember-text);
+}
+
+.hr-sev-media {
+  color: var(--color-warn);
+}
+
+.hr-sev-baixa {
+  color: var(--color-alabaster-300);
+}
+
+.hr-card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-alabaster-100);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+
+/* Prova (passo 4) */
+.hr-proof {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-900);
+  color: var(--color-alabaster-300);
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+  opacity: 0;
+  transform: translateY(34px);
+  animation: hr-proof-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--start) + 0.3s) both;
+}
+
+.hr-proof-head {
+  margin: 0 0 8px;
+  color: var(--color-alabaster-100);
+  font-weight: 600;
+}
+
+.hr-proof-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.hr-proof-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-void-600);
+}
+
+.hr-proof-rows dt {
+  flex: none;
+  color: var(--color-alabaster-400);
+}
+
+.hr-proof-rows dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  color: var(--color-alabaster-100);
+}
+
+.hr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 4px 8px;
+  border: 1px solid var(--color-void-600);
+  background: var(--color-void-850);
+  color: var(--color-alabaster-100);
+  font-size: var(--text-micro);
+  line-height: var(--text-micro--line-height);
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.6);
+  animation: hr-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1.4) calc(var(--done) - 0.1s) both;
+}
+
+.hr-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--color-ok);
+}
+
+/* Hover: só com ponteiro fino e sem redução de movimento */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .hr-step {
+    transition:
+      translate 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hr-step:hover {
+    translate: 0 -3px;
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--color-void-950) 60%, transparent),
+      0 26px 50px -30px color-mix(in srgb, var(--color-void-950) 100%, transparent);
+  }
+
+  .hr-card {
+    transition:
+      rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      translate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hr-step:hover .hr-cards > li:first-child {
+    rotate: -4deg;
+    translate: -6px 0;
+  }
+
+  .hr-step:hover .hr-cards > li:last-child {
+    rotate: 4deg;
+    translate: 6px 0;
+  }
+
+  .hr-proof {
+    transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hr-step-proof:hover .hr-proof {
+    translate: 0 -4px;
+  }
+}
+
+/* Keyframes */
+@keyframes hr-type {
+  0% {
+    max-width: 0;
+  }
+  to {
+    max-width: calc(20ch + 4px);
+  }
+}
+
+@keyframes hr-caret {
+  0% {
+    border-color: var(--color-ember);
+  }
+  50% {
+    border-color: transparent;
+  }
+}
+
+@keyframes hr-grow {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes hr-hide {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes hr-show {
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@keyframes hr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hr-rise-sm {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hr-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hr-proof-in {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hr-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hr-icon-on {
+  to {
+    background-color: color-mix(in srgb, var(--color-ember) 10%, var(--color-void-900));
+    color: var(--color-ember);
+  }
+}
+
+@keyframes hr-ring {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--color-ember) 45%, transparent),
+      var(--rest);
+  }
+  to {
+    box-shadow:
+      0 0 0 10px transparent,
+      var(--rest);
+  }
+}
+
+@keyframes hr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hr-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Redução de movimento: estado final, sem transformações nem animações infinitas */
+@media (prefers-reduced-motion: reduce) {
+  .hr-typed,
+  .hr-progress-label > span,
+  .hr-progress-fill,
+  .hr-status > span,
+  .hr-icon,
+  .hr-step,
+  .hr-row,
+  .hr-bar,
+  .hr-card,
+  .hr-proof,
+  .hr-chip,
+  .hr-live i,
+  .hr-spin {
+    animation: none;
+  }
+
+  .hr-step,
+  .hr-row,
+  .hr-card,
+  .hr-proof,
+  .hr-chip,
+  .hr-progress-label .is-done,
+  .hr-status .is-done {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    translate: none;
+    rotate: none;
+  }
+
+  .hr-progress-fill,
+  .hr-bar {
+    transform: none;
+  }
+
+  .hr-progress-label .is-running,
+  .hr-status .is-running {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .hr-icon {
+    background: color-mix(in srgb, var(--color-ember) 10%, var(--color-void-900));
+    color: var(--color-ember);
+  }
+}

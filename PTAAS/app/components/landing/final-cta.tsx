@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { SpecularEdge } from "@/components/fx/specular-edge";
 import { Reveal } from "@/components/landing/motion-primitives";
 import { HazardBand } from "@/components/hud/hazard-band";
 import { Readout } from "@/components/hud/readout";
-import { SectionLabel } from "@/components/hud/section-label";
 import { StatusStrip } from "@/components/hud/status-strip";
 import { SysClock } from "@/components/hud/sys-clock";
 
@@ -13,9 +13,7 @@ export function FinalCta() {
       <HazardBand />
       <div className="px-4 pb-24 pt-12 md:px-5 lg:px-8 lg:pb-32 lg:pt-20">
         <div className="mx-auto max-w-[1280px]">
-          <SectionLabel index="08" className="max-w-64">Pedido</SectionLabel>
-
-          <div className="mt-8 grid gap-px border border-void-700 bg-void-700 lg:grid-cols-3">
+          <div className="grid gap-px border border-void-700 bg-void-700 lg:grid-cols-3">
             <div className="flex flex-col justify-between gap-8 bg-void-950 p-4 sm:p-8">
               <Reveal>
                 <h2
@@ -28,14 +26,17 @@ export function FinalCta() {
               </Reveal>
               <Link
                 href="/registro"
-                className="group inline-flex h-11 w-fit items-center justify-center gap-2 bg-ember px-5 font-mono text-micro font-medium uppercase text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100"
+                className="cta-sheen group inline-flex h-11 w-fit items-center justify-center gap-2 bg-ember px-5 font-mono text-micro font-medium uppercase text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100"
               >
-                Pedir varredura
-                <span
-                  aria-hidden="true"
-                  className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
-                >
-                  ↗
+                <SpecularEdge />
+                <span className="relative z-[2] inline-flex items-center gap-2">
+                  Pedir varredura
+                  <span
+                    aria-hidden="true"
+                    className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
+                  >
+                    ↗
+                  </span>
                 </span>
               </Link>
             </div>

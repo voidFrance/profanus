@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { SeverityBadge } from "@/app/(app)/_components/status";
-import { Kbd } from "@/components/ui/kbd";
 import type { FindingSeverity } from "@/lib/queries/shared";
 import { SEVERITY_BAR } from "./finding-meta";
 
@@ -31,83 +30,16 @@ const HEAD_CELL =
 // `focus-visible` cobre o próprio link no layout de lista.
 const ROW_STATE = [
   "hover-fine:bg-void-850/60 active:bg-void-800",
-  "data-[active=true]:bg-void-850/60 data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-ember",
   "has-[:focus-visible]:bg-void-850/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ember",
   "focus-visible:bg-void-850/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot",
 ].join(" ");
 
-// Breakpoint `sm` (640px): abaixo disso a tabela vira lista de registros (DESIGN.md §2.8).
-const TABLE_MEDIA = "(min-width: 640px)";
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  );
-}
-
 /**
  * Lista de achados. ≥640px: tabela densa. <640px: lista de registros, 2 linhas
- * por achado (DESIGN.md §2.8). Linha inteira abre o achado; j/k (ou setas)
- * movem o foco visível entre linhas e Enter abre a linha ativa.
+ * por achado (DESIGN.md §2.8). Linha inteira abre o achado.
  */
 export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
   const router = useRouter();
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
-  const cardRefs = useRef<Array<HTMLAnchorElement | null>>([]);
-
-  // Se a lista mudou (filtro), a linha ativa pode ter deixado de existir.
-  const current = activeIndex !== null && activeIndex < rows.length ? activeIndex : null;
-
-  useEffect(() => {
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (rows.length === 0) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (isTypingTarget(event.target)) return;
-
-      if (event.key === "Enter") {
-        const target = event.target;
-        const focusOutside =
-          target instanceof Node &&
-          target !== document.body &&
-          !(containerRef.current?.contains(target) ?? false);
-        if (current === null || focusOutside) return;
-        const row = rows[current];
-        if (!row) return;
-        event.preventDefault();
-        router.push(`/findings/${row.id}` as Route);
-        return;
-      }
-
-      let next: number;
-      if (event.key === "j" || event.key === "ArrowDown") {
-        next = current === null ? 0 : Math.min(rows.length - 1, current + 1);
-      } else if (event.key === "k" || event.key === "ArrowUp") {
-        next = current === null ? 0 : Math.max(0, current - 1);
-      } else {
-        return;
-      }
-      event.preventDefault();
-      setActiveIndex(next);
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rows, current, router]);
-
-  useEffect(() => {
-    if (current === null) return;
-    // Só um dos dois layouts está visível; rola o que está no DOM ativo.
-    const isTable = window.matchMedia(TABLE_MEDIA).matches;
-    const el = isTable ? rowRefs.current[current] : cardRefs.current[current];
-    el?.scrollIntoView({ block: "nearest" });
-  }, [current]);
-
   function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (event.target instanceof Element && event.target.closest("a")) return;
@@ -118,7 +50,6 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
     <div className="space-y-3">
       {/* ≥640px: tabela densa */}
       <div
-        ref={containerRef}
         className="hidden max-h-[70vh] overflow-auto border border-void-700 bg-surface-base sm:block"
       >
         <table className="w-full min-w-[920px] border-collapse text-body">
@@ -146,17 +77,11 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => {
+              {rows.map((row) => {
               const href = `/findings/${row.id}`;
-              const isActive = current === index;
               return (
                 <tr
                   key={row.id}
-                  ref={(el) => {
-                    rowRefs.current[index] = el;
-                  }}
-                  data-active={isActive ? "true" : undefined}
-                  aria-current={isActive ? "true" : undefined}
                   onClick={(event) => openRow(event, row.id)}
                   className={`group h-11 cursor-pointer border-b border-void-700 last:border-b-0 ${ROW_STATE}`}
                 >
@@ -167,7 +92,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute inset-y-0 right-0 hidden w-[2px] bg-ember group-data-[active=true]:block group-has-[:focus-visible]:block"
+                      className="absolute inset-y-0 right-0 hidden w-[2px] bg-ember group-has-[:focus-visible]:block"
                     />
                     <SeverityBadge severity={row.severity} />
                   </td>
@@ -225,18 +150,12 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
 
       {/* <640px: lista de registros, 2 linhas por achado (DESIGN.md §2.8) */}
       <ul className="divide-y divide-void-700 border border-void-700 bg-surface-base sm:hidden">
-        {rows.map((row, index) => {
+        {rows.map((row) => {
           const href = `/findings/${row.id}`;
-          const isActive = current === index;
           return (
             <li key={row.id} className="relative">
               <Link
                 href={href as Route}
-                ref={(el) => {
-                  cardRefs.current[index] = el;
-                }}
-                data-active={isActive ? "true" : undefined}
-                aria-current={isActive ? "true" : undefined}
                 className={`group block px-4 py-3 ${ROW_STATE}`}
               >
                 <span
@@ -245,7 +164,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                 />
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-0 right-0 hidden w-[2px] bg-ember group-data-[active=true]:block group-focus-visible:block"
+                  className="absolute inset-y-0 right-0 hidden w-[2px] bg-ember group-focus-visible:block"
                 />
                 <span className="flex min-w-0 items-center gap-2">
                   <SeverityBadge severity={row.severity} />
@@ -268,17 +187,6 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
         })}
       </ul>
 
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-micro text-alabaster-400">
-        <span className="inline-flex items-center gap-1.5">
-          <Kbd>j</Kbd>
-          <Kbd>k</Kbd>
-          <span>mover</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Kbd>↵</Kbd>
-          <span>abrir</span>
-        </span>
-      </p>
     </div>
   );
 }

@@ -1,0 +1,600 @@
+/*
+ * PROVA_EM_CAMADAS — pilha 3D em CSS presa ao scroll (porte de prova-em-camadas.html).
+ * Cores do painel vêm dos tokens do tema; a laje é um material escuro fixo nos
+ * dois temas, por isso os seus tons ficam declarados aqui, uma vez.
+ */
+
+.pl-track {
+  --pl-paper: var(--color-void-950);
+  --pl-panel: var(--color-void-900);
+  --pl-line: var(--color-void-700);
+  --pl-line-2: var(--color-void-600);
+  --pl-ink: var(--color-alabaster-100);
+  --pl-muted: var(--color-alabaster-400);
+  --pl-red: var(--color-ember-text);
+  --pl-red-soft: color-mix(in srgb, var(--pl-red) 12%, transparent);
+
+  --pl-slab: #1c1714;
+  --pl-slab-edge: #0e0b09;
+  --pl-slab-side: #2a231f;
+  --pl-slab-text: #efe7e1;
+  --pl-slab-body: #c8beb7;
+  --pl-slab-dim: #8d827b;
+  --pl-slab-line: rgb(239 231 225 / 0.1);
+  --pl-slab-red: #ef4b60;
+  --pl-file: #fcfaf8;
+  --pl-file-edge-1: #e4ddd8;
+  --pl-file-edge-2: #f6f2ef;
+  --pl-file-edge-3: #ddd5cf;
+  --pl-file-text: #4d4540;
+  --pl-floor-dot: #cbc1ba;
+
+  --pl-cw: 384px;
+  --pl-ch: 248px;
+
+  position: relative;
+  height: 430vh;
+  font-family: var(--font-mono);
+  color: var(--pl-ink);
+}
+
+.pl-panel {
+  --ph: min(620px, calc(100vh - 24px));
+  position: sticky;
+  top: max(12px, calc((100vh - var(--ph)) / 2));
+  height: var(--ph);
+  background: var(--pl-panel);
+  border: 1px solid var(--pl-line);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+
+.pl-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--pl-line);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--pl-muted);
+}
+.pl-bar b {
+  font-weight: 400;
+  transition: color 300ms cubic-bezier(.22,1,.36,1);
+}
+.pl-bar b.is-on {
+  color: var(--pl-ink);
+  box-shadow: 0 1px 0 var(--pl-red);
+}
+.pl-bar b.is-done {
+  color: var(--pl-ink);
+}
+.pl-progress {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+}
+.pl-progress i {
+  display: block;
+  height: 100%;
+  background: var(--pl-red);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.pl-body {
+  display: grid;
+  grid-template-columns: 272px 1fr;
+  min-height: 0;
+}
+
+/* ---------- trilho de registros ---------- */
+.pl-log {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 18px 16px;
+  border-right: 1px solid var(--pl-line);
+  font-size: 11.5px;
+  min-height: 0;
+}
+.pl-log-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--pl-muted);
+}
+.pl-log-head b {
+  font-weight: 500;
+  color: var(--pl-ink);
+}
+.pl-recs {
+  list-style: none;
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  max-height: 330px;
+}
+.pl-recs::before,
+.pl-fill {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  width: 1px;
+  height: calc(100% - 50px);
+}
+.pl-recs::before {
+  background: var(--pl-line-2);
+}
+.pl-fill {
+  background: var(--pl-red);
+  transform: scaleY(var(--fill, 0));
+  transform-origin: top center;
+  transition: transform 600ms cubic-bezier(.22,1,.36,1);
+}
+.pl-rec {
+  position: relative;
+  padding-left: 24px;
+  transition: opacity 350ms cubic-bezier(.22,1,.36,1);
+}
+.pl-rec.is-pending {
+  opacity: 0.42;
+}
+.pl-node {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--pl-line-2);
+  background: var(--pl-panel);
+  transition:
+    border-color 300ms cubic-bezier(.22,1,.36,1),
+    background-color 300ms cubic-bezier(.22,1,.36,1),
+    box-shadow 300ms cubic-bezier(.22,1,.36,1);
+}
+.pl-rec.is-active .pl-node {
+  border-color: var(--pl-red);
+  box-shadow: 0 0 0 4px var(--pl-red-soft);
+}
+.pl-rec.is-done .pl-node {
+  border-color: var(--pl-red);
+  background: var(--pl-red);
+}
+.pl-rec-main {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.pl-rec-n {
+  color: var(--pl-muted);
+}
+.pl-rec-name {
+  font-weight: 500;
+}
+.pl-rec-hash {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--pl-muted);
+}
+.pl-rec.is-done .pl-rec-hash {
+  color: var(--pl-ink);
+}
+.pl-rec-sub {
+  margin-top: 4px;
+  color: var(--pl-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-rec-link {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--pl-muted);
+  opacity: 0;
+  transition: opacity 400ms cubic-bezier(.22,1,.36,1);
+}
+.pl-rec.is-done .pl-rec-link {
+  opacity: 1;
+}
+.pl-log-foot {
+  font-size: 10.5px;
+  color: var(--pl-muted);
+  line-height: 1.6;
+  border-top: 1px solid var(--pl-line);
+  padding-top: 10px;
+}
+
+/* ---------- palco 3D ---------- */
+.pl-stage {
+  position: relative;
+  overflow: hidden;
+  perspective: 1400px;
+  perspective-origin: 50% 28%;
+}
+.pl-rig {
+  position: absolute;
+  left: 52%;
+  top: 57%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.pl-impact {
+  transform-style: preserve-3d;
+}
+.pl-floor,
+.pl-shadow {
+  position: absolute;
+  pointer-events: none;
+}
+.pl-floor {
+  width: 1700px;
+  height: 1700px;
+  left: -850px;
+  top: -850px;
+  transform: translate3d(0, 170px, -200px) rotateX(90deg);
+  background: radial-gradient(circle, var(--pl-floor-dot) 1.2px, transparent 1.6px) 0 0 / 30px 30px;
+  mask: radial-gradient(closest-side, rgb(0 0 0) 0, rgb(0 0 0) 30%, transparent 75%);
+  opacity: 0.9;
+}
+.pl-shadow {
+  width: 620px;
+  height: 300px;
+  left: -330px;
+  top: -150px;
+  transform: translate3d(0, 168px, -60px) rotateX(90deg);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--pl-slab) 34%, transparent),
+    color-mix(in srgb, var(--pl-slab) 12%, transparent) 55%,
+    transparent
+  );
+  opacity: var(--sh, 0);
+}
+
+/* ---------- cartão (laje com espessura) ---------- */
+.pl-card {
+  --o: 0;
+  --fog: 0;
+  --t: 9px;
+  position: absolute;
+  width: var(--pl-cw);
+  height: var(--pl-ch);
+  left: calc(var(--pl-cw) / -2);
+  top: calc(var(--pl-ch) / -2);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.pl-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: var(--o);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 14px;
+}
+.pl-edge-r,
+.pl-edge-b {
+  position: absolute;
+  opacity: var(--o);
+}
+.pl-edge-r {
+  top: 0;
+  left: 100%;
+  width: var(--t);
+  height: 100%;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+}
+.pl-edge-b {
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: var(--t);
+  transform-origin: top center;
+  transform: rotateX(-90deg);
+}
+.pl-fog {
+  position: absolute;
+  inset: 0;
+  background: var(--pl-panel);
+  opacity: var(--fog);
+  pointer-events: none;
+}
+
+.pl-slab .pl-face {
+  background: var(--pl-slab);
+  color: var(--pl-slab-text);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.pl-slab .pl-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+}
+.pl-slab .pl-edge-r {
+  background: color-mix(in srgb, var(--pl-slab-side), var(--pl-panel) calc(var(--fog) * 100%));
+}
+.pl-slab .pl-edge-b {
+  background: color-mix(in srgb, var(--pl-slab-edge), var(--pl-panel) calc(var(--fog) * 100%));
+}
+
+.pl-c-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--pl-slab-dim);
+  text-transform: uppercase;
+}
+.pl-c-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 10px 0 12px;
+  white-space: nowrap;
+}
+.pl-c-body {
+  flex: 1;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--pl-slab-body);
+  min-height: 0;
+}
+.pl-ln {
+  min-height: 20px;
+  white-space: pre;
+  overflow: hidden;
+}
+.pl-ln.is-cmd {
+  color: var(--pl-slab-text);
+}
+.pl-ln.typing::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: currentColor;
+  animation: pl-blink 0.8s steps(1) infinite;
+}
+@keyframes pl-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.pl-c-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--pl-slab-line);
+  padding-top: 10px;
+  font-size: 10.5px;
+  color: var(--pl-slab-dim);
+}
+.pl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 0.04em;
+  transition: color 250ms cubic-bezier(.22,1,.36,1);
+}
+.pl-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pl-chip.is-busy::before {
+  animation: pl-blink 0.5s steps(1) infinite;
+}
+.pl-chip.is-ok {
+  color: var(--pl-slab-text);
+}
+.pl-chip.is-bad {
+  color: var(--pl-slab-red);
+}
+.pl-c-hash {
+  transition: color 300ms cubic-bezier(.22,1,.36,1);
+}
+.pl-c-hash.is-set {
+  color: var(--pl-slab-text);
+}
+
+.pl-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -48px;
+  height: 48px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to bottom, transparent, rgb(239 231 225 / 0.12));
+  border-bottom: 1px solid rgb(239 231 225 / 0.55);
+}
+
+.pl-idv {
+  display: inline-block;
+  transition: color 200ms cubic-bezier(.22,1,.36,1);
+}
+.pl-idv.is-swapped {
+  color: var(--pl-slab-red);
+  box-shadow: 0 1px 0 var(--pl-slab-red);
+}
+
+.pl-tbl {
+  font-size: 10.5px;
+  line-height: 17px;
+}
+.pl-tr {
+  display: grid;
+  grid-template-columns: 76px 70px 1fr;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 250ms cubic-bezier(.22,1,.36,1),
+    transform 350ms cubic-bezier(.22,1,.36,1);
+}
+.pl-tr.is-th {
+  opacity: 1;
+  transform: none;
+  color: var(--pl-slab-dim);
+}
+.pl-tr.is-in {
+  opacity: 1;
+  transform: none;
+}
+.pl-tr .pl-x {
+  color: var(--pl-slab-red);
+}
+.pl-tr.is-more {
+  color: var(--pl-slab-dim);
+}
+.pl-ln.is-alert {
+  color: var(--pl-slab-red);
+  margin-top: 5px;
+}
+
+/* ---------- o arquivo selado ---------- */
+.pl-file {
+  --t: 6px;
+}
+.pl-file .pl-face {
+  background: var(--pl-file);
+  color: var(--pl-ink);
+  box-shadow: inset 0 0 0 1px var(--pl-line);
+}
+.pl-file .pl-c-top {
+  color: var(--pl-muted);
+}
+.pl-file .pl-edge-r {
+  background: repeating-linear-gradient(to right, var(--pl-file-edge-1) 0 1px, var(--pl-file-edge-2) 1px 2px);
+}
+.pl-file .pl-edge-b {
+  background: repeating-linear-gradient(to bottom, var(--pl-file-edge-3) 0 1px, var(--pl-file-edge-2) 1px 2px);
+}
+.pl-md {
+  font-size: 11px;
+  line-height: 19px;
+  color: var(--pl-file-text);
+  white-space: nowrap;
+}
+.pl-md.is-h {
+  color: var(--pl-ink);
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+.pl-md.is-h::before {
+  content: "## ";
+  color: var(--pl-red);
+}
+.pl-md b {
+  display: inline-block;
+  width: 76px;
+  font-weight: 400;
+  color: var(--pl-muted);
+}
+.pl-file .pl-c-foot {
+  border-top-color: var(--pl-line);
+  color: var(--pl-muted);
+}
+.pl-file .pl-c-hash {
+  color: var(--pl-ink);
+  letter-spacing: 0.02em;
+}
+
+.pl-seal,
+.pl-splash {
+  position: absolute;
+  right: 16px;
+  bottom: 22px;
+  width: 112px;
+  height: 112px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pl-seal {
+  color: var(--pl-red);
+  mix-blend-mode: multiply;
+}
+.pl-seal text {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.pl-splash {
+  border-radius: 50%;
+  border: 2px solid var(--pl-red);
+}
+
+/* ---------- responsivo ---------- */
+@media (max-width: 860px) {
+  .pl-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .pl-log {
+    border-right: 0;
+    border-bottom: 1px solid var(--pl-line);
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .pl-log-foot,
+  .pl-rec-sub,
+  .pl-rec-link,
+  .pl-rec-hash,
+  .pl-recs::before,
+  .pl-fill {
+    display: none;
+  }
+  .pl-recs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: none;
+    gap: 6px;
+    font-size: 10.5px;
+  }
+  .pl-rec {
+    padding-left: 15px;
+  }
+  .pl-rec-main {
+    gap: 5px;
+  }
+  .pl-rec-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pl-node {
+    width: 9px;
+    height: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .pl-tabs {
+    display: none;
+  }
+}
+
+/* ---------- movimento reduzido: estado final, sem fixação ---------- */
+.pl-track.is-static {
+  height: auto;
+}
+.pl-track.is-static .pl-panel {
+  position: relative;
+  top: 0;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { OwnershipBadge } from "@/app/(app)/_components/status";
@@ -8,65 +8,144 @@ import { csrfHeaders } from "../csrf";
 import { txtRecord } from "../token";
 
 type VerifyState = "idle" | "sending" | "verified" | "pending" | "error";
-type CopyState = "idle" | "copied" | "failed";
+type Method = "dns" | "file";
+
+/** Repetição automática depois de "ainda não encontrado": 1/min, até 10 (limite da API: 30/h). */
+const AUTO_RETRY_MS = 60_000;
+const AUTO_RETRY_MAX = 10;
+
+const PROVIDERS: readonly { id: string; name: string; path: string }[] = [
+  { id: "registro", name: "Registro.br", path: "Entre em registro.br → clique no domínio → Configurar zona DNS → Nova entrada." },
+  { id: "cloudflare", name: "Cloudflare", path: "Abra o domínio → DNS → Records → Add record." },
+  { id: "hostinger", name: "Hostinger", path: "Domínios → seu domínio → DNS / Nameservers → Gerenciar registros DNS." },
+  { id: "godaddy", name: "GoDaddy", path: "Meus produtos → DNS ao lado do domínio → Adicionar novo registro." },
+  { id: "outro", name: "Outro", path: "No painel onde comprou o domínio, procure por “DNS”, “Zona DNS” ou “Gerenciar DNS”." },
+];
 
 interface ApiBody {
   code?: string;
   state?: string;
-  verifiedAt?: string;
 }
 
 function verifyErrorMessage(body: ApiBody | null): string {
   switch (body?.code) {
     case "unauthorized":
-      return "Sessão expirada. Entre novamente para verificar a posse.";
+      return "Sua sessão expirou. Entre de novo e clique em Verificar.";
     case "not_found":
-      return "Alvo não encontrado nesta organização.";
+      return "Este alvo não existe mais nesta organização.";
     case "forbidden":
-      return "Sem permissão para verificar a posse deste alvo.";
+      return "Sua conta não tem permissão para verificar este alvo. Peça a um administrador.";
     case "rate_limited":
-      return "Limite de verificações atingido. Tente novamente mais tarde.";
-    case "internal_error":
-      return "Falha ao verificar a posse. Tente novamente.";
+      return "Muitas tentativas seguidas. Espere uma hora e tente de novo.";
     default:
-      return "Não foi possível verificar a posse. Tente novamente.";
+      return "Não conseguimos verificar agora. Tente de novo em alguns minutos.";
   }
+}
+
+const CHOICE =
+  "h-9 border px-3 text-micro font-medium transition-[border-color,background-color,color] duration-(--motion-dur-1) ease-smooth " +
+  "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember";
+
+function choiceClass(active: boolean) {
+  return `${CHOICE} ${
+    active
+      ? "border-ember bg-ember-wash text-alabaster-100"
+      : "border-line-ui bg-void-900 text-alabaster-300 hover-fine:border-alabaster-400 hover-fine:text-alabaster-100"
+  }`;
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="grid grid-cols-[32px_1fr] gap-3">
+      <span
+        aria-hidden="true"
+        className="flex size-8 items-center justify-center border border-line-ui font-mono text-body font-semibold text-alabaster-100"
+      >
+        {n}
+      </span>
+      <div className="min-w-0 pt-1">
+        <h3 className="text-body font-medium text-alabaster-100">
+          <span className="sr-only">Passo {n}: </span>
+          {title}
+        </h3>
+        <div className="mt-2 text-body text-alabaster-300">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+function CopyField({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard indisponível");
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setState("idle"), 2400);
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-2 border-b border-void-700 px-3 py-3 last:border-b-0 sm:grid-cols-[120px_1fr_auto] sm:items-center">
+      <span className="text-micro font-medium text-alabaster-400">{label}</span>
+      <div className="min-w-0">
+        <code className="block break-all font-mono text-body text-alabaster-100" style={{ userSelect: "all" }}>
+          {value}
+        </code>
+        {hint ? <p className="mt-1 text-micro text-alabaster-400">{hint}</p> : null}
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => void copy()}
+        aria-label={`Copiar ${label}`}
+        className="justify-self-start sm:justify-self-end"
+      >
+        {state === "copied" ? "Copiado ✓" : state === "failed" ? "Selecione e copie" : "Copiar"}
+      </Button>
+      <span role="status" className="sr-only">
+        {state === "copied" ? `${label} copiado.` : ""}
+      </span>
+    </div>
+  );
 }
 
 export function AssetActions({
   assetId,
+  kind,
   value,
   verifyToken,
   verifiedAtLabel,
 }: {
   assetId: string;
+  kind: string;
   value: string;
   verifyToken: string;
   verifiedAtLabel: string | null;
 }) {
   const router = useRouter();
+  const isDomain = kind === "domain";
   const [verified, setVerified] = useState(verifiedAtLabel !== null);
-  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const [method, setMethod] = useState<Method>(isDomain ? "dns" : "file");
+  const [provider, setProvider] = useState(PROVIDERS[0]?.id ?? "outro");
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
   const [message, setMessage] = useState("");
+  const [retries, setRetries] = useState(0);
 
   const record = txtRecord(verifyToken);
+  const host = value.includes(":") && !value.startsWith("[") ? `[${value}]` : value;
+  const fileUrl = `${isDomain ? "https" : "http"}://${host}/.well-known/profanus-verify.txt`;
+  const providerPath = PROVIDERS.find((p) => p.id === provider)?.path ?? "";
 
-  const handleCopy = async () => {
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard indisponível");
-      }
-      await navigator.clipboard.writeText(record);
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
-    window.setTimeout(() => setCopyState("idle"), 2400);
-  };
-
-  const handleVerify = async () => {
+  const handleVerify = async (auto = false) => {
     if (verifyState === "sending") return;
+    if (!auto) setRetries(0);
     setVerifyState("sending");
     setMessage("");
 
@@ -87,19 +166,41 @@ export function AssetActions({
       if (body?.state === "verified") {
         setVerified(true);
         setVerifyState("verified");
-        setMessage("Posse confirmada.");
         router.refresh();
         return;
       }
 
       setVerifyState("pending");
       setMessage(
-        "TXT ainda não encontrado. Publique o registro e aguarde a propagação DNS; repita a verificação.",
+        method === "dns"
+          ? "Ainda não encontramos o registro. Isso é normal: o DNS pode levar até 30 minutos para atualizar. Vamos conferir de novo sozinhos a cada minuto."
+          : "Ainda não encontramos o arquivo. Abra o link do passo 2 e confira se aparece o código. Vamos conferir de novo sozinhos a cada minuto.",
       );
     } catch {
       setVerifyState("error");
-      setMessage("Sem conexão com o servidor. Verifique a rede e tente novamente.");
+      setMessage("Sem conexão com o servidor. Verifique sua internet e tente de novo.");
     }
+  };
+
+  const verifyRef = useRef(handleVerify);
+  verifyRef.current = handleVerify;
+
+  useEffect(() => {
+    if (verifyState !== "pending" || retries >= AUTO_RETRY_MAX) return;
+    const id = window.setTimeout(() => {
+      setRetries((r) => r + 1);
+      void verifyRef.current(true);
+    }, AUTO_RETRY_MS);
+    return () => window.clearTimeout(id);
+  }, [verifyState, retries]);
+
+  const downloadFile = () => {
+    const url = URL.createObjectURL(new Blob([`${record}\n`], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "profanus-verify.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   if (verified) {
@@ -113,80 +214,138 @@ export function AssetActions({
           <OwnershipBadge verified />
           <div className="min-w-0">
             <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
-              Posse confirmada
+              Pronto. {isDomain ? "O domínio" : "O endereço"} está confirmado como seu.
             </h2>
             <p className="mt-0.5 text-micro text-alabaster-400">
               {verifiedAtLabel
-                ? `Verificado em ${verifiedAtLabel}.`
-                : "O alvo está pronto para a próxima varredura."}
+                ? `Confirmado em ${verifiedAtLabel}. Não precisa fazer de novo.`
+                : "Já pode rodar varreduras neste alvo."}
             </p>
           </div>
         </div>
-        <p className="text-micro text-alabaster-400">{value}</p>
+        <p className="break-all font-mono text-micro text-alabaster-400">{value}</p>
       </section>
     );
   }
 
+  const lastStep = (
+    <Step n={3} title="Clique em Verificar">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Button onClick={() => void handleVerify()} loading={verifyState === "sending"} size="lg">
+          {verifyState === "pending" || verifyState === "error" ? "Verificar de novo" : "Verificar"}
+        </Button>
+        {verifyState === "sending" ? (
+          <span className="text-micro text-alabaster-400">Procurando…</span>
+        ) : null}
+      </div>
+      {message ? (
+        <p
+          role="status"
+          className={`mt-3 max-w-xl border-l-2 pl-3 text-body ${
+            verifyState === "error" ? "border-crit text-crit" : "border-warn text-alabaster-100"
+          }`}
+        >
+          <span key={message} className="fx-enter inline-block">
+            {message}
+          </span>
+        </p>
+      ) : null}
+    </Step>
+  );
+
   return (
-    <section
-      aria-labelledby="ownership-title"
-      className="frame p-5"
-    >
+    <section aria-labelledby="ownership-title" className="frame p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
-            Prove a posse
+        <div className="max-w-xl">
+          <h2 id="ownership-title" className="text-h3 font-medium text-alabaster-100">
+            Confirme que {isDomain ? "o domínio" : "o endereço"} é seu
           </h2>
-          <p className="mt-1 max-w-xl text-body leading-relaxed text-alabaster-300">
-            Publique este registro TXT no DNS do domínio. A propagação pode levar alguns minutos.
+          <p className="mt-1 text-body text-alabaster-300">
+            Só fazemos varreduras em alvos que você comprova ser dono. Leva uns 5 minutos e é feito
+            uma vez só.
           </p>
         </div>
         <OwnershipBadge verified={false} />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border border-void-700 bg-void-950 px-3 py-2">
-        <code
-          className="min-w-0 flex-1 break-all font-mono text-micro text-alabaster-300"
-          style={{ userSelect: "all" }}
-        >
-          {record}
-        </code>
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          aria-label={`Copiar registro TXT de ${value}`}
-          className="inline-flex h-7 shrink-0 items-center border border-void-700 px-2 font-mono text-micro uppercase text-alabaster-400 transition-[color,border-color,scale] duration-(--motion-dur-1) ease-smooth active:scale-[0.98] hover-fine:border-void-600 hover-fine:text-alabaster-100"
-        >
-          {copyState === "copied" ? "Copiado" : copyState === "failed" ? "Falhou" : "Copiar"}
-        </button>
-      </div>
+      {isDomain ? (
+        <fieldset className="mt-5">
+          <legend className="text-micro font-medium text-alabaster-400">Como prefere fazer?</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={method === "dns"} onClick={() => setMethod("dns")} className={choiceClass(method === "dns")}>
+              No painel do domínio (recomendado)
+            </button>
+            <button type="button" aria-pressed={method === "file"} onClick={() => setMethod("file")} className={choiceClass(method === "file")}>
+              Com um arquivo no site
+            </button>
+          </div>
+        </fieldset>
+      ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button
-          onClick={() => void handleVerify()}
-          loading={verifyState === "sending"}
-          size="sm"
-        >
-          Verificar posse
-        </Button>
-        {message ? (
-          <p
-            role="status"
-            className={[
-              "text-micro",
-              verifyState === "error"
-                ? "text-crit"
-                : verifyState === "verified"
-                  ? "text-ok"
-                  : "text-warn",
-            ].join(" ")}
-          >
-            <span key={message} className="fx-enter inline-block">
-              {message}
-            </span>
-          </p>
-        ) : null}
-      </div>
+      {method === "dns" ? (
+        <ol className="mt-6 flex flex-col gap-6">
+          <Step n={1} title="Abra o painel onde você comprou o domínio">
+            <p>Onde o domínio está registrado?</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {PROVIDERS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={provider === p.id}
+                  onClick={() => setProvider(p.id)}
+                  className={choiceClass(provider === p.id)}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 border border-void-700 bg-void-950 px-3 py-2 text-alabaster-100">{providerPath}</p>
+          </Step>
+
+          <Step n={2} title="Crie um registro novo com estes dados">
+            <p>Copie cada valor e cole no campo com o mesmo nome. Depois clique em Salvar.</p>
+            <div className="mt-3 border border-void-700 bg-void-950">
+              <CopyField label="Tipo" value="TXT" />
+              <CopyField label="Nome / Host" value="@" hint="Se o painel não aceitar @, deixe este campo vazio." />
+              <CopyField label="Valor / Conteúdo" value={record} hint="Cole exatamente como está, sem espaços a mais." />
+              <div className="grid grid-cols-1 gap-2 px-3 py-3 sm:grid-cols-[120px_1fr] sm:items-center">
+                <span className="text-micro font-medium text-alabaster-400">TTL</span>
+                <span className="text-body text-alabaster-100">Deixe o padrão</span>
+              </div>
+            </div>
+          </Step>
+
+          {lastStep}
+        </ol>
+      ) : (
+        <ol className="mt-6 flex flex-col gap-6">
+          <Step n={1} title="Baixe o arquivo de verificação">
+            <Button variant="outline" size="md" onClick={downloadFile}>
+              Baixar profanus-verify.txt
+            </Button>
+          </Step>
+
+          <Step n={2} title="Publique o arquivo no seu site">
+            <p>
+              Peça para quem cuida do site colocar o arquivo numa pasta chamada{" "}
+              <code className="font-mono text-alabaster-100">.well-known</code>. Ele precisa abrir neste endereço:
+            </p>
+            <div className="mt-3 border border-void-700 bg-void-950">
+              <CopyField label="Endereço" value={fileUrl} />
+            </div>
+            <a
+              href={fileUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="mt-2 inline-block text-body text-ember-text underline underline-offset-4 hover-fine:decoration-2"
+            >
+              Abrir o endereço para conferir ↗
+            </a>
+          </Step>
+
+          {lastStep}
+        </ol>
+      )}
     </section>
   );
 }

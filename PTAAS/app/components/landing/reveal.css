@@ -1,0 +1,53 @@
+/* Scroll reveal (RevealRoot) e header que some ao descer (NavDock). */
+
+.reveal-ready [data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--d, 0) * 90ms),
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--d, 0) * 90ms);
+}
+
+.reveal-ready [data-reveal][data-in] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-reveal] {
+    transform: none;
+    transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Header: esconde ao descer (>120px), volta ao subir. Sai por cima, sem fade de cor. */
+
+.nav-dock {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s 0s,
+    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-dock.is-scrolled {
+  background-color: var(--color-void-900);
+}
+
+.nav-dock.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(calc(-100% - 32px));
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s 0.3s,
+    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-dock.is-hidden {
+    transform: none;
+  }
+}

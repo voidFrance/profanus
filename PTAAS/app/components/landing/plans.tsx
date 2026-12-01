@@ -46,7 +46,7 @@ const PLANS = [
 /** Planos: três colunas de bordas partilhadas, um CTA por plano, sem checkout nesta página. */
 export function Plans() {
   return (
-    <SectionShell id="planos" titleId="planos-title" index="06" label="Planos" className="border-t border-void-700">
+    <SectionShell id="planos" titleId="planos-title" className="border-t border-void-700">
       <Reveal>
         <h2 id="planos-title" className="font-display text-h2 font-bold uppercase text-alabaster-100">
           Planos.
@@ -63,7 +63,7 @@ export function Plans() {
         {PLANS.map((plan) => (
           <article
             key={plan.code}
-            className={`relative isolate flex min-w-0 flex-col overflow-hidden p-4 sm:p-8 ${
+            className={`lift relative isolate flex min-w-0 flex-col overflow-hidden p-4 sm:p-8 ${
               plan.featured ? "border-t-2 border-ember bg-void-900" : "bg-void-950"
             }`}
           >
@@ -82,10 +82,9 @@ export function Plans() {
             <p className="mt-5 flex items-baseline gap-2">
               <CountTo
                 value={plan.price}
-                prefix="R$ "
                 className="font-display text-h2 font-bold leading-none text-alabaster-100"
               />
-              <span className="font-mono text-micro text-alabaster-400">/mês</span>
+              <span className="font-mono text-micro text-alabaster-400">créditos/mês</span>
             </p>
 
             <ul className="mt-5 flex flex-col gap-3 border-t border-void-700 pt-5 text-body text-alabaster-300">
@@ -102,7 +101,7 @@ export function Plans() {
                 href="/#pedido"
                 className={`group inline-flex h-11 w-full items-center justify-center gap-2 font-mono text-micro font-medium uppercase transition-colors duration-140 ease-smooth active:translate-y-px ${
                   plan.featured
-                    ? "bg-ember text-on-ember hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100"
+                    ? "cta-sheen bg-ember text-on-ember hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100"
                     : "border border-line-ui text-alabaster-100 hover-fine:border-alabaster-400 hover-fine:bg-void-800"
                 }`}
               >
@@ -120,8 +119,8 @@ export function Plans() {
       </div>
 
       <p className="mt-5 font-mono text-micro text-alabaster-400">
-        Valores em BRL, por mês, sem impostos. Sem checkout nesta página: o
-        contrato define alvos, janela de resposta e SLA.
+        Planos cobrados em créditos, debitados por varredura conforme o perfil.
+        O contrato define alvos, janela de resposta e SLA.
       </p>
     </SectionShell>
   );

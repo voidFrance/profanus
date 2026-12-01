@@ -48,3 +48,7 @@ Thumbs.db
 .claude/settings.local.json
 
 .next-overhaul/
+.next-orbit/
+
+# Saída local de varreduras do engine (evidência, relatórios, progresso)
+ev/

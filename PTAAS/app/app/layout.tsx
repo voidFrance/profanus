@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Chakra_Petch, JetBrains_Mono } from "next/font/google";
-import tokens from "@/design/tokens.json";
+import { WarmLight } from "@/components/fx/warm-light";
 import "./globals.css";
 
 /**
@@ -27,7 +27,7 @@ const DESCRIPTION =
   "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefato .md pronto para IA.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://profanus.example"),
+  metadataBase: new URL("https://profanus.com.br"),
   title: {
     default: TITLE,
     template: "%s · Profanus",
@@ -54,11 +54,20 @@ export const metadata: Metadata = {
     siteName: "Profanus",
     title: TITLE,
     description: DESCRIPTION,
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "Profanus — verificação contínua de superfície, com prova",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
+    images: ["/og.png"],
   },
   robots: { index: true, follow: true },
 };
@@ -66,8 +75,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  colorScheme: "dark",
-  themeColor: tokens.color.ink,
+  colorScheme: "light",
+  themeColor: "#f5f2ee",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -76,11 +85,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="pt-BR"
-      data-theme="dark"
+      data-theme="light"
       className={`${chakra.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
-      <body className="min-h-dvh bg-ink font-sans text-text antialiased">
+      <body className="theme-light min-h-dvh bg-ink font-sans text-text antialiased">
         {children}
+        <WarmLight />
       </body>
     </html>
   );

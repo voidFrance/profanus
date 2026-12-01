@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SpecularEdge } from "@/components/fx/specular-edge";
 import { PublicFooter } from "@/components/auth/public-footer";
 
 /**
@@ -64,9 +65,10 @@ export function SiteShell({ current, children }: SiteShellProps) {
             </Link>
             <Link
               href="/#pedido"
-              className="inline-flex h-11 items-center border border-ember bg-ember px-3 font-mono text-micro font-medium uppercase text-on-ember transition-[background-color,color] duration-140 ease-smooth hover:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100 min-[700px]:h-8"
+              className="relative isolate inline-flex h-11 items-center border border-ember bg-ember px-3 font-mono text-micro font-medium uppercase text-on-ember transition-[background-color,color] duration-140 ease-smooth hover:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100 min-[700px]:h-8"
             >
-              Pedir varredura
+              <SpecularEdge />
+              <span className="relative z-[2]">Pedir varredura</span>
             </Link>
           </div>
         </div>

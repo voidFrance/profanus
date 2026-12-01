@@ -1,0 +1,11 @@
+/* Canvas da luz especular: sobra 24px para o brilho sair da aresta.
+   O pai precisa de position:relative + isolation:isolate. */
+.specular-edge {
+  position: absolute;
+  inset: -24px;
+  z-index: 1;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+}

@@ -1,36 +1,36 @@
+import SplitFlapText from "@/components/fx/split-flap/SplitFlapText";
+
 export interface WordmarkProps {
   className?: string | undefined;
-  /** Largura em px (altura segue o viewBox). Padrão 168. */
+  /** Largura aproximada em px; o tamanho da letra deriva dela. Padrão 168. */
   size?: number | undefined;
 }
 
 /**
- * Wordmark PROFANUS v2 — Chakra Petch 700, tracking .22em, alabaster.
- * SVG para que `width`/CSS continuem a escalar o conjunto (contrato antigo).
- * O símbolo "P" em ember vive no NavDock, não aqui.
+ * Wordmark PROFANUS v3 — painel split-flap: oito placas em tinta (alabaster-100)
+ * com letra em void-950, Chakra Petch 700. Vira uma vez ao montar; movimento
+ * reduzido mostra a palavra direto. 8 placas × .78em + 7 vãos × .08em = 6.8em.
+ * O span externo carrega `className` porque o CSS do componente não tem camada
+ * e venceria utilitários como `hidden`.
  */
 export function Wordmark({ className = "", size = 168 }: WordmarkProps) {
   return (
-    <svg
-      viewBox="0 0 140 28"
-      width={size}
-      height={Math.round((size * 28) / 140)}
-      role="img"
-      aria-label="PROFANUS"
-      className={className}
-    >
-      <text
-        x="0"
-        y="21.5"
-        fontFamily="var(--font-chakra), ui-sans-serif, system-ui, sans-serif"
-        fontSize="20"
-        textLength="138"
-        lengthAdjust="spacing"
-        fontWeight="700"
-        fill="var(--color-alabaster-100)"
-      >
-        PROFANUS
-      </text>
-    </svg>
+    <span className={className}>
+      <SplitFlapText
+        text="PROFANUS"
+        padTo={8}
+        flipDuration={0.09}
+        stagger={0.05}
+        flipsPerChar={6}
+        charset="alpha"
+        tileColor="var(--color-alabaster-100)"
+        textColor="var(--color-void-950)"
+        tileRadius="0.12em"
+        gap="0.08em"
+        fontSize={Math.round((size / 6.8) * 10) / 10}
+        depth={0.45}
+        style={{ fontFamily: "var(--font-display)", verticalAlign: "middle" }}
+      />
+    </span>
   );
 }

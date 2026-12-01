@@ -3,19 +3,18 @@ import Link from "next/link";
 import { SiteShell } from "./_components/site-shell";
 import { publicBaseUrl } from "./_components/base-url";
 import { Frame } from "@/components/hud/frame";
-import { SectionLabel } from "@/components/hud/section-label";
 import { PLANS } from "./plans";
 
 export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
   title: "Preços",
   description:
-    "Três regimes de verificação contínua: Essencial, Contínuo e Operado. Alvos, cadência e retenção de evidência. Preços em BRL, sob proposta comercial.",
+    "Três regimes de verificação contínua: Essencial, Contínuo e Operado. Alvos, cadência e retenção de evidência. Cobrança em créditos, debitados por varredura.",
   alternates: { canonical: "/precos" },
   openGraph: {
     title: "Preços · Profanus",
     description:
-      "Essencial, Contínuo e Operado: alvos, cadência e retenção de evidência. Preços em BRL, sob proposta.",
+      "Essencial, Contínuo e Operado: alvos, cadência e retenção de evidência. Cobrança em créditos.",
     url: "/precos",
   },
 };
@@ -26,9 +25,6 @@ export default function PrecosPage() {
       <section aria-labelledby="precos-title" className="border-b border-void-700">
         <div className="mx-auto max-w-[1280px] px-4 pb-13 pt-24 md:px-6 lg:px-8 lg:pt-32">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-8">
-            <SectionLabel index="06" className="shrink-0 lg:w-40 lg:pt-3">
-              Planos
-            </SectionLabel>
             <div>
               <h1
                 id="precos-title"
@@ -40,7 +36,7 @@ export default function PrecosPage() {
                 </span>
               </h1>
               <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
-                Proposta comercial em BRL, activada depois da posse validada.
+                Cobrança em créditos, activada depois da posse validada.
               </p>
             </div>
           </div>
@@ -111,9 +107,9 @@ export default function PrecosPage() {
           </div>
 
           <p className="mt-8 max-w-[65ch] border-t border-void-700 pt-5 text-micro normal-case tracking-normal text-alabaster-400">
-            Os valores são uma proposta comercial em BRL, por mês e sem
-            impostos. Não há checkout, cobrança nem Pix nesta página; o
-            contrato define alvos, janela de resposta e SLA.
+            Os planos são cobrados em créditos, debitados por varredura
+            conforme o perfil (rápido, padrão ou profundo). O contrato define
+            alvos, janela de resposta e SLA.
           </p>
         </div>
       </section>

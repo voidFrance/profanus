@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { SysClock } from "@/components/hud/sys-clock";
+import { AuthBackdrop } from "@/components/fx/auth-backdrop";
+import { WarmLightSwitch } from "@/components/fx/warm-light";
 import { PublicFooter } from "./public-footer";
 
 interface AuthShellProps {
@@ -14,6 +16,7 @@ interface AuthShellProps {
 export function AuthShell({ children }: AuthShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-void-950 text-alabaster-100">
+      <AuthBackdrop />
       <main
         id="conteudo"
         className="flex flex-1 items-center justify-center px-4 py-8 md:px-6 md:py-13"
@@ -26,6 +29,7 @@ export function AuthShell({ children }: AuthShellProps) {
             <SysClock className="hud-micro tabular-nums" />
           </div>
           {children}
+          <WarmLightSwitch className="mt-5 self-end" />
         </div>
       </main>
 

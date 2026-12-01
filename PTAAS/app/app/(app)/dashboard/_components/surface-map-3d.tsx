@@ -36,7 +36,7 @@ export function SurfaceMap3D({ cells }: { cells: SurfaceCell[] }) {
           Superfície
         </h2>
         <span className="font-mono text-micro font-medium uppercase text-alabaster-400">
-          Altura = severidade máxima · arraste para girar
+          Uma gaveta por alvo · clique para abrir · arraste para girar
         </span>
       </header>
       <p className="sr-only">
@@ -44,13 +44,13 @@ export function SurfaceMap3D({ cells }: { cells: SurfaceCell[] }) {
         detalhe de cada um.
       </p>
       <WebGLGate
-        className="h-[280px]"
+        className="h-[320px]"
         fallback={
-          <p className="flex h-[280px] items-center px-4 text-sm text-alabaster-400">
+          <p className="flex h-[320px] items-center px-4 text-sm text-alabaster-400">
             Sem WebGL neste navegador. A tabela de alvos abaixo mostra o mesmo.
           </p>
         }
-        placeholder={<div className="h-[280px]" />}
+        placeholder={<div className="h-[320px]" />}
         scene={(handle) => <SurfaceMapScene cells={cells} {...handle} />}
       />
     </section>

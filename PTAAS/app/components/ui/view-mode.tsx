@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Kbd } from "./kbd";
 
 export type ViewMode = "dev" | "ceo";
 
@@ -75,26 +74,6 @@ export function ViewModeSwitch() {
     ceo: null,
   });
 
-  useEffect(() => {
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key !== "v" && event.key !== "V") return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
-      ) {
-        return;
-      }
-      setMode(mode === "dev" ? "ceo" : "dev");
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, setMode]);
-
   function onButtonKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
@@ -137,7 +116,6 @@ export function ViewModeSwitch() {
           );
         })}
       </div>
-      <Kbd>v</Kbd>
     </div>
   );
 }

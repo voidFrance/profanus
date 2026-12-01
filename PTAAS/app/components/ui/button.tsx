@@ -19,7 +19,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
     "border border-ember bg-ember text-on-ember hover-fine:not-disabled:border-ember-hot hover-fine:not-disabled:bg-ember-hot " +
-    "active:not-disabled:border-blood active:not-disabled:bg-blood active:not-disabled:text-text-primary",
+    "active:not-disabled:border-blood active:not-disabled:bg-blood active:not-disabled:text-on-blood",
   outline:
     "border border-line-ui bg-void-900 text-text-primary hover-fine:not-disabled:border-text-meta hover-fine:not-disabled:bg-void-800",
   ghost:
