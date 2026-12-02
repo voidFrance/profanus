@@ -250,8 +250,22 @@ class KB:
                 hit.append(nid)
         return sorted(hit, reverse=True)
 
+    def prova(self, nid: str, rel: str = "Cita") -> list[str]:
+        """Citacoes de um no, a mais forte primeiro.
+
+        Forte = trecho com `fonte` e `sha256` (registro oficial do NVD, noticia
+        carimbada com hash do documento). Fraca = so o caminho de um ficheiro
+        local. Quem cita usa a primeira: sem esta ordem um template do nuclei
+        aparecia antes do registro do NVD.
+        """
+
+        def peso(t: str) -> tuple[int, str]:
+            n = self.n.get(t) or {}
+            return (0 if (n.get("fonte") and n.get("sha256")) else 1, t)
+
+        return sorted(self.o(nid, rel) or [], key=peso)
+
     def summary(self) -> dict[str, Any]:
-        # `conhecimento` e o numero honesto: exclui os nos `trecho` (o texto da prova).
         # `nodes` fica com o total, para quem quiser o tamanho do ficheiro.
         return {"path": self.path, "nodes": len(self.n), "edges": self.edges,
                 "conhecimento": int(self.meta.get("nos_conhecimento") or len(self.n)),
