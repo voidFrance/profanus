@@ -83,3 +83,15 @@ export function formatDetected(value: Date | string | null | undefined): string 
   return `${pad(date.getUTCDate())} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ` +
     `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
 }
+
+/** Idade curta para filas: `há 3 min`, `há 5 h`, `há 2 d`. */
+export function formatAge(value: Date | string | null | undefined, now: number = Date.now()): string {
+  const date = toDate(value);
+  if (!date) return '—';
+  const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60_000));
+  if (minutes < 1) return 'agora';
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  return `há ${Math.floor(hours / 24)} d`;
+}

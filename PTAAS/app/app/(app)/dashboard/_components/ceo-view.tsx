@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { ArrowLink } from "@/app/(app)/_components/actions";
+import { SeverityBadge } from "@/app/(app)/_components/status";
 import type { DashboardData } from "../data";
 import type { SeverityCounts } from "@/lib/queries/shared";
 import { NumberTicker } from "@/components/vendor/number-ticker";
@@ -52,7 +53,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
 
   return (
     <div className="space-y-5">
-      <p className="frame px-4 py-4 text-body leading-relaxed text-alabaster-100">
+      <p className="frame text-pretty px-4 py-4 text-h3 font-semibold text-alabaster-100 sm:px-5">
         {buildSummary(data, criticalAssets)}
       </p>
 
@@ -61,10 +62,10 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
         className="frame p-4 sm:p-5"
       >
         <header className="flex items-center justify-between gap-4">
-          <h2 id="exposure-title" className="text-body font-medium text-alabaster-100">
+          <h2 id="exposure-title" className="text-h3 font-semibold text-alabaster-100">
             Exposição atual
           </h2>
-          <span className="font-mono text-micro tabular-nums text-alabaster-300">
+          <span className="font-mono text-micro tracking-normal tabular-nums text-alabaster-300">
             {total} abertos
           </span>
         </header>
@@ -111,10 +112,10 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           className="frame p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="risk-title" className="text-body font-medium text-alabaster-100">
+            <h2 id="risk-title" className="text-h3 font-semibold text-alabaster-100">
               Alvos em risco
             </h2>
-            <span className="font-mono text-micro tabular-nums text-alabaster-300">
+            <span className="font-mono text-micro tracking-normal tabular-nums text-alabaster-300">
               {atRisk.length} de {data.assetsTotal}
             </span>
           </header>
@@ -129,9 +130,7 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
                     <span className="min-w-0 truncate font-mono text-body text-alabaster-100">
                       {asset.value}
                     </span>
-                    <span className="shrink-0 font-mono text-micro uppercase text-alabaster-400">
-                      {asset.maxSeverity === "crit" ? "Crítica" : "Alta"}
-                    </span>
+                    <SeverityBadge severity={asset.maxSeverity === "crit" ? "crit" : "high"} />
                   </Link>
                 </li>
               ))}
@@ -146,12 +145,12 @@ export function CeoView({ data, counts }: { data: DashboardData; counts: Severit
           className="frame p-4 sm:p-5"
         >
           <header className="flex items-center justify-between gap-4">
-            <h2 id="coverage-title" className="text-body font-medium text-alabaster-100">
+            <h2 id="coverage-title" className="text-h3 font-semibold text-alabaster-100">
               Cobertura
             </h2>
             <ArrowLink href="/assets">Ver alvos</ArrowLink>
           </header>
-          <p className="mt-3 font-display text-h2 uppercase leading-none tabular-nums text-alabaster-100">
+          <p className="mt-3 font-display text-h2 font-bold uppercase tabular-nums text-alabaster-100">
             <NumberTicker value={verifiedPercent} delay={SEGMENTS.length * STAGGER} />%
           </p>
           <p className="mt-2 text-body text-alabaster-400 tabular-nums">

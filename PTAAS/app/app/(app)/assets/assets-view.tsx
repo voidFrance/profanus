@@ -246,7 +246,7 @@ export function AssetsView({
                   <tbody
                     className={`border-b border-void-700/70 last:border-b-0 ${asset.id === createdId ? "fx-print" : ""}`}
                   >
-                    <tr className="row-rail group transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 has-[a:focus-visible]:bg-void-850">
+                    <tr className="group transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 has-[a:focus-visible]:bg-void-850">
                       <td className="max-w-72 px-4 py-3.5 align-middle">
                         <Link
                           href={`/assets/${asset.id}` as Route}

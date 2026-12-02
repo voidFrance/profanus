@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Chakra_Petch, JetBrains_Mono } from "next/font/google";
+import { Chakra_Petch, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { WarmLight } from "@/components/fx/warm-light";
 import "./globals.css";
 
 /**
  * Tipografia: Chakra Petch 600/700 em caixa alta só para display;
- * JetBrains Mono para todo o resto (corpo, dados, HUD), com zero cortado
- * e números tabulares.
+ * JetBrains Mono para dado (hosts, datas, números, HUD), com zero cortado
+ * e números tabulares; IBM Plex Sans para prosa e títulos do console.
  */
 const chakra = Chakra_Petch({
   subsets: ["latin", "latin-ext"],
@@ -19,6 +19,12 @@ const chakra = Chakra_Petch({
 const jetbrains = JetBrains_Mono({
   subsets: ["latin", "latin-ext"],
   variable: "--font-jetbrains",
+  display: "swap",
+});
+
+const plex = IBM_Plex_Sans({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-plex",
   display: "swap",
 });
 
@@ -86,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme="dark"
-      className={`${chakra.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${chakra.variable} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased">
         {children}

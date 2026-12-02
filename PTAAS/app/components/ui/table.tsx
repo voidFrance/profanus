@@ -52,7 +52,7 @@ export function Tr({
 }: HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={`row-rail h-11 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800 aria-selected:bg-ember-wash focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot ${className}`}
+      className={`h-11 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-800 aria-selected:bg-ember-wash focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot ${className}`}
       {...props}
     />
   );

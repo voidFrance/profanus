@@ -56,6 +56,26 @@ export function normalizeRunState(raw: string | null | undefined): RunState {
   return 'pending';
 }
 
+/**
+ * Uma varredura "em curso" há mais tempo que isto já não é sinal de vida: o
+ * worker devolve runs presos a `error` depois de PROFANUS_WORKER_STALE_MIN
+ * (30 min por omissão), então o dobro disso — nunca menos de 1 h — só passa se
+ * o próprio worker parou. A UI deixa de girar o glifo e diz "Sem resposta".
+ */
+const STALE_MIN = Number.parseInt(process.env.PROFANUS_WORKER_STALE_MIN ?? '', 10);
+export const RUN_UNRESPONSIVE_MS =
+  Math.max(60, 2 * (Number.isFinite(STALE_MIN) && STALE_MIN > 0 ? STALE_MIN : 30)) * 60_000;
+
+export function isRunUnresponsive(
+  state: RunState,
+  startedAt: Date | string | null | undefined,
+  now: number,
+): boolean {
+  if (state !== 'running' || !startedAt) return false;
+  const started = new Date(startedAt).getTime();
+  return Number.isFinite(started) && now - started > RUN_UNRESPONSIVE_MS;
+}
+
 export interface SeverityCounts {
   crit: number;
   high: number;

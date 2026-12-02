@@ -5,7 +5,7 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
 import { PrimaryLink } from "@/app/(app)/_components/actions";
-import { RunStatus } from "@/app/(app)/_components/status";
+import { RunStatus, StalledRunStatus } from "@/app/(app)/_components/status";
 import {
   DataTable,
   DataTbody,
@@ -19,7 +19,7 @@ import { CallChip } from "@/components/ui/call-chip";
 import { getSession } from "@/lib/auth";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { listRuns } from "@/lib/queries/runs";
-import { RUN_STATES, type RunState } from "@/lib/queries/shared";
+import { RUN_STATES, isRunUnresponsive, type RunState } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Varreduras" };
 
@@ -50,6 +50,7 @@ export default async function RunsPage({
 
   const params = await searchParams;
   const stateFilter = parseState(params.estado);
+  const now = Date.now();
   const runs = await listRuns(session.orgId, {
     state: stateFilter,
     limit: 100,
@@ -122,20 +123,18 @@ export default async function RunsPage({
           </DataThead>
           <DataTbody>
             {runs.map((run) => {
-              const exitCode = runExitCode(run.state);
+              const exitCode = runExitCode(run.counters);
+              const stalled = isRunUnresponsive(run.state, run.startedAt, now);
               return (
                 <DataTr
                   key={run.id}
-                  className="group relative hover-fine:bg-void-850/60 active:bg-void-800 has-[:focus-visible]:bg-void-850/60"
+                  className="relative h-12 active:bg-void-800 has-[:focus-visible]:bg-void-850"
                 >
-                  <DataTd className="py-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="mr-1.5 inline-block font-mono text-ember opacity-0 transition-opacity duration-(--motion-dur-1) ease-smooth group-hover:opacity-100 group-focus-within:opacity-100"
-                    >
-                      $
-                    </span>
-                    {run.state === "running" ? (
+                  <DataTd className="py-0">
+                    <span className="flex items-center gap-2.5">
+                    {stalled ? (
+                      <StalledRunStatus startedAt={run.startedAt} />
+                    ) : run.state === "running" ? (
                       <CallChip
                         status="running"
                         name="varredura"
@@ -144,13 +143,10 @@ export default async function RunsPage({
                     ) : (
                       <RunStatus state={run.state} />
                     )}
-                    {exitCode === null ? null : (
-                      <span className="ml-2.5">
-                        <ExitChip code={exitCode} ok={run.state === "done"} />
-                      </span>
-                    )}
+                    {exitCode === null ? null : <ExitChip code={exitCode} />}
+                    </span>
                   </DataTd>
-                  <DataTd className="max-w-64 py-2.5">
+                  <DataTd className="max-w-64 py-0">
                     <Link
                       href={`/runs/${run.id}` as Route}
                       title={run.assetValue}
@@ -159,13 +155,13 @@ export default async function RunsPage({
                       {run.assetValue}
                     </Link>
                   </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 text-micro text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap py-0 text-micro text-alabaster-300 tabular-nums">
                     {formatDetected(run.startedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 font-mono text-micro text-alabaster-300 tabular-nums">
+                  <DataTd className="whitespace-nowrap py-0 font-mono text-micro text-alabaster-300 tabular-nums">
                     {formatDuration(run.startedAt, run.finishedAt)}
                   </DataTd>
-                  <DataTd className="whitespace-nowrap py-2.5 text-micro tabular-nums">
+                  <DataTd className="whitespace-nowrap py-0 text-micro tabular-nums">
                     <span className="text-alabaster-100">
                       {run.findingsCount}
                     </span>

@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="grain relative isolate min-h-dvh bg-void-950 text-alabaster-100">
+    <div className="grain relative isolate min-h-dvh bg-void-950 font-text text-alabaster-100">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-(--z-modal) focus:border focus:border-line-ui focus:bg-void-900 focus:px-4 focus:py-3 focus:font-mono focus:text-body focus:text-alabaster-100 focus:outline focus:outline-2 focus:outline-ember"

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { salesWhatsappHref } from "@/lib/sales";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
@@ -52,10 +53,7 @@ export default async function CreditosPage() {
   if (!session) redirect("/login");
 
   const data = await getCreditSummary(session.orgId);
-  const salesNumber = process.env.NEXT_PUBLIC_SALES_WHATSAPP;
-  const salesHref = salesNumber
-    ? `https://wa.me/${salesNumber}?text=${encodeURIComponent("Olá, gostaria de contratar créditos para a minha organização.")}`
-    : null;
+  const salesHref = salesWhatsappHref("Olá, gostaria de contratar créditos para a minha organização.");
   // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
   const lastTopUp = data.transactions.find(
     (tx) => tx.kind === "purchase" && tx.delta > 0,
@@ -118,20 +116,14 @@ export default async function CreditosPage() {
                     </span>
                   ) : null}
                 </p>
-                {salesHref ? (
-                  <a
-                    href={salesHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
-                  >
-                    Falar com vendas
-                  </a>
-                ) : (
-                  <p className="mt-4 text-micro leading-relaxed text-alabaster-400">
-                    A contratação de créditos é feita diretamente com a equipe comercial.
-                  </p>
-                )}
+                <a
+                  href={salesHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                >
+                  Falar com vendas
+                </a>
               </article>
             </PixelCard>
           ))}

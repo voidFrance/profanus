@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
 import { assets, findings, runs } from '@/db/schema';
 
@@ -45,6 +45,7 @@ export interface DashboardAsset {
 
 export interface DashboardRun {
   id: string;
+  assetId: string;
   assetValue: string;
   state: string;
   startedAt: Date;
@@ -57,6 +58,8 @@ export interface AttentionFinding {
   id: string;
   title: string;
   assetValue: string;
+  /** Início do run que o detectou: a idade do achado na fila. */
+  detectedAt: Date;
 }
 
 export interface DashboardData {
@@ -124,6 +127,7 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
     const lastRows = await tx
       .select({
         id: runs.id,
+        assetId: runs.assetId,
         assetValue: assets.value,
         state: runs.state,
         startedAt: runs.startedAt,
@@ -169,6 +173,7 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
         id: findings.id,
         title: findings.title,
         assetValue: assets.value,
+        detectedAt: runs.startedAt,
       })
       .from(findings)
       .innerJoin(runs, eq(findings.runId, runs.id))
@@ -179,7 +184,7 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
           inArray(findings.severity, ['critical', 'crit']),
         ),
       )
-      .orderBy(desc(runs.startedAt), desc(findings.id))
+      .orderBy(asc(runs.startedAt), asc(findings.id))
       .limit(3);
 
     const pendingCount = assetRows.filter((asset) => asset.verifiedAt === null).length;

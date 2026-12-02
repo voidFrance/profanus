@@ -41,7 +41,7 @@ export default async function AssetDetailPage({
     <div className="fx-stagger space-y-6">
       <PageHeader
         back={{ href: "/assets", label: "Alvos" }}
-        title={<span className="break-all font-mono text-h2 sm:text-h2">{asset.value}</span>}
+        title={<span className="break-all font-mono text-h2">{asset.value}</span>}
         description={`${kindLabel} · cadastrado em ${formatDetected(asset.createdAt)}`}
       />
 
@@ -70,7 +70,10 @@ export default async function AssetDetailPage({
           <dd className="mt-1.5 font-mono text-micro tabular-nums">
             <span className="text-alabaster-100">{findingsCount}</span>
             {critCount > 0 ? (
-              <span className="text-sev-critical"> · {critCount} críticos</span>
+              <span className="text-sev-critical">
+                {" · "}
+                {critCount} {critCount === 1 ? "crítico" : "críticos"}
+              </span>
             ) : null}
           </dd>
         </div>
@@ -127,14 +130,14 @@ export default async function AssetDetailPage({
                   <DataTd className="whitespace-nowrap font-mono text-micro tabular-nums">
                     <span className="text-alabaster-100">{run.findingsCount}</span>
                     {run.critCount > 0 ? (
-                      <span className="text-alabaster-400">
+                      <span className="text-sev-critical">
                         <span aria-hidden="true"> · </span>
-                        <span className="text-sev-critical">{run.critCount} críticos</span>
+                        {run.critCount} {run.critCount === 1 ? "crítico" : "críticos"}
                       </span>
                     ) : null}
                   </DataTd>
                   <DataTd className="text-right">
-                    <ArrowLink href={`/runs/${run.id}` as Route} className="active:scale-[0.98]">
+                    <ArrowLink href={`/runs/${run.id}` as Route} className="-my-2 px-2 py-2 active:scale-[0.98]">
                       Abrir
                     </ArrowLink>
                   </DataTd>
