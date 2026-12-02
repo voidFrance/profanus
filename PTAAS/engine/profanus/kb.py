@@ -251,7 +251,11 @@ class KB:
         return sorted(hit, reverse=True)
 
     def summary(self) -> dict[str, Any]:
+        # `conhecimento` e o numero honesto: exclui os nos `trecho` (o texto da prova).
+        # `nodes` fica com o total, para quem quiser o tamanho do ficheiro.
         return {"path": self.path, "nodes": len(self.n), "edges": self.edges,
+                "conhecimento": int(self.meta.get("nos_conhecimento") or len(self.n)),
+                "trechos": int(self.meta.get("trechos_citados") or 0),
                 "meta": {k: v for k, v in self.meta.items() if isinstance(v, (str, int, float))}}
 
 
