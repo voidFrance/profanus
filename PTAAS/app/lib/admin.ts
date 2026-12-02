@@ -29,6 +29,16 @@ export class OrgNotFoundError extends Error {
   }
 }
 
+/** O delta estourou o int4 de credit_wallets.balance (Postgres 22003). */
+export class CreditRangeError extends Error {
+  readonly delta: number;
+  constructor(delta: number) {
+    super(`ajuste fora do alcance do saldo: ${delta} créditos`);
+    this.name = 'CreditRangeError';
+    this.delta = delta;
+  }
+}
+
 /** Estorno maior que o saldo. A mensagem é montada aqui — nunca vem do banco. */
 export class InsufficientBalanceError extends Error {
   readonly balance: number;
@@ -207,11 +217,19 @@ export async function adjustCredits(
       throw err;
     }
 
-    const updated = await tx.execute(sql`
-      UPDATE credit_wallets
-         SET balance = balance + ${adj.delta}, updated_at = now()
-       WHERE org_id = ${adj.orgId}::uuid AND balance + ${adj.delta} >= 0
-      RETURNING balance`);
+    let updated: { rows: unknown[] };
+    try {
+      updated = await tx.execute(sql`
+        UPDATE credit_wallets
+           SET balance = balance + ${adj.delta}, updated_at = now()
+         WHERE org_id = ${adj.orgId}::uuid AND balance + ${adj.delta} >= 0
+        RETURNING balance`);
+    } catch (err) {
+      // drizzle embrulha o erro do pg: o código fica na causa.
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.code ?? e.cause?.code) === '22003') throw new CreditRangeError(adj.delta);
+      throw err;
+    }
 
     const row = updated.rows[0] as { balance: number } | undefined;
     if (!row) {

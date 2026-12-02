@@ -1,4 +1,5 @@
 import { buildCsrfCookieOptions, CSRF_COOKIE_NAME, generateCsrfToken } from '@/lib/csrf';
+import { revokeOtherSessions } from '@/lib/auth';
 import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -95,6 +96,8 @@ export async function POST(request: Request) {
     const previousToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
     const session = await rotateSession(previousToken, user.id, { ip, ua });
+    // Uma sessão viva por usuário: a anterior morre aqui, mesmo que não seja o cookie.
+    await revokeOtherSessions(user.id, session.token);
 
     const response = NextResponse.json(
       {

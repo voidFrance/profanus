@@ -13,7 +13,7 @@ import { pool, withTenant } from '../db/client.ts';
 
 register(new URL('./esm-alias-loader.mjs', import.meta.url));
 
-const { adminOverview, adjustCredits, isAdminUser } = (await import(
+const { adminOverview, adjustCredits, CreditRangeError, isAdminUser } = (await import(
   '../lib/admin.ts'
 )) as typeof import('../lib/admin');
 const { createSession, generateApiKey, SESSION_COOKIE_NAME } = (await import(
@@ -295,6 +295,36 @@ test('runs e orgs: parametro invalido -> 400', { skip: !HAS_DB }, async () => {
     assert.equal(res.status, 400, path);
     assert.equal((await json<{ code: string }>(res)).code, 'bad_request');
   }
+});
+
+test('ajuste acima do int4 vira CreditRangeError e nao grava transacao', { skip: !HAS_DB }, async () => {
+  const snapshot = async () => {
+    const r = await withTenant(ORG_A, (tx) =>
+      tx.execute(sql`SELECT balance FROM credit_wallets WHERE org_id = ${ORG_A}::uuid`),
+    );
+    const t = await withTenant(ORG_A, (tx) =>
+      tx.execute(sql`SELECT count(*)::int AS n FROM credit_transactions
+                      WHERE org_id = ${ORG_A}::uuid AND kind = 'adjustment'`),
+    );
+    return {
+      balance: (r.rows[0] as { balance: number }).balance,
+      adjustments: (t.rows[0] as { n: number }).n,
+    };
+  };
+  const before = await snapshot();
+
+  await assert.rejects(
+    () =>
+      adjustCredits(
+        { userId: adminId },
+        { orgId: ORG_A, delta: 2_147_483_647, reason: 'estouro de int4' },
+      ),
+    (e: unknown) => e instanceof CreditRangeError,
+  );
+
+  const after = await snapshot();
+  assert.equal(after.balance, before.balance, 'estouro nao pode mexer no saldo');
+  assert.equal(after.adjustments, before.adjustments, 'estouro nao pode gravar transacao');
 });
 
 test.after(async () => {

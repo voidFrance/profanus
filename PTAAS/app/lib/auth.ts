@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
-import { and, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { resolveClientIpFromHeaders } from './client-ip.ts';
 import type { db as dbType, DbTransaction } from '../db/client';
 
@@ -153,6 +153,58 @@ export async function rotateSession(
     }
     return createSession(userId, meta, tx);
   });
+}
+
+/**
+ * Política: uma sessão viva por usuário. Chamado no login depois de criar a
+ * nova — é o que impede que um token roubado sobreviva a "entrar de novo"
+ * (achado A2 do pentest de 02/12/2026).
+ */
+export async function revokeOtherSessions(
+  userId: string,
+  keepToken: string,
+  executor?: DbTransaction | typeof dbType,
+): Promise<number> {
+  const { db } = await import('../db/client');
+  const { sessions } = await import('../db/schema');
+  const exec = executor ?? db;
+  const revoked = await exec
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        isNull(sessions.revokedAt),
+        ne(sessions.tokenHash, hashSessionToken(keepToken)),
+      ),
+    )
+    .returning({ id: sessions.id });
+  return revoked.length;
+}
+
+/**
+ * Logout: encerra TODAS as sessões vivas do dono do token, não só a corrente.
+ * É o "sair de todos" — o mesmo achado A2, do lado do logout.
+ */
+export async function revokeAllSessionsForToken(
+  token: string,
+  executor?: DbTransaction | typeof dbType,
+): Promise<number> {
+  const { db } = await import('../db/client');
+  const { sessions } = await import('../db/schema');
+  const exec = executor ?? db;
+  const [row] = await exec
+    .select({ userId: sessions.userId })
+    .from(sessions)
+    .where(eq(sessions.tokenHash, hashSessionToken(token)))
+    .limit(1);
+  if (!row) return 0;
+  const revoked = await exec
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(sessions.userId, row.userId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+  return revoked.length;
 }
 
 export interface SessionLookupRow extends AuthenticatedSession, SessionRecord {}

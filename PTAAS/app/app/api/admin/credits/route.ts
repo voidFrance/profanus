@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
   adjustCredits,
+  CreditRangeError,
   InsufficientBalanceError,
   isAdminRequest,
   OrgNotFoundError,
@@ -28,9 +29,19 @@ import { parseBodyLimited } from '@/lib/validate';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
+/** Teto de um ajuste manual: 1 milhão de créditos (~32 anos do plano Operado).
+ *  Sem ele, um único POST põe o saldo no limite do int4 (2.147.483.647) — e
+ *  repetir estoura a coluna e vira 500. */
+const MAX_ADJUSTMENT = 1_000_000;
+
 const Body = z.object({
   orgId: z.string().uuid(),
-  delta: z.number().int().refine((v) => v !== 0, 'delta não pode ser zero'),
+  delta: z
+    .number()
+    .int()
+    .min(-MAX_ADJUSTMENT)
+    .max(MAX_ADJUSTMENT)
+    .refine((v) => v !== 0, 'delta não pode ser zero'),
   reason: z.string().trim().min(3).max(200),
 });
 
@@ -80,6 +91,7 @@ export async function POST(request: Request) {
     // sabemos descrever viram 409; o resto é internal_error.
     if (err instanceof OrgNotFoundError) return apiError('conflict', err.message, 409);
     if (err instanceof InsufficientBalanceError) return apiError('conflict', err.message, 409);
+    if (err instanceof CreditRangeError) return apiError('conflict', err.message, 409);
     return internalError();
   }
 }

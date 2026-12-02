@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
   buildSessionCookieOptions,
-  revokeSessionByToken,
+  revokeAllSessionsForToken,
   SESSION_COOKIE_NAME,
 } from '@/lib/auth';
 import { apiError, internalError } from '@/lib/api-error';
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
     if (token) {
-      await revokeSessionByToken(token);
+      await revokeAllSessionsForToken(token);
     }
 
     const response = NextResponse.json({ ok: true }, { status: 200 });
