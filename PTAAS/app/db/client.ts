@@ -7,10 +7,13 @@ import * as schema from './schema.ts';
  * Em produção `DATABASE_URL` é obrigatório: sem ele a app ligaria a um Postgres
  * local com uma credencial conhecida (`profanus:profanus`) em vez de falhar alto.
  * Em dev e nos testes o fallback do contentor fica, para `HAS_DB` continuar a skipar.
+ * No `next build` a URL fica vazia: o Pool só liga na primeira query, e o build não
+ * deve tocar na BD (docs/OPERACAO.md §5); se tocar, falha alto por falta de ligação.
  */
-function resolveConnectionString(): string {
+function resolveConnectionString(): string | undefined {
   const configured = process.env.DATABASE_URL?.trim();
   if (configured) return configured;
+  if (process.env.NEXT_PHASE === 'phase-production-build') return undefined;
   if (process.env.NODE_ENV === 'production') {
     throw new Error('DATABASE_URL é obrigatório em produção (sem fallback de credencial)');
   }
