@@ -158,6 +158,7 @@ export async function POST(request: Request) {
         const [asset] = await tx
           .select({
             id: assets.id,
+            orgId: assets.orgId,
             value: assets.value,
             verifiedAt: assets.verifiedAt,
             verificationExpiresAt: assets.verificationExpiresAt,
