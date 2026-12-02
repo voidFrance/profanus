@@ -4,7 +4,7 @@ import { Reveal } from "@/components/landing/motion-primitives";
 import { CountTo } from "@/components/landing/motion-kit";
 import { PointerLight } from "@/components/landing/pointer-light";
 import { SectionShell } from "@/components/landing/section-shell";
-import { PLANS, planPriceBrl } from "@/app/precos/plans";
+import { PLANS, planCta, planPriceBrl } from "@/app/precos/plans";
 
 
 /** Planos: quatro colunas de bordas partilhadas, um CTA por plano, sem checkout nesta página. */
@@ -34,9 +34,7 @@ export function Plans() {
 
       <div className="mt-8 grid gap-px border border-void-700 bg-void-700 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan) => {
-          const href = plan.sales
-            ? (`/precos?plano=${plan.code}#proposta` as const)
-            : ("/registro" as const);
+          const cta = planCta(plan);
           const ctaClassName = `group inline-flex h-11 w-full items-center justify-center gap-2 font-mono text-micro font-medium uppercase transition-colors duration-140 ease-smooth active:translate-y-px ${
             plan.featured
               ? "cta-sheen bg-ember text-on-ember hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100"
@@ -44,7 +42,7 @@ export function Plans() {
           }`;
           const ctaContent = (
             <>
-              {plan.sales ? "Pedir proposta" : "Criar conta"}
+              {cta.label}
               <span
                 aria-hidden="true"
                 className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
@@ -120,7 +118,13 @@ export function Plans() {
 
               <div className="mt-auto pt-8">
                 <Spark className="block">
-                  <Link href={href} className={ctaClassName}>
+                  <Link
+                    href={cta.href}
+                    className={ctaClassName}
+                    {...(cta.external
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
+                  >
                     {ctaContent}
                   </Link>
                 </Spark>

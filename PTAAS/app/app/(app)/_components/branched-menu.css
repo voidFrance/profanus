@@ -274,3 +274,99 @@
     transform: none;
   }
 }
+
+/* Carteira — atalho de saldo + compra (wallet-chip.tsx).
+   Hairline flat como o resto do menu; ember só no "+" e no saldo zerado. */
+.wallet-chip {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-900);
+  padding: 8px 12px;
+  color: var(--color-alabaster-300);
+  transition:
+    border-color 140ms var(--ease-smooth),
+    background-color 140ms var(--ease-smooth),
+    color 140ms var(--ease-smooth);
+}
+
+.wallet-chip__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wallet-chip__amount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-alabaster-100);
+}
+
+.wallet-chip__plus {
+  color: var(--color-ember-text);
+  transition: transform 220ms var(--ease-snap);
+}
+
+.wallet-chip[data-empty] {
+  border-color: var(--color-ember);
+}
+
+.wallet-chip[data-empty] .wallet-chip__amount {
+  color: var(--color-ember-text);
+}
+
+/* A moeda cai para dentro da carteira ao apontar: feedback de "adicionar". */
+.wallet-chip .ai-coin {
+  transform-box: view-box;
+  transition:
+    transform 320ms var(--ease-snap),
+    opacity 160ms var(--ease-smooth);
+}
+
+.wallet-chip:active {
+  transform: translateY(1px);
+  transition: transform 120ms var(--ease-snap);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wallet-chip:hover {
+    border-color: var(--color-line-ui);
+    background: var(--color-void-850);
+    color: var(--color-alabaster-100);
+  }
+
+  .wallet-chip:hover .ai-coin {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+
+  .wallet-chip:hover .wallet-chip__plus {
+    transform: rotate(90deg);
+  }
+}
+
+.wallet-chip:focus-visible .ai-coin {
+  transform: translateY(6px);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-chip,
+  .wallet-chip:active,
+  .wallet-chip__plus,
+  .wallet-chip .ai-coin {
+    transition: none;
+    transform: none;
+  }
+
+  .wallet-chip:hover .wallet-chip__plus,
+  .wallet-chip:hover .ai-coin,
+  .wallet-chip:focus-visible .ai-coin {
+    transform: none;
+  }
+}

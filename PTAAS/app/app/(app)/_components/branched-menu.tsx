@@ -19,6 +19,7 @@ import { WarmLightSwitch } from "@/components/fx/warm-light";
 import { useViewMode } from "@/components/ui/view-mode";
 import { ShortcutsHelp } from "./shortcuts-help";
 import { useConsoleShortcuts } from "./use-console-shortcuts";
+import { WalletChip } from "./wallet-chip";
 import "./branched-menu.css";
 
 const PAD = 6;
@@ -203,11 +204,16 @@ function BranchedNavigation({
 
 function AccountControls({
   onOpenHelp,
+  balance,
+  onNavigate,
 }: {
   onOpenHelp: (target: HTMLElement) => void;
+  balance: number | null;
+  onNavigate?: (() => void) | undefined;
 }) {
   return (
     <div className="branched-menu__account">
+      <WalletChip balance={balance} onNavigate={onNavigate} />
       <div className="branched-menu__warm">
         <WarmLightSwitch />
       </div>
@@ -225,7 +231,14 @@ function AccountControls({
   );
 }
 
-export function BranchedMenu({ orgName }: { orgName: string }) {
+export function BranchedMenu({
+  orgName,
+  balance,
+}: {
+  orgName: string;
+  /** saldo de créditos da org; null quando a leitura falhou */
+  balance: number | null;
+}) {
   const pathname = usePathname();
   const { mode, setMode } = useViewMode();
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -412,7 +425,7 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
           currentPath={currentPath}
           onNavigate={markPending}
         />
-        <AccountControls onOpenHelp={openShortcuts} />
+        <AccountControls onOpenHelp={openShortcuts} balance={balance} />
       </aside>
 
       <header className="branched-menu__mobile-bar">
@@ -467,7 +480,11 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
               closeMobileMenu();
             }}
           />
-          <AccountControls onOpenHelp={openShortcuts} />
+          <AccountControls
+            onOpenHelp={openShortcuts}
+            balance={balance}
+            onNavigate={closeMobileMenu}
+          />
         </aside>
       </div>
       {shortcutsOpen ? (

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SiteShell } from "./_components/site-shell";
 import { publicBaseUrl } from "./_components/base-url";
 import { Frame } from "@/components/hud/frame";
-import { PLANS, CREDIT_BRL, planCreditCount, planPriceBrl } from "./plans";
+import { PLANS, CREDIT_BRL, planCreditCount, planCta, planPriceBrl } from "./plans";
 import { ProposalForm } from "./_components/proposal-form";
 
 export const metadata: Metadata = {
@@ -108,11 +108,10 @@ export default function PrecosPage() {
                   </ul>
 
                   <Link
-                    href={
-                      plan.sales
-                        ? `/precos?plano=${plan.code}#proposta`
-                        : "/registro"
-                    }
+                    href={planCta(plan).href}
+                    {...(planCta(plan).external
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
                     className={[
                       "mt-auto inline-flex h-11 items-center justify-center border px-4 font-mono text-micro font-medium uppercase",
                       "transition-[background-color,border-color,color] duration-140 ease-smooth active:translate-y-px",
@@ -121,7 +120,7 @@ export default function PrecosPage() {
                         : "border-line-ui text-alabaster-100 hover:border-alabaster-400 hover:bg-void-800",
                     ].join(" ")}
                   >
-                    {plan.sales ? "Pedir proposta" : "Criar conta"}
+                    {planCta(plan).label}
                     <span className="sr-only"> · plano {plan.name}</span>
                   </Link>
                 </div>
