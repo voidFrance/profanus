@@ -1,9 +1,12 @@
+import type { Route } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ConsoleFx } from "@/components/fx/console-fx";
 import { TableFx } from "@/components/fx/table-fx";
+import { withTenant } from "@/db/client";
 import { getSession } from "@/lib/auth";
+import { hasCurrentConsent } from "@/lib/consent";
 import { getCreditBalance } from "@/lib/queries/credits";
 import { ViewModeProvider } from "@/components/ui/view-mode";
 import { BranchedMenu } from "./_components/branched-menu";
@@ -13,6 +16,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
   if (!session) {
     redirect("/login");
+  }
+  // Termos novos (ou conta anterior à 0009): o console só abre depois do aceite.
+  const consented = await withTenant(session.orgId, (tx) => hasCurrentConsent(tx, session.userId));
+  if (!consented) {
+    redirect("/termos?aceite=1" as Route);
   }
   // Falha do saldo não derruba o console: o menu mostra "Saldo indisponível".
   const balance = await getCreditBalance(session.orgId).catch(() => null);

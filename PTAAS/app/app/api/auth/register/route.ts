@@ -13,6 +13,13 @@ import {
 } from '@/lib/auth';
 import { apiError, conflict, internalError } from '@/lib/api-error';
 import { assertSameOrigin, CsrfError } from '@/lib/csrf';
+import {
+  CONSENT_FIELD,
+  ConsentVersionError,
+  currentTerms,
+  LEGAL_KINDS,
+  recordConsents,
+} from '@/lib/consent';
 import { limit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { bodyErrorResponse, LIMITS, readJson } from '@/lib/limits';
 
@@ -32,7 +39,17 @@ const registerSchema = z.object({
       'Password must contain lowercase, uppercase, and a digit',
     ),
   orgName: z.string().trim().min(2).max(100),
+  // Versão aceita de cada texto; conferida contra a corrente fora do zod (422).
+  acceptedTerms: z.string().max(32).optional(),
+  acceptedPrivacy: z.string().max(32).optional(),
 });
+
+function consentRefused(err: ConsentVersionError): Response {
+  return apiError('validation_failed', err.message, 422, {
+    field: err.field,
+    expected: err.expected,
+  });
+}
 
 function slugify(name: string): string {
   const base = name
@@ -91,6 +108,19 @@ export async function POST(request: Request) {
   }
 
   const { email, password, orgName } = parsed.data;
+  const versions = { terms: parsed.data.acceptedTerms, privacy: parsed.data.acceptedPrivacy };
+  // Antes do Argon2: recusar o aceite não deve custar CPU.
+  try {
+    for (const kind of LEGAL_KINDS) {
+      const current = await currentTerms(kind);
+      if (versions[kind] !== current.version) {
+        throw new ConsentVersionError(CONSENT_FIELD[kind], current.version);
+      }
+    }
+  } catch (err) {
+    if (err instanceof ConsentVersionError) return consentRefused(err);
+    return internalError();
+  }
   const passwordHash = await hashPassword(password);
   const ua = request.headers.get('user-agent') ?? null;
 
@@ -134,6 +164,8 @@ export async function POST(request: Request) {
         throw new Error('Failed to create user');
       }
 
+      await recordConsents(tx, { userId: user.id, orgId: org.id, ip, ua, versions });
+
       const session = await createSession(user.id, { ip, ua }, tx);
       return { org, user, session };
     });
@@ -166,6 +198,8 @@ export async function POST(request: Request) {
     if (isUniqueViolation(err)) {
       return conflict('Email already registered');
     }
+    // Versão nova publicada entre a conferência e a gravação.
+    if (err instanceof ConsentVersionError) return consentRefused(err);
     return internalError();
   }
 }

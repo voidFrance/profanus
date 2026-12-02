@@ -16,6 +16,7 @@ const { POST: runsPost } = (await import(
   '../app/api/runs/route.ts'
 )) as typeof import('../app/api/runs/route');
 const { generateApiKey } = (await import('../lib/auth.ts')) as typeof import('../lib/auth');
+const consent = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
 
 const HAS_DB = !!process.env.DATABASE_URL;
 const ORG = '66666666-6666-4666-8666-666666666666';
@@ -93,11 +94,46 @@ async function seedAsset(
   });
 }
 
-async function postRun(assetId: string): Promise<{ status: number; body: Record<string, any> }> {
+/**
+ * Um usuário da org aceita as versões correntes; a chave sem dono herda o
+ * aceite da org. Idempotente: consents é só-inserção e a fixture reaproveita.
+ */
+let consentUser: string | null = null;
+async function seedOrgConsent(): Promise<void> {
+  if (consentUser) return;
+  const versions = {
+    terms: (await consent.currentTerms('terms')).version,
+    privacy: (await consent.currentTerms('privacy')).version,
+  };
+  consentUser = await withTenant(ORG, async (tx) => {
+    const res = await tx.execute(sql`
+      INSERT INTO users (org_id, email, password_hash, role)
+      VALUES (${ORG}::uuid, 'aceite@autorizacao.example', 'x', 'owner') RETURNING id`);
+    const id = firstRow(res).id as string;
+    await consent.recordConsents(tx, { userId: id, orgId: ORG, ip: '203.0.113.20', ua: 'fixture', versions });
+    return id;
+  });
+}
+
+/** Chave sem dono à parte: o limite de runs é por chave, e a fixture compartilhada já o usa inteiro. */
+async function extraKey(): Promise<string> {
+  const key = generateApiKey();
+  await withTenant(ORG, (tx) =>
+    tx.execute(sql`
+      INSERT INTO api_keys (org_id, name, prefix, key_hash, scopes)
+      VALUES (${ORG}::uuid, 'ownership-consent', ${key.prefix}, ${key.hash}, ARRAY['read','write'])`),
+  );
+  return key.token;
+}
+
+async function postRun(
+  assetId: string,
+  token = apiToken,
+): Promise<{ status: number; body: Record<string, any> }> {
   const res = await runsPost(
     new Request('https://app.profanus.test/api/runs', {
       method: 'POST',
-      headers: { authorization: `Bearer ${apiToken}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({ assetId, profile: 'quick' }),
     }),
   );
@@ -126,6 +162,20 @@ test.before(async () => {
       VALUES (${ORG}::uuid, 'ownership-test', ${key.prefix}, ${key.hash}, ARRAY['read','write'])`);
   });
   apiToken = key.token;
+});
+
+test('rejects_run_without_consent_before_checking_ownership', { skip: !HAS_DB }, async () => {
+  // Posse provada e nenhuma autorização legada: sem aceite da org, recusa no primeiro portão.
+  const { assetId } = await seedAsset('sem-aceite.autorizacao.example', 'valid', 'none');
+  const before = await balanceOf();
+
+  const { status, body } = await postRun(assetId, await extraKey());
+
+  assert.equal(status, 409);
+  assert.equal(body.code, 'consent_required');
+  assert.equal(body.acceptAt, '/termos');
+  assert.deepEqual(await runsFor(assetId), []);
+  assert.equal(await balanceOf(), before);
 });
 
 test('rejects_run_when_ownership_unproven', { skip: !HAS_DB }, async () => {
@@ -167,23 +217,25 @@ test('creates_run_when_ownership_and_authorization_valid', { skip: !HAS_DB }, as
   assert.equal(await balanceOf(), before - 5);
 });
 
-test('creates_authorization_from_proven_ownership', { skip: !HAS_DB }, async () => {
-  // A UI não assina autorização: a prova de posse é a autorização do self-service.
+test('proven_ownership_alone_is_authorization_missing', { skip: !HAS_DB }, async () => {
+  // Desde a 0009 a prova de posse não cria autorização: quem tem poderes declara.
+  await seedOrgConsent();
   const { assetId, authorizationId } = await seedAsset('sem-contrato.autorizacao.example', 'valid', 'none');
   assert.equal(authorizationId, null, 'fixture não deve ter autorização prévia');
   const before = await balanceOf();
 
   const { status, body } = await postRun(assetId);
 
-  assert.equal(status, 201, JSON.stringify(body));
-  const rows = await runsFor(assetId);
-  assert.equal(rows.length, 1);
-  assert.ok(rows[0]!.authorization_id, 'run tem de apontar a autorização criada pela prova');
-  assert.equal(await balanceOf(), before - 5);
+  assert.equal(status, 409, JSON.stringify(body));
+  assert.equal(body.code, 'authorization_missing');
+  assert.equal(body.declareAt, `/api/assets/${assetId}/authorization`);
+  assert.deepEqual(await runsFor(assetId), []);
+  assert.equal(await balanceOf(), before);
 });
 
 test('rejects_when_authorization_was_revoked', { skip: !HAS_DB }, async () => {
   // Revogada a autorização, o portão volta a recusar: a prova não a ressuscita.
+  await seedOrgConsent();
   const { assetId } = await seedAsset('revogada.autorizacao.example', 'valid', 'revoked');
 
   const { status, body } = await postRun(assetId);

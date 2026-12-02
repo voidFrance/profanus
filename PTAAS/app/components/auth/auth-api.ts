@@ -7,6 +7,7 @@ export interface AuthFailureBody {
   code?: string;
   message?: string;
   issues?: Record<string, string[] | undefined>;
+  field?: string;
 }
 
 export interface AuthResult {
