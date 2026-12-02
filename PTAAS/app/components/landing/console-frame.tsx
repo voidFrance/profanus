@@ -3,15 +3,15 @@
 import { useReducedSafe } from "@/components/landing/motion-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInView } from "motion/react";
-import { Frame } from "@/components/hud/frame";
+import { GlassSurface } from "@/components/vendor/glass-surface";
 import { Readout, ScanMeter } from "@/components/hud/readout";
 
 type ChipTone = "crit" | "high" | "med";
 
 const CHIP_CLASS: Record<ChipTone, string> = {
-  crit: "border-crit text-crit",
-  high: "border-high text-high",
-  med: "border-med text-med",
+  crit: "border-crit/35 bg-crit/10 text-crit",
+  high: "border-high/35 bg-high/10 text-high",
+  med: "border-med/35 bg-med/10 text-med",
 };
 
 const TARGETS: ReadonlyArray<{
@@ -49,9 +49,9 @@ const LEAVE_AT = 42;
 function SeverityChip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 border px-1.5 py-0.5 font-mono text-micro font-medium uppercase ${CHIP_CLASS[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-chip border px-2 py-0.5 font-mono text-micro uppercase ${CHIP_CLASS[tone]}`}
     >
-      <span aria-hidden="true" className="size-1.5 bg-current" />
+      <span aria-hidden="true" className="size-1.5 rounded-dot bg-current" />
       {children}
     </span>
   );
@@ -59,7 +59,7 @@ function SeverityChip({ tone, children }: { tone: ChipTone; children: ReactNode 
 
 /** Marca de varredura em curso: bloco quadrado a piscar (estático em reduced-motion). */
 function ScanSpinner() {
-  return <span aria-hidden="true" className="cursor-blink size-1.5 w-1.5 text-ember-text" />;
+  return <span aria-hidden="true" className="cursor-blink size-1.5 rounded-dot text-ember-text" />;
 }
 
 /**
@@ -105,41 +105,41 @@ export function ConsoleFrame({ className = "" }: { className?: string }) {
 
   return (
     <div ref={rootRef} className={className}>
-      <Frame crosshairs header={`> VARREDURA ${pct}%`} meta="//ALVO_04">
-        <div className="flex items-center gap-2 border-b border-void-700 bg-void-850 px-3 py-2">
-          <span aria-hidden="true" className="flex items-center gap-1">
-            <span className="size-2 bg-void-600" />
-            <span className="size-2 bg-void-700" />
-            <span className="size-2 bg-void-800" />
+      <GlassSurface className="font-extrabold">
+        <div className="flex items-center gap-3 border-b border-alabaster-100/10 bg-void-850/30 px-4 py-2.5">
+          <span aria-hidden="true" className="flex w-14 shrink-0 items-center gap-1.5">
+            <span className="size-2.5 rounded-dot bg-void-600" />
+            <span className="size-2.5 rounded-dot bg-void-700" />
+            <span className="size-2.5 rounded-dot bg-void-700" />
           </span>
-          <span className="mx-auto flex h-5 w-full max-w-[15rem] items-center justify-center gap-1.5 overflow-hidden border border-void-700 bg-void-900 px-2 font-mono text-micro text-alabaster-400">
-            <span aria-hidden="true" className="size-1 bg-ok" />
+          <span className="mx-auto flex h-6 w-full max-w-[15rem] items-center justify-center gap-1.5 overflow-hidden rounded-chip border border-alabaster-100/10 bg-void-900/40 px-2 font-mono text-micro text-alabaster-400">
+            <span aria-hidden="true" className="size-1.5 rounded-dot bg-ok" />
             <span className="truncate">app.profanus.io/alvos</span>
           </span>
-          <span aria-hidden="true" className="w-10" />
+          <span className="w-14 shrink-0 text-right font-mono text-micro tabular-nums text-alabaster-400">{pct}%</span>
         </div>
 
-        <div className="p-3 sm:p-5">
+        <div className="p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <p className="font-mono text-body font-medium text-alabaster-100">Alvos</p>
-            <p className="flex items-center gap-2 font-mono text-micro font-medium uppercase text-alabaster-400">
-              <span aria-hidden="true" className="size-1.5 bg-ok" />
+            <p className="font-mono text-body text-alabaster-100">Alvos</p>
+            <p className="flex items-center gap-2 font-mono text-micro uppercase text-alabaster-400">
+              <span aria-hidden="true" className="size-1.5 rounded-dot bg-ok" />
               exemplo
             </p>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border border-void-700 px-3 py-2 font-mono text-micro tabular-nums">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-inset border border-alabaster-100/10 bg-void-900/30 px-3 py-2 font-mono text-micro tabular-nums">
             <Readout k="ALVOS" v={<span key={targets} className={live ? "console-row-in inline-block" : undefined}>{targets}</span>} />
             <Readout k="CRÍTICOS" v={1} />
             <Readout k="EM CURSO" v={<span key={running} className={live ? "console-row-in inline-block" : undefined}>{running}</span>} />
           </div>
 
-          <div className="mt-3 border border-void-700">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-void-700 bg-void-850 px-3 py-2 font-mono text-micro font-medium uppercase text-alabaster-400">
+          <div className="mt-3 overflow-hidden rounded-inset border border-alabaster-100/10">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-alabaster-100/10 bg-void-850/40 px-3 py-2 font-mono text-micro uppercase text-alabaster-400">
               <span>Alvo</span>
               <span>Severidade</span>
             </div>
-            <ul className="divide-y divide-void-700">
+            <ul className="divide-y divide-alabaster-100/10">
               {showNew ? (
                 <li className="console-row-in grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-ember-wash px-3 py-3">
                   <div className="min-w-0">
@@ -157,7 +157,7 @@ export function ConsoleFrame({ className = "" }: { className?: string }) {
                       <SeverityChip tone="high">alta</SeverityChip>
                     </span>
                   ) : (
-                    <span className="flex items-center gap-2 font-mono text-micro font-medium uppercase text-ember-text">
+                    <span className="flex items-center gap-2 font-mono text-micro uppercase text-ember-text">
                       <ScanSpinner />a varrer
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function ConsoleFrame({ className = "" }: { className?: string }) {
             <span className="tabular-nums">próxima 18:00</span>
           </p>
         </div>
-      </Frame>
+      </GlassSurface>
     </div>
   );
 }

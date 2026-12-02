@@ -5,55 +5,14 @@ import { normalizeRunState } from "@/lib/queries/shared";
 import { ArrowLink } from "@/app/(app)/_components/actions";
 import { OwnershipBadge, RunStatus, SeverityBadge } from "@/app/(app)/_components/status";
 import { CallChip } from "@/components/ui/call-chip";
-import { MagicBento } from "@/components/ui/magic-bento";
-import { AnimatedIcon, type AnimatedIconName } from "@/components/ui/animated-icon";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
 import type { DashboardAsset, DashboardData, DashboardRun } from "../data";
 import { SEVERITY_BAR, SEVERITY_LABEL } from "./sev";
-import { SurfaceMap3D } from "./surface-map-3d";
-import { NumberTicker } from "@/components/vendor/number-ticker";
-import { STAGGER } from "@/lib/motion";
 
 interface DevViewProps {
   data: DashboardData;
   runningNow: number;
   targets: DashboardAsset[];
-}
-
-function MetricCell({
-  href,
-  label,
-  value,
-  note,
-  tone,
-  icon,
-  delay,
-}: {
-  href: Route;
-  icon: AnimatedIconName;
-  label: string;
-  value: number;
-  note: string;
-  tone?: string | undefined;
-  delay: number;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex flex-col gap-3 border border-void-700 bg-void-900 px-4 py-4 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
-    >
-      <span className="flex items-center gap-2 text-body text-alabaster-300">
-        <AnimatedIcon name={icon} className={`size-[18px] ${tone ?? "text-alabaster-400"}`} />
-        {label}
-      </span>
-      <span
-        className={`font-display text-h2 uppercase leading-none tabular-nums ${tone ?? "text-alabaster-100"}`}
-      >
-        <NumberTicker value={value} delay={delay} />
-      </span>
-      <span className="text-micro leading-relaxed text-alabaster-400">{note}</span>
-    </Link>
-  );
 }
 
 function LastRunPanel({ run }: { run: DashboardRun | null }) {
@@ -117,55 +76,54 @@ function LastRunPanel({ run }: { run: DashboardRun | null }) {
 }
 
 export function DevView({ data, runningNow, targets }: DevViewProps) {
-  const cells = [
+  const hud: {
+    href: Route;
+    label: string;
+    value: number;
+    tone: string;
+    note?: string;
+  }[] = [
     {
       href: "/assets" as Route,
-      icon: "globe" as const,
-      label: "Alvos",
+      label: "ALVOS",
       value: data.assetsTotal,
-      note: `${data.verifiedCount} verificados · ${data.pendingCount} pendentes`,
+      tone: "text-alabaster-100",
+      note: `(${data.verifiedCount} VERIFICADOS · ${data.pendingCount} PENDENTES)`,
     },
-    {
-      href: "/findings" as Route,
-      icon: "bug" as const,
-      label: "Achados abertos",
-      value: data.openFindings,
-      note: data.openFindings === 0 ? "Sem achados por corrigir" : "Com prova reproduzível",
-    },
+    { href: "/findings" as Route, label: "ACHADOS", value: data.openFindings, tone: "text-alabaster-100" },
     {
       href: "/findings?severidade=crit" as Route,
-      icon: "alert" as const,
-      label: "Críticos",
+      label: "CRÍTICOS",
       value: data.critFindings,
-      note: data.critFindings === 0 ? "Nenhum crítico aberto" : "Exigem correção",
-      tone: data.critFindings > 0 ? "text-sev-critical" : undefined,
+      tone: data.critFindings > 0 ? "text-sev-critical" : "text-alabaster-100",
     },
     {
       href: "/runs" as Route,
-      icon: "radar" as const,
-      label: "Varreduras em curso",
+      label: "EM CURSO",
       value: runningNow,
-      note: runningNow > 0 ? "A mais recente está em execução" : "Nenhuma em execução agora",
-      tone: runningNow > 0 ? "text-state-running" : undefined,
+      tone: runningNow > 0 ? "text-state-running" : "text-alabaster-100",
     },
   ];
 
   return (
     <div className="space-y-5">
-      <MagicBento aria-label="Resumo" className="grid-cols-2 gap-3 lg:grid-cols-4">
-        {cells.map((cell, index) => (
-          <MetricCell key={cell.label} {...cell} delay={index * STAGGER} />
+      <ul
+        aria-label="Resumo da superfície"
+        className="frame flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 font-mono text-micro font-medium text-alabaster-400"
+      >
+        {hud.map((item, index) => (
+          <li key={item.label} className="flex items-center gap-3">
+            {index > 0 && <span aria-hidden="true">/</span>}
+            <Link
+              href={item.href}
+              className="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
+            >
+              {item.label} <span className={`tabular-nums ${item.tone}`}>{item.value}</span>
+              {item.note && <span className="tabular-nums"> {item.note}</span>}
+            </Link>
+          </li>
         ))}
-      </MagicBento>
-
-      <SurfaceMap3D
-        cells={data.assets.map((a) => ({
-          id: a.id,
-          value: a.value,
-          severity: a.maxSeverity,
-          verified: a.verifiedAt !== null,
-        }))}
-      />
+      </ul>
 
       <section
         aria-labelledby="queue-title"

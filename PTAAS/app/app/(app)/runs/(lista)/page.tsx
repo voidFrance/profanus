@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Varreduras" };
 const FILTERS: ReadonlyArray<{ state?: RunState; label: string }> = [
   { label: "Todos" },
   { state: "running", label: "Em curso" },
-  { state: "pending", label: "Na fila" },
+  { state: "pending", label: "Agendada" },
   { state: "done", label: "Concluídos" },
   { state: "error", label: "Erros" },
 ];
@@ -60,11 +60,11 @@ export default async function RunsPage({
       <PageHeader
         title="Varreduras"
         description="Execuções por alvo, com estado, duração e achados confirmados."
-        action={<RefreshButton label="Atualizar lista de runs" />}
+        action={<RefreshButton label="Atualizar lista de varreduras" />}
       />
 
       <nav
-        aria-label="Filtrar runs por estado"
+        aria-label="Filtrar varreduras por estado"
         className="flex max-w-full flex-wrap items-center gap-1 border border-void-700 bg-void-900 p-1"
       >
         {FILTERS.map((filter) => {
@@ -92,25 +92,25 @@ export default async function RunsPage({
         <EmptyState
           title={
             stateFilter
-              ? "Nenhum run neste estado"
+              ? "Nenhuma varredura neste estado"
               : "Sem varreduras registradas"
           }
           description={
             stateFilter
-              ? "O filtro atual não devolve execuções. Volte a todos os runs para ver o histórico completo."
-              : "Um run começa depois que a posse do alvo é confirmada por registro TXT."
+              ? "O filtro atual não devolve execuções. Volte a todas as varreduras para ver o histórico completo."
+              : "Uma varredura é agendada depois que a posse do alvo é confirmada por registro TXT."
           }
           prompt={stateFilter ? undefined : "aguardando posse do alvo"}
           action={
             stateFilter ? (
-              <PrimaryLink href="/runs">Ver todos os runs</PrimaryLink>
+              <PrimaryLink href="/runs">Ver todas as varreduras</PrimaryLink>
             ) : (
               <PrimaryLink href="/assets">Ver alvos</PrimaryLink>
             )
           }
         />
       ) : (
-        <DataTable aria-label="Lista de runs" minWidth={760}>
+        <DataTable aria-label="Lista de varreduras" minWidth={760}>
           <DataThead>
             <DataTr>
               <DataTh>Estado</DataTh>

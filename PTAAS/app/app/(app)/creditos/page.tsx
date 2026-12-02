@@ -52,6 +52,10 @@ export default async function CreditosPage() {
   if (!session) redirect("/login");
 
   const data = await getCreditSummary(session.orgId);
+  const salesNumber = process.env.NEXT_PUBLIC_SALES_WHATSAPP;
+  const salesHref = salesNumber
+    ? `https://wa.me/${salesNumber}?text=${encodeURIComponent("Olá, gostaria de contratar créditos para a minha organização.")}`
+    : null;
   // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
   const lastTopUp = data.transactions.find(
     (tx) => tx.kind === "purchase" && tx.delta > 0,
@@ -69,22 +73,22 @@ export default async function CreditosPage() {
         aria-label="Saldo da carteira"
         className="bg-void-900 border border-void-700 p-6"
       >
-        <p className="font-mono text-micro uppercase text-alabaster-400">
-          <span aria-hidden="true" className="mr-1.5 text-ember">
-            $
-          </span>
-          cat carteira
-        </p>
-        <div className="mt-4 flex flex-col gap-6 sm:flex-row sm:items-center">
-          <AnimatedCircularProgressBar
-            value={data.balance}
-            max={gaugeMax}
-            unit="créditos"
-            ariaLabel={`Saldo: ${data.balance.toLocaleString("pt-BR")} de ${gaugeMax.toLocaleString("pt-BR")} créditos`}
-          />
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+          {data.balance > 0 ? (
+            <AnimatedCircularProgressBar
+              value={data.balance}
+              max={gaugeMax}
+              unit="créditos"
+              ariaLabel={`Saldo: ${data.balance.toLocaleString("pt-BR")} de ${gaugeMax.toLocaleString("pt-BR")} créditos`}
+            />
+          ) : (
+            <p className="font-display text-h2 tabular-nums text-alabaster-100">
+              {data.balance.toLocaleString("pt-BR")} créditos
+            </p>
+          )}
           <p className="max-w-prose text-body leading-relaxed text-alabaster-300">
-            Cada varredura reserva créditos pelo perfil escolhido; a sobra volta
-            na liquidação. O extrato abaixo registra cada movimento.
+            O saldo e o extrato da organização mostram os créditos disponíveis e
+            cada movimentação registrada.
           </p>
         </div>
       </section>
@@ -114,17 +118,20 @@ export default async function CreditosPage() {
                     </span>
                   ) : null}
                 </p>
-                <button
-                  type="button"
-                  disabled
-                  title="Compra pelo gateway chega na próxima fase"
-                  className="mt-4 inline-flex h-9 cursor-not-allowed items-center justify-center border border-void-700 bg-void-800 font-mono text-body text-alabaster-100 opacity-50"
-                >
-                  Comprar
-                </button>
-                <p className="mt-2 font-mono text-micro uppercase text-alabaster-400">
-                  gateway em breve
-                </p>
+                {salesHref ? (
+                  <a
+                    href={salesHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                  >
+                    Falar com vendas
+                  </a>
+                ) : (
+                  <p className="mt-4 text-micro leading-relaxed text-alabaster-400">
+                    A contratação de créditos é feita diretamente com a equipe comercial.
+                  </p>
+                )}
               </article>
             </PixelCard>
           ))}

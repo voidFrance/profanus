@@ -55,6 +55,7 @@
   width: 100%;
   border: 0;
   background: color-mix(in srgb, var(--color-void-950) 72%, transparent);
+  cursor: pointer;
   opacity: 0;
   transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -208,7 +209,6 @@
 
 .branched-menu__head:focus-visible,
 .branched-menu__item:focus-visible,
-.branched-menu__backdrop:focus-visible,
 .branched-menu__toggle:focus-visible,
 .branched-menu__brand:focus-visible {
   outline: 2px solid var(--color-ember);

@@ -7,7 +7,7 @@ import type { FindingSeverity, RunState } from "@/lib/queries/shared";
  */
 
 const RUN_META: Record<RunState, { label: string; kind: StatusKind }> = {
-  pending: { label: "Na fila", kind: "queued" },
+  pending: { label: "Agendada", kind: "queued" },
   running: { label: "Em curso", kind: "running" },
   done: { label: "Concluída", kind: "done" },
   error: { label: "Falhou", kind: "error" },

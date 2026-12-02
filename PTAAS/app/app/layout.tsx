@@ -85,10 +85,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="pt-BR"
-      data-theme="light"
+      data-theme="dark"
       className={`${chakra.variable} ${jetbrains.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
-      <body className="theme-light min-h-dvh bg-ink font-sans text-text antialiased">
+      <body className="min-h-dvh bg-ink font-sans text-text antialiased">
         {children}
         <WarmLight />
       </body>

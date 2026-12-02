@@ -1,10 +1,10 @@
 # PROFANUS — DESIGN.md v4 (exposed ledger)
 
 > Substitui a v3 ("a prova é o objeto"), arquivada em
-> `PTAAS/app/design/DESIGN-v3-proof-legado.md`. Fonte de verdade para identidade,
+> `design/DESIGN-v3-proof-legado.md`. Fonte de verdade para identidade,
 > tokens, motion, componentes e estados, da landing ao console.
-> Implementação: `PTAAS/app/app/globals.css` (`@theme static`); espelho em
-> `PTAAS/app/design/tokens.json` (v3.0). Arrays de motion em `PTAAS/app/lib/motion.ts`.
+> Implementação: `app/globals.css` (`@theme static`); espelho em
+> `design/tokens.json` (v3.0). Arrays de motion em `lib/motion.ts`.
 
 ## 1 · Conceito
 
@@ -20,28 +20,69 @@ Tensão (a única quebra de grelha):
 
 Densidade: landing `airy` (uma ideia por ecrã); console `dense` (dados primeiro).
 
-## 2 · Cor
+## Colors
 
+Dois temas canônicos: escuro (`void-*`) e claro “Luz quente” (papel/creme).
 Campo neutro quente, um acento saturado em <10% da superfície.
+Os valores abaixo espelham `app/globals.css`.
 
-| token | hex | uso |
+| Tema escuro · token | hex | uso |
 |---|---|---|
-| void-950 | #0A0909 | página (`surface-base`) |
-| void-900 | #100E0E | painel / frame |
-| void-850 | #171414 | elevado, th, header bar |
-| void-800 | #1F1B1B | interativo, hover de linha, skeleton |
-| void-700 | #2B2525 | hairline decorativa |
-| void-600 | #463D3C | borda de frame, cruzetas |
-| line-ui | #6E6462 | borda interativa (3.47:1) |
-| alabaster-100 | #EDE8E3 | texto primário (16.34:1) |
-| alabaster-300 | #B0A8A4 | secundário (8.51:1) |
-| alabaster-400 | #948B87 | meta (5.97:1) |
-| ember | #EC2F24 | preenchimento de acento |
-| ember-hot | #FF7A45 | hover primário, focus ring, scan-meter |
-| blood | #B41612 | active primário |
-| ember-text | #FF5A4A | texto de acento (6.45:1) |
-| on-ember | #0A0909 | texto sobre ember (4.73:1) |
-| ember-wash | ember 8% sobre void-900 | seleção, tab ativa |
+| `void-950` | `#0a0909` | página (`surface-base`) |
+| `void-900` | `#100e0e` | painel / frame |
+| `void-850` | `#171414` | elevado, th, header bar |
+| `void-800` | `#1f1b1b` | interativo, hover de linha, skeleton |
+| `void-700` | `#2b2525` | hairline decorativa |
+| `void-600` | `#463d3c` | borda de frame, cruzetas |
+| `line-ui` | `#6e6462` | borda interativa |
+| `alabaster-100` | `#ede8e3` | texto primário |
+| `alabaster-300` | `#b0a8a4` | secundário |
+| `alabaster-400` | `#948b87` | meta |
+| `ember` | `#ec2f24` | preenchimento de acento |
+| `ember-hot` | `#ff7a45` | hover primário, focus ring, scan-meter |
+| `blood` | `#b41612` | active primário |
+| `ember-text` | `#ff5a4a` | texto de acento |
+| `on-ember` | `#0a0909` | texto sobre ember |
+| `ember-wash` | ember 10% sobre `void-950` | seleção, tab ativa |
+
+| Tema claro “Luz quente” · token | hex |
+|---|---|
+| `void-950` | `#f5f2ee` |
+| `void-900` | `#fbfaf7` |
+| `void-850` | `#efebe6` |
+| `void-800` | `#e6e0da` |
+| `void-700` | `#dbd4cd` |
+| `void-600` | `#b8afa8` |
+| `line-ui` | `#857b76` |
+| `alabaster-100` | `#1b1615` |
+| `alabaster-300` | `#4d4542` |
+| `alabaster-400` | `#675e5a` |
+| `ember` | `#bf241b` |
+| `ember-hot` | `#b3211a` |
+| `blood` | `#8c140f` |
+| `ember-text` | `#b11c13` |
+| `on-ember` / `on-blood` | `#fbfaf7` |
+| `ember-wash` | ember 8% sobre `#fbfaf7` |
+
+O tema claro é aplicado pelo marcador `.theme-light` no `<body>`, que remapeia
+os tokens semânticos na raiz. A família de papel (`.scope-paper` e impressão)
+usa os valores próprios abaixo:
+
+| token | hex |
+|---|---|
+| `paper` / `paper-100` | `#ece7e1` |
+| `paper-200` | `#e2dcd5` |
+| `paper-line` | `#7d7470` |
+| `paper-ink` | `#120f0e` |
+| `paper-ink-2` | `#5c5450` |
+| `paper-accent` | `#a8191a` |
+| `paper-accent-ink` | `#f7f2ee` |
+| `paper-danger` | `#b3140f` |
+| `paper-ok` | `#0f6a3f` |
+
+O seletor “Luz quente” (`components/fx/warm-light.tsx`) controla o filtro
+âmbar sobre o tema atual; não troca `.theme-light`. `--color-warm-light` é
+`#ffb54a`, com opacidade `0.16`.
 
 Severidade/estado: crit #FF4D4D · high #FF8A4C · med #F5B83D · low #5CDBD3 ·
 ok #3DDC84 · running #F59E0B. A forma do badge também codifica a severidade
@@ -50,10 +91,7 @@ ok #3DDC84 · running #F59E0B. A forma do badge também codifica a severidade
 Aliases legacy (`ink*`, `line`, `text`, `text-dim`) apontam para os valores
 acima e são proibidos em código novo.
 
-Escopo papel (só impressão e preview `.md`): paper-100 #ECE7E1, paper-ink
-#120F0E, paper-accent #A8191A.
-
-## 3 · Tipografia
+## Typography
 
 Par: JetBrains Mono (`font-mono`, dominante) + Chakra Petch 600/700
 (`font-display`, só caixa alta).
@@ -93,7 +131,7 @@ Todo número: `tabular-nums`. Sem tamanhos arbitrários (`text-[..]`).
 - Cruzetas "+" 9×9, stroke 1.25, square cap, void-600; no máximo 4 por viewport.
 - `hazard`: faixa diagonal 135° ember/void-950 (14px/14px), 32px de altura, só no
   `HazardBand`.
-- Ícones: SVG próprio (`components/ui/icon`), stroke 1.5 (1.25 a partir de 20px),
+- Ícones: SVG próprio (`components/ui/icon.tsx`), stroke 1.5 (1.25 a partir de 20px),
   `strokeLinecap="square"`, junções em miter.
 
 ## 6 · Motion
@@ -149,7 +187,7 @@ elementos chanfrados/clipados e linhas de tabela.
 - **Dialog** — frame chanfrado, entra com o wipe de 240ms, backdrop void-950/85,
   sem blur; Esc/backdrop fecha; focus trap e retorno.
 
-## 8 · Componentes
+## Components
 
 `components/hud/`: `Frame`, `Crosshair`, `SectionLabel` ("/02  COMO FUNCIONA",
 rail ao lado do título — nunca eyebrow), `SysClock`, `Readout` (chave a400 ·
@@ -225,10 +263,11 @@ inventados.
   radar-rings, hero-aura/halftone, surface-heat/plume/forged/chrome, glow de
   texto, secções em papel claro, marquee de clientes, wordmark gigante do footer.
 - Ficheiros não importados mas mantidos (usados por `app/lab/sentinela`):
-  `fx/shell-nav`, `fx/glow-frame`, `engraving/sentinel`, `ascii/ascii-stage`.
+  `components/fx/shell-nav.tsx`, `components/fx/glow-frame.tsx`,
+  `components/engraving/sentinel.tsx`, `components/ascii/ascii-stage.tsx`.
 
 ## 13 · Histórico
 
 - v4 (2026-11-30) exposed ledger — este documento.
-- v3 "a prova é o objeto" — `PTAAS/app/design/DESIGN-v3-proof-legado.md`.
-- Ember original — `PTAAS/app/design/DESIGN-EMBER-legado.md`.
+- v3 "a prova é o objeto" — `design/DESIGN-v3-proof-legado.md`.
+- Ember original — `design/DESIGN-EMBER-legado.md`.

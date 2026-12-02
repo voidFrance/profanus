@@ -7,6 +7,7 @@ import { CallChip } from "@/components/ui/call-chip";
 import { Icon } from "@/components/ui/icon";
 import { DetailFx } from "@/components/fx/detail-fx";
 import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
+import { LiveCount } from "@/app/(app)/runs/_components/live-count";
 import { FindingsLive } from "@/app/(app)/runs/[id]/findings-live";
 import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
 import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
@@ -94,7 +95,7 @@ export default async function RunDetailPage({
               </span>
             </span>
             <span className="text-alabaster-100">
-              {findingsCount} {findingsCount === 1 ? "achado" : "achados"}
+              <LiveCount value={findingsCount} /> {findingsCount === 1 ? "achado" : "achados"}
               {critCount > 0 ? (
                 <span className="text-sev-critical"> · {critCount} críticos</span>
               ) : null}
@@ -126,7 +127,7 @@ export default async function RunDetailPage({
             Fases
           </h2>
           <span className="font-mono text-micro tabular-nums text-alabaster-400">
-            {donePhases}/{phases.length}
+            <LiveCount value={donePhases} />/{phases.length}
           </span>
         </div>
         {phases.length === 0 ? (
@@ -146,7 +147,7 @@ export default async function RunDetailPage({
             Achados
           </h2>
           <span className="font-mono text-micro tabular-nums text-alabaster-400">
-            {findingsCount}
+            <LiveCount value={findingsCount} />
             {critCount > 0 ? (
               <>
                 <span aria-hidden="true"> · </span>

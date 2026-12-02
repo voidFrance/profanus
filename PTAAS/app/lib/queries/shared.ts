@@ -44,7 +44,7 @@ export const RUN_STATUS_META: Record<
 > = {
   done: { severity: 'ok', label: 'CONCLUÍDO' },
   running: { severity: 'warn', label: 'EM CURSO' },
-  pending: { severity: 'low', label: 'FILA' },
+  pending: { severity: 'low', label: 'AGENDADA' },
   error: { severity: 'crit', label: 'ERRO' },
 };
 

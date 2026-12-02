@@ -16,6 +16,9 @@ import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Wordmark } from "@/components/brand/wordmark";
 import { WarmLightSwitch } from "@/components/fx/warm-light";
+import { useViewMode } from "@/components/ui/view-mode";
+import { ShortcutsHelp } from "./shortcuts-help";
+import { useConsoleShortcuts } from "./use-console-shortcuts";
 import "./branched-menu.css";
 
 const PAD = 6;
@@ -198,12 +201,23 @@ function BranchedNavigation({
   );
 }
 
-function AccountControls() {
+function AccountControls({
+  onOpenHelp,
+}: {
+  onOpenHelp: (target: HTMLElement) => void;
+}) {
   return (
     <div className="branched-menu__account">
       <div className="branched-menu__warm">
         <WarmLightSwitch />
       </div>
+      <button
+        type="button"
+        onClick={(event) => onOpenHelp(event.currentTarget)}
+        className="font-mono text-micro uppercase text-alabaster-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+      >
+        Atalhos [?]
+      </button>
       <div className="branched-menu__logout">
         <LogoutButton />
       </div>
@@ -213,24 +227,65 @@ function AccountControls() {
 
 export function BranchedMenu({ orgName }: { orgName: string }) {
   const pathname = usePathname();
+  const { mode, setMode } = useViewMode();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const mobileSheetRef = useRef<HTMLElement>(null);
+  const helpReturnFocusRef = useRef<HTMLElement | null>(null);
   const menuOpenRef = useRef(false);
   const activeSection = SECTIONS.findIndex((section) =>
     section.children.some((item) => isActivePath(pathname, item.href)),
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [openSections, setOpenSections] = useState<Set<number>>(
     () => new Set(activeSection >= 0 ? [activeSection] : []),
   );
   // Destino marcado no clique: a linha e a cor mudam já, sem esperar o commit da rota.
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const currentPath = pendingHref ?? pathname;
+  const toggleViewMode = useCallback(() => {
+    setMode(mode === "dev" ? "ceo" : "dev");
+  }, [mode, setMode]);
 
   const closeMobileMenu = useCallback(() => {
     menuOpenRef.current = false;
     setMenuOpen(false);
     toggleRef.current?.focus();
   }, []);
+
+  const toggleShortcuts = useCallback(() => {
+    if (shortcutsOpen) {
+      setShortcutsOpen(false);
+      helpReturnFocusRef.current?.focus();
+      return;
+    }
+    const active = document.activeElement;
+    helpReturnFocusRef.current = mobileSheetRef.current?.contains(active)
+      ? toggleRef.current
+      : active instanceof HTMLElement
+        ? active
+        : toggleRef.current;
+    if (menuOpenRef.current) closeMobileMenu();
+    setShortcutsOpen(true);
+  }, [closeMobileMenu, shortcutsOpen]);
+
+  useConsoleShortcuts(toggleShortcuts, toggleViewMode);
+
+  const openShortcuts = useCallback(
+    (target: HTMLElement) => {
+      if (shortcutsOpen) {
+        setShortcutsOpen(false);
+        target.focus();
+        return;
+      }
+      helpReturnFocusRef.current = mobileSheetRef.current?.contains(target)
+        ? toggleRef.current
+        : target;
+      if (menuOpenRef.current) closeMobileMenu();
+      setShortcutsOpen(true);
+    },
+    [closeMobileMenu, shortcutsOpen],
+  );
 
   useEffect(() => {
     setPendingHref(null);
@@ -245,13 +300,70 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
 
   useEffect(() => {
     setOpenSections(new Set(activeSection >= 0 ? [activeSection] : []));
+    setShortcutsOpen(false);
     if (menuOpenRef.current) closeMobileMenu();
   }, [activeSection, pathname, closeMobileMenu]);
 
   useEffect(() => {
     if (!menuOpen) return;
+    const sheet = mobileSheetRef.current;
+    const getFocusable = () => {
+      const sheetFocusable = sheet
+        ? Array.from(
+            sheet.querySelectorAll<HTMLElement>(
+              'a[href]:not([tabindex="-1"]),button:not([disabled]),[tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((element) => {
+            const style = window.getComputedStyle(element);
+            return element.getClientRects().length > 0 && style.visibility !== "hidden";
+          })
+        : [];
+      const candidates = [
+        ...(toggleRef.current ? [toggleRef.current] : []),
+        ...sheetFocusable,
+      ];
+      return candidates.filter((element) => {
+        const style = window.getComputedStyle(element);
+        return element.getClientRects().length > 0 && style.visibility !== "hidden";
+      });
+    };
+    const firstInSheet = sheet
+      ?.querySelectorAll<HTMLElement>(
+        'a[href]:not([tabindex="-1"]),button:not([disabled]),[tabindex]:not([tabindex="-1"])',
+      );
+    Array.from(firstInSheet ?? [])
+      .find((element) => {
+        const style = window.getComputedStyle(element);
+        return element.getClientRects().length > 0 && style.visibility !== "hidden";
+      })
+      ?.focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMobileMenu();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMobileMenu();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        toggleRef.current?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (!focusable.includes(document.activeElement as HTMLElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -300,7 +412,7 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
           currentPath={currentPath}
           onNavigate={markPending}
         />
-        <AccountControls />
+        <AccountControls onOpenHelp={openShortcuts} />
       </aside>
 
       <header className="branched-menu__mobile-bar">
@@ -326,15 +438,16 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
         className="branched-menu__mobile-overlay"
         data-open={menuOpen ? "" : undefined}
       >
-        <button
-          type="button"
-          aria-label="Fechar menu"
-          tabIndex={menuOpen ? 0 : -1}
+        <div
+          aria-hidden="true"
           onClick={closeMobileMenu}
           className="branched-menu__backdrop"
         />
         <aside
+          ref={mobileSheetRef}
           id="branched-menu-mobile"
+          role="dialog"
+          aria-modal="true"
           aria-label="Menu do console"
           aria-hidden={!menuOpen}
           className="branched-menu__mobile-sheet"
@@ -354,9 +467,15 @@ export function BranchedMenu({ orgName }: { orgName: string }) {
               closeMobileMenu();
             }}
           />
-          <AccountControls />
+          <AccountControls onOpenHelp={openShortcuts} />
         </aside>
       </div>
+      {shortcutsOpen ? (
+        <ShortcutsHelp
+          onClose={() => setShortcutsOpen(false)}
+          returnFocusTo={helpReturnFocusRef}
+        />
+      ) : null}
     </>
   );
 }

@@ -374,13 +374,13 @@ const SplitFlapText = ({
           key={`${index}-${tiles.length}`}
         >
           <span className="split-flap-text__half split-flap-text__half--top" key={minimal ? `top-${tile.tick}` : 'top'}>
-            <span className="split-flap-text__char">{toGlyph(tile.flipping ? tile.next : tile.current)}</span>
+            <span className="split-flap-text__char" data-glyph={toGlyph(tile.flipping ? tile.next : tile.current)} />
           </span>
           <span
             className="split-flap-text__half split-flap-text__half--bottom"
             key={minimal ? `bottom-${tile.tick}` : 'bottom'}
           >
-            <span className="split-flap-text__char">{toGlyph(tile.current)}</span>
+            <span className="split-flap-text__char" data-glyph={toGlyph(tile.current)} />
           </span>
 
           {tile.flipping && (
@@ -395,10 +395,10 @@ const SplitFlapText = ({
                 </>
               )}
               <span className="split-flap-text__flap split-flap-text__flap--front" key={`front-${index}-${tile.tick}`}>
-                <span className="split-flap-text__char">{toGlyph(tile.current)}</span>
+                <span className="split-flap-text__char" data-glyph={toGlyph(tile.current)} />
               </span>
               <span className="split-flap-text__flap split-flap-text__flap--back" key={`back-${index}-${tile.tick}`}>
-                <span className="split-flap-text__char">{toGlyph(tile.next)}</span>
+                <span className="split-flap-text__char" data-glyph={toGlyph(tile.next)} />
               </span>
             </>
           )}

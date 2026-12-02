@@ -1,39 +1,79 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 import { CLIENTS } from "@/components/landing/clients";
+import { DUR, EASE_SMOOTH } from "@/lib/motion";
 
 /** Mola sem ricochete: o trilho assenta no cartão, não quica. */
 const SETTLE = { type: "spring", duration: 0.5, bounce: 0 } as const;
 /** Quanto da velocidade do arraste projeta o destino (segundos). */
 const FLING = 0.2;
+/** Tempo em cada paragem antes de avançar sozinho (ms). */
+const DWELL = 5000;
 
 /**
- * Carrossel "Quem acreditou primeiro": arrastar (rato ou toque), setas,
- * ← → no teclado e Tab levam o trilho até o cartão. Os pontos de paragem são
- * o offsetLeft de cada cartão, limitados ao fim do trilho, e são medidos de
- * novo a cada resize. Movimento reduzido: saltos sem mola.
+ * Carrossel "Quem acreditou primeiro": avança sozinho a cada DWELL e volta ao
+ * início no fim; a barra ember enche como relógio da paragem. Para com o
+ * rato por cima, foco dentro, arraste, fora de vista, separador oculto ou o
+ * botão de pausa (WCAG 2.2.2). Arrastar, setas, ← → e Tab continuam a mandar.
+ * Os pontos de paragem são o offsetLeft de cada cartão, limitados ao fim do
+ * trilho, medidos de novo a cada resize. Movimento reduzido: sem autoplay,
+ * saltos sem mola.
  */
 export function ClientsCarousel() {
+  const root = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLUListElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
+  const dragging = useRef(false);
+  const elapsed = useRef(0);
   const x = useMotionValue(0);
+  const fill = useMotionValue(1);
   const reduce = useReducedMotion() === true;
+  const inView = useInView(root, { amount: 0.4 });
   const [stops, setStops] = useState<number[]>([0]);
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
   const indexRef = useRef(0);
 
   const goTo = useCallback(
     (next: number, list: number[] = stops) => {
       const i = Math.max(0, Math.min(list.length - 1, next));
       indexRef.current = i;
+      elapsed.current = 0;
       setIndex(i);
       animate(x, -(list[i] ?? 0), reduce ? { duration: 0 } : SETTLE);
     },
     [stops, reduce, x],
   );
+
+  const autoplay = !reduce && !paused && !held && inView && stops.length > 1;
+
+  useEffect(() => {
+    if (!autoplay) {
+      animate(fill, (index + 1) / stops.length, reduce ? { duration: 0 } : { duration: DUR.reveal, ease: EASE_SMOOTH });
+      return;
+    }
+    let prev = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      if (!document.hidden && !dragging.current) elapsed.current += now - prev;
+      prev = now;
+      if (elapsed.current >= DWELL) goTo((indexRef.current + 1) % stops.length);
+      fill.set((indexRef.current + elapsed.current / DWELL) / stops.length);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [autoplay, goTo, index, stops.length, fill, reduce]);
 
   useEffect(() => {
     const vp = viewport.current;
@@ -78,9 +118,27 @@ export function ClientsCarousel() {
   };
 
   return (
-    <section aria-roledescription="carrossel" aria-label="Empresas" onKeyDown={onKeyDown} className="mt-8">
+    <section
+      ref={root}
+      aria-roledescription="carrossel"
+      aria-label="Empresas"
+      onKeyDown={onKeyDown}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setHeld(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") setHeld(false);
+      }}
+      onFocus={(e) => {
+        if (e.target.matches(":focus-visible")) setHeld(true);
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false);
+      }}
+      className="mt-8"
+    >
       <div ref={viewport} className="overflow-hidden">
-        <motion.ul
+        <motion.div
           ref={track}
           drag={max > 0 ? "x" : false}
           dragConstraints={{ left: -max, right: 0 }}
@@ -89,8 +147,10 @@ export function ClientsCarousel() {
           style={{ x }}
           onDragStart={() => {
             dragged.current = true;
+            dragging.current = true;
           }}
           onDragEnd={(_, info) => {
+            dragging.current = false;
             const projected = -(x.get() + info.velocity.x * FLING);
             const nearest = stops.reduce(
               (b, s, i) => (Math.abs(s - projected) < Math.abs((stops[b] ?? 0) - projected) ? i : b),
@@ -108,7 +168,7 @@ export function ClientsCarousel() {
           className="flex touch-pan-y gap-3 select-none md:gap-5 hover-fine:cursor-grab active:cursor-grabbing"
         >
           {CLIENTS.map((client, i) => (
-            <li
+            <div
               key={client.name}
               role="group"
               aria-roledescription="slide"
@@ -160,24 +220,36 @@ export function ClientsCarousel() {
                   </span>
                 </span>
               </a>
-            </li>
+            </div>
           ))}
-        </motion.ul>
+        </motion.div>
       </div>
 
       <div className="mt-5 flex items-center gap-5">
-        <p aria-live="polite" className="font-mono text-micro font-medium tabular-nums text-alabaster-400">
+        <p aria-live={autoplay ? "off" : "polite"} className="font-mono text-micro font-medium tabular-nums text-alabaster-400">
           <span className="text-alabaster-100">{String(index + 1).padStart(2, "0")}</span>
           {" / "}
           {String(stops.length).padStart(2, "0")}
         </p>
         <div aria-hidden="true" className="relative h-px flex-1 bg-void-700">
-          <span
-            className="absolute inset-y-0 left-0 w-full origin-left bg-ember transition-transform duration-200 ease-smooth"
-            style={{ transform: `scaleX(${(index + 1) / stops.length})` }}
+          <motion.span
+            className="absolute inset-y-0 left-0 w-full origin-left bg-ember"
+            style={{ scaleX: fill }}
           />
         </div>
         <div className="flex gap-2">
+          {reduce || stops.length < 2 ? null : (
+            <button
+              type="button"
+              aria-label={paused ? "Retomar rotação automática" : "Pausar rotação automática"}
+              onClick={() => setPaused((p) => !p)}
+              className="inline-flex size-11 items-center justify-center border border-void-700 font-mono text-micro text-alabaster-200 transition-colors duration-140 ease-smooth hover-fine:border-ember hover-fine:text-ember-text active:translate-y-px"
+            >
+              <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
+                {paused ? <path d="M3 1.5v9l7.5-4.5z" /> : <path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" />}
+              </svg>
+            </button>
+          )}
           {([
             ["Anterior", -1, "←", index === 0],
             ["Próximo", 1, "→", index === last],

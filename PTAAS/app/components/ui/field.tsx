@@ -77,7 +77,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
           </p>
         ) : null}
         {error ? (
-          <p id={errorId} role="alert" className="mt-1 text-micro uppercase text-ember-text">
+          <p key={error} id={errorId} role="alert" className="fx-print mt-1 text-micro uppercase text-ember-text">
             ERRO — {error}
           </p>
         ) : null}

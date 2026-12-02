@@ -92,15 +92,15 @@ function CreditsVisual() {
 
 const CARDS = [
   {
-    name: "Runs",
+    name: "Varreduras",
     description:
-      "Cada varredura vira um run com escopo, janela e registro próprio. Nada roda fora do que foi autorizado.",
+      "Cada varredura tem escopo, janela e registro próprio. Nada roda fora do que foi autorizado.",
     proof: "Prova: escopo e janela gravados antes do primeiro pacote",
     Icon: RunsIcon,
     visual: <RunsVisual />,
   },
   {
-    name: "Findings",
+    name: "Achados",
     description:
       "Cada achado sai com severidade, rota afetada e passos para reproduzir. Nada de alerta genérico de scanner.",
     proof: "Prova: requisição e resposta anexadas ao achado",
@@ -108,7 +108,7 @@ const CARDS = [
     visual: <FindingsVisual />,
   },
   {
-    name: "Assets",
+    name: "Alvos",
     description:
       "Domínios, subdomínios e endpoints entram no inventário só depois da prova de posse, nunca antes.",
     proof: "Prova: DNS TXT, arquivo .well-known ou e-mail do domínio",

@@ -16,7 +16,7 @@ const PHASE_LABEL: Record<string, string> = {
 };
 
 export const PHASE_STATE_LABEL = {
-  pending: "na fila",
+  pending: "pendente",
   running: "em curso",
   done: "concluída",
   error: "com erro",
