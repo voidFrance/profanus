@@ -112,7 +112,8 @@ export const authorizations = pgTable(
       .references(() => assets.id, { onDelete: 'cascade' }),
     signedByName: text('signed_by_name').notNull(),
     signedByRole: text('signed_by_role').notNull(),
-    signedByDoc: text('signed_by_doc').notNull(),
+    /** NULL na autorização declarada pelo console (0009): o CPF/CNPJ não é pedido. */
+    signedByDoc: text('signed_by_doc'),
     signedByEmail: citext('signed_by_email').notNull(),
     pdfSha256: text('pdf_sha256').notNull(),
     windowFrom: timestamp('window_from', { withTimezone: true }).notNull(),
@@ -122,11 +123,53 @@ export const authorizations = pgTable(
     exclusions: text('exclusions').array().default([]).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** NULL = autorização anterior a 0009 (self-service); ver consentGrandfathered. */
+    termsVersion: text('terms_version'),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedIp: inet('accepted_ip'),
+    acceptedUa: text('accepted_ua'),
+    declaredPowers: boolean('declared_powers').notNull().default(false),
+    notifiedProvider: boolean('notified_provider').notNull().default(false),
   },
   (table) => [
     index('authorizations_org_id_idx').on(table.orgId),
     check('authorizations_window_check', sql`${table.windowTo} > ${table.windowFrom}`),
     check('authorizations_max_rps_check', sql`${table.maxRps} > 0`),
+  ],
+);
+
+/** Versões publicadas dos Termos e da Privacidade; o texto está em content/legal/. */
+export const termsVersions = pgTable(
+  'terms_versions',
+  {
+    version: text('version').notNull(),
+    kind: text('kind').notNull(),
+    bodySha256: text('body_sha256').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.version, table.kind] })],
+);
+
+/** Aceite de uma versão por um usuário. Só-acréscimo: o app não tem UPDATE nem DELETE. */
+export const consents = pgTable(
+  'consents',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    version: text('version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+    ip: inet('ip'),
+    userAgent: text('user_agent'),
+  },
+  (table) => [
+    uniqueIndex('consents_user_id_kind_version_key').on(table.userId, table.kind, table.version),
+    index('consents_org_id_idx').on(table.orgId),
   ],
 );
 

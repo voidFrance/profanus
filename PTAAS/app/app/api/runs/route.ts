@@ -172,7 +172,7 @@ export async function POST(request: Request) {
         // Portão F1, antes do insert e da reserva: lança → rollback de tudo e a
         // Idempotency-Key não é gravada (withIdempotency só grava após run retornar).
         const authorizationId = authorizationRequired()
-          ? await assertRunAuthorized(tx, asset)
+          ? await assertRunAuthorized(tx, asset, actorId)
           : null;
 
         const [run] = await tx

@@ -66,3 +66,23 @@ derrubar cada afirmação com um comando, não acreditar no texto.
 5. **Deploy:** a 0008 precisa ser aplicada por superuser
    (`docker exec -u postgres ... psql -f`); aplicada por `pf_app`, as listas
    voltam vazias com 200 — o modo de falha mais enganoso do sistema.
+
+## Fatia jurídica (0009) — revisão de segurança
+
+| ataque | resultado |
+|---|---|
+| run sem aceite (consent apagado por SQL) | 409 `consent_required`, antes de posse e autorização |
+| `POST /api/consents` com API key de leitura | 403 `API key lacks 'write' scope` — era **500** antes da correção (ForbiddenError não tratada) |
+| `POST /api/consents` sem `Origin` e sem token | 403 `Missing CSRF token` |
+| `POST /api/consents` com versão inexistente | 422, campo `acceptedTerms` |
+| `GET authorization-letter` de ativo de outra org | 404 |
+| `escapeHtml('<img src=x onerror=…>')` | `&lt;img …&gt;`, `&` e `"` escapados; CSP `default-src 'none'` |
+| `consents` para o role do app | INSERT sim; UPDATE e DELETE não; FORCE RLS ligado |
+
+Notas de fronteira:
+- O aceite exige **sessão** (não API key): uma chave não assina termos por alguém.
+- `terms_versions` não tem RLS (é tabela pública de versões), com SELECT para o app
+  e sem UPDATE/DELETE — o app não reescreve história.
+- O volume de escrita de `consents` é limitado por rate limit por usuário e por IP.
+- `signed_by_doc` passou a aceitar NULL; a declaração pelo console não identifica
+  o signatário por documento — pendência jurídica, não técnica.

@@ -4,12 +4,13 @@
  * rola o run, a reserva de créditos e o audit de volta, e a Idempotency-Key não
  * é gravada — o cliente repete a mesma chave depois de provar a posse.
  */
-import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { DbTransaction } from '../db/client.ts';
 import { authorizations } from '../db/schema.ts';
+import { consentGrandfathered, hasCurrentConsent } from './consent.ts';
 
 export type AuthorizationGateCode =
+  | 'consent_required'
   | 'ownership_unproven'
   | 'authorization_missing'
   | 'authorization_expired';
@@ -49,12 +50,24 @@ export interface GateAsset {
   verificationExpiresAt: Date | null;
 }
 
-/** Devolve o id da autorização vigente ou lança AuthorizationGateError. */
+/**
+ * Devolve o id da autorização vigente ou lança AuthorizationGateError, nesta
+ * ordem: aceite dos Termos → posse → autorização. `actorId` null = chave de API
+ * sem dono, e o aceite vale pela org.
+ */
 export async function assertRunAuthorized(
   tx: DbTransaction,
   asset: GateAsset,
+  actorId: string | null,
   now: Date = new Date(),
 ): Promise<string> {
+  if (!(await hasCurrentConsent(tx, actorId)) && !(await consentGrandfathered(tx, asset.id, now))) {
+    throw new AuthorizationGateError(
+      'consent_required',
+      'Aceite a versão corrente dos Termos e da Política de Privacidade',
+      { acceptAt: '/termos' },
+    );
+  }
   if (asset.verifiedAt === null || asset.verificationExpiresAt === null) {
     throw new AuthorizationGateError('ownership_unproven', 'Posse do ativo não comprovada');
   }
@@ -82,31 +95,15 @@ export async function assertRunAuthorized(
   const current = live.find((r) => r.windowFrom.getTime() <= t && t < r.windowTo.getTime());
   if (current) return current.id;
 
-  // Self-service: a UI não tem como assinar uma autorização. Um ativo cuja posse
-  // acabou de ser provada e que NUNCA teve autorização é autorizado pela própria
-  // prova — a linha nasce aqui, com a janela da verificação, e o run passa a
-  // apontar para ela. O contrato do plano Operado substitui esta por outra mais
-  // ampla; revogada a autorização, o portão volta a recusar (não ressuscita).
+  // Sem autorização nenhuma: quem tem poderes declara em POST
+  // /api/assets/:id/authorization. A prova de posse sozinha não autoriza mais
+  // (0009): as autorizações self-service já criadas seguem valendo.
   if (rows.length === 0) {
-    const [created] = await tx
-      .insert(authorizations)
-      .values({
-        orgId: asset.orgId,
-        assetId: asset.id,
-        signedByName: 'Prova de posse (self-service)',
-        signedByRole: 'owner',
-        // A constraint exige 11 ou 14 dígitos: o self-service não pede CPF/CNPJ, e o
-        // contrato assinado (plano Operado) substitui esta autorização com o documento real.
-        signedByDoc: '00000000000',
-        signedByEmail: '',
-        // Não há PDF: o hash identifica a declaração que autorizou (a prova de posse).
-        pdfSha256: createHash('sha256').update(`self-service:${asset.id}:${asset.verifiedAt.toISOString()}`).digest('hex'),
-        windowFrom: asset.verifiedAt,
-        windowTo: asset.verificationExpiresAt,
-      })
-      .returning({ id: authorizations.id });
-    if (!created) throw new Error('Failed to create authorization');
-    return created.id;
+    throw new AuthorizationGateError(
+      'authorization_missing',
+      'Nenhuma autorização declarada para este ativo',
+      { declareAt: `/api/assets/${asset.id}/authorization` },
+    );
   }
 
   const lastEnded = live

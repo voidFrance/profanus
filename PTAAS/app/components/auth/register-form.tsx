@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Field } from "@/components/ui/field";
 import { AuthSubmit } from "./auth-submit";
+import { ConsentCheckbox, type ConsentVersions } from "./consent-checkbox";
 import { FormAlert } from "./form-alert";
 import { authErrorMessage, postJson, type AuthFailureBody } from "./auth-api";
 
@@ -14,7 +15,11 @@ interface FieldErrors {
   email?: string;
   password?: string;
   orgName?: string;
+  consent?: string;
 }
+
+const CONSENT_HINT = "Aceite os Termos e a Política de Privacidade para criar a conta.";
+const CONSENT_STALE = "Os Termos mudaram enquanto a página estava aberta. Recarregue e aceite a versão nova.";
 
 /** Traduz os `issues` do zod (mensagens em inglês) para erros por campo em pt-BR. */
 function serverFieldErrors(body: AuthFailureBody | null): FieldErrors {
@@ -23,15 +28,17 @@ function serverFieldErrors(body: AuthFailureBody | null): FieldErrors {
   if (issues?.email) errors.email = "Indique um email válido.";
   if (issues?.password) errors.password = PASSWORD_HINT;
   if (issues?.orgName) errors.orgName = "Indique o nome da organização (2 a 100 caracteres).";
+  if (body?.field === "acceptedTerms" || body?.field === "acceptedPrivacy") errors.consent = CONSENT_STALE;
   return errors;
 }
 
-export function RegisterForm() {
+export function RegisterForm({ versions }: { versions: ConsentVersions }) {
   const router = useRouter();
 
   const [orgName, setOrgName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -63,6 +70,7 @@ export function RegisterForm() {
     ) {
       errors.password = PASSWORD_HINT;
     }
+    if (!accepted) errors.consent = CONSENT_HINT;
     return errors;
   }
 
@@ -81,6 +89,8 @@ export function RegisterForm() {
         orgName: orgName.trim(),
         email: email.trim(),
         password,
+        acceptedTerms: versions.terms,
+        acceptedPrivacy: versions.privacy,
       });
       if (!result.ok) {
         const perField = serverFieldErrors(result.body);
@@ -152,6 +162,18 @@ export function RegisterForm() {
         onChange={(event) => {
           setPassword(event.target.value);
           clearFieldError("password");
+          if (formError) setFormError(null);
+        }}
+      />
+
+      <ConsentCheckbox
+        versions={versions}
+        checked={accepted}
+        disabled={pending}
+        error={fieldErrors.consent}
+        onChange={(value) => {
+          setAccepted(value);
+          clearFieldError("consent");
           if (formError) setFormError(null);
         }}
       />

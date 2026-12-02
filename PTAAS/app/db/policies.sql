@@ -24,7 +24,7 @@ BEGIN
     'users','assets','subscriptions','runs','findings','audit_log',
     'api_keys','phases','evidence','idempotency_keys',
     'credit_wallets','credit_transactions','credit_reservations','credit_payments',
-    'authorizations'
+    'authorizations','consents'
   ]
   LOOP
     IF to_regclass(t) IS NULL THEN

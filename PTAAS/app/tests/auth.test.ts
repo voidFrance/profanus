@@ -218,16 +218,24 @@ test(
   async () => {
     const registerRoutePath = '../app/api/auth/register/route.ts';
     const { POST: registerPost } = (await import(registerRoutePath)) as typeof import('../app/api/auth/register/route');
+    const { currentTerms } = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
     const email = `dup-${Date.now()}@example.com`;
     const payload = {
       email,
       password: 'ValidPassword123!',
       orgName: 'Duplicate Test Org',
+      acceptedTerms: (await currentTerms('terms')).version,
+      acceptedPrivacy: (await currentTerms('privacy')).version,
+    };
+    // IP próprio por execução: o limite de registro é por IP e não pode vazar entre rodadas.
+    const headers = {
+      'content-type': 'application/json',
+      'x-real-ip': `198.51.100.${(Date.now() % 200) + 20}`,
     };
 
     const req1 = new Request('http://localhost/api/auth/register', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     const res1 = await registerPost(req1);
@@ -235,7 +243,7 @@ test(
 
     const req2 = new Request('http://localhost/api/auth/register', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     const res2 = await registerPost(req2);

@@ -17,6 +17,7 @@ export type ApiErrorCode =
   | 'insufficient_credits'
   | 'rate_limited'
   | 'idempotency_conflict'
+  | 'consent_required'
   | 'ownership_unproven'
   | 'authorization_missing'
   | 'authorization_expired'
