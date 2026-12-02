@@ -86,3 +86,33 @@ Notas de fronteira:
 - O volume de escrita de `consents` é limitado por rate limit por usuário e por IP.
 - `signed_by_doc` passou a aceitar NULL; a declaração pelo console não identifica
   o signatário por documento — pendência jurídica, não técnica.
+
+## Bateria de bypass (HTTP, 02/12/2026)
+
+Tentativas de contornar a fronteira pela camada HTTP, contra o dev com as rotas novas.
+
+| ataque | resultado | veredito |
+|---|---|---|
+| `POST/PUT/PATCH/DELETE /api/admin/overview` | 405 | método fechado |
+| `GET /api/admin/credits` | 405 | método fechado |
+| org A declara autorização no ativo da org B | 404 `Asset not found` | RLS segura o IDOR |
+| `Origin: null` em `POST /api/consents` | 403 `Null origin blocked` | ok |
+| `Sec-Fetch-Site: cross-site` em `POST /api/consents` | 403 `Cross-site request blocked` | ok |
+| cookie+header CSRF iguais, **sem Origin** | 201 | double-submit vivo |
+| cookie+header divergentes, sem Origin | 403 `CSRF token mismatch` | ok |
+| preflight CORS de `evil.example` | sem `Access-Control-Allow-Origin` | browser não lê |
+| 30 registros com o mesmo `x-real-ip` | 10×201, depois 429 | rate limit por IP |
+| 30 registros com IPs distintos | 30×201 | limite é por IP (e por usuário) |
+| clickjacking de `/admin` | CSP `frame-ancestors 'none'` | ok |
+| cookies | `__Host-sess` HttpOnly/Secure/Lax; `__Host-csrf` Secure/Lax, não-HttpOnly | flags corretas |
+
+### Dependências invisíveis (não são furos hoje, viram se o deploy mudar)
+
+1. **O IP do aceite vem de `x-real-ip`.** No dev, mandei `203.0.113.77` e foi esse o valor gravado no
+   `consents`. Em produção o Caddy **sobrescreve** (`header_up X-Real-IP {client_ip}`), e o app só
+   escuta em 127.0.0.1. Se um dia a app for exposta direto, ou atrás de um proxy que apenas
+   **adicione** o header, o IP de todos os aceites vira forjável — e ele é parte da prova jurídica.
+   Prova de deploy: `curl -H 'X-Real-IP: 1.2.3.4' …` e conferir o valor gravado.
+2. **Chave de API sem dono** (`userId` null) usa o aceite de **qualquer** usuário da org
+   (`hasCurrentConsent`). Hoje toda chave nasce com dono; a regra é latente.
+3. **Sessão de 7 dias** para o admin, sem reautenticação para conceder crédito.
