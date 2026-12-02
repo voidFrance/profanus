@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { classifyTier, hexToRgb } from '../lib/device.ts';
+import { classifyGpu, classifyTier, hexToRgb } from '../lib/device.ts';
 
 const base = { reducedMotion: false, finePointer: true, cores: 8, webgl2: true };
 
@@ -29,6 +29,27 @@ test('fewer_than_4_cores_downgrades_to_reduced', () => {
 test('server_snapshot_inputs_never_yield_webgl', () => {
   // Os snapshots de servidor de useDeviceTier: reduced=false, fine=false, cores=0, webgl2=false.
   assert.equal(classifyTier({ reducedMotion: false, finePointer: false, cores: 0, webgl2: false }), 'static');
+});
+
+test('software_gpu_or_slow_frames_force_static', () => {
+  assert.equal(classifyTier({ ...base, gpu: 'software' }), 'static');
+  assert.equal(classifyTier({ ...base, slow: true }), 'static');
+});
+
+test('integrated_gpu_or_4gb_or_less_downgrades_to_reduced', () => {
+  assert.equal(classifyTier({ ...base, gpu: 'integrated' }), 'reduced');
+  assert.equal(classifyTier({ ...base, memory: 4 }), 'reduced');
+  assert.equal(classifyTier({ ...base, memory: 8 }), 'full');
+});
+
+test('renderer_strings_map_to_gpu_class', () => {
+  assert.equal(classifyGpu('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)'), 'software');
+  assert.equal(classifyGpu('llvmpipe (LLVM 17.0.6, 256 bits)'), 'software');
+  assert.equal(classifyGpu('ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'integrated');
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'integrated');
+  assert.equal(classifyGpu('ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'capable');
+  assert.equal(classifyGpu('ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)'), 'capable');
+  assert.equal(classifyGpu('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'capable');
 });
 
 test('hex_token_with_whitespace_parses_to_unit_rgb', () => {

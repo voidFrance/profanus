@@ -24,6 +24,8 @@ export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>,
   lightMode?: boolean;
   fontFamily?: string;
   dpr?: number;
+  /** Teto de quadros por segundo; 0 segue o vsync. */
+  maxFps?: number;
   className?: string;
   style?: CSSProperties;
 }

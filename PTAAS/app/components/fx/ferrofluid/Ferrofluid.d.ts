@@ -26,6 +26,8 @@ export interface FerrofluidProps {
   paused?: boolean;
   mixBlendMode?: CSSProperties["mixBlendMode"];
   dpr?: number;
+  /** Teto de fps; 0 = vsync. */
+  maxFps?: number;
   className?: string;
   style?: CSSProperties;
 }
