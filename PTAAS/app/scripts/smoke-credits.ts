@@ -21,7 +21,13 @@ const QA_ORG = '77777777-7777-4777-8777-777777777701';
 const QA_USER = '77777777-7777-4777-8777-777777777702';
 const QA_ASSET = '77777777-7777-4777-8777-777777777703';
 const QA_EMAIL = 'qa-credito@qa.profanus.test';
-const QA_PASSWORD = 'REDACTED-QA-PASSWORD';
+// A password QA não vive no repositório: um script de fumo aponta a QA real.
+const QA_PASSWORD = process.env.PROFANUS_QA_PASSWORD?.trim() ?? '';
+if (QA_PASSWORD.length < 12) {
+  throw new Error(
+    'PROFANUS_QA_PASSWORD não definido (mínimo 12 caracteres): a password QA não é versionada.',
+  );
+}
 const QA_SLUG = 'org-qa-credito';
 const RUN_PREFIX = '88888888-8888-4888-8888-88888888888';
 const IDEM_KEY = 'qa-cred-smoke-2026a';
