@@ -50,7 +50,7 @@ export function PageHeader({
             {back.label}
           </Link>
         ) : null}
-        <h1 className="text-balance font-display text-h2 uppercase text-alabaster-100">
+        <h1 className="text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
           {title}
         </h1>
         {description ? (

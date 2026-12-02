@@ -16,49 +16,54 @@ const KIND: Record<RunState, StatusKind> = {
   error: "error",
 };
 
-function Marker({ state }: { state: RunState }) {
-  return <StatusGlyph kind={KIND[state]} className="size-4" />;
+function Marker({ state, stalled }: { state: RunState; stalled: boolean }) {
+  return <StatusGlyph kind={state === "running" && stalled ? "stalled" : KIND[state]} className="size-4" />;
 }
 
-/** Cadeia da varredura, da esquerda para a direita; quebra linha no mobile. */
-export function ChainStrip({ steps }: { steps: ChainStep[] }) {
+/**
+ * Cadeia da varredura como trilho: colunas de largura igual, glifo sobre a linha,
+ * nome e duração centrados por baixo. Uma linha só; abaixo de 7×7.5rem rola na horizontal.
+ * O trilho entre dois passos acende em brasa quando o passo da esquerda terminou.
+ */
+export function ChainStrip({ steps, stalled = false }: { steps: ChainStep[]; stalled?: boolean }) {
   return (
-    <section
-      aria-labelledby="chain-title"
-      className="frame p-4"
-    >
-      <h2
-        id="chain-title"
-        className="mb-3 text-body font-medium text-alabaster-300"
-      >
+    <section aria-labelledby="chain-title" className="frame p-4">
+      <h2 id="chain-title" className="mb-3 text-body font-medium text-alabaster-300">
         Cadeia da varredura
       </h2>
-      <ol className="flex flex-wrap items-center gap-y-3">
+      <ol className="grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col overflow-x-auto pb-1">
         {steps.map((step, index) => {
           const previous = index > 0 ? steps[index - 1] : undefined;
+          const isLast = index === steps.length - 1;
           return (
-            <li key={step.id} className="contents">
+            <li
+              key={step.id}
+              aria-current={step.state === "running" ? "step" : undefined}
+              className="relative flex min-w-0 flex-col items-center px-2 text-center"
+            >
               {previous ? (
                 <span
                   aria-hidden="true"
-                  className={`mx-1.5 h-px w-5 shrink-0 sm:w-8 ${previous.state === "done" ? "bg-ember" : "bg-void-700"}`}
+                  className={`absolute left-0 right-[calc(50%+14px)] top-2 h-px ${previous.state === "done" ? "bg-ember" : "bg-void-700"}`}
                 />
               ) : null}
-              <div
-                aria-current={step.state === "running" ? "step" : undefined}
-                className={`flex min-w-0 items-center gap-2.5 border bg-surface-base px-3 py-2 ${step.state === "running" ? "border-state-running/40" : "border-void-700"}`}
+              {isLast ? null : (
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-[calc(50%+14px)] right-0 top-2 h-px ${step.state === "done" ? "bg-ember" : "bg-void-700"}`}
+                />
+              )}
+              <Marker state={step.state} stalled={stalled} />
+              <span className="sr-only">{step.stateLabel}: </span>
+              <span
+                title={step.label}
+                className={`mt-2 block w-full truncate text-body font-medium ${step.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}
               >
-                <Marker state={step.state} />
-                <span className="min-w-0">
-                  <span className="sr-only">{step.stateLabel}: </span>
-                  <span className="block truncate text-body font-medium text-alabaster-100">
-                    {step.label}
-                  </span>
-                  <span className="block font-mono text-micro tabular-nums text-alabaster-400">
-                    {step.duration ?? step.stateLabel}
-                  </span>
-                </span>
-              </div>
+                {step.label}
+              </span>
+              <span className={`block w-full font-mono text-micro tabular-nums ${step.state === "running" ? "text-state-running" : "text-alabaster-400"}`}>
+                {step.duration ?? step.stateLabel}
+              </span>
             </li>
           );
         })}

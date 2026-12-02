@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
-import { RunStatus } from "@/app/(app)/_components/status";
+import { isRunUnresponsive } from "@/lib/queries/shared";
+import { RunStatus, StalledRunStatus } from "@/app/(app)/_components/status";
 import { CallChip } from "@/components/ui/call-chip";
 import { Icon } from "@/components/ui/icon";
 import { DetailFx } from "@/components/fx/detail-fx";
@@ -41,6 +42,7 @@ export default async function RunDetailPage({
   const now = Date.now();
   const donePhases = phases.filter((phase) => phase.state === "done").length;
   const running = run.state === "running";
+  const stalled = isRunUnresponsive(run.state, run.startedAt, now);
   const activePhase = phases.find((phase) => phase.state === "running");
 
   const chainSteps: ChainStep[] = [
@@ -55,7 +57,7 @@ export default async function RunDetailPage({
       id: phase.id,
       label: readablePhase(phase.name, phase.ordinal).label,
       state: phase.state,
-      stateLabel: PHASE_STATE_LABEL[phase.state],
+      stateLabel: stalled && phase.state === "running" ? "sem resposta" : PHASE_STATE_LABEL[phase.state],
       duration: formatMs(phaseDurationMs(phase, now)),
     })),
   ];
@@ -100,11 +102,13 @@ export default async function RunDetailPage({
                 <span className="text-sev-critical"> · {critCount} críticos</span>
               ) : null}
             </span>
-            <LiveRefresh running={running} />
+            <LiveRefresh running={running && !stalled} />
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {running ? (
+          {stalled ? (
+            <StalledRunStatus startedAt={run.startedAt} />
+          ) : running ? (
             <CallChip
               status="running"
               name="varredura"
@@ -119,7 +123,7 @@ export default async function RunDetailPage({
         </div>
       </div>
 
-      <ChainStrip steps={chainSteps} />
+      <ChainStrip steps={chainSteps} stalled={stalled} />
 
       <section aria-labelledby="phases-title" className="space-y-3">
         <div className="flex items-center justify-between gap-4">
@@ -135,7 +139,7 @@ export default async function RunDetailPage({
             O motor ainda não reportou fases para esta varredura.
           </p>
         ) : (
-          <PhaseTimeline phases={phases} now={now} />
+          <PhaseTimeline phases={phases} now={now} stalled={stalled} />
         )}
       </section>
 

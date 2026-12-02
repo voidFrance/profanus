@@ -69,7 +69,7 @@ export function NumberTicker({
   }, [inView, reduceMotion, value, startValue, delay, decimalPlaces, finalText])
 
   return (
-    <span className={cn("inline-block tracking-wider tabular-nums", className)} {...props}>
+    <span className={cn("inline-block tabular-nums", className)} {...props}>
       <span ref={ref} aria-hidden="true">
         {finalText}
       </span>

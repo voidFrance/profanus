@@ -257,7 +257,7 @@ export function AssetActions({
     <section aria-labelledby="ownership-title" className="frame p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl">
-          <h2 id="ownership-title" className="text-h3 font-medium text-alabaster-100">
+          <h2 id="ownership-title" className="text-h3 font-semibold text-alabaster-100">
             Confirme que {isDomain ? "o domínio" : "o endereço"} é seu
           </h2>
           <p className="mt-1 text-body text-alabaster-300">

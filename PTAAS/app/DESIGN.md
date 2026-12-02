@@ -93,18 +93,25 @@ acima e são proibidos em código novo.
 
 ## Typography
 
-Par: JetBrains Mono (`font-mono`, dominante) + Chakra Petch 600/700
-(`font-display`, só caixa alta).
+Três faces, três papéis:
+- Chakra Petch 600/700 (`font-display`): display e números de destaque, só caixa alta.
+- JetBrains Mono (`font-mono`): dado. Hosts, datas, durações, contagens, ids, rótulos HUD.
+- IBM Plex Sans 400/500/600 (`font-text`): prosa e títulos do console. É o
+  padrão herdado dentro de `app/(app)/layout.tsx`; o marketing segue em mono.
+
+Regra: se o texto é lido como frase, é sans; se é copiado, comparado ou
+medido, leva `font-mono` explícito.
 
 | passo | fonte | tamanho / entrelinha | notas |
 |---|---|---|---|
 | display | Chakra 700 caps | clamp(44px, 6vw + 8px, 96px) / 0.95 | -0.02em |
-| h2 | Chakra 700 caps | clamp(24px, 1.6vw + 14px, 32px) | |
-| h3 | mono 600 | 18 / 24 | |
-| body | mono 400 | 14 / 22 | |
-| micro | mono 500 caps | 12 / 16 | +0.08em |
+| h2 | Chakra 700 caps | clamp(24px, 1.6vw + 14px, 32px) / 1 | -0.01em; também números de KPI |
+| h3 | sans 500 | 18 / 24 | frase-resumo, títulos de seção grandes |
+| body | sans 400–500 · mono 400 para dado | 14 / 22 | valores de dado ficam em body, não em micro |
+| micro | mono 500 caps | 12 / 16 | +0.08em só em caixa alta; minúsculas usam `tracking-normal` |
 
-Todo número: `tabular-nums`. Sem tamanhos arbitrários (`text-[..]`).
+Todo número: `tabular-nums`. Sem tamanhos arbitrários (`text-[..]`). Títulos
+de achado quebram em até 2 linhas (`line-clamp-2`), não truncam.
 
 ## 4 · Espaço e grelha
 

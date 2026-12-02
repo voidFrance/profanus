@@ -30,7 +30,16 @@ const STATE_LABEL: Record<RunPhaseItem["state"], string> = {
  * a linha entre nós enche-se de brasa à medida que as fases terminam.
  * Sem códigos internos (E0…E5) e sem pílulas: o estado é o glifo + palavra.
  */
-export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: number }) {
+export function PhaseTimeline({
+  phases,
+  now,
+  stalled = false,
+}: {
+  phases: RunPhaseItem[];
+  now: number;
+  /** Run sem resposta: a fase "em curso" para de girar e diz que não há sinal. */
+  stalled?: boolean;
+}) {
   const rows = phases.map((phase) => ({
     phase,
     name: readablePhase(phase.name, phase.ordinal).label,
@@ -60,7 +69,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
             {/* nó + segmento do trilho */}
             <span aria-hidden="true" className="relative flex justify-center pt-[3px]">
               <span className="phase-node relative z-10 flex size-[18px] items-center justify-center bg-void-900">
-                <StatusGlyph kind={KIND[phase.state]} />
+                <StatusGlyph kind={isRunning && stalled ? "stalled" : KIND[phase.state]} />
               </span>
               {index < rows.length - 1 ? (
                 <span className="absolute bottom-[-6px] top-[26px] w-[2px] bg-void-700">
@@ -79,7 +88,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
                   {name}
                 </span>
                 <span key={phase.state} className={`fx-print text-body ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
-                  {STATE_LABEL[phase.state]}
+                  {isRunning && stalled ? "Sem resposta" : STATE_LABEL[phase.state]}
                 </span>
               </p>
               {counters.length > 0 ? (
@@ -101,7 +110,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
 
             {/* duração + barra relativa */}
             <div className="col-start-2 -mt-4 mb-6 flex items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[3px]">
-              {isRunning ? (
+              {isRunning && !stalled ? (
                 <span className="flex-1">
                   <ScanMeter value={ratio} label={`${name} em curso`} cells={12} />
                 </span>
@@ -115,7 +124,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
                   ) : null}
                 </span>
               )}
-              <span className="w-14 text-right font-mono text-micro tabular-nums text-alabaster-300">
+              <span className="min-w-14 whitespace-nowrap text-right font-mono text-micro tabular-nums text-alabaster-300">
                 {ms !== null && ms > 0 ? formatMs(ms) : ""}
               </span>
             </div>
