@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { ConsoleFx } from "@/components/fx/console-fx";
 import { TableFx } from "@/components/fx/table-fx";
 import { getSession } from "@/lib/auth";
 import { ViewModeProvider } from "@/components/ui/view-mode";
 import { BranchedMenu } from "./_components/branched-menu";
+import { ThreatFeed, ThreatFeedSkeleton } from "./_components/threat-feed";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
@@ -22,14 +24,23 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </a>
       <ViewModeProvider>
         <BranchedMenu orgName={session.orgName} />
-        <div className="lg:pl-[240px]">
+        <div className="lg:pl-[240px] min-[1880px]:flex">
           <main
             id="conteudo"
             tabIndex={-1}
-            className="mx-auto min-h-dvh w-full max-w-[1280px] border-x border-void-700 px-4 pb-[52px] pt-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-6 lg:px-8 lg:pt-8"
+            className="mx-auto min-h-dvh w-full min-w-0 max-w-[1280px] border-x border-void-700 px-4 pb-[52px] pt-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-6 lg:px-8 lg:pt-8"
           >
             {children}
           </main>
+          {/* Calha direita das telas largas: leitura de ameaças, fora do fluxo do conteúdo. */}
+          <aside
+            aria-label="Inteligência de ameaças"
+            className="sticky top-0 hidden h-dvh w-[360px] shrink-0 overflow-y-auto px-6 pb-8 pt-8 min-[1880px]:block"
+          >
+            <Suspense fallback={<ThreatFeedSkeleton />}>
+              <ThreatFeed layout="rail" />
+            </Suspense>
+          </aside>
         </div>
       </ViewModeProvider>
 

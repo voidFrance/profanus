@@ -3,18 +3,19 @@ import Link from "next/link";
 import { SiteShell } from "./_components/site-shell";
 import { publicBaseUrl } from "./_components/base-url";
 import { Frame } from "@/components/hud/frame";
-import { PLANS } from "./plans";
+import { PLANS, CREDIT_BRL, planCreditCount, planPriceBrl } from "./plans";
+import { ProposalForm } from "./_components/proposal-form";
 
 export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
   title: "Preços",
   description:
-    "Três regimes de verificação contínua: Essencial, Contínuo e Operado. Alvos, cadência e retenção de evidência. Cobrança em créditos, debitados por varredura.",
+    "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. Créditos mensais, a partir de 1.900 créditos (1 crédito = R$ 0,75).",
   alternates: { canonical: "/precos" },
   openGraph: {
     title: "Preços · Profanus",
     description:
-      "Essencial, Contínuo e Operado: alvos, cadência e retenção de evidência. Cobrança em créditos.",
+      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de 1.900 créditos por mês.",
     url: "/precos",
   },
 };
@@ -22,7 +23,10 @@ export const metadata: Metadata = {
 export default function PrecosPage() {
   return (
     <SiteShell current="precos">
-      <section aria-labelledby="precos-title" className="border-b border-void-700">
+      <section
+        aria-labelledby="precos-title"
+        className="border-b border-void-700"
+      >
         <div className="mx-auto max-w-[1280px] px-4 pb-13 pt-24 md:px-6 lg:px-8 lg:pt-32">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-8">
             <div>
@@ -36,7 +40,9 @@ export default function PrecosPage() {
                 </span>
               </h1>
               <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
-                Cobrança em créditos, activada depois da posse validada.
+                Cada plano é uma cota mensal de créditos (1 crédito = R${" "}
+                {CREDIT_BRL.toFixed(2).replace(".", ",")}). A cobrança começa
+                depois de confirmada a posse do domínio.
               </p>
             </div>
           </div>
@@ -53,14 +59,14 @@ export default function PrecosPage() {
             SHA-256 e relatório .md por varredura.
           </p>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((plan) => (
               <Frame
                 key={plan.code}
                 variant={plan.featured ? "accent" : "default"}
                 header={plan.name}
                 meta={plan.featured ? "RECOMENDADO" : undefined}
-                className="flex h-full flex-col"
+                className="flex h-full flex-col font-extrabold"
               >
                 <div className="flex flex-1 flex-col p-5">
                   <p className="text-body text-alabaster-300">{plan.pitch}</p>
@@ -69,28 +75,44 @@ export default function PrecosPage() {
                     <p className="hud-micro h-4">
                       {plan.from ? "a partir de" : null}
                     </p>
-                    <p className="mt-1 font-display text-h2 uppercase leading-none text-alabaster-100 tabular-nums">
-                      {plan.price}
-                      <span className="ml-2 font-mono text-micro font-medium normal-case text-alabaster-400">
-                        {plan.period}
-                      </span>
+                    <p className="mt-1 flex items-baseline gap-2 font-mono text-h2 font-extrabold uppercase leading-none tracking-[-0.02em] text-alabaster-100 tabular-nums">
+                      {planCreditCount(plan) ?? "Sob consulta"}{" "}
+                      {plan.credits !== null ? (
+                        <span className="text-micro normal-case tracking-normal text-alabaster-400">
+                          créditos/mês
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-2 font-mono text-micro normal-case tabular-nums text-alabaster-400">
+                      {planPriceBrl(plan)
+                        ? `equivale a ${planPriceBrl(plan)}/mês`
+                        : "escopo e SLA em contrato"}
                     </p>
                   </div>
 
                   <ul className="mt-5 flex flex-col gap-3 border-t border-void-700 py-5">
                     {plan.bullets.map((item) => (
-                      <li key={item} className="flex gap-3 text-body text-alabaster-300">
+                      <li
+                        key={item}
+                        className="flex gap-3 text-body text-alabaster-300"
+                      >
                         <span
                           aria-hidden="true"
                           className="mt-2 block size-1.5 shrink-0 bg-line-ui"
                         />
-                        <span className="min-w-0 break-words tabular-nums">{item}</span>
+                        <span className="min-w-0 break-words tabular-nums">
+                          {item}
+                        </span>
                       </li>
                     ))}
                   </ul>
 
                   <Link
-                    href="/#pedido"
+                    href={
+                      plan.sales
+                        ? `/precos?plano=${plan.code}#proposta`
+                        : "/registro"
+                    }
                     className={[
                       "mt-auto inline-flex h-11 items-center justify-center border px-4 font-mono text-micro font-medium uppercase",
                       "transition-[background-color,border-color,color] duration-140 ease-smooth active:translate-y-px",
@@ -99,7 +121,8 @@ export default function PrecosPage() {
                         : "border-line-ui text-alabaster-100 hover:border-alabaster-400 hover:bg-void-800",
                     ].join(" ")}
                   >
-                    Pedir proposta
+                    {plan.sales ? "Pedir proposta" : "Criar conta"}
+                    <span className="sr-only"> · plano {plan.name}</span>
                   </Link>
                 </div>
               </Frame>
@@ -107,10 +130,37 @@ export default function PrecosPage() {
           </div>
 
           <p className="mt-8 max-w-[65ch] border-t border-void-700 pt-5 text-micro normal-case tracking-normal text-alabaster-400">
-            Os planos são cobrados em créditos, debitados por varredura
-            conforme o perfil (rápido, padrão ou profundo). O contrato define
-            alvos, janela de resposta e SLA.
+            Os planos são cobrados em créditos, debitados por varredura conforme
+            o perfil (rápido, padrão ou profundo). O contrato define alvos,
+            janela de resposta e SLA.
           </p>
+        </div>
+      </section>
+
+      <section
+        id="proposta"
+        aria-labelledby="proposta-title"
+        className="scroll-mt-16 border-t border-void-700"
+      >
+        <div className="mx-auto grid max-w-[1280px] gap-8 px-4 py-13 md:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-13 lg:px-8 lg:py-24">
+          <div>
+            <h2
+              id="proposta-title"
+              className="text-balance font-display text-h2 uppercase text-alabaster-100"
+            >
+              Pedir proposta.
+            </h2>
+            <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
+              Escolha o plano e diga quantos domínios quer verificar. A
+              proposta volta com alvos, cadência e preço final para o seu
+              escopo. Nenhum domínio é informado aqui.
+            </p>
+          </div>
+          <Frame header="Pedido" className="min-w-0">
+            <div className="p-5">
+              <ProposalForm />
+            </div>
+          </Frame>
         </div>
       </section>
     </SiteShell>

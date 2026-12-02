@@ -5,6 +5,7 @@ import { SpecularEdge } from "@/components/fx/specular-edge";
 import { Spark } from "@/components/fx/cta-motion";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
+import "./nav-dock.css";
 
 const SCROLLED_AT = 24;
 const HIDE_AFTER = 120;
