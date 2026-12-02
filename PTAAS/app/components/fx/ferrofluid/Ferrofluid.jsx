@@ -460,6 +460,7 @@ const Ferrofluid = ({
   opacity = 1,
   paused = false,
   dpr,
+  maxFps = 0,
   mixBlendMode,
   className = '',
   style,
@@ -492,7 +493,8 @@ const Ferrofluid = ({
     color,
     opacity: clamp(opacity, 0, 1),
     paused,
-    dpr
+    dpr,
+    maxFps
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -783,6 +785,12 @@ const Ferrofluid = ({
     const frame = now => {
       raf = 0;
       if (!visible || document.hidden) return;
+      // Teto de fps (máquinas fracas): pula o vsync sem simular nem desenhar.
+      const cap = settingsRef.current.maxFps;
+      if (cap > 0 && last && now - last < 1000 / cap - 2) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
       step(dt);

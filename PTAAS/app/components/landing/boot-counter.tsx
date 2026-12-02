@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TerminalCursor } from "@/components/fx/terminal-cursor";
 
 /**
@@ -11,9 +11,37 @@ import { TerminalCursor } from "@/components/fx/terminal-cursor";
  * cortina mesmo se a hidratação atrasar. Sem JS: cortina sobe igual, dígitos
  * ficam em 000. aria-hidden: decorativa. reduced-motion: nem marca dígitos
  * (a cortina nem entra em cena — display none em landing.css).
+ * Ao fim de boot-hide a cortina sai do DOM: escondida, ela ainda era uma
+ * camada fixa de ecrã inteiro (grão + scanlines) que o compositor redesenhava
+ * a cada frame — o maior custo da landing em vídeo integrado. Se a hidratação
+ * chega depois do fim (PC lento), o animationend já passou: getAnimations()
+ * diz o estado real.
  */
 export function BootCounter() {
   const [pct, setPct] = useState(0);
+  const [done, setDone] = useState(false);
+  const curtainRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = curtainRef.current;
+    if (!el || typeof el.getAnimations !== "function") return;
+    const hide = el
+      .getAnimations()
+      .find((a) => a instanceof CSSAnimation && a.animationName === "boot-hide");
+    // Sem animação: já terminou e saiu da lista, ou reduced-motion (display none).
+    if (!hide) {
+      setDone(true);
+      return;
+    }
+    let alive = true;
+    hide.finished.then(
+      () => alive && setDone(true),
+      () => {}, // cancelada (desmontagem): nada a fazer
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -28,8 +56,17 @@ export function BootCounter() {
     return () => cancelAnimationFrame(id);
   }, []);
 
+  if (done) return null;
+
   return (
-    <div aria-hidden="true" className="boot-curtain grain scanlines">
+    <div
+      ref={curtainRef}
+      aria-hidden="true"
+      className="boot-curtain grain scanlines"
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && e.animationName === "boot-hide") setDone(true);
+      }}
+    >
       <div className="mx-auto w-full max-w-[1440px] px-4 pb-3 md:px-5 lg:px-8">
         <p className="hud-micro mb-2 flex items-center gap-1.5">
           <span>SIS_BOOT</span>

@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react"
 
+import { useDeviceTier } from "@/lib/device"
 import { cn } from "@/lib/utils"
 
 /**
@@ -10,6 +11,9 @@ import { cn } from "@/lib/utils"
  * mapa de deslocamento com aberração cromática; Safari/Firefox caem num
  * vidro fosco (blur + saturate). Saíram o renderer WebGL e as formas por
  * imagem. Tema escuro fixo, tinta e brilhos vêm dos tokens void/alabaster.
+ * Fora do tier full (vídeo integrado, sem GPU, frames lentos) não há
+ * backdrop-filter nenhum: re-filtrar o fundo a cada frame de um canvas
+ * animado é o que trava o compositor nessas máquinas.
  */
 interface GlassSurfaceProps {
   children?: ReactNode
@@ -31,6 +35,8 @@ const CHANNELS = [
 ] as const
 
 const TINT = "color-mix(in srgb, var(--color-void-900) 48%, transparent)"
+/** Sem backdrop-filter (tiers reduced/static): o vidro vira painel quase opaco, mesma tinta. */
+const TINT_SOLID = "color-mix(in srgb, var(--color-void-900) 90%, transparent)"
 const RIM_SHADOW = [
   "inset 0 1px 0 0 color-mix(in srgb, var(--color-alabaster-100) 22%, transparent)",
   "inset 0 -1px 0 0 color-mix(in srgb, var(--color-alabaster-100) 6%, transparent)",
@@ -78,6 +84,7 @@ export function GlassSurface({
   const rootRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<SVGFEImageElement>(null)
   const [refractive, setRefractive] = useState(false)
+  const glass = useDeviceTier() === "full"
 
   const paintMap = useCallback(() => {
     const el = rootRef.current
@@ -89,8 +96,8 @@ export function GlassSurface({
   }, [borderRadius, borderWidth, id])
 
   useEffect(() => {
-    setRefractive(supportsSvgBackdrop(filterId))
-  }, [filterId])
+    setRefractive(glass && supportsSvgBackdrop(filterId))
+  }, [filterId, glass])
 
   useEffect(() => {
     const el = rootRef.current
@@ -101,15 +108,17 @@ export function GlassSurface({
     return () => observer.disconnect()
   }, [refractive, paintMap])
 
-  const backdrop = refractive
-    ? `url(#${filterId}) blur(${blur}px) saturate(${saturation})`
-    : `blur(${blur}px) saturate(${saturation})`
+  const backdrop = !glass
+    ? "none"
+    : refractive
+      ? `url(#${filterId}) blur(${blur}px) saturate(${saturation})`
+      : `blur(${blur}px) saturate(${saturation})`
 
   return (
     <div
       ref={rootRef}
       className={cn("relative isolate min-w-0 overflow-hidden rounded-card", className)}
-      style={{ background: TINT, backdropFilter: backdrop, WebkitBackdropFilter: backdrop, boxShadow: RIM_SHADOW }}
+      style={{ background: glass ? TINT : TINT_SOLID, backdropFilter: backdrop, WebkitBackdropFilter: backdrop, boxShadow: RIM_SHADOW }}
     >
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0">
         <defs>

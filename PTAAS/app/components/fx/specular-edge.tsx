@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useDeviceTier } from "@/lib/device";
 import "./specular-edge.css";
 
 /**
@@ -8,6 +9,7 @@ import "./specular-edge.css";
  * Bits). O pai continua a ser o Link/botão real; este componente só desenha
  * um canvas WebGL2 por cima, sem eventos. Cores vêm de tokens CSS lidos no
  * pai. Sem WebGL2 não desenha nada; com reduced-motion a luz fica parada.
+ * Tier static (sem GPU, frames lentos) não monta o canvas nem o contexto.
  */
 
 const PAD = 24;
@@ -196,6 +198,7 @@ export function SpecularEdge({
   proximity = 250,
 }: SpecularEdgeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const live = useDeviceTier() !== "static";
   const settings = { lineToken, baseToken, radius, intensity, idleIntensity, shineSize, shineFade, thickness, glow, proximity };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -404,7 +407,8 @@ export function SpecularEdge({
       gl.deleteProgram(program);
       if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, []);
+  }, [live]);
 
+  if (!live) return null;
   return <canvas ref={canvasRef} className="specular-edge" aria-hidden="true" />;
 }

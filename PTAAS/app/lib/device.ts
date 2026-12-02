@@ -14,18 +14,44 @@ import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 
 export type DeviceTier = "full" | "reduced" | "static";
 
+/** software = sem GPU (SwiftShader/llvmpipe); integrated = vídeo integrado de PC/telefone. */
+export type GpuClass = "software" | "integrated" | "capable";
+
 export interface TierInput {
   reducedMotion: boolean;
   finePointer: boolean;
   cores: number;
   webgl2: boolean;
+  /** Classe da GPU pelo renderer WebGL; ausente = capable. */
+  gpu?: GpuClass;
+  /** navigator.deviceMemory em GB; 0/ausente = desconhecido. */
+  memory?: number;
+  /** A página mediu frames lentos de verdade (amostra única após o load). */
+  slow?: boolean;
 }
 
 /** Classificação pura, testável sem DOM. */
-export function classifyTier({ reducedMotion, finePointer, cores, webgl2 }: TierInput): DeviceTier {
-  if (reducedMotion || !webgl2) return "static";
-  if (!finePointer || cores < 4) return "reduced";
+export function classifyTier({
+  reducedMotion,
+  finePointer,
+  cores,
+  webgl2,
+  gpu = "capable",
+  memory = 0,
+  slow = false,
+}: TierInput): DeviceTier {
+  if (reducedMotion || !webgl2 || gpu === "software" || slow) return "static";
+  if (!finePointer || cores < 4 || (memory > 0 && memory <= 4) || gpu === "integrated") return "reduced";
   return "full";
+}
+
+/** Renderer WebGL → classe. Apple Silicon conta como capaz; Intel Arc também. */
+export function classifyGpu(renderer: string): GpuClass {
+  const r = renderer.toLowerCase();
+  if (/swiftshader|llvmpipe|softpipe|lavapipe|basic render|software/.test(r)) return "software";
+  if (/\bapple\b/.test(r) || /\barc\b/.test(r)) return "capable";
+  if (/intel|vega|radeon\(tm\) graphics|radeon graphics|mali|adreno|powervr|videocore/.test(r)) return "integrated";
+  return "capable";
 }
 
 /** Token de cor `#rrggbb` → RGB 0..1 para uniforms; qualquer outro formato cai no fallback. */
@@ -73,34 +99,130 @@ export function useFinePointer(): boolean {
   return useSyncExternalStore(fineStore.subscribe, fineStore.get, serverFalse);
 }
 
-let webgl2Cache: boolean | null = null;
-/** Sonda única por página; o contexto de teste é libertado logo a seguir. */
-export function probeWebGL2(): boolean {
-  if (webgl2Cache !== null) return webgl2Cache;
-  if (typeof document === "undefined") return false;
+let glProbe: { webgl2: boolean; gpu: GpuClass } | null = null;
+/** Sonda única por página (WebGL2 + renderer); o contexto de teste é libertado logo a seguir. */
+function probeGL(): { webgl2: boolean; gpu: GpuClass } {
+  if (glProbe) return glProbe;
+  if (typeof document === "undefined") return { webgl2: false, gpu: "capable" };
+  glProbe = { webgl2: false, gpu: "capable" };
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
-    webgl2Cache = !!gl;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    if (gl) {
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+      glProbe = { webgl2: true, gpu: classifyGpu(renderer) };
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
   } catch {
-    webgl2Cache = false;
+    // sem WebGL2: fica o padrão conservador
   }
-  return webgl2Cache;
+  return glProbe;
+}
+
+export function probeWebGL2(): boolean {
+  return probeGL().webgl2;
+}
+
+/*
+ * Orçamento de frame medido: uma amostra de 2s (ou 90 frames) depois do load (a
+ * hidratação e o boot já passaram). Mediana acima de 40ms (<25fps) marca a
+ * página como lenta e todos os consumidores caem para "static". Guardado na
+ * sessão para a próxima navegação já nascer leve.
+ */
+const SLOW_KEY = "pf-slow-frames";
+// 40ms (25 fps): acima dos 33ms de um rAF limitado a 30 fps por economia de
+// energia (Safari Low Power, Chrome Energy Saver), que não é máquina lenta.
+const SLOW_MEDIAN_MS = 40;
+const SAMPLE_MS = 2000;
+let slow = false;
+let sampling = false;
+const slowListeners = new Set<() => void>();
+
+function startFrameSample(): void {
+  if (sampling || slow) return;
+  sampling = true;
+  const run = () => {
+    const deltas: number[] = [];
+    let prev = 0;
+    let start = 0;
+    // Aba escondida pausa o rAF: o salto ao voltar não é custo de frame.
+    let hid = false;
+    const onVis = () => {
+      if (document.hidden) hid = true;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    const tick = (t: number) => {
+      start ||= t;
+      if (prev && !hid) deltas.push(t - prev);
+      hid = false;
+      prev = t;
+      // Janela de 2s (máquina lenta dá poucos frames) ou 90 frames, o que vier
+      // antes; mínimo de 6 frames, mas nunca além de 3 janelas.
+      const elapsed = t - start;
+      if (deltas.length < 90 && (elapsed < SAMPLE_MS || (deltas.length < 6 && elapsed < SAMPLE_MS * 3))) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      document.removeEventListener("visibilitychange", onVis);
+      deltas.sort((a, b) => a - b);
+      if ((deltas[deltas.length >> 1] ?? 0) > SLOW_MEDIAN_MS) {
+        slow = true;
+        try {
+          sessionStorage.setItem(SLOW_KEY, "1");
+        } catch {
+          // storage bloqueado: vale só para esta página
+        }
+        slowListeners.forEach((l) => l());
+      }
+    };
+    requestAnimationFrame(tick);
+  };
+  const begin = () => setTimeout(run, 1500);
+  if (document.readyState === "complete") begin();
+  else window.addEventListener("load", begin, { once: true });
+}
+
+function subscribeSlow(cb: () => void): () => void {
+  slowListeners.add(cb);
+  startFrameSample();
+  return () => slowListeners.delete(cb);
+}
+function slowClient(): boolean {
+  if (!slow) {
+    try {
+      slow = sessionStorage.getItem(SLOW_KEY) === "1";
+    } catch {
+      // sem storage: depende da amostra
+    }
+  }
+  return slow;
 }
 
 const noopSubscribe = (): (() => void) => () => {};
-const webgl2Client = (): boolean => probeWebGL2();
+const webgl2Client = (): boolean => probeGL().webgl2;
+const gpuClient = (): GpuClass => probeGL().gpu;
+const gpuServer = (): GpuClass => "software";
 const coresClient = (): number =>
   typeof navigator === "undefined" ? 0 : navigator.hardwareConcurrency || 4;
 const coresServer = (): number => 0;
+const memoryClient = (): number =>
+  typeof navigator === "undefined" ? 0 : ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0);
+const memoryServer = (): number => 0;
 
-/** full = coreografia completa + WebGL; reduced = sem ponteiro/GPU fraca; static = estado final. */
+/**
+ * full = coreografia completa + WebGL; reduced = toque, poucos núcleos,
+ * ≤4GB ou vídeo integrado; static = estado final (movimento reduzido, sem
+ * WebGL2, GPU por software ou frames medidos lentos).
+ */
 export function useDeviceTier(): DeviceTier {
   const reducedMotion = useReducedMotionSafe();
   const finePointer = useFinePointer();
   const webgl2 = useSyncExternalStore(noopSubscribe, webgl2Client, serverFalse);
+  const gpu = useSyncExternalStore(noopSubscribe, gpuClient, gpuServer);
   const cores = useSyncExternalStore(noopSubscribe, coresClient, coresServer);
-  return classifyTier({ reducedMotion, finePointer, cores, webgl2 });
+  const memory = useSyncExternalStore(noopSubscribe, memoryClient, memoryServer);
+  const slowFrames = useSyncExternalStore(subscribeSlow, slowClient, serverFalse);
+  return classifyTier({ reducedMotion, finePointer, cores, webgl2, gpu, memory, slow: slowFrames });
 }
 
 /**
