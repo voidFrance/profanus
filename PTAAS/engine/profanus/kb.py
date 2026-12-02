@@ -14,6 +14,7 @@ Toda resposta é ordenada e pura: o relatório tem de sair byte a byte igual par
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -62,6 +63,37 @@ def resolve_path() -> str | None:
         if os.path.isfile(path):
             return path
     return None
+
+
+_SHARED: Any = "__unset__"
+
+
+def _shared_query() -> Any:
+    """O `kb_query.py` do proprio repositorio do grafo, se estiver la.
+
+    A cell profanus-kb le o grafo por esse ficheiro; o motor importa a mesma
+    `lastro()` daqui, para o numero do relatorio e o numero da cell nao poderem
+    divergir. Sem o ficheiro (um deploy que leve so o graph.json) o motor usa a
+    sua propria implementacao - ele nunca depende do repositorio estar completo.
+    """
+    global _SHARED
+    if _SHARED != "__unset__":
+        return _SHARED
+    _SHARED = None
+    path = resolve_path()
+    if not path:
+        return None
+    candidato = os.path.join(os.path.dirname(os.path.abspath(path)), "kb_query.py")
+    if not os.path.isfile(candidato):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("profanus_kb_query", candidato)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)  # type: ignore[union-attr]
+        _SHARED = mod
+    except Exception:  # noqa: BLE001 - um kb_query quebrado nao derruba o motor
+        _SHARED = None
+    return _SHARED
 
 
 class KB:
@@ -276,6 +308,14 @@ class KB:
         estao no KEV (exploradas de facto), relatos de HackerOne e CAPECs ligados.
         Nao infere nada: cada numero e uma travessia de aresta.
         """
+        shared = _shared_query()
+        if shared is not None:
+            try:
+                # mesmas estruturas que o kb_query espera: nos, saida e entrada
+                # indexadas por (id, relacao).
+                return shared.lastro(self.n, self._out, self._in, cwe_id)
+            except Exception:  # noqa: BLE001 - cai para a implementacao local
+                pass
         cves = [x for x in self.i(cwe_id, "HasWeakness")
                 if (self.n.get(x) or {}).get("type") == "cve"]
         relatos = [x for x in self.i(cwe_id, "HasWeakness")
