@@ -240,6 +240,11 @@ test(
                                     signed_by_email, pdf_sha256, window_from, window_to)
         VALUES (${orgId}::uuid, ${assetId}::uuid, 'E2E W09', 'QA', '00000000000191',
                 ${EMAIL}, ${'0'.repeat(64)}, now() - interval '1 hour', now() + interval '1 day')`);
+      // O registo cria org e sessão, não carteira: um cliente compra créditos antes de
+      // varrer. Sem esta linha o run morre em 402 (insufficient_credits), não no portão.
+      await tx.execute(sql`
+        INSERT INTO credit_wallets (org_id, balance) VALUES (${orgId}::uuid, 100)
+        ON CONFLICT (org_id) DO UPDATE SET balance = GREATEST(credit_wallets.balance, 100)`);
     });
     console.log('[e2e] posse + autorização (fixture) gravadas');
 

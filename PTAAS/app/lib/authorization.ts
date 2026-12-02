@@ -29,9 +29,16 @@ export class AuthorizationGateError extends Error {
   }
 }
 
-/** Lido por pedido (não no load do módulo): os testes ligam/desligam sem reimportar. */
+/**
+ * O portão vale por padrão: a posse do ativo é pré-condição do disparo. Ficou
+ * atrás de `PROFANUS_REQUIRE_AUTHORIZATION=1` apenas na primeira semana (F1);
+ * desde 02/12/2026 desligar exige dizer `0` — esquecer de ligar deixou de ser
+ * possível. Lido por pedido (não no load do módulo): os testes ligam/desligam
+ * sem reimportar.
+ */
 export function authorizationRequired(): boolean {
-  return process.env.PROFANUS_REQUIRE_AUTHORIZATION === '1';
+  const flag = (process.env.PROFANUS_REQUIRE_AUTHORIZATION ?? '').trim().toLowerCase();
+  return flag !== '0' && flag !== 'false';
 }
 
 export interface GateAsset {
