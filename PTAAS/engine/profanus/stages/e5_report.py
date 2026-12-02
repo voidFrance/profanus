@@ -391,9 +391,11 @@ def _kb_note() -> str:
         return ""
     s = kb.summary()
     return ("\n## Base de conhecimento\n\nCada achado é cruzado com o grafo **profanus-kb** ("
-            f"{s['nodes']:,} nós, {s['edges']:,} arestas): mitigação do CWE, técnica ATT\u0026CK que o explora, "
-            "regras Sigma e estratégia de detecção com o canal de log, controle NIST 800-53 e contramedida "
-            "D3FEND. As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
+            f"{s.get('conhecimento') or s['nodes']:,} nós de conhecimento, {s['edges']:,} arestas, "
+            f"{s.get('trechos') or 0:,} trechos citados): cada afirmação sobre uma classe leva ao "
+            "trecho que a atesta e à fonte original (MITRE, NVD, HackerOne, fórum), e não a uma "
+            "lista de siglas. Cada achado traz ainda mitigação do CWE, regras Sigma e estratégia "
+            "de detecção com o canal de log, controle NIST 800-53 e contramedida D3FEND. As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
             "sem o grafo no disco o relatório sai exatamente como antes.\n")
 
 
