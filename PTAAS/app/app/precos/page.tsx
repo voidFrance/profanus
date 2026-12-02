@@ -3,19 +3,19 @@ import Link from "next/link";
 import { SiteShell } from "./_components/site-shell";
 import { publicBaseUrl } from "./_components/base-url";
 import { Frame } from "@/components/hud/frame";
-import { PLANS, CREDIT_BRL, planCreditCount, planCta, planPriceBrl } from "./plans";
+import { PLANS, planCreditCount, planCta, planPriceBrl } from "./plans";
 import { ProposalForm } from "./_components/proposal-form";
 
 export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
   title: "Preços",
   description:
-    "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. Créditos mensais, a partir de 1.900 créditos (1 crédito = R$ 0,75).",
+    "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. A partir de R$ 250 por mês.",
   alternates: { canonical: "/precos" },
   openGraph: {
     title: "Preços · Profanus",
     description:
-      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de 1.900 créditos por mês.",
+      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 250 por mês.",
     url: "/precos",
   },
 };
@@ -40,8 +40,7 @@ export default function PrecosPage() {
                 </span>
               </h1>
               <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
-                Cada plano é uma cota mensal de créditos (1 crédito = R${" "}
-                {CREDIT_BRL.toFixed(2).replace(".", ",")}). A cobrança começa
+                Cada plano é uma cota mensal de créditos. A cobrança começa
                 depois de confirmada a posse do domínio.
               </p>
             </div>
@@ -85,7 +84,7 @@ export default function PrecosPage() {
                     </p>
                     <p className="mt-2 font-mono text-micro normal-case tabular-nums text-alabaster-400">
                       {planPriceBrl(plan)
-                        ? `equivale a ${planPriceBrl(plan)}/mês`
+                        ? `${planPriceBrl(plan)}/mês`
                         : "escopo e SLA em contrato"}
                     </p>
                   </div>
