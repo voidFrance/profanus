@@ -285,6 +285,15 @@ def _remediation(f: Finding) -> str:
     return text
 
 
+def _lastro_line(cwe: str, lastro: dict) -> str:
+    """Uma linha que diz quanto a classe vale de facto, nao so que existe."""
+    return ("**Lastro da classe (%s): %s** - %d CVE(s) classificada(s) nela, %d explorada(s) "
+            "no mundo real (KEV), %d relato(s) de HackerOne, %d CAPEC."
+            % (cwe, lastro.get("nivel") or "sem caso", lastro.get("cves") or 0,
+               lastro.get("exploradas") or 0, lastro.get("relatos") or 0,
+               lastro.get("capecs") or 0))
+
+
 def _kb_lines(f: Finding) -> list[str]:
     """A perna azul do achado, do grafo: que técnica o explora, o que o detectaria, que controle falhou."""
     kb = KB.get()
@@ -293,6 +302,9 @@ def _kb_lines(f: Finding) -> list[str]:
     if not c:
         return []
     out: list[str] = []
+    lastro = kb.lastro(cwe)
+    if lastro["cves"] or lastro["relatos"] or lastro["capecs"]:
+        out.append(_lastro_line(cwe, lastro))
     x = f.evidence.get("kb") if isinstance(f.evidence.get("kb"), dict) else None
     if x and (x.get("maturity") or x.get("tools")):
         bits = [f"maturidade `{x.get('maturity')}`"] if x.get("maturity") else []
@@ -395,7 +407,11 @@ def _kb_note() -> str:
             f"{s.get('trechos') or 0:,} trechos citados): cada afirmação sobre uma classe leva ao "
             "trecho que a atesta e à fonte original (MITRE, NVD, HackerOne, fórum), e não a uma "
             "lista de siglas. Cada achado traz ainda mitigação do CWE, regras Sigma e estratégia "
-            "de detecção com o canal de log, controle NIST 800-53 e contramedida D3FEND. As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
+            "de detecção com o canal de log, controle NIST 800-53 e contramedida D3FEND. "
+            "O lastro **não é igual entre classes**: cada achado declara quantos CVE(s) a "
+            "classe tem classificados, quantos foram explorados no mundo real (KEV) e quantos "
+            "relatos a demonstram — uma classe \"forte\" e uma \"fraca\" não valem o mesmo. "
+            "As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
             "sem o grafo no disco o relatório sai exatamente como antes.\n")
 
 
