@@ -79,8 +79,47 @@ def _stamp(ctx: Context, *keys: str) -> str:
     return "-"
 
 
+# O lastro da classe entra na ordem. Regra, em degraus de severidade:
+#   classe com >=5 CVE(s) explorada(s) no mundo real (KEV) vale -1.5
+#   classe com >=1 vale -0.5
+# Ou seja: exploracao comprovada pesa mais do que um degrau de severidade e
+# menos do que dois. Medido no grafo em 02/12/2026: CWE-918 tem 28 CVEs
+# exploradas, CWE-79 tem 34, CWE-601 tem 2, CWE-614 e CWE-1004 tem zero.
+_BONUS_FORTE = 1.5
+_BONUS_MEDIA = 0.5
+
+
+def _lastro_bonus(f: Finding) -> float:
+    kb = KB.get()
+    if not (kb and f.cwe):
+        return 0.0
+    try:
+        lastro = kb.lastro(f.cwe[0])
+    except Exception:  # noqa: BLE001 - grafo estranho nao derruba o relatorio
+        return 0.0
+    if lastro["exploradas"] >= 5:
+        return _BONUS_FORTE
+    if lastro["exploradas"] >= 1:
+        return _BONUS_MEDIA
+    return 0.0
+
+
 def _sorted(findings: list[Finding]) -> list[Finding]:
-    return sorted(findings, key=lambda f: (RANK.get(f.severity, len(SEVERITIES)), f.id or "", f.title or ""))
+    """Severidade manda, mas o lastro da classe pode subir o achado.
+
+    Uma falha de classe com exploracao real (KEV) e mais acionavel do que a
+    mesma severidade numa classe nunca explorada. Desempate: CVSS, depois
+    id e titulo (o relatorio tem de ser deterministico).
+    """
+    return sorted(
+        findings,
+        key=lambda f: (
+            RANK.get(f.severity, len(SEVERITIES)) - _lastro_bonus(f),
+            -float(f.cvss or 0.0),
+            f.id or "",
+            f.title or "",
+        ),
+    )
 
 
 def _counts(findings: list[Finding]) -> dict[str, int]:
@@ -411,6 +450,9 @@ def _kb_note() -> str:
             "O lastro **não é igual entre classes**: cada achado declara quantos CVE(s) a "
             "classe tem classificados, quantos foram explorados no mundo real (KEV) e quantos "
             "relatos a demonstram — uma classe \"forte\" e uma \"fraca\" não valem o mesmo. "
+            "A **ordem dos achados usa este lastro**: a severidade manda, mas uma classe com "
+            "exploração comprovada no mundo real (KEV) sobe — vale mais que um degrau de "
+            "severidade e menos que dois. O lastro de cada achado está declarado acima. "
             "As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
             "sem o grafo no disco o relatório sai exatamente como antes.\n")
 
