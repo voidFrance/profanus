@@ -126,6 +126,12 @@
     0 0.09em 0.16em rgba(0, 0, 0, 0.42);
 }
 
+/* Glifo gerado no CSS: o nome acessível vem só de .split-flap-text__sr. */
+.split-flap-text__char::before {
+  content: attr(data-glyph);
+  content: attr(data-glyph) / "";
+}
+
 .split-flap-text__half--top .split-flap-text__char,
 .split-flap-text__flap--front .split-flap-text__char {
   top: 0;

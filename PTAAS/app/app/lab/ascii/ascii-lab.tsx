@@ -12,7 +12,7 @@ const SCENES: ReadonlyArray<{ name: SceneName; title: string; note: string }> = 
 
 function Meter({ ms, cols, rows }: { ms: number; cols: number; rows: number }) {
   return (
-    <span className="font-mono text-[10px] tabular-nums text-alabaster-400">
+    <span className="font-mono text-micro tabular-nums text-alabaster-400">
       {cols}×{rows} células · {ms.toFixed(2)} ms/quadro
     </span>
   );
@@ -25,7 +25,7 @@ export function AsciiLab() {
   return (
     <main className="min-h-dvh bg-void-950 px-5 py-12 text-alabaster-100 sm:px-6">
       <div className="mx-auto max-w-[1180px]">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember">laboratório</p>
+        <p className="font-mono text-micro uppercase tracking-[0.18em] text-ember">laboratório</p>
         <h1 className="type-display mt-3 text-h2">
           ASCII vetorial.{" "}
           <span className="type-whisper text-ember-hot">Forma em fórmula, imagem em glifo.</span>
@@ -38,7 +38,7 @@ export function AsciiLab() {
 
         <section className="mt-10 overflow-hidden rounded-xl border border-void-700 bg-void-900">
           <div className="flex items-center justify-between border-b border-void-700 px-4 py-2.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-alabaster-400">
+            <span className="font-mono text-micro uppercase tracking-[0.16em] text-alabaster-400">
               morph · orbe → órbita → selo
             </span>
             <Meter {...hero} />

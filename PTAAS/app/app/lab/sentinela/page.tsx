@@ -12,7 +12,7 @@ export default function SentinelLabPage() {
     <main className="paper min-h-dvh px-5 py-12 sm:px-6">
       <div className="mx-auto grid max-w-[1180px] items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-blood">laboratório · gravura</p>
+          <p className="font-mono text-micro uppercase tracking-[0.18em] text-blood">laboratório · gravura</p>
           <h1 className="type-display mt-3 text-h2 text-paper-ink">
             A sentinela.{" "}
             <span className="type-whisper text-blood">Nenhum pedido passa sem posse.</span>

@@ -3,8 +3,8 @@ import { PrimaryLink } from "@/app/(app)/_components/actions";
 
 const STEPS = [
   {
-    title: "Cadastrar alvo",
-    body: "Indique o domínio ou o endereço IP que está autorizado a testar.",
+    title: "Novo alvo",
+    body: "Indique um domínio ou endereço IP sob sua responsabilidade.",
   },
   {
     title: "Provar posse",
@@ -12,11 +12,11 @@ const STEPS = [
   },
   {
     title: "Primeira varredura",
-    body: "Disponível depois de confirmar a posse. Os achados aparecem aqui.",
+    body: "Depois da confirmação, a equipe agenda a varredura. Os achados aparecem aqui.",
   },
 ] as const;
 
-/** Estado vazio guiado: três passos até à primeira varredura. */
+/** Estado vazio guiado: três passos até a primeira varredura. */
 export function Onboarding() {
   return (
     <section
@@ -27,7 +27,7 @@ export function Onboarding() {
         A superfície está vazia
       </h2>
       <p className="mt-1.5 max-w-prose text-body leading-relaxed text-alabaster-400">
-        Três passos até à primeira varredura. Nada é testado antes da prova de posse.
+        Três etapas até a primeira varredura. A equipe agenda após comprovar a posse.
       </p>
 
       <ol className="mt-6 grid gap-3 md:grid-cols-3">

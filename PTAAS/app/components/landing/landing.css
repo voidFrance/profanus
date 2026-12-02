@@ -226,10 +226,12 @@ details[open] .faq-plus {
 /* Herói — entrada em CSS ancorada no boot: a cortina sobe e as linhas */
 /* sobem por trás de máscara (translateY → corte seco), 90ms por linha.*/
 /* Bloco: sobe 8px + opacidade 240ms smooth, atraso por --d.           */
+/* Fill backwards, não both: um efeito de opacity retido faz do bloco um  */
+/* backdrop root e o GlassSurface deixa de desfocar o ferrofluido.      */
 /* Sem máscara recortada horizontal: a linha agora sobe de baixo.      */
 /* ------------------------------------------------------------------ */
 .hero-enter {
-  animation: hero-rise var(--motion-dur-3) var(--ease-smooth) both;
+  animation: hero-rise var(--motion-dur-3) var(--ease-smooth) backwards;
   animation-delay: calc(var(--boot-count) + 80ms + var(--d, 0ms));
 }
 @keyframes hero-rise {
@@ -246,6 +248,17 @@ details[open] .faq-plus {
 /* Campo do herói: as bordas dissolvem-se na página; o SVG sai quando a cena desenha. */
 .hero-field {
   mask-image: radial-gradient(ellipse 70% 72% at 58% 46%, rgb(0 0 0 / 1) 35%, rgb(0 0 0 / 0) 100%);
+}
+/* Ferrofluido: some sob a coluna de texto (mobile: base; ≥1024: esquerda). */
+.hero-ferrofluid {
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 1) 55%, rgb(0 0 0 / 0));
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 1) 55%, rgb(0 0 0 / 0));
+}
+@media (min-width: 1024px) {
+  .hero-ferrofluid {
+    -webkit-mask-image: linear-gradient(100deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 1) 62%);
+    mask-image: linear-gradient(100deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 1) 62%);
+  }
 }
 .hero-field-static {
   transition: opacity var(--motion-dur-3) var(--ease-smooth);

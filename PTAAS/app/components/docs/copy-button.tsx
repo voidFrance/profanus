@@ -1,19 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 
 export function CopyButton({ text }: { text: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+    },
+    [],
+  );
 
   async function copy() {
+    if (resetTimer.current !== null) {
+      clearTimeout(resetTimer.current);
+      resetTimer.current = null;
+    }
+
     try {
       await navigator.clipboard.writeText(text);
       setState("copied");
     } catch {
       setState("failed");
     }
-    setTimeout(() => setState("idle"), 2000);
+
+    if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+    resetTimer.current = setTimeout(() => {
+      setState("idle");
+      resetTimer.current = null;
+    }, 2000);
   }
 
   const label = state === "copied" ? "Copiado" : state === "failed" ? "Falhou" : "Copiar";

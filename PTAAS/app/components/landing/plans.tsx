@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Spark } from "@/components/fx/cta-motion";
 import { Reveal } from "@/components/landing/motion-primitives";
 import { CountTo } from "@/components/landing/motion-kit";
 import { PointerLight } from "@/components/landing/pointer-light";
@@ -43,6 +44,8 @@ const PLANS = [
   },
 ] as const;
 
+const SALES_WHATSAPP = (process.env.NEXT_PUBLIC_SALES_WHATSAPP ?? "").replace(/\D/g, "");
+
 /** Planos: três colunas de bordas partilhadas, um CTA por plano, sem checkout nesta página. */
 export function Plans() {
   return (
@@ -60,7 +63,29 @@ export function Plans() {
       </Reveal>
 
       <div className="mt-8 grid gap-px border border-void-700 bg-void-700 lg:grid-cols-3">
-        {PLANS.map((plan) => (
+        {PLANS.map((plan) => {
+          const isSales = plan.cta === "Falar com vendas";
+          const salesHref = SALES_WHATSAPP
+            ? `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(`Olá, gostaria de conversar sobre o plano ${plan.name}.`)}`
+            : null;
+          const ctaClassName = `group inline-flex h-11 w-full items-center justify-center gap-2 font-mono text-micro font-medium uppercase transition-colors duration-140 ease-smooth active:translate-y-px ${
+            plan.featured
+              ? "cta-sheen bg-ember text-on-ember hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100"
+              : "border border-line-ui text-alabaster-100 hover-fine:border-alabaster-400 hover-fine:bg-void-800"
+          }`;
+          const ctaContent = (
+            <>
+              {plan.cta}
+              <span
+                aria-hidden="true"
+                className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
+              >
+                ↗
+              </span>
+            </>
+          );
+
+          return (
           <article
             key={plan.code}
             className={`lift relative isolate flex min-w-0 flex-col overflow-hidden p-4 sm:p-8 ${
@@ -96,26 +121,29 @@ export function Plans() {
               ))}
             </ul>
 
-            <div className="mt-auto pt-8">
-              <Link
-                href="/#pedido"
-                className={`group inline-flex h-11 w-full items-center justify-center gap-2 font-mono text-micro font-medium uppercase transition-colors duration-140 ease-smooth active:translate-y-px ${
-                  plan.featured
-                    ? "cta-sheen bg-ember text-on-ember hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100"
-                    : "border border-line-ui text-alabaster-100 hover-fine:border-alabaster-400 hover-fine:bg-void-800"
-                }`}
-              >
-                {plan.cta}
-                <span
-                  aria-hidden="true"
-                  className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
-                >
-                  ↗
-                </span>
-              </Link>
-            </div>
+            {!isSales || salesHref ? (
+              <div className="mt-auto pt-8">
+                <Spark className="block">
+                {isSales ? (
+                  <a
+                    href={salesHref ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={ctaClassName}
+                  >
+                    {ctaContent}
+                  </a>
+                ) : (
+                  <Link href="/registro" className={ctaClassName}>
+                    {ctaContent}
+                  </Link>
+                )}
+                </Spark>
+              </div>
+            ) : null}
           </article>
-        ))}
+          );
+        })}
       </div>
 
       <p className="mt-5 font-mono text-micro text-alabaster-400">

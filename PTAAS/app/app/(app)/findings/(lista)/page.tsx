@@ -151,7 +151,7 @@ export default async function FindingsPage({
       {all.length === 0 ? (
         <EmptyState
           title="Sem achados registrados"
-          description="Uma varredura concluída sem diferenças entre o comportamento observado e o esperado não produz achados. Veja os alvos para iniciar uma nova varredura."
+          description="Cadastre o domínio e comprove a posse para que a equipe possa agendar a primeira varredura."
           action={<PrimaryLink href="/assets">Ver alvos</PrimaryLink>}
         />
       ) : rows.length === 0 ? (

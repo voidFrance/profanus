@@ -100,7 +100,7 @@ export function FindingsTable({ rows }: { rows: FindingTableRow[] }) {
                     <Link
                       href={href as Route}
                       title={row.title}
-                      className="block truncate text-body font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline-none"
+                      className="block truncate text-body font-medium text-alabaster-100 hover-fine:underline hover-fine:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
                     >
                       {row.title}
                     </Link>

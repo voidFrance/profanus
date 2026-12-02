@@ -302,17 +302,17 @@ export const Terminal = ({
     <div
       ref={containerRef}
       className={cn(
-        "relative z-0 w-full border border-void-700 bg-void-900",
+        "relative z-0 w-full",
         className
       )}
     >
       <div
         aria-hidden="true"
-        className="flex items-center gap-2 border-b border-void-700 bg-void-850 px-3 py-2"
+        className="flex items-center gap-1.5 border-b border-alabaster-100/10 bg-void-850/30 px-4 py-3"
       >
-        <span className="size-2 bg-void-600" />
-        <span className="size-2 bg-void-600" />
-        <span className="size-2 bg-void-600" />
+        <span className="size-2.5 rounded-dot bg-void-600" />
+        <span className="size-2.5 rounded-dot bg-void-700" />
+        <span className="size-2.5 rounded-dot bg-void-700" />
       </div>
       <div className="grid gap-y-2 overflow-x-auto p-5 font-mono">{wrappedChildren}</div>
     </div>

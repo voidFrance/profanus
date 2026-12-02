@@ -19,7 +19,7 @@ const KIND: Record<RunPhaseItem["state"], StatusKind> = {
 };
 
 const STATE_LABEL: Record<RunPhaseItem["state"], string> = {
-  pending: "Na fila",
+  pending: "Pendente",
   running: "Em curso",
   done: "Concluída",
   error: "Falhou",
@@ -78,7 +78,7 @@ export function PhaseTimeline({ phases, now }: { phases: RunPhaseItem[]; now: nu
                 <span className={`text-body font-medium ${phase.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}>
                   {name}
                 </span>
-                <span className={`text-body ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
+                <span key={phase.state} className={`fx-print text-body ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
                   {STATE_LABEL[phase.state]}
                 </span>
               </p>

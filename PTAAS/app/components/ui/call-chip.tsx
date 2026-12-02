@@ -16,7 +16,7 @@ export type CallChipStatus = "idle" | "running" | "done" | "error";
 
 const ICONS = { search: Search01Icon, terminal: CommandLineIcon } as const;
 const WORDS: Record<CallChipStatus, string> = {
-  idle: "na fila",
+  idle: "agendada",
   running: "em curso",
   done: "concluída",
   error: "falhou",

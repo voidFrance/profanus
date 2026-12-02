@@ -34,7 +34,7 @@ interface ApiBody {
 const RUN_STATE_LABEL: Record<string, string> = {
   done: "Concluído",
   running: "Em curso",
-  pending: "Na fila",
+  pending: "Agendada",
   error: "Erro",
   failed: "Falhou",
   cancelled: "Cancelado",
@@ -86,12 +86,20 @@ export function AssetsView({
   const [kindInput, setKindInput] = useState<AssetKind>("domain");
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyState>(null);
   const copyTimer = useRef<number | null>(null);
+  const targetInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setAssets(initialAssets);
   }, [initialAssets]);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const frame = window.requestAnimationFrame(() => targetInputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [dialogOpen]);
 
   useEffect(() => {
     return () => {
@@ -181,6 +189,7 @@ export function AssetsView({
         maxSeverity: null,
       };
       setAssets((previous) => [row, ...previous]);
+      setCreatedId(row.id);
       setTargetInput("");
       setKindInput("domain");
       closeDialog(true);
@@ -211,7 +220,7 @@ export function AssetsView({
         <EmptyState
           title="Nenhum alvo cadastrado"
           description="Cadastre o primeiro domínio, publique o registro TXT e confirme a posse para desbloquear as varreduras."
-          action={<Button onClick={() => setDialogOpen(true)}>Cadastrar alvo</Button>}
+          action={<Button onClick={() => setDialogOpen(true)}>Novo alvo</Button>}
         />
       ) : (
         <div className="relative w-full min-w-0 max-w-full overflow-x-auto frame">
@@ -234,9 +243,11 @@ export function AssetsView({
 
               return (
                 <Fragment key={asset.id}>
-                  <tbody className="border-b border-void-700/70 last:border-b-0">
+                  <tbody
+                    className={`border-b border-void-700/70 last:border-b-0 ${asset.id === createdId ? "fx-print" : ""}`}
+                  >
                     <tr className="row-rail group transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 has-[a:focus-visible]:bg-void-850">
-                      <td className="relative max-w-72 px-4 py-3.5 align-middle">
+                      <td className="max-w-72 px-4 py-3.5 align-middle">
                         <Link
                           href={`/assets/${asset.id}` as Route}
                           title={asset.value}
@@ -348,6 +359,7 @@ export function AssetsView({
           </div>
 
           <Field
+            ref={targetInputRef}
             label={kindInput === "domain" ? "Domínio" : "Endereço IP"}
             placeholder={kindInput === "domain" ? "api.exemplo.com.br" : "203.0.113.10"}
             value={targetInput}

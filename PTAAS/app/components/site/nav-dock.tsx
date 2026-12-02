@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { SpecularEdge } from "@/components/fx/specular-edge";
+import { Spark } from "@/components/fx/cta-motion";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
-import { SysClock } from "@/components/hud/sys-clock";
 
 const SCROLLED_AT = 24;
 const HIDE_AFTER = 120;
@@ -33,7 +33,7 @@ const CELL = "flex h-full items-center border-l border-void-700 px-5";
 
 /**
  * Barra superior: células de 64px com divisórias de 1px. Marca, links com
- * "+" entre eles, SIS_HORA (≥1280) e o CTA. <1024: marca + menu (details).
+ * "+" entre eles, Entrar e o CTA. <1024: marca + menu (details).
  */
 export function NavDock({ active, className = "" }: NavDockProps) {
   const headerRef = useRef<HTMLElement | null>(null);
@@ -108,6 +108,7 @@ export function NavDock({ active, className = "" }: NavDockProps) {
                     +
                   </span>
                 ) : null}
+                <Spark className="flex !w-auto">
                 <Link
                   href={link.href}
                   aria-current={isActive ? "location" : undefined}
@@ -120,23 +121,20 @@ export function NavDock({ active, className = "" }: NavDockProps) {
                 >
                   {link.label}
                 </Link>
+                </Spark>
               </div>
             );
           })}
         </nav>
 
         <div className="ml-auto flex items-stretch">
-          <p className={`${CELL} hidden min-[1280px]:flex hud-micro tabular-nums`}>
-            <span className="mr-2">SIS_HORA</span>
-            <SysClock className="text-alabaster-100" />
-            <span className="ml-2">UTC</span>
-          </p>
           <Link
             href="/login"
             className={`${CELL} hidden font-mono text-micro font-medium uppercase text-alabaster-300 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 hover-fine:text-alabaster-100 sm:flex`}
           >
             Entrar
           </Link>
+          <Spark className="flex !w-auto">
           <Link
             href="/#pedido"
             className="relative isolate group flex items-center gap-2 border-l border-ember bg-ember px-4 font-mono text-micro font-medium uppercase text-on-ember outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100 sm:px-5"
@@ -152,6 +150,7 @@ export function NavDock({ active, className = "" }: NavDockProps) {
               </span>
             </span>
           </Link>
+          </Spark>
           <details className="group relative lg:hidden">
             <summary
               className={`${CELL} h-16 cursor-pointer list-none font-mono text-micro font-medium uppercase text-alabaster-100 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 [&::-webkit-details-marker]:hidden`}
