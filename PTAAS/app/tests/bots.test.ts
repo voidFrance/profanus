@@ -98,6 +98,15 @@ test('gate: bot sem cookie em /api/assets -> 401', () => {
   }
 });
 
+test('gate: bot com CHAVE DE API passa (Bearer e sessao, sem cookie)', () => {
+  const d = gate({
+    pathname: '/api/assets', method: 'GET', ip: '198.51.100.5',
+    ua: 'python-requests/2.32',
+    headers: { authorization: 'Bearer pf_0123456789ab_abcdefghijklmnopqrstuvwxyz' },
+  });
+  assert.equal(d.action, 'pass', 'chave de API nao pode ser barrada como bot sem sessao');
+});
+
 test('gate: bot COM cookie passa com orcamento de bot', () => {
   const d = gate({
     pathname: '/api/assets', method: 'GET', ip: '198.51.100.6',

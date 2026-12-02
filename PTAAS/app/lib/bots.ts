@@ -202,7 +202,11 @@ export function gate(input: GateInput): GateDecision {
 
   if (classification.verdict === 'bot' && !hostile) {
     const needsSession = PROTECTED_API.some((p) => input.pathname === p || input.pathname.startsWith(p + '/'));
-    const hasSession = Boolean(input.headers['cookie']);
+    // Sessao nao e so cookie: quem se autentica com chave de API (`Authorization:
+    // Bearer pf_...`) e um cliente sem cookie por definicao. Sem esta linha a
+    // integracao por chave e barrada como "bot sem sessao" nas rotas de dados.
+    const hasSession = Boolean(input.headers['cookie'])
+      || /^Bearer\s+\S+/i.test(input.headers['authorization'] ?? '');
     if (needsSession && !hasSession) {
       return { action: 'deny', status: 401, reason: 'bot-sem-sessao' };
     }
