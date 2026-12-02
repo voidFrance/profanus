@@ -1,0 +1,33 @@
+# Gitleaks — Profanus.
+#
+# A ronda de 02/12/2026 achou 10 segredos no histórico (94 commits, 10 refs) e
+# todos são fixtures de demonstração ou tokens de mock. Esta allowlist é por
+# caminho e estreita de propósito: um segredo novo aparece, um fixture não
+# volta a fazer ruído. Um segredo real DENTRO destes ficheiros fica invisível —
+# por isso a lista é curta e cada entrada diz porquê.
+title = "Profanus"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures deliberados: tokens de mock, JWT alg:none, senha de teste do engine, placeholder do exemplo e a password QA antiga (hoje vem de PROFANUS_QA_PASSWORD)."
+paths = [
+  # Tokens de demonstração da UI (profanus-verify=...), não abrem nada.
+  '''PTAAS/app/app/\(app\)/mock\.ts''',
+  # Fixtures de e2e: SECRET e password de um utilizador que não existe.
+  '''PTAAS/app/scripts/e2e\.sh''',
+  # JWT alg:none de demonstração do seed.
+  '''PTAAS/app/scripts/seed-demo\.ts''',
+  # Placeholders SUBSTITUIR_*, nunca um valor real.
+  '''PTAAS/app/\.env\.example''',
+  # SECRET_HARD é o caso de teste do laboratório do engine.
+  '''PTAAS/engine/tests/lab2\.py''',
+  # A password QA vivia aqui; o histórico ainda a tem. HEAD já não.
+  '''PTAAS/app/scripts/smoke-credits\.ts''',
+  # Artefactos de build e temporários (gitignored): a chave que o Next inlina
+  # no manifesto é do build local, não um segredo versionado.
+  '''PTAAS/app/\.next[^/]*/''',
+  '''PTAAS/app/tmp/''',
+  '''tmp/''',
+]

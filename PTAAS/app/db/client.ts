@@ -3,8 +3,21 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
 
-const connectionString =
-  process.env.DATABASE_URL ?? 'postgres://profanus:profanus@127.0.0.1:5433/profanus';
+/**
+ * Em produção `DATABASE_URL` é obrigatório: sem ele a app ligaria a um Postgres
+ * local com uma credencial conhecida (`profanus:profanus`) em vez de falhar alto.
+ * Em dev e nos testes o fallback do contentor fica, para `HAS_DB` continuar a skipar.
+ */
+function resolveConnectionString(): string {
+  const configured = process.env.DATABASE_URL?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('DATABASE_URL é obrigatório em produção (sem fallback de credencial)');
+  }
+  return 'postgres://profanus:profanus@127.0.0.1:5433/profanus';
+}
+
+const connectionString = resolveConnectionString();
 
 export const pool = new Pool({ connectionString });
 export const db = drizzle(pool, { schema });
