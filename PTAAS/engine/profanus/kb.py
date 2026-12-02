@@ -265,6 +265,36 @@ class KB:
 
         return sorted(self.o(nid, rel) or [], key=peso)
 
+    def lastro(self, cwe_id: str) -> dict[str, Any]:
+        """Quanta prova REAL sustenta uma classe de ataque.
+
+        As 33 classes que o motor emite nao sao equivalentes: CWE-918 tem 183
+        CVEs com 26 exploradas no mundo real; CWE-614 tem 11 e nenhuma. Sem isto
+        o relatorio trata as duas como se valessem o mesmo.
+
+        Conta o que o grafo consegue citar: CVEs classificadas nessa CWE, quantas
+        estao no KEV (exploradas de facto), relatos de HackerOne e CAPECs ligados.
+        Nao infere nada: cada numero e uma travessia de aresta.
+        """
+        cves = [x for x in self.i(cwe_id, "HasWeakness")
+                if (self.n.get(x) or {}).get("type") == "cve"]
+        relatos = [x for x in self.i(cwe_id, "HasWeakness")
+                   if (self.n.get(x) or {}).get("type") == "h1-relato"]
+        capecs = self.o(cwe_id, "AttackedBy") or []
+        exploradas = sum(1 for c in cves if (self.n.get(c) or {}).get("kev"))
+        trechos = len(self.o(cwe_id, "Cita") or [])
+        if exploradas >= 5:
+            nivel = "forte"
+        elif exploradas >= 1:
+            nivel = "media"
+        elif cves or relatos or capecs:
+            nivel = "fraca"
+        else:
+            nivel = "sem caso"
+        return {"cwe": cwe_id, "cves": len(cves), "exploradas": exploradas,
+                "relatos": len(relatos), "capecs": len(capecs),
+                "trechos": trechos, "nivel": nivel}
+
     def summary(self) -> dict[str, Any]:
         # `nodes` fica com o total, para quem quiser o tamanho do ficheiro.
         return {"path": self.path, "nodes": len(self.n), "edges": self.edges,
