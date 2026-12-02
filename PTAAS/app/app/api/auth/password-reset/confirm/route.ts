@@ -1,0 +1,81 @@
+import crypto from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { db } from '@/db/client';
+import { users } from '@/db/schema';
+import { apiError, internalError } from '@/lib/api-error';
+import { hashPassword } from '@/lib/auth';
+import { resolveClientIpFromHeaders } from '@/lib/client-ip';
+import { LIMITS } from '@/lib/limits';
+import { limit } from '@/lib/ratelimit';
+import { parseBodyLimited } from '@/lib/validate';
+
+/**
+ * Confirmação: troca a senha com o token do e-mail.
+ *
+ * O token vale uma vez e por 1 hora. Na mesma transação que troca a senha:
+ *  - marca o token como usado (o link morre);
+ *  - revoga TODAS as sessões daquele usuário.
+ *
+ * A revogação é o ponto. Quem redefine a senha está dizendo "o intruso não entra
+ * mais" — se as sessões antigas sobrevivessem, ele continuaria dentro com o
+ * cookie que já tinha.
+ */
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+
+const bodySchema = z.object({
+  token: z.string().trim().min(20).max(200),
+  password: z
+    .string()
+    .min(12, 'Password must be at least 12 characters')
+    .max(128)
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, 'Password must contain lowercase, uppercase, and a digit'),
+});
+
+interface Linha {
+  id: string;
+  user_id: string;
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const ip = resolveClientIpFromHeaders(request.headers);
+  const rl = await limit(`reset:confirm:${ip}`, 10, 3600);
+  if (!rl.ok) return apiError('rate_limited', 'Too many attempts', 429);
+
+  const parsed = await parseBodyLimited(request, bodySchema, LIMITS.auth);
+  if (!parsed.ok) return parsed.response;
+
+  const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest();
+
+  try {
+    const resultado = await db.execute(sql`
+      select id, user_id from password_resets
+      where token_hash = ${tokenHash} and used_at is null and expires_at > now()
+      limit 1
+    `);
+    const linha = (resultado.rows as unknown as Linha[])[0];
+    if (!linha) {
+      return apiError('bad_request', 'Link invalido ou expirado', 400);
+    }
+
+    const novoHash = await hashPassword(parsed.data.password);
+
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: novoHash }).where(eq(users.id, linha.user_id));
+      await tx.execute(sql`update password_resets set used_at = now() where id = ${linha.id}`);
+      await tx.execute(sql`
+        update sessions set revoked_at = now()
+        where user_id = ${linha.user_id} and revoked_at is null
+      `);
+    });
+
+    return NextResponse.json({ ok: true }, { status: 200, headers: NO_STORE });
+  } catch {
+    return internalError();
+  }
+}
