@@ -52,3 +52,7 @@ Thumbs.db
 
 # Saída local de varreduras do engine (evidência, relatórios, progresso)
 ev/
+
+# Artefatos locais da skill impeccable e do next dev
+.impeccable/
+.next-dev/
