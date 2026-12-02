@@ -98,7 +98,7 @@ export function Plans() {
               <p className="mt-2 font-mono text-micro tabular-nums text-alabaster-400">
                 {plan.from ? "a partir de · " : ""}
                 {planPriceBrl(plan)
-                  ? `equivale a ${planPriceBrl(plan)}/mês`
+                  ? `${planPriceBrl(plan)}/mês`
                   : "escopo e SLA em contrato"}
               </p>
 
@@ -135,8 +135,8 @@ export function Plans() {
       </div>
 
       <p className="mt-5 font-mono text-micro text-alabaster-400">
-        Cada plano é uma cota mensal de créditos (1 crédito = R$ 0,75),
-        debitados por varredura conforme o perfil.
+        Cada plano é uma cota mensal de créditos, debitados por varredura
+        conforme o perfil.
         O contrato define alvos, janela de resposta e SLA.
       </p>
     </SectionShell>
