@@ -153,3 +153,19 @@ export function requireCsrfForRequest(req: Request, cookie?: string): void {
   }
   requireCsrf(req, cookie);
 }
+
+/**
+ * Opções do cookie double-submit. **Não** é HttpOnly: o cliente lê o valor e
+ * repete-o no header x-csrf-token; é o outro lado da comparação. Sem esta
+ * emissão, o fallback double-submit nunca funciona e toda mutação passa a
+ * depender só da checagem de Origin.
+ */
+export function buildCsrfCookieOptions(): {
+  httpOnly: boolean;
+  secure: boolean;
+  sameSite: 'lax';
+  path: string;
+  maxAge: number;
+} {
+  return { httpOnly: false, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 7 };
+}

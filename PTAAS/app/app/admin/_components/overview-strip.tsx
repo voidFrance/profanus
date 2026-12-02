@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Frame } from "@/components/hud/frame";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatUtc } from "@/lib/queries/format";
 import {
   formatInt,
   formatPendingAge,
@@ -39,25 +38,14 @@ export function OverviewStrip({
     frameMeta = "CARREGANDO...";
   } else if (overview !== null && stale) {
     frameMeta = (
-      <span className="inline-flex flex-wrap items-center justify-end gap-2">
-        <span className="inline-flex items-center gap-1.5 text-ember-text">
-          <span aria-hidden="true" className="size-1.5 bg-ember" />
-          FILA ACIMA DE 15 MIN
-        </span>
-        <span aria-hidden="true" className="text-void-600">
-          ·
-        </span>
-        <time dateTime={overview.generatedAt}>
-          {formatUtc(overview.generatedAt)}
-        </time>
+      <span className="inline-flex items-center gap-1.5 text-ember-text">
+        <span aria-hidden="true" className="size-1.5 shrink-0 bg-ember" />
+        <span className="sm:hidden">FILA &gt; 15M</span>
+        <span className="hidden sm:inline">FILA ACIMA DE 15 MIN</span>
       </span>
     );
   } else if (overview !== null) {
-    frameMeta = (
-      <time dateTime={overview.generatedAt}>
-        {formatUtc(overview.generatedAt)}
-      </time>
-    );
+    frameMeta = "NOMINAL";
   } else {
     frameMeta = "SEM LEITURA";
   }
@@ -93,7 +81,7 @@ export function OverviewStrip({
 
     const neutralCells: readonly MetricCell[] = [
       {
-        label: "VARREDURAS 24H",
+        label: "RUNS 24H",
         value: formatInt(overview.runs24h),
         note: "últimas 24h",
       },
@@ -128,14 +116,17 @@ export function OverviewStrip({
               : "min-w-0 bg-void-900 px-4 py-4"
           }
         >
-          <dt className={stale ? "hud-micro text-ember-text" : "hud-micro"}>
+          <dt
+            className={
+              stale
+                ? "hud-micro inline-flex items-center gap-1.5 text-ember-text"
+                : "hud-micro text-alabaster-400"
+            }
+          >
             {stale ? (
-              <span
-                aria-hidden="true"
-                className="mr-1.5 inline-block size-1.5 bg-ember align-middle"
-              />
+              <span aria-hidden="true" className="size-1.5 shrink-0 bg-ember" />
             ) : null}
-            FILA MAIS ANTIGA
+            <span>FILA MAIS ANTIGA</span>
           </dt>
           <dd
             title={`${pendingSecondsExact} segundos`}
@@ -182,7 +173,7 @@ export function OverviewStrip({
     >
       <Frame
         variant="flush"
-        header={<span id="admin-overview-heading">/01  VISÃO GERAL DO SISTEMA</span>}
+        header={<span id="admin-overview-heading">/01  VISÃO GERAL</span>}
         meta={frameMeta}
       >
         {body}
