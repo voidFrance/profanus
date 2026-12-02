@@ -291,6 +291,14 @@ class KB:
         aparecia antes do registro do NVD.
         """
 
+        shared = _shared_query()
+        if shared is not None:
+            try:
+                # a ordem da prova e uma so, e vive no kb_query.py do grafo
+                return shared.prova_ids(self.n, self._out, self._in, nid, rel)
+            except Exception:  # noqa: BLE001 - cai para a ordenacao local
+                pass
+
         def peso(t: str) -> tuple[int, str]:
             n = self.n.get(t) or {}
             return (0 if (n.get("fonte") and n.get("sha256")) else 1, t)
