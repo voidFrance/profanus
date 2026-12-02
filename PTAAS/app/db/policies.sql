@@ -23,7 +23,8 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'users','assets','subscriptions','runs','findings','audit_log',
     'api_keys','phases','evidence','idempotency_keys',
-    'credit_wallets','credit_transactions','credit_reservations','credit_payments'
+    'credit_wallets','credit_transactions','credit_reservations','credit_payments',
+    'authorizations'
   ]
   LOOP
     IF to_regclass(t) IS NULL THEN

@@ -4,7 +4,7 @@ import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withTenant } from '@/db/client';
@@ -27,6 +27,37 @@ const verifyParamsSchema = z.object({
 
 const NETWORK_TIMEOUT_MS = 4000;
 const MAX_WELL_KNOWN_BYTES = 4096;
+/** Validade da prova de posse (docs/PLANO-AUTORIZACAO.md, F1). */
+const VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Respostas DNS que provam ausência do nome sondado (e logo, ausência de curinga). */
+const DNS_NO_RECORD = new Set(['ENOTFOUND', 'ENODATA']);
+
+type VerificationChannel = 'dns_txt' | 'well_known';
+
+interface OwnershipProof {
+  channel: VerificationChannel;
+  /** Evidência bruta: o que o DNS/HTTP devolveu, tal e qual. */
+  evidence: Record<string, unknown>;
+  /** IP do alvo no momento da prova. */
+  ip: string | null;
+}
+
+interface OwnershipResult {
+  proof: OwnershipProof | null;
+  /** Recusa explícita (≠ "token ainda não publicado"). */
+  rejected: 'wildcard_txt' | null;
+}
+
+interface WellKnownHit {
+  url: string;
+  status: number;
+  remoteAddress: string | null;
+  bytes: number;
+  bodySha256: string;
+  body: string;
+}
+
+const NO_PROOF: OwnershipResult = { proof: null, rejected: null };
 
 function constantTimeEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -177,7 +208,12 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-async function checkDnsTxt(domain: string, token: string): Promise<boolean> {
+interface DnsTxtHit {
+  name: string;
+  records: string[][];
+}
+
+async function checkDnsTxt(domain: string, token: string): Promise<DnsTxtHit | null> {
   const names = [domain, `_profanus.${domain}`];
   for (const name of names) {
     try {
@@ -185,24 +221,57 @@ async function checkDnsTxt(domain: string, token: string): Promise<boolean> {
       for (const chunks of records) {
         const txt = chunks.join('');
         if (matchesVerifyToken(txt, token)) {
-          return true;
+          return { name, records };
         }
       }
     } catch {
       // Network/DNS failures must fall back cleanly to pending.
     }
   }
-  return false;
+  return null;
+}
+
+/**
+ * Curinga TXT (`*.dominio`) responde por qualquer nome sem nó próprio — inclusive
+ * `_profanus.dominio` — e "prova" posse de quem só controla o curinga. Um nome
+ * aleatório no mesmo nível tem de dar NXDOMAIN/NODATA ou TXT sem o token.
+ * Timeout/SERVFAIL = inconclusivo: não aceita a prova por DNS.
+ */
+async function probeWildcardTxt(
+  domain: string,
+  token: string,
+): Promise<{ name: string; outcome: 'absent' | 'no_token' | 'wildcard' | 'inconclusive' }> {
+  const name = `_profanus.${crypto.randomUUID()}.${domain}`;
+  try {
+    const records = await withTimeout(dns.resolveTxt(name), NETWORK_TIMEOUT_MS);
+    const hit = records.some((chunks) => matchesVerifyToken(chunks.join(''), token));
+    return { name, outcome: hit ? 'wildcard' : 'no_token' };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    return {
+      name,
+      outcome: code !== undefined && DNS_NO_RECORD.has(code) ? 'absent' : 'inconclusive',
+    };
+  }
+}
+
+async function resolvePublicIp(host: string): Promise<string | null> {
+  try {
+    const addrs = await withTimeout(dns.lookup(host, { all: true }), NETWORK_TIMEOUT_MS);
+    return addrs.find((entry) => isPublicIp(entry.address))?.address ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function fetchWellKnownToken(
   rawUrl: string,
   token: string,
   pinnedAddrs?: LookupAddress[],
-): Promise<boolean> {
+): Promise<WellKnownHit | null> {
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (result: boolean) => {
+    const finish = (result: WellKnownHit | null) => {
       if (!settled) {
         settled = true;
         resolve(result);
@@ -234,9 +303,11 @@ function fetchWellKnownToken(
       },
       (res) => {
         const status = res.statusCode ?? 0;
+        // Capturado já: depois do 'end' o socket pode ter sido solto.
+        const remoteAddress = res.socket?.remoteAddress ?? null;
         if (status < 200 || status >= 300) {
           res.resume();
-          finish(false);
+          finish(null);
           return;
         }
 
@@ -256,66 +327,103 @@ function fetchWellKnownToken(
         });
 
         const checkBody = () => {
-          const text = Buffer.concat(chunks, total).toString('utf8');
+          const buf = Buffer.concat(chunks, total);
+          const text = buf.toString('utf8');
           for (const line of text.split(/\r?\n/)) {
             if (matchesVerifyToken(line, token)) {
-              finish(true);
+              finish({
+                url: rawUrl,
+                status,
+                remoteAddress,
+                bytes: total,
+                bodySha256: crypto.createHash('sha256').update(buf).digest('hex'),
+                body: text,
+              });
               return;
             }
           }
-          finish(false);
+          finish(null);
         };
 
         res.on('end', checkBody);
         res.on('close', checkBody);
-        res.on('error', () => finish(false));
+        res.on('error', () => finish(null));
       },
     );
 
     req.on('timeout', () => {
       req.destroy(new Error('Timeout'));
-      finish(false);
+      finish(null);
     });
-    req.on('error', () => finish(false));
+    req.on('error', () => finish(null));
     req.end();
   });
 }
 
-async function verifyAssetOwnership(kind: string, value: string, token: string): Promise<boolean> {
+async function verifyAssetOwnership(
+  kind: string,
+  value: string,
+  token: string,
+): Promise<OwnershipResult> {
   if (kind === 'domain') {
-    if (await checkDnsTxt(value, token)) {
-      return true;
+    let rejected: OwnershipResult['rejected'] = null;
+    const txt = await checkDnsTxt(value, token);
+    if (txt) {
+      const probe = await probeWildcardTxt(value, token);
+      if (probe.outcome === 'wildcard') {
+        rejected = 'wildcard_txt';
+      } else if (probe.outcome !== 'inconclusive') {
+        return {
+          rejected: null,
+          proof: {
+            channel: 'dns_txt',
+            evidence: { name: txt.name, records: txt.records, wildcardProbe: probe },
+            ip: await resolvePublicIp(value),
+          },
+        };
+      }
+      // Curinga ou sonda inconclusiva: DNS não vale; o well-known ainda pode provar.
     }
 
     let addrs: LookupAddress[];
     try {
       addrs = await withTimeout(dns.lookup(value, { all: true }), NETWORK_TIMEOUT_MS);
       if (addrs.length === 0 || addrs.some((entry) => !isPublicIp(entry.address))) {
-        return false;
+        return { proof: null, rejected };
       }
     } catch {
-      return false;
+      return { proof: null, rejected };
     }
 
-    return fetchWellKnownToken(
+    const hit = await fetchWellKnownToken(
       `https://${value}/.well-known/profanus-verify.txt`,
       token,
       addrs,
     );
+    if (!hit) return { proof: null, rejected };
+    return {
+      rejected: null,
+      proof: {
+        channel: 'well_known',
+        evidence: { ...hit, resolved: addrs },
+        ip: hit.remoteAddress ?? addrs[0]!.address,
+      },
+    };
   }
 
   if (kind === 'ip') {
     if (!isPublicIp(value)) {
-      return false;
+      return NO_PROOF;
     }
     const host = net.isIPv6(value) ? `[${value}]` : value;
-    if (await fetchWellKnownToken(`https://${host}/.well-known/profanus-verify.txt`, token)) {
-      return true;
-    }
-    return fetchWellKnownToken(`http://${host}/.well-known/profanus-verify.txt`, token);
+    const hit =
+      (await fetchWellKnownToken(`https://${host}/.well-known/profanus-verify.txt`, token)) ??
+      (await fetchWellKnownToken(`http://${host}/.well-known/profanus-verify.txt`, token));
+    if (!hit) return NO_PROOF;
+    return { rejected: null, proof: { channel: 'well_known', evidence: { ...hit }, ip: value } };
   }
 
-  return false;
+  return NO_PROOF;
 }
 
 export async function POST(
@@ -380,6 +488,7 @@ export async function POST(
         value: assets.value,
         verifyToken: assets.verifyToken,
         verifiedAt: assets.verifiedAt,
+        verificationExpiresAt: assets.verificationExpiresAt,
       })
       .from(assets)
       .where(and(eq(assets.id, assetId), eq(assets.orgId, orgId)))
@@ -392,30 +501,59 @@ export async function POST(
     return notFound('Asset not found');
   }
 
-  if (asset.verifiedAt !== null) {
+  // Prova ainda válida: devolve sem tocar a rede. Vencida ou legada (sem validade): reverifica.
+  if (
+    asset.verifiedAt !== null &&
+    asset.verificationExpiresAt !== null &&
+    asset.verificationExpiresAt.getTime() > Date.now()
+  ) {
     return NextResponse.json(
-      { state: 'verified', verifiedAt: asset.verifiedAt },
+      {
+        state: 'verified',
+        verifiedAt: asset.verifiedAt,
+        expiresAt: asset.verificationExpiresAt,
+      },
       { status: 200 },
     );
   }
 
-  const confirmed = await verifyAssetOwnership(
+  const { proof, rejected } = await verifyAssetOwnership(
     asset.kind,
     asset.value,
     asset.verifyToken,
   );
 
-  if (!confirmed) {
-    return NextResponse.json({ state: 'pending' }, { status: 200 });
+  if (!proof) {
+    return NextResponse.json(
+      rejected ? { state: 'pending', reason: rejected } : { state: 'pending' },
+      { status: 200 },
+    );
   }
 
   const verifiedAt = new Date();
-  const finalVerifiedAt = await withTenant(orgId, async (tx) => {
+  const expiresAt = new Date(verifiedAt.getTime() + VERIFICATION_TTL_MS);
+  const final = await withTenant(orgId, async (tx) => {
     const updated = await tx
       .update(assets)
-      .set({ verifiedAt })
-      .where(and(eq(assets.id, asset.id), eq(assets.orgId, orgId), isNull(assets.verifiedAt)))
-      .returning({ verifiedAt: assets.verifiedAt });
+      .set({
+        verifiedAt,
+        verifiedChannel: proof.channel,
+        verifiedEvidence: { ...proof.evidence, at: verifiedAt.toISOString() },
+        verifiedIp: proof.ip,
+        verificationExpiresAt: expiresAt,
+      })
+      // Corrida entre dois verify: só grava quem encontra a prova ausente/vencida.
+      .where(
+        and(
+          eq(assets.id, asset.id),
+          eq(assets.orgId, orgId),
+          or(isNull(assets.verificationExpiresAt), lte(assets.verificationExpiresAt, verifiedAt)),
+        ),
+      )
+      .returning({
+        verifiedAt: assets.verifiedAt,
+        expiresAt: assets.verificationExpiresAt,
+      });
 
     if (updated.length > 0) {
       await append(
@@ -427,20 +565,29 @@ export async function POST(
             assetId: asset.id,
             kind: asset.kind,
             value: asset.value,
+            channel: proof.channel,
+            ip: proof.ip,
+            expiresAt: expiresAt.toISOString(),
           },
         },
         tx,
       );
-      return updated[0]!.verifiedAt ?? verifiedAt;
+      return { verifiedAt: updated[0]!.verifiedAt ?? verifiedAt, expiresAt: updated[0]!.expiresAt ?? expiresAt };
     }
 
     const existing = await tx
-      .select({ verifiedAt: assets.verifiedAt })
+      .select({ verifiedAt: assets.verifiedAt, expiresAt: assets.verificationExpiresAt })
       .from(assets)
       .where(and(eq(assets.id, asset.id), eq(assets.orgId, orgId)))
       .limit(1);
-    return existing[0]?.verifiedAt ?? verifiedAt;
+    return {
+      verifiedAt: existing[0]?.verifiedAt ?? verifiedAt,
+      expiresAt: existing[0]?.expiresAt ?? expiresAt,
+    };
   });
 
-  return NextResponse.json({ state: 'verified', verifiedAt: finalVerifiedAt }, { status: 200 });
+  return NextResponse.json(
+    { state: 'verified', verifiedAt: final.verifiedAt, expiresAt: final.expiresAt, channel: proof.channel },
+    { status: 200 },
+  );
 }

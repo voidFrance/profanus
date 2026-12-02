@@ -17,6 +17,9 @@ export type ApiErrorCode =
   | 'insufficient_credits'
   | 'rate_limited'
   | 'idempotency_conflict'
+  | 'ownership_unproven'
+  | 'authorization_missing'
+  | 'authorization_expired'
   | 'internal_error';
 
 export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;

@@ -7,7 +7,8 @@
  * run done -> achados -> download do relatório .md. Sem BASE_URL faz skip com a
  * razão impressa (é o que acontece na primeira fase do ci.sh, antes do build).
  *
- * Só stdlib: fetch (cookie jar manual), child_process para o worker, fs para provas.
+ * fetch (cookie jar manual), child_process para o worker, fs para provas; db/client
+ * só para a fixture de posse+autorização (F1), já que `.invalid` não prova por rede.
  * O worker corre com PROFANUS_ENGINE_REMOTE=offline (fixtures, sem rede).
  */
 import assert from 'node:assert/strict';
@@ -33,6 +34,8 @@ const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const jar = new Map<string, string>();
+/** Fecha o pool do db/client se a fixture o abriu (senão o processo do teste não sai). */
+let closePool: (() => Promise<void>) | null = null;
 
 type Json = Record<string, unknown>;
 
@@ -215,6 +218,31 @@ test(
     }
     console.log(`[e2e] posse ${verify.res.status} state=${String((verify.json as Json | null)?.state ?? 'n/a')}`);
 
+    // 4b. Portão F1 (PROFANUS_REQUIRE_AUTHORIZATION): posse válida + autorização
+    //     vigente como fixture, dentro do tenant (RLS). Evidência rotulada `fixture`.
+    const databaseUrl = process.env.DATABASE_URL ?? envFromFile('DATABASE_URL');
+    assert.ok(databaseUrl, 'DATABASE_URL ausente para a fixture de posse e para o worker');
+    process.env.DATABASE_URL ??= databaseUrl;
+    const orgId = String((session.json?.user as Json | undefined)?.orgId ?? '');
+    assert.match(orgId, /^[0-9a-f-]{36}$/i, 'sessão sem user.orgId');
+    const { withTenant, pool } = (await import('../db/client.ts')) as typeof import('../db/client');
+    const { sql } = await import('drizzle-orm');
+    closePool = () => pool.end();
+    await withTenant(orgId, async (tx) => {
+      await tx.execute(sql`
+        UPDATE assets
+           SET verified_at = now(), verified_channel = 'well_known',
+               verified_evidence = ${JSON.stringify({ fixture: 'tests/e2e.flow.test.ts' })}::jsonb,
+               verification_expires_at = now() + interval '7 days'
+         WHERE id = ${assetId}::uuid`);
+      await tx.execute(sql`
+        INSERT INTO authorizations (org_id, asset_id, signed_by_name, signed_by_role, signed_by_doc,
+                                    signed_by_email, pdf_sha256, window_from, window_to)
+        VALUES (${orgId}::uuid, ${assetId}::uuid, 'E2E W09', 'QA', '00000000000191',
+                ${EMAIL}, ${'0'.repeat(64)}, now() - interval '1 hour', now() + interval '1 day')`);
+    });
+    console.log('[e2e] posse + autorização (fixture) gravadas');
+
     // 5. Criar run.
     const run = await call('/api/runs', {
       method: 'POST',
@@ -228,9 +256,7 @@ test(
 
     // 6. Worker --once. A BD de dev tem um role com BYPASSRLS, por isso ele pode
     //    apanhar runs pendentes de outras orgs; repetir --once cobre a fila à frente.
-    const databaseUrl = process.env.DATABASE_URL ?? envFromFile('DATABASE_URL');
     const hmac = process.env.PROFANUS_HMAC ?? envFromFile('PROFANUS_HMAC');
-    assert.ok(databaseUrl, 'DATABASE_URL ausente para o worker');
     assert.ok(hmac, 'PROFANUS_HMAC ausente para o worker');
 
     let detail: Json | null = null;
@@ -314,3 +340,7 @@ test(
     console.log(`[e2e] sessão de QA em ${sessionPath}`);
   },
 );
+
+test.after(async () => {
+  if (closePool) await closePool();
+});
