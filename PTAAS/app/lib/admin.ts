@@ -11,13 +11,33 @@
 import { sql } from 'drizzle-orm';
 import { pool, withTenant } from '../db/client.ts';
 import { append } from './audit.ts';
-import { getSession, type AuthenticatedSession } from './auth.ts';
+import { getSession, type AuthenticatedSession, type RequestAuth } from './auth.ts';
 
 export class NotAdminError extends Error {
   readonly status = 403;
   constructor(message = 'Forbidden: operador do sistema') {
     super(message);
     this.name = 'NotAdminError';
+  }
+}
+
+/** A org não existe (o INSERT da carteira violou a FK de orgs). */
+export class OrgNotFoundError extends Error {
+  constructor(message = 'organização não existe') {
+    super(message);
+    this.name = 'OrgNotFoundError';
+  }
+}
+
+/** Estorno maior que o saldo. A mensagem é montada aqui — nunca vem do banco. */
+export class InsufficientBalanceError extends Error {
+  readonly balance: number;
+  readonly delta: number;
+  constructor(balance: number, delta: number) {
+    super(`saldo insuficiente para estornar: saldo ${balance}, delta ${delta}`);
+    this.name = 'InsufficientBalanceError';
+    this.balance = balance;
+    this.delta = delta;
   }
 }
 
@@ -32,6 +52,15 @@ export async function currentAdmin(): Promise<AuthenticatedSession | null> {
   const session = await getSession();
   if (!session) return null;
   return (await isAdminUser(session.userId)) ? session : null;
+}
+
+/**
+ * Gate das rotas /api/admin. Só sessão: a API key é credencial de UMA org (CI,
+ * automação) e não carrega o papel global do usuário que a criou — vazada, ela
+ * abriria a visão cross-org e o ajuste de crédito sem CSRF.
+ */
+export async function isAdminRequest(auth: RequestAuth): Promise<boolean> {
+  return auth.via === 'session' && (await isAdminUser(auth.userId));
 }
 
 export async function requireAdmin(): Promise<AuthenticatedSession> {
@@ -58,6 +87,91 @@ export async function adminOverview(): Promise<AdminOverview> {
   return data;
 }
 
+/** Teto de linhas por página nas listas do painel. */
+export const ADMIN_PAGE_MAX = 200;
+
+/**
+ * Cursor opaco de paginação keyset: o par (instante, id) da última linha
+ * entregue. O instante segue em texto, com microssegundos, como o banco o deu.
+ */
+export function encodeCursor(at: string, id: string): string {
+  return Buffer.from(`${at}|${id}`, 'utf8').toString('base64url');
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** null = cursor inválido (a rota responde 400). */
+export function decodeCursor(cursor: string): { at: string; id: string } | null {
+  const raw = Buffer.from(cursor, 'base64url').toString('utf8');
+  const sep = raw.lastIndexOf('|');
+  if (sep <= 0) return null;
+  const at = raw.slice(0, sep);
+  const id = raw.slice(sep + 1);
+  if (!UUID_RE.test(id) || Number.isNaN(Date.parse(at))) return null;
+  return { at, id };
+}
+
+export interface AdminPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface AdminOrgRow {
+  id: string;
+  name: string;
+  slug: string;
+  balance: number;
+  runs30d: number;
+  lastRun: { at: string; state: string } | null;
+  createdAt: string;
+}
+
+export interface AdminRunRow {
+  id: string;
+  orgId: string;
+  orgName: string;
+  assetId: string;
+  target: string;
+  state: string;
+  profile: string;
+  startedAt: string;
+  ageSeconds: number;
+  authorizationId: string | null;
+}
+
+/** Pede limit+1 à função: a linha a mais só diz se há página seguinte. */
+function toPage<T>(rows: T[], limit: number, keyOf: (row: T) => [string, string]): AdminPage<T> {
+  if (rows.length <= limit) return { items: rows, nextCursor: null };
+  const items = rows.slice(0, limit);
+  const [at, id] = keyOf(items[items.length - 1] as T);
+  return { items, nextCursor: encodeCursor(at, id) };
+}
+
+/** Orgs, das mais novas para as mais antigas. Só admin_orgs() vê cross-org. */
+export async function adminOrgs(opts: {
+  limit: number;
+  cursor?: { at: string; id: string } | null;
+}): Promise<AdminPage<AdminOrgRow>> {
+  const res = await pool.query<{ data: AdminOrgRow[] }>(
+    'SELECT admin_orgs($1, $2::timestamptz, $3::uuid) AS data',
+    [opts.limit + 1, opts.cursor?.at ?? null, opts.cursor?.id ?? null],
+  );
+  return toPage(res.rows[0]?.data ?? [], opts.limit, (o) => [o.createdAt, o.id]);
+}
+
+/** Fila (pending/running), de quem espera há mais tempo. Só admin_runs() vê cross-org. */
+export async function adminRuns(opts: {
+  limit: number;
+  orgId?: string | null;
+  cursor?: { at: string; id: string } | null;
+}): Promise<AdminPage<AdminRunRow>> {
+  const res = await pool.query<{ data: AdminRunRow[] }>(
+    'SELECT admin_runs($1, $2::uuid, $3::timestamptz, $4::uuid) AS data',
+    [opts.limit + 1, opts.orgId ?? null, opts.cursor?.at ?? null, opts.cursor?.id ?? null],
+  );
+  return toPage(res.rows[0]?.data ?? [], opts.limit, (r) => [r.startedAt, r.id]);
+}
+
 export interface CreditAdjustment {
   readonly orgId: string;
   /** Positivo concede, negativo estorna. Zero não é ajuste. */
@@ -80,6 +194,19 @@ export async function adjustCredits(
   if (reason.length < 3) throw new Error('motivo obrigatório (mínimo 3 caracteres)');
 
   return withTenant(adj.orgId, async (tx) => {
+    // O cadastro não cria carteira (app/api/auth/register): sem isto, a
+    // primeira concessão a uma org nova seria recusada.
+    try {
+      await tx.execute(sql`
+        INSERT INTO credit_wallets (org_id) VALUES (${adj.orgId}::uuid)
+        ON CONFLICT (org_id) DO NOTHING`);
+    } catch (err) {
+      // drizzle 0.45 embrulha o erro do pg em DrizzleQueryError; o código fica na causa.
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.code ?? e.cause?.code) === '23503') throw new OrgNotFoundError();
+      throw err;
+    }
+
     const updated = await tx.execute(sql`
       UPDATE credit_wallets
          SET balance = balance + ${adj.delta}, updated_at = now()
@@ -90,9 +217,8 @@ export async function adjustCredits(
     if (!row) {
       const current = await tx.execute(sql`
         SELECT balance FROM credit_wallets WHERE org_id = ${adj.orgId}::uuid`);
-      const bal = current.rows[0] as { balance: number } | undefined;
-      if (!bal) throw new Error('organização sem carteira');
-      throw new Error(`saldo insuficiente para estornar: saldo ${bal.balance}, delta ${adj.delta}`);
+      const bal = current.rows[0] as { balance: number };
+      throw new InsufficientBalanceError(Number(bal.balance), adj.delta);
     }
 
     const balance = Number(row.balance);
