@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { SectionShell } from "@/components/landing/section-shell";
 import { BentoCard, BentoGrid } from "@/components/vendor/bento-grid";
+import { KevFeed } from "@/components/landing/kev-feed";
 
 const ICON_BASE = {
   viewBox: "0 0 24 24",
@@ -146,7 +147,8 @@ export function Features() {
         style={{ "--d": 2 } as CSSProperties}
         className="mt-5 max-w-2xl text-pretty text-body text-alabaster-300"
       >
-        Runs, achados, ativos e créditos apontam uns para os outros: do escopo autorizado ao relatório selado.
+        Runs, achados, ativos e créditos apontam uns para os outros: do escopo
+        autorizado ao relatório selado.
       </p>
       <BentoGrid className="mt-8">
         {CARDS.map((card) => (
@@ -159,6 +161,7 @@ export function Features() {
             visual={card.visual}
           />
         ))}
+        <KevFeed className="md:col-span-2" />
       </BentoGrid>
     </SectionShell>
   );

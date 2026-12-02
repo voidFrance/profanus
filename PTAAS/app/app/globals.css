@@ -1075,3 +1075,63 @@ body::after {
     animation-name: pf-print-fade;
   }
 }
+
+/* Feed de ameaças (app/(app)/_components/threat-feed.tsx): as linhas imprimem
+   em sequência (40 ms, teto 320 ms), o ponto "ao vivo" pisca em dois passos e
+   um traço de brasa desce a lista a cada 12 s. Sem movimento: só o fade. */
+@keyframes pf-feed-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes pf-feed-fade {
+  from {
+    opacity: 0;
+  }
+}
+.threat-row {
+  animation: pf-feed-in var(--motion-dur-3) var(--ease-smooth) both;
+  animation-delay: min(calc(var(--i, 0) * 40ms), 320ms);
+}
+.threat-live {
+  animation: pf-pulse 2s steps(2, jump-none) infinite;
+}
+@keyframes pf-sweep {
+  0% {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  36% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+.threat-sweep {
+  background: linear-gradient(
+    to bottom,
+    transparent calc(100% - 48px),
+    color-mix(in srgb, var(--color-ember) 7%, transparent) calc(100% - 1px),
+    color-mix(in srgb, var(--color-ember) 55%, transparent) 100%
+  );
+  animation: pf-sweep 12s cubic-bezier(0.65, 0, 0.35, 1) 1.2s infinite both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .threat-row {
+    animation-name: pf-feed-fade;
+  }
+  .threat-live,
+  .threat-sweep {
+    animation: none;
+  }
+  .threat-sweep {
+    display: none;
+  }
+}

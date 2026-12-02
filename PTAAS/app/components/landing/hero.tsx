@@ -5,7 +5,7 @@ import { SpecularEdge } from "@/components/fx/specular-edge";
 import { ConsoleFrame } from "@/components/landing/console-frame";
 import { HeroTerminal } from "@/components/landing/hero-terminal";
 import { HeroHeadline } from "@/components/landing/hero-headline";
-import { HeroFerrofluid } from "@/components/fx/hero-ferrofluid";
+import { HeroSlats } from "@/components/fx/hero-slats";
 import { Crosshair } from "@/components/hud/frame";
 import { TerminalCursor } from "@/components/fx/terminal-cursor";
 
@@ -15,7 +15,7 @@ const enter = (ms: number) => ({ style: { "--d": `${ms}ms` } as CSSProperties })
 /**
  * Herói (componente de servidor): manchete em display, prova à direita; o
  * frame sobrepõe a manchete a partir de 1024. A entrada é CSS e termina
- * visível sem JS; as ilhas cliente são o ferrofluido WebGL de fundo, a manchete split-flap e a
+ * visível sem JS; as ilhas cliente são o mar de lâminas WebGL de fundo, a manchete split-flap e a
  * consola.
  */
 export function Hero() {
@@ -25,7 +25,7 @@ export function Hero() {
       aria-labelledby="hero-title"
       className="relative isolate px-4 pb-20 pt-28 md:px-5 lg:px-8 lg:pb-32 lg:pt-32"
     >
-      <HeroFerrofluid />
+      <HeroSlats />
 
       {/* Grade exposta: réguas verticais e cruzes nos cantos. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">

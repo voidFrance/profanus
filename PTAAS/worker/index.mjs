@@ -1090,6 +1090,7 @@ async function processRun(config, pool, row) {
               findings_total: findings.length,
               suppressed_total: countOf(runJson?.suppressed),
               callback_failed: callbackFailures.count,
+              ...(Number.isInteger(outcome.code) ? { engine_exit_code: outcome.code } : {}),
             }
           : {}),
       },

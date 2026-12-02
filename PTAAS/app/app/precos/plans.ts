@@ -8,18 +8,44 @@
  * `plans` e a página passa a lê-los no servidor.
  */
 
-export type PlanCode = "essencial" | "continuo" | "operado";
+export type PlanCode = "essencial" | "continuo" | "operado" | "enterprise";
 
 export interface Plan {
   readonly code: PlanCode;
   readonly name: string;
   readonly pitch: string;
-  readonly price: string;
-  readonly period: string;
+  /** Créditos por mês; null = preço definido em contrato. */
+  readonly credits: number | null;
   /** Preço de entrada; o contrato fixa o valor final. */
   readonly from?: boolean;
   readonly bullets: readonly string[];
   readonly featured: boolean;
+  /** true = CTA leva ao pedido de proposta; false = cadastro self-serve. */
+  readonly sales: boolean;
+}
+
+/** Taxa de conversão comercial: 1 crédito = R$ 0,75. */
+export const CREDIT_BRL = 0.75;
+
+const brl = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
+const int = new Intl.NumberFormat("pt-BR");
+
+/** "R$ 1.425", ou null quando o preço é definido em contrato. */
+export function planPriceBrl(plan: Plan): string | null {
+  return plan.credits === null ? null : brl.format(plan.credits * CREDIT_BRL);
+}
+
+/** "1.900", ou null quando o preço é definido em contrato. */
+export function planCreditCount(plan: Plan): string | null {
+  return plan.credits === null ? null : int.format(plan.credits);
+}
+
+export function isPlanCode(value: string | null): value is PlanCode {
+  return PLANS.some((plan) => plan.code === value);
 }
 
 export const PLANS: readonly Plan[] = [
@@ -27,8 +53,7 @@ export const PLANS: readonly Plan[] = [
     code: "essencial",
     name: "Essencial",
     pitch: "Superfície pequena e conhecida, verificada toda a semana.",
-    price: "1.900",
-    period: "créditos/mês",
+    credits: 1900,
     bullets: [
       "5 alvos",
       "varredura semanal",
@@ -36,13 +61,13 @@ export const PLANS: readonly Plan[] = [
       "relatório em .md por varredura",
     ],
     featured: false,
+    sales: true,
   },
   {
     code: "continuo",
     name: "Contínuo",
-    pitch: "A superfície não pára. A verificação também não.",
-    price: "4.900",
-    period: "créditos/mês",
+    pitch: "A superfície não para. A verificação também não.",
+    credits: 4900,
     bullets: [
       "25 alvos",
       "varredura diária",
@@ -50,13 +75,13 @@ export const PLANS: readonly Plan[] = [
       "resposta ativa no seu edge",
     ],
     featured: true,
+    sales: false,
   },
   {
     code: "operado",
     name: "Operado",
     pitch: "Um operador dedicado revisa os críticos e acompanha a correção.",
-    price: "9.800",
-    period: "créditos/mês",
+    credits: 9800,
     from: true,
     bullets: [
       "100 alvos",
@@ -65,5 +90,21 @@ export const PLANS: readonly Plan[] = [
       "operador dedicado",
     ],
     featured: false,
+    sales: true,
+  },
+  {
+    code: "enterprise",
+    name: "Enterprise",
+    pitch:
+      "Superfície grande, regras próprias. Escopo e SLA desenhados com você.",
+    credits: null,
+    bullets: [
+      "alvos sem teto",
+      "cadência definida em contrato",
+      "retenção sob medida",
+      "canal direto com o operador",
+    ],
+    featured: false,
+    sales: true,
   },
 ];

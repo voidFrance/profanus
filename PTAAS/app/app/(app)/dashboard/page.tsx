@@ -1,4 +1,5 @@
 import type { Route } from "next";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { normalizeRunState } from "@/lib/queries/shared";
@@ -10,6 +11,7 @@ import { getFindingSeverityCounts } from "@/lib/queries/findings";
 import { CeoView } from "./_components/ceo-view";
 import { DevView } from "./_components/dev-view";
 import { Onboarding } from "./_components/onboarding";
+import { ThreatFeed, ThreatFeedSkeleton } from "@/app/(app)/_components/threat-feed";
 
 export const metadata = { title: "Painel" };
 
@@ -47,6 +49,12 @@ export default async function DashboardPage() {
           <ModeOnly mode="ceo">
             <CeoView data={data} counts={counts} />
           </ModeOnly>
+          {/* Abaixo de 1880px a calha direita não existe: o feed fecha o painel. */}
+          <div className="frame frame-square mt-5 p-4 min-[1880px]:hidden">
+            <Suspense fallback={<ThreatFeedSkeleton />}>
+              <ThreatFeed layout="panel" />
+            </Suspense>
+          </div>
         </>
       )}
     </div>

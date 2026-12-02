@@ -227,7 +227,7 @@ details[open] .faq-plus {
 /* sobem por trás de máscara (translateY → corte seco), 90ms por linha.*/
 /* Bloco: sobe 8px + opacidade 240ms smooth, atraso por --d.           */
 /* Fill backwards, não both: um efeito de opacity retido faz do bloco um  */
-/* backdrop root e o GlassSurface deixa de desfocar o ferrofluido.      */
+/* backdrop root e o GlassSurface deixa de desfocar as lâminas.         */
 /* Sem máscara recortada horizontal: a linha agora sobe de baixo.      */
 /* ------------------------------------------------------------------ */
 .hero-enter {
@@ -249,13 +249,13 @@ details[open] .faq-plus {
 .hero-field {
   mask-image: radial-gradient(ellipse 70% 72% at 58% 46%, rgb(0 0 0 / 1) 35%, rgb(0 0 0 / 0) 100%);
 }
-/* Ferrofluido: some sob a coluna de texto (mobile: base; ≥1024: esquerda). */
-.hero-ferrofluid {
+/* Lâminas: somem sob a coluna de texto (mobile: base; ≥1024: esquerda). */
+.hero-slats {
   -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 1) 55%, rgb(0 0 0 / 0));
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / 1) 55%, rgb(0 0 0 / 0));
 }
 @media (min-width: 1024px) {
-  .hero-ferrofluid {
+  .hero-slats {
     -webkit-mask-image: linear-gradient(100deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 1) 62%);
     mask-image: linear-gradient(100deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 1) 62%);
   }

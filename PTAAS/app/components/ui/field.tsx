@@ -1,9 +1,11 @@
-import { forwardRef, useId, type InputHTMLAttributes } from "react";
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string | undefined;
   hint?: string | undefined;
+  /** Sinal à direita, dentro do campo (ex.: confirmação de verificação). Decorativo: o estado vai no texto. */
+  adornment?: ReactNode;
 }
 
 export const Field = forwardRef<HTMLInputElement, FieldProps>(
@@ -12,6 +14,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
       label,
       error,
       hint,
+      adornment,
       id,
       className = "",
       "aria-describedby": ariaDescribedBy,
@@ -53,6 +56,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
             "placeholder:text-text-meta",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-950 disabled:text-text-meta",
             "transition-colors duration-(--motion-dur-1) ease-out",
+            adornment ? "pr-10" : "",
             error
               ? "border-sev-critical focus-visible:border-sev-critical"
               : "border-line-ui hover-fine:border-text-meta focus-visible:border-ember-hot",
@@ -60,6 +64,14 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(
           ].join(" ")}
           {...props}
         />
+        {adornment ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center"
+          >
+            {adornment}
+          </span>
+        ) : null}
         {/* Traço de foco: desenha da esquerda, confirma onde o cursor está. */}
         <span
           aria-hidden="true"
