@@ -9,6 +9,6 @@ export const SALES_WHATSAPP =
   (process.env.NEXT_PUBLIC_SALES_WHATSAPP ?? "").replace(/\D/g, "") || DEFAULT_SALES_WHATSAPP;
 
 /** Link wa.me com a mensagem já escrita. */
-export function salesWhatsappHref(message: string): string {
+export function salesWhatsappHref(message: string): `https://${string}` {
   return `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(message)}`;
 }

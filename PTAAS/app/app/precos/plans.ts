@@ -8,6 +8,8 @@
  * `plans` e a página passa a lê-los no servidor.
  */
 
+import { salesWhatsappHref } from "@/lib/sales";
+
 export type PlanCode = "essencial" | "continuo" | "operado" | "enterprise";
 
 export interface Plan {
@@ -20,8 +22,38 @@ export interface Plan {
   readonly from?: boolean;
   readonly bullets: readonly string[];
   readonly featured: boolean;
-  /** true = CTA leva ao pedido de proposta; false = cadastro self-serve. */
-  readonly sales: boolean;
+  /** signup = cadastro self-serve; buy = compra pelo WhatsApp; sales = pedido de proposta. */
+  readonly cta: "signup" | "buy" | "sales";
+}
+
+export interface PlanCta {
+  readonly label: string;
+  readonly href: "/registro" | `/precos?plano=${PlanCode}#proposta` | `https://${string}`;
+  /** true = abre o WhatsApp em nova aba. */
+  readonly external: boolean;
+}
+
+export function planCta(plan: Plan): PlanCta {
+  switch (plan.cta) {
+    case "signup":
+      return { label: "Criar conta", href: "/registro", external: false };
+    case "sales":
+      return {
+        label: "Falar com vendas",
+        href: `/precos?plano=${plan.code}#proposta`,
+        external: false,
+      };
+    case "buy": {
+      const price = planPriceBrl(plan);
+      return {
+        label: "Comprar agora",
+        href: salesWhatsappHref(
+          `Olá, quero comprar o plano ${plan.name}${price ? ` (${plan.from ? "a partir de " : ""}${price}/mês)` : ""}.`,
+        ),
+        external: true,
+      };
+    }
+  }
 }
 
 /** Taxa de conversão comercial: 1 crédito = R$ 0,75. */
@@ -61,7 +93,7 @@ export const PLANS: readonly Plan[] = [
       "relatório em .md por varredura",
     ],
     featured: false,
-    sales: true,
+    cta: "buy",
   },
   {
     code: "continuo",
@@ -75,7 +107,7 @@ export const PLANS: readonly Plan[] = [
       "resposta ativa no seu edge",
     ],
     featured: true,
-    sales: false,
+    cta: "signup",
   },
   {
     code: "operado",
@@ -90,7 +122,7 @@ export const PLANS: readonly Plan[] = [
       "operador dedicado",
     ],
     featured: false,
-    sales: true,
+    cta: "buy",
   },
   {
     code: "enterprise",
@@ -105,6 +137,6 @@ export const PLANS: readonly Plan[] = [
       "canal direto com o operador",
     ],
     featured: false,
-    sales: true,
+    cta: "sales",
   },
 ];

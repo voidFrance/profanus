@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ConsoleFx } from "@/components/fx/console-fx";
 import { TableFx } from "@/components/fx/table-fx";
 import { getSession } from "@/lib/auth";
+import { getCreditBalance } from "@/lib/queries/credits";
 import { ViewModeProvider } from "@/components/ui/view-mode";
 import { BranchedMenu } from "./_components/branched-menu";
 import { ThreatFeed, ThreatFeedSkeleton } from "./_components/threat-feed";
@@ -13,6 +14,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!session) {
     redirect("/login");
   }
+  // Falha do saldo não derruba o console: o menu mostra "Saldo indisponível".
+  const balance = await getCreditBalance(session.orgId).catch(() => null);
 
   return (
     <div className="grain relative isolate min-h-dvh bg-void-950 font-text text-alabaster-100">
@@ -23,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <ViewModeProvider>
-        <BranchedMenu orgName={session.orgName} />
+        <BranchedMenu orgName={session.orgName} balance={balance} />
         <div className="lg:pl-[240px] min-[1880px]:flex">
           <main
             id="conteudo"

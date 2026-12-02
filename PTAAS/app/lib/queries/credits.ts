@@ -4,7 +4,7 @@
  * e pacotes ativos. Leitura pura; mutações vivem em lib/credits.ts.
  */
 import { asc, desc, eq, sql } from 'drizzle-orm';
-import { withTenant } from '@/db/client';
+import { withTenant, type DbTransaction } from '@/db/client';
 import { creditPackages, creditTransactions } from '@/db/schema';
 
 export interface CreditTransactionRow {
@@ -30,13 +30,23 @@ export interface CreditSummary {
   packages: CreditPackageRow[];
 }
 
+async function readBalance(tx: DbTransaction, orgId: string): Promise<number> {
+  const res = await tx.execute(
+    sql`SELECT balance FROM credit_wallets WHERE org_id = ${orgId}::uuid`,
+  );
+  const wallet = res.rows[0] as { balance: number } | undefined;
+  return wallet?.balance ?? 0;
+}
+
+/** Só o saldo — para o atalho da carteira no menu, sem extrato nem catálogo. */
+export function getCreditBalance(orgId: string): Promise<number> {
+  return withTenant(orgId, (tx) => readBalance(tx, orgId));
+}
+
 export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
   return withTenant(orgId, async (tx) => {
   // Sem carteira (org nunca comprou): saldo 0, não erro.
-  const walletRes = await tx.execute(
-    sql`SELECT balance FROM credit_wallets WHERE org_id = ${orgId}::uuid`,
-  );
-  const wallet = walletRes.rows[0] as { balance: number } | undefined;
+  const balance = await readBalance(tx, orgId);
 
   const transactions = await tx
     .select({
@@ -66,7 +76,7 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
     .orderBy(asc(creditPackages.sort));
 
   return {
-    balance: wallet?.balance ?? 0,
+    balance,
     transactions: transactions.map((tx_) => ({
       id: tx_.id,
       kind: tx_.kind,

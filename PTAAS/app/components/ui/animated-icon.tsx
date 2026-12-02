@@ -9,7 +9,8 @@ import { useInView, useReducedMotion } from "motion/react";
  * Traços de search, shield, document, link, alert, cloud e calendar vêm do
  * conjunto Material Line Icons (line-md, MIT — github.com/cyberalien/line-md),
  * obtidos via ThinkUI; globe, key, radar e bug foram desenhados no mesmo estilo
- * (24×24, traço 2, pontas redondas).
+ * (24×24, traço 2, pontas redondas); wallet também. A moeda da wallet (`ai-coin`)
+ * não tem micro-movimento próprio: quem a anima é o pai (ver .wallet-chip).
  *
  * Comportamento: o ícone desenha-se traço a traço quando entra no ecrã
  * (stroke-dashoffset, CSS) e depois mantém um micro-movimento próprio (lupa a
@@ -28,7 +29,8 @@ export type AnimatedIconName =
   | "globe"
   | "key"
   | "radar"
-  | "bug";
+  | "bug"
+  | "wallet";
 
 interface Stroke {
   d: string;
@@ -94,6 +96,12 @@ const ICONS: Record<AnimatedIconName, Stroke[]> = {
     { d: "M12 11v6.5M9 11h6", at: 450, dur: 200 },
     { d: "M9 10l-3 -1.5M15 10l3 -1.5M9 13h-3.5M15 13h3.5M9 16l-3 1.5M15 16l3 1.5", at: 600, dur: 300, part: "ai-legs" },
     { d: "M10 5.5l-1 -2M14 5.5l1 -2", at: 850, dur: 150 },
+  ],
+  wallet: [
+    { d: "M4 8h15c0.55 0 1 0.45 1 1v10c0 0.55 -0.45 1 -1 1h-15c-0.55 0 -1 -0.45 -1 -1v-10c0 -0.55 0.45 -1 1 -1Z", at: 0, dur: 600 },
+    { d: "M5 8l10 -4l1.6 4", at: 500, dur: 250 },
+    { d: "M20 12h-3.5c-0.83 0 -1.5 0.67 -1.5 1.5s0.67 1.5 1.5 1.5h3.5", at: 700, dur: 250 },
+    { d: "M9 0.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0 -3Z", at: 900, dur: 250, part: "ai-coin" },
   ],
 };
 

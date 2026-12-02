@@ -53,7 +53,6 @@ export default async function CreditosPage() {
   if (!session) redirect("/login");
 
   const data = await getCreditSummary(session.orgId);
-  const salesHref = salesWhatsappHref("Olá, gostaria de contratar créditos para a minha organização.");
   // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
   const lastTopUp = data.transactions.find(
     (tx) => tx.kind === "purchase" && tx.delta > 0,
@@ -117,12 +116,15 @@ export default async function CreditosPage() {
                   ) : null}
                 </p>
                 <a
-                  href={salesHref}
+                  href={salesWhatsappHref(
+                    `Olá, quero comprar o pacote ${pkg.name} (${brl(pkg.priceCents)}) para a minha organização.`,
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
                 >
-                  Falar com vendas
+                  Comprar agora
+                  <span className="sr-only"> · {pkg.name}, abre o WhatsApp</span>
                 </a>
               </article>
             </PixelCard>
