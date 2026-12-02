@@ -46,9 +46,14 @@ async function runsFor(assetId: string): Promise<Array<{ id: string; authorizati
 }
 
 type Ownership = 'none' | 'expired' | 'valid';
+type Auth = 'valid' | 'none' | 'revoked';
 
-/** Ativo com posse no estado pedido + autorização vigente (janela -1h .. +30d). */
-async function seedAsset(value: string, ownership: Ownership): Promise<{ assetId: string; authorizationId: string }> {
+/** Ativo com posse no estado pedido + autorização vigente, nenhuma, ou revogada. */
+async function seedAsset(
+  value: string,
+  ownership: Ownership,
+  authorization: Auth = 'valid',
+): Promise<{ assetId: string; authorizationId: string | null }> {
   const now = Date.now();
   const proven = ownership !== 'none';
   const verifiedAt = proven ? new Date(now - (ownership === 'expired' ? 8 : 1) * DAY_MS).toISOString() : null;
@@ -65,14 +70,25 @@ async function seedAsset(value: string, ownership: Ownership): Promise<{ assetId
               ${evidence}::jsonb, ${ip}::inet, ${expiresAt}::timestamptz)
       RETURNING id`);
     const assetId = firstRow(asset).id as string;
-    const auth = await tx.execute(sql`
-      INSERT INTO authorizations (org_id, asset_id, signed_by_name, signed_by_role, signed_by_doc,
-                                  signed_by_email, pdf_sha256, window_from, window_to, max_rps,
-                                  methods, exclusions)
-      VALUES (${ORG}::uuid, ${assetId}::uuid, 'Responsavel Teste', 'Diretor de TI', '00000000000191',
-              'ti@autorizacao.example', ${'a'.repeat(64)}, now() - interval '1 hour',
-              now() + interval '30 days', 5, ARRAY['xss','sqli'], ARRAY['dos','social'])
-      RETURNING id`);
+    if (authorization === 'none') return { assetId, authorizationId: null };
+    const auth =
+      authorization === 'revoked'
+        ? await tx.execute(sql`
+            INSERT INTO authorizations (org_id, asset_id, signed_by_name, signed_by_role, signed_by_doc,
+                                        signed_by_email, pdf_sha256, window_from, window_to, max_rps,
+                                        methods, exclusions, revoked_at)
+            VALUES (${ORG}::uuid, ${assetId}::uuid, 'Responsavel Teste', 'Diretor de TI', '00000000000191',
+                    'ti@autorizacao.example', ${'a'.repeat(64)}, now() - interval '1 hour',
+                    now() + interval '30 days', 5, ARRAY['xss','sqli'], ARRAY['dos','social'], now())
+            RETURNING id`)
+        : await tx.execute(sql`
+            INSERT INTO authorizations (org_id, asset_id, signed_by_name, signed_by_role, signed_by_doc,
+                                        signed_by_email, pdf_sha256, window_from, window_to, max_rps,
+                                        methods, exclusions)
+            VALUES (${ORG}::uuid, ${assetId}::uuid, 'Responsavel Teste', 'Diretor de TI', '00000000000191',
+                    'ti@autorizacao.example', ${'a'.repeat(64)}, now() - interval '1 hour',
+                    now() + interval '30 days', 5, ARRAY['xss','sqli'], ARRAY['dos','social'])
+            RETURNING id`);
     return { assetId, authorizationId: firstRow(auth).id as string };
   });
 }
@@ -149,6 +165,31 @@ test('creates_run_when_ownership_and_authorization_valid', { skip: !HAS_DB }, as
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.authorization_id, authorizationId, 'run tem de apontar a autorização vigente');
   assert.equal(await balanceOf(), before - 5);
+});
+
+test('creates_authorization_from_proven_ownership', { skip: !HAS_DB }, async () => {
+  // A UI não assina autorização: a prova de posse é a autorização do self-service.
+  const { assetId, authorizationId } = await seedAsset('sem-contrato.autorizacao.example', 'valid', 'none');
+  assert.equal(authorizationId, null, 'fixture não deve ter autorização prévia');
+  const before = await balanceOf();
+
+  const { status, body } = await postRun(assetId);
+
+  assert.equal(status, 201, JSON.stringify(body));
+  const rows = await runsFor(assetId);
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0]!.authorization_id, 'run tem de apontar a autorização criada pela prova');
+  assert.equal(await balanceOf(), before - 5);
+});
+
+test('rejects_when_authorization_was_revoked', { skip: !HAS_DB }, async () => {
+  // Revogada a autorização, o portão volta a recusar: a prova não a ressuscita.
+  const { assetId } = await seedAsset('revogada.autorizacao.example', 'valid', 'revoked');
+
+  const { status, body } = await postRun(assetId);
+
+  assert.equal(status, 409);
+  assert.equal(body.code, 'authorization_missing');
 });
 
 test('bypass_only_when_explicitly_disabled', { skip: !HAS_DB }, async () => {

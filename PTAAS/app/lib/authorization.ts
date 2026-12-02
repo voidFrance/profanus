@@ -4,7 +4,8 @@
  * rola o run, a reserva de créditos e o audit de volta, e a Idempotency-Key não
  * é gravada — o cliente repete a mesma chave depois de provar a posse.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import type { DbTransaction } from '../db/client.ts';
 import { authorizations } from '../db/schema.ts';
 
@@ -43,6 +44,7 @@ export function authorizationRequired(): boolean {
 
 export interface GateAsset {
   id: string;
+  orgId: string;
   verifiedAt: Date | null;
   verificationExpiresAt: Date | null;
 }
@@ -66,15 +68,48 @@ export async function assertRunAuthorized(
 
   // RLS (withTenant) já prende à org; asset_id prende ao ativo.
   const rows = await tx
-    .select({ id: authorizations.id, windowFrom: authorizations.windowFrom, windowTo: authorizations.windowTo })
+    .select({
+      id: authorizations.id,
+      windowFrom: authorizations.windowFrom,
+      windowTo: authorizations.windowTo,
+      revokedAt: authorizations.revokedAt,
+    })
     .from(authorizations)
-    .where(and(eq(authorizations.assetId, asset.id), isNull(authorizations.revokedAt)));
+    .where(eq(authorizations.assetId, asset.id));
 
   const t = now.getTime();
-  const current = rows.find((r) => r.windowFrom.getTime() <= t && t < r.windowTo.getTime());
+  const live = rows.filter((r) => r.revokedAt === null);
+  const current = live.find((r) => r.windowFrom.getTime() <= t && t < r.windowTo.getTime());
   if (current) return current.id;
 
-  const lastEnded = rows
+  // Self-service: a UI não tem como assinar uma autorização. Um ativo cuja posse
+  // acabou de ser provada e que NUNCA teve autorização é autorizado pela própria
+  // prova — a linha nasce aqui, com a janela da verificação, e o run passa a
+  // apontar para ela. O contrato do plano Operado substitui esta por outra mais
+  // ampla; revogada a autorização, o portão volta a recusar (não ressuscita).
+  if (rows.length === 0) {
+    const [created] = await tx
+      .insert(authorizations)
+      .values({
+        orgId: asset.orgId,
+        assetId: asset.id,
+        signedByName: 'Prova de posse (self-service)',
+        signedByRole: 'owner',
+        // A constraint exige 11 ou 14 dígitos: o self-service não pede CPF/CNPJ, e o
+        // contrato assinado (plano Operado) substitui esta autorização com o documento real.
+        signedByDoc: '00000000000',
+        signedByEmail: '',
+        // Não há PDF: o hash identifica a declaração que autorizou (a prova de posse).
+        pdfSha256: createHash('sha256').update(`self-service:${asset.id}:${asset.verifiedAt.toISOString()}`).digest('hex'),
+        windowFrom: asset.verifiedAt,
+        windowTo: asset.verificationExpiresAt,
+      })
+      .returning({ id: authorizations.id });
+    if (!created) throw new Error('Failed to create authorization');
+    return created.id;
+  }
+
+  const lastEnded = live
     .filter((r) => r.windowTo.getTime() <= t)
     .sort((a, b) => b.windowTo.getTime() - a.windowTo.getTime())[0];
   if (lastEnded) {
@@ -82,6 +117,6 @@ export async function assertRunAuthorized(
       windowTo: lastEnded.windowTo.toISOString(),
     });
   }
-  // Nenhuma, todas revogadas, ou só janela futura.
+  // Todas revogadas, ou só janela futura.
   throw new AuthorizationGateError('authorization_missing', 'Nenhuma autorização vigente para este ativo');
 }
