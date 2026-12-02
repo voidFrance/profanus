@@ -58,7 +58,9 @@ obrigatórios; falta de `pdf_sha256` ou `window` = erro.
 - `app/api/runs/route.ts`: antes do insert, dentro da transação de idempotência, recusar com
   409 `ownership_unproven` | `authorization_missing` | `authorization_expired` | `outside_scope`.
   Re-verificar a posse no disparo (ou exigir `verification_expires_at > now()`).
-- Gate atrás de `PROFANUS_REQUIRE_AUTHORIZATION=1` (default off na 1ª semana, depois on).
+- Gate **ligado por padrão** desde 02/12/2026: só desliga com `PROFANUS_REQUIRE_AUTHORIZATION=0`
+  (escape explícito, para teste/rollback). Na 1ª semana ficou atrás de `=1`; esquecer de
+  ligar deixava qualquer domínio ser varrido e cobrado sem posse provada.
 
 Aceite (novos testes em `app/tests/`):
 1. ativo sem posse → `POST /api/runs` = 409 `ownership_unproven`;

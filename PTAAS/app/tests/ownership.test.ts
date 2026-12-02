@@ -90,7 +90,9 @@ async function postRun(assetId: string): Promise<{ status: number; body: Record<
 
 test.before(async () => {
   if (!HAS_DB) return;
-  process.env.PROFANUS_REQUIRE_AUTHORIZATION = '1';
+  // Sem a variável: o portão tem de valer por DEFAULT. Se o padrão voltar a
+  // ser "desligado", os três testes abaixo falham — que é exatamente o ponto.
+  delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   // Org global (sem RLS); a cascata limpa assets, runs, authorizations, api_keys, carteira.
   await pool.query(`DELETE FROM orgs WHERE slug = '${SLUG}'`);
   await pool.query(
@@ -147,6 +149,22 @@ test('creates_run_when_ownership_and_authorization_valid', { skip: !HAS_DB }, as
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.authorization_id, authorizationId, 'run tem de apontar a autorização vigente');
   assert.equal(await balanceOf(), before - 5);
+});
+
+test('bypass_only_when_explicitly_disabled', { skip: !HAS_DB }, async () => {
+  const { assetId } = await seedAsset('sem-posse-bypass.autorizacao.example', 'none');
+  const before = await balanceOf();
+  process.env.PROFANUS_REQUIRE_AUTHORIZATION = '0';
+  try {
+    const { status, body } = await postRun(assetId);
+    assert.equal(status, 201, JSON.stringify(body));
+    const rows = await runsFor(assetId);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.authorization_id, null, 'sem portão o run não aponta autorização');
+    assert.equal(await balanceOf(), before - 5);
+  } finally {
+    delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
+  }
 });
 
 test.after(async () => {
