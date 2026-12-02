@@ -6,7 +6,7 @@
  * quem pode chamá-la.
  */
 import { NextResponse } from 'next/server';
-import { adminOverview, isAdminUser } from '@/lib/admin';
+import { adminOverview, isAdminRequest } from '@/lib/admin';
 import { apiError, forbidden, internalError, unauthorized } from '@/lib/api-error';
 import {
   ForbiddenError,
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   }
   if (auth instanceof Response) return auth;
 
-  if (!(await isAdminUser(auth.userId))) return forbidden('Forbidden: operador do sistema');
+  if (!(await isAdminRequest(auth))) return forbidden('Forbidden: operador do sistema');
 
   try {
     return NextResponse.json(await adminOverview(), { headers: NO_STORE });

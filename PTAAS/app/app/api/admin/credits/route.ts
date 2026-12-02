@@ -8,7 +8,12 @@
  */
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { adjustCredits, isAdminUser } from '@/lib/admin';
+import {
+  adjustCredits,
+  InsufficientBalanceError,
+  isAdminRequest,
+  OrgNotFoundError,
+} from '@/lib/admin';
 import { apiError, forbidden, internalError, unauthorized } from '@/lib/api-error';
 import {
   ForbiddenError,
@@ -49,7 +54,7 @@ export async function POST(request: Request) {
     }
   }
 
-  if (!(await isAdminUser(auth.userId))) return forbidden('Forbidden: operador do sistema');
+  if (!(await isAdminRequest(auth))) return forbidden('Forbidden: operador do sistema');
 
   const rl = await limitIpAndUser({
     scope: 'admin:credits',
@@ -71,7 +76,10 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ ok: true, balance }, { status: 201, headers: NO_STORE });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'ajuste falhou';
-    return apiError('conflict', message, 409);
+    // Mensagem de erro do banco nunca chega ao cliente: só os dois casos que
+    // sabemos descrever viram 409; o resto é internal_error.
+    if (err instanceof OrgNotFoundError) return apiError('conflict', err.message, 409);
+    if (err instanceof InsufficientBalanceError) return apiError('conflict', err.message, 409);
+    return internalError();
   }
 }
