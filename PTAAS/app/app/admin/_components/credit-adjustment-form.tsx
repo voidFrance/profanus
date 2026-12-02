@@ -44,6 +44,11 @@ const DIRECTION_OPTIONS: readonly {
   { value: "revoke", label: "ESTORNAR (-)" },
 ];
 
+const UNCERTAIN_OUTCOME_TITLE =
+  "RESPOSTA INCERTA — NÃO REENVIE SEM CONFERIR";
+const UNCERTAIN_OUTCOME_MESSAGE =
+  "A resposta do servidor não foi confirmada. Este lançamento não é idempotente e pode já ter sido gravado — a leitura acima foi atualizada; confira antes de tentar de novo.";
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -71,7 +76,13 @@ function parseRetryAfterSeconds(headerValue: string | null): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
-function extractFieldErrorsFromIssues(body: unknown): {
+const SERVER_FIELD_ERROR_MESSAGES: Record<CreditFormField, string> = {
+  orgId: "UUID de organização inválido.",
+  amount: "Quantidade inválida. Informe um número inteiro diferente de zero.",
+  reason: `Motivo inválido. Use entre ${REASON_MIN_LENGTH} e ${REASON_MAX_LENGTH} caracteres.`,
+};
+
+function mapServerValidationIssues(body: unknown): {
   errors: CreditFormErrors;
   firstInvalidField: CreditFormField | null;
 } {
@@ -82,26 +93,23 @@ function extractFieldErrorsFromIssues(body: unknown): {
 
   const rawIssues = Array.isArray(body.issues)
     ? body.issues
-    : typeof body.field === "string" && typeof body.message === "string"
-      ? [{ field: body.field, message: body.message }]
+    : typeof body.field === "string"
+      ? [{ field: body.field }]
       : [];
 
   for (const item of rawIssues) {
     if (!isPlainRecord(item)) continue;
     const field = typeof item.field === "string" ? item.field : "";
-    const message =
-      typeof item.message === "string" ? item.message.trim() : "";
-    if (!message) continue;
 
     if (field === "orgId" && errors.orgId === undefined) {
-      errors.orgId = message;
+      errors.orgId = SERVER_FIELD_ERROR_MESSAGES.orgId;
     } else if (
       (field === "delta" || field === "amount") &&
       errors.amount === undefined
     ) {
-      errors.amount = message;
+      errors.amount = SERVER_FIELD_ERROR_MESSAGES.amount;
     } else if (field === "reason" && errors.reason === undefined) {
-      errors.reason = message;
+      errors.reason = SERVER_FIELD_ERROR_MESSAGES.reason;
     }
   }
 
@@ -146,7 +154,6 @@ export function CreditAdjustmentForm({
   const reasonHintId = `${reasonId}-hint`;
 
   const signedDelta = computeSignedDelta(direction, amount);
-  const reasonLength = reason.trim().length;
   const hasReasonError = Boolean(fieldErrors.reason);
   const reasonDescribedBy = hasReasonError ? reasonErrorId : reasonHintId;
 
@@ -211,16 +218,16 @@ export function CreditAdjustmentForm({
       });
 
       const body: unknown = await response.json().catch(() => null);
-      const serverMessage = readServerMessage(body);
 
       if (response.status === 201 || response.ok) {
         const balance = readServerBalance(body);
         if (balance === null) {
+          void Promise.resolve(onAdjusted()).catch(() => {});
           setSubmitError({
             id: nextFeedbackId(),
             title: "RESPOSTA INVÁLIDA DO SERVIDOR",
             message:
-              "O servidor não retornou o saldo atualizado da organização. Atualize o painel antes de tentar novamente.",
+              "O servidor não retornou o saldo atualizado da organização. A leitura acima foi atualizada — confira antes de tentar novamente.",
             showLoginLink: false,
           });
           return;
@@ -240,6 +247,7 @@ export function CreditAdjustmentForm({
       }
 
       if (response.status === 409) {
+        const serverMessage = readServerMessage(body);
         setSubmitError({
           id: nextFeedbackId(),
           title: "AJUSTE RECUSADO",
@@ -252,7 +260,7 @@ export function CreditAdjustmentForm({
       }
 
       if (response.status === 400) {
-        const mapped = extractFieldErrorsFromIssues(body);
+        const mapped = mapServerValidationIssues(body);
         if (mapped.firstInvalidField !== null) {
           setFieldErrors(mapped.errors);
           focusField(mapped.firstInvalidField);
@@ -260,9 +268,7 @@ export function CreditAdjustmentForm({
         setSubmitError({
           id: nextFeedbackId(),
           title: "DADOS INVÁLIDOS",
-          message:
-            serverMessage ??
-            "Verifique os campos informados e tente novamente.",
+          message: "Revise os campos destacados antes de reenviar.",
           showLoginLink: false,
         });
         return;
@@ -273,8 +279,7 @@ export function CreditAdjustmentForm({
           id: nextFeedbackId(),
           title: "SESSÃO EXPIRADA",
           message:
-            serverMessage ??
-            "Sua sessão não está mais ativa. Entre novamente para registrar o ajuste.",
+            "Sessão expirada. Entre novamente para registrar o ajuste.",
           showLoginLink: true,
         });
         return;
@@ -285,8 +290,7 @@ export function CreditAdjustmentForm({
           id: nextFeedbackId(),
           title: "ACESSO NEGADO",
           message:
-            serverMessage ??
-            "Permissão insuficiente ou validação CSRF recusada para esta operação.",
+            "Acesso negado. Apenas operadores do sistema com sessão válida podem ajustar créditos.",
           showLoginLink: false,
         });
         return;
@@ -298,11 +302,8 @@ export function CreditAdjustmentForm({
         );
         const message =
           retryAfter !== null
-            ? serverMessage
-              ? `${serverMessage} — aguarde ${retryAfter}s antes de tentar novamente.`
-              : `Muitas tentativas em sequência. Aguarde ${retryAfter}s antes de tentar novamente.`
-            : serverMessage ??
-              "Muitas tentativas em sequência. Aguarde alguns instantes antes de tentar novamente.";
+            ? `Limite de ajustes atingido. Aguarde ${retryAfter}s antes de tentar novamente.`
+            : "Limite de ajustes atingido. Aguarde um minuto antes de tentar novamente.";
         setSubmitError({
           id: nextFeedbackId(),
           title: "LIMITE DE REQUISIÇÕES EXCEDIDO",
@@ -312,23 +313,19 @@ export function CreditAdjustmentForm({
         return;
       }
 
+      void Promise.resolve(onAdjusted()).catch(() => {});
       setSubmitError({
         id: nextFeedbackId(),
-        title:
-          response.status >= 500
-            ? "FALHA INTERNA DO SERVIDOR"
-            : "FALHA NA OPERAÇÃO",
-        message:
-          serverMessage ??
-          "Não foi possível registrar o ajuste de créditos no momento. Tente novamente em instantes.",
+        title: UNCERTAIN_OUTCOME_TITLE,
+        message: UNCERTAIN_OUTCOME_MESSAGE,
         showLoginLink: false,
       });
     } catch {
+      void Promise.resolve(onAdjusted()).catch(() => {});
       setSubmitError({
         id: nextFeedbackId(),
-        title: "FALHA DE CONEXÃO",
-        message:
-          "Não foi possível alcançar o servidor. Verifique sua conexão e tente novamente.",
+        title: UNCERTAIN_OUTCOME_TITLE,
+        message: UNCERTAIN_OUTCOME_MESSAGE,
         showLoginLink: false,
       });
     } finally {
@@ -342,7 +339,12 @@ export function CreditAdjustmentForm({
       <Frame
         variant="flush"
         header={<span id="admin-credits-heading">/03  AJUSTE DE CRÉDITOS</span>}
-        meta="AUDITADO · LEDGER"
+        meta={
+          <>
+            <span className="sm:hidden">AUDITADO</span>
+            <span className="hidden sm:inline">AUDITADO · LIVRO-RAZÃO</span>
+          </>
+        }
       >
         <form
           onSubmit={handleSubmit}
@@ -527,7 +529,7 @@ export function CreditAdjustmentForm({
                   hasReasonError ? "text-ember-text" : "text-alabaster-400"
                 }`}
               >
-                {reasonLength}/{REASON_MAX_LENGTH}
+                {reason.length}/{REASON_MAX_LENGTH}
               </span>
             </div>
             <textarea
@@ -569,14 +571,14 @@ export function CreditAdjustmentForm({
             ) : (
               <p id={reasonHintId} className="text-micro text-text-meta">
                 Obrigatório ({REASON_MIN_LENGTH} a {REASON_MAX_LENGTH}{" "}
-                caracteres). Gravado em credit_transactions e audit_log.
+                caracteres).
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-3 border-t border-void-700 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="font-mono text-micro text-alabaster-400">
-              Registro gravado em credit_transactions e audit_log.
+              Lançamento auditado e registrado no histórico de créditos.
             </p>
             <Button
               type="submit"

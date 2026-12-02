@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  MAX_CREDIT_AMOUNT,
   REASON_MAX_LENGTH,
   REASON_MIN_LENGTH,
   STALE_QUEUE_THRESHOLD_SECONDS,
@@ -177,6 +178,21 @@ describe("parsePositiveInt e computeSignedDelta", () => {
     assert.equal(computeSignedDelta("grant", "100"), 100);
     assert.equal(computeSignedDelta("revoke", "100"), -100);
   });
+
+  it("respeita o limite MAX_CREDIT_AMOUNT (aceita 2_147_483_647 e rejeita 2_147_483_648)", () => {
+    assert.equal(MAX_CREDIT_AMOUNT, 2_147_483_647);
+
+    const maxAmount = String(MAX_CREDIT_AMOUNT);
+    const overMaxAmount = String(MAX_CREDIT_AMOUNT + 1);
+
+    assert.equal(parsePositiveInt(maxAmount), 2_147_483_647);
+    assert.equal(computeSignedDelta("grant", maxAmount), 2_147_483_647);
+    assert.equal(computeSignedDelta("revoke", maxAmount), -2_147_483_647);
+
+    assert.equal(parsePositiveInt(overMaxAmount), null);
+    assert.equal(computeSignedDelta("grant", overMaxAmount), null);
+    assert.equal(computeSignedDelta("revoke", overMaxAmount), null);
+  });
 });
 
 describe("isValidUuid", () => {
@@ -212,8 +228,8 @@ describe("validateCreditForm", () => {
     assert.ok(invalidUuid.errors.orgId);
   });
 
-  it("rejeita quantidade vazia, zero, decimal ou negativa", () => {
-    for (const amount of ["", "0", "1.5", "-10"]) {
+  it("rejeita quantidade vazia, zero, decimal, negativa ou acima de MAX_CREDIT_AMOUNT", () => {
+    for (const amount of ["", "0", "1.5", "-10", String(MAX_CREDIT_AMOUNT + 1)]) {
       const result = validateCreditForm({
         orgId: VALID_UUID,
         direction: "grant",
@@ -221,9 +237,21 @@ describe("validateCreditForm", () => {
         reason: "Ajuste operacional",
       });
       assert.equal(result.ok, false, `amount=${JSON.stringify(amount)}`);
+      assert.equal(result.payload, null, `amount=${JSON.stringify(amount)}`);
       assert.equal(result.firstInvalidField, "amount");
       assert.ok(result.errors.amount);
     }
+
+    const overMaxRevoke = validateCreditForm({
+      orgId: VALID_UUID,
+      direction: "revoke",
+      amount: "2147483648",
+      reason: "Ajuste operacional",
+    });
+    assert.equal(overMaxRevoke.ok, false);
+    assert.equal(overMaxRevoke.payload, null);
+    assert.equal(overMaxRevoke.firstInvalidField, "amount");
+    assert.ok(overMaxRevoke.errors.amount);
   });
 
   it("rejeita motivo abaixo de 3 caracteres (inclusive somente espaços) ou acima de 200 caracteres", () => {

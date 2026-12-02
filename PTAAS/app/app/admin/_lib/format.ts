@@ -6,6 +6,7 @@
 export const STALE_QUEUE_THRESHOLD_SECONDS = 900;
 export const REASON_MIN_LENGTH = 3;
 export const REASON_MAX_LENGTH = 200;
+export const MAX_CREDIT_AMOUNT = 2_147_483_647;
 
 export interface AdminOverviewData {
   generatedAt: string;
@@ -169,7 +170,9 @@ export function parsePositiveInt(raw: string): number | null {
   const trimmed = raw.trim();
   if (!POSITIVE_INT_RE.test(trimmed)) return null;
   const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > MAX_CREDIT_AMOUNT) {
+    return null;
+  }
   return parsed;
 }
 

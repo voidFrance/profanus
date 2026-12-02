@@ -22,17 +22,6 @@ type OverviewFetchResult =
 
 let inFlightOverview: Promise<OverviewFetchResult> | null = null;
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readServerMessage(body: unknown): string | null {
-  if (!isPlainRecord(body)) return null;
-  if (typeof body.message !== "string") return null;
-  const trimmed = body.message.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
 function parseRetryAfterSeconds(headerValue: string | null): number | null {
   if (!headerValue) return null;
   const trimmed = headerValue.trim();
@@ -41,8 +30,12 @@ function parseRetryAfterSeconds(headerValue: string | null): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
-function fetchAdminOverview(): Promise<OverviewFetchResult> {
-  if (inFlightOverview !== null) {
+function fetchAdminOverview(options?: {
+  force?: boolean | undefined;
+}): Promise<OverviewFetchResult> {
+  const force = options?.force === true;
+
+  if (!force && inFlightOverview !== null) {
     return inFlightOverview;
   }
 
@@ -57,16 +50,12 @@ function fetchAdminOverview(): Promise<OverviewFetchResult> {
         },
       });
 
-      const body: unknown = await response.json().catch(() => null);
-      const serverMessage = readServerMessage(body);
-
       if (response.status === 401) {
         return {
           ok: false,
           status: 401,
           message:
-            serverMessage ??
-            "Sua sessão não é mais válida. Entre novamente para acessar o painel de operação.",
+            "Sua sessão expirou. Entre novamente para acessar o painel de operação.",
         };
       }
 
@@ -75,7 +64,6 @@ function fetchAdminOverview(): Promise<OverviewFetchResult> {
           ok: false,
           status: 403,
           message:
-            serverMessage ??
             "Esta conta não possui permissão de operador do sistema para ler a visão geral.",
         };
       }
@@ -84,17 +72,13 @@ function fetchAdminOverview(): Promise<OverviewFetchResult> {
         const retryAfter = parseRetryAfterSeconds(
           response.headers.get("retry-after"),
         );
-        const message =
-          retryAfter !== null
-            ? serverMessage
-              ? `${serverMessage} — aguarde ${retryAfter}s antes de tentar novamente.`
-              : `Muitas requisições em sequência. Aguarde ${retryAfter}s antes de tentar novamente.`
-            : serverMessage ??
-              "Muitas requisições em sequência. Aguarde alguns instantes antes de tentar novamente.";
         return {
           ok: false,
           status: 429,
-          message,
+          message:
+            retryAfter !== null
+              ? `Limite de consultas atingido. Aguarde ${retryAfter}s antes de atualizar novamente.`
+              : "Limite de consultas atingido. Aguarde antes de atualizar novamente.",
         };
       }
 
@@ -103,10 +87,11 @@ function fetchAdminOverview(): Promise<OverviewFetchResult> {
           ok: false,
           status: response.status,
           message:
-            serverMessage ??
-            "O servidor retornou uma falha ao ler a visão geral do sistema. Tente novamente em instantes.",
+            "O servidor retornou um erro ao consultar a visão geral do sistema. Tente novamente.",
         };
       }
+
+      const body: unknown = await response.json().catch(() => null);
 
       if (!isAdminOverviewData(body)) {
         return {
@@ -126,14 +111,20 @@ function fetchAdminOverview(): Promise<OverviewFetchResult> {
           "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
       };
     }
-  })().finally(() => {
-    if (inFlightOverview === request) {
+  })();
+
+  if (force) {
+    return request;
+  }
+
+  const tracked = request.finally(() => {
+    if (inFlightOverview === tracked) {
       inFlightOverview = null;
     }
   });
 
-  inFlightOverview = request;
-  return request;
+  inFlightOverview = tracked;
+  return tracked;
 }
 
 export function AdminConsole() {
@@ -162,7 +153,7 @@ export function AdminConsole() {
       setOverviewError(null);
     }
 
-    const result = await fetchAdminOverview();
+    const result = await fetchAdminOverview({ force: mode === "refresh" });
 
     if (!mountedRef.current || requestSeqRef.current !== seq) {
       return;
@@ -192,11 +183,11 @@ export function AdminConsole() {
   }, [loadOverview]);
 
   const headerMeta = (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
       <span>MODO OPERADOR</span>
-      {overview !== null ? (
+      {overview ? (
         <>
-          <span aria-hidden="true" className="text-void-600">
+          <span aria-hidden="true" className="hidden text-void-600 sm:inline">
             ·
           </span>
           <span>
@@ -211,7 +202,9 @@ export function AdminConsole() {
   );
 
   const showOverviewPanels = loading || overview !== null;
-  const hideSplitForAuth = overviewError?.status === 401 && overview === null;
+  const hideSplitForAuth =
+    (overviewError?.status === 401 || overviewError?.status === 403) &&
+    overview === null;
 
   return (
     <div className="space-y-6">
@@ -241,7 +234,7 @@ export function AdminConsole() {
         overviewError.status === 401 ? (
           <ErrorNotice
             title="Sessão expirada"
-            description="Sua sessão não é mais válida. Entre novamente para acessar o painel de operação."
+            description={overviewError.message}
             action={
               <Link
                 href="/login"
@@ -254,7 +247,7 @@ export function AdminConsole() {
         ) : overviewError.status === 403 ? (
           <ErrorNotice
             title="Acesso negado"
-            description="Esta conta não possui permissão de operador do sistema para ler a visão geral."
+            description={overviewError.message}
             onRetry={() => void loadOverview("refresh")}
           />
         ) : (

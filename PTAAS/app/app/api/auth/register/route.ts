@@ -1,3 +1,4 @@
+import { buildCsrfCookieOptions, CSRF_COOKIE_NAME, generateCsrfToken } from '@/lib/csrf';
 import crypto from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
@@ -192,6 +193,8 @@ export async function POST(request: Request) {
       result.session.token,
       buildSessionCookieOptions(result.session.expiresAt),
     );
+    // Double-submit: o cliente lê este cookie e repete no header x-csrf-token.
+    response.cookies.set(CSRF_COOKIE_NAME, generateCsrfToken(), buildCsrfCookieOptions());
 
     return response;
   } catch (err) {
