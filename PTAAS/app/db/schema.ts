@@ -5,6 +5,7 @@ import {
   check,
   customType,
   index,
+  inet,
   integer,
   jsonb,
   pgTable,
@@ -75,9 +76,58 @@ export const assets = pgTable(
     value: text('value').notNull(),
     verifyToken: text('verify_token').notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    /** dns_txt | well_known | meta | signed_email (0005). */
+    verifiedChannel: text('verified_channel'),
+    /** O que o DNS/HTTP devolveu, tal e qual, no momento da prova. */
+    verifiedEvidence: jsonb('verified_evidence').$type<Record<string, unknown>>(),
+    /** IP do alvo na prova; F3 compara com o resolvido no disparo. */
+    verifiedIp: inet('verified_ip'),
+    /** Validade da prova (TTL 7 dias). Null = não comprovada para o portão. */
+    verificationExpiresAt: timestamp('verification_expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index('assets_org_id_idx').on(table.orgId)],
+  (table) => [
+    index('assets_org_id_idx').on(table.orgId),
+    check(
+      'assets_verified_channel_check',
+      sql`${table.verifiedChannel} is null or ${table.verifiedChannel} in ('dns_txt', 'well_known', 'meta', 'signed_email')`,
+    ),
+    check(
+      'assets_verification_channel_required',
+      sql`${table.verificationExpiresAt} is null or ${table.verifiedChannel} is not null`,
+    ),
+  ],
+);
+
+/** Carta de autorização por ativo (0005). Revoga-se, nunca se apaga. */
+export const authorizations = pgTable(
+  'authorizations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    assetId: uuid('asset_id')
+      .notNull()
+      .references(() => assets.id, { onDelete: 'cascade' }),
+    signedByName: text('signed_by_name').notNull(),
+    signedByRole: text('signed_by_role').notNull(),
+    signedByDoc: text('signed_by_doc').notNull(),
+    signedByEmail: citext('signed_by_email').notNull(),
+    pdfSha256: text('pdf_sha256').notNull(),
+    windowFrom: timestamp('window_from', { withTimezone: true }).notNull(),
+    windowTo: timestamp('window_to', { withTimezone: true }).notNull(),
+    maxRps: integer('max_rps').notNull().default(5),
+    methods: text('methods').array().default([]).notNull(),
+    exclusions: text('exclusions').array().default([]).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('authorizations_org_id_idx').on(table.orgId),
+    check('authorizations_window_check', sql`${table.windowTo} > ${table.windowFrom}`),
+    check('authorizations_max_rps_check', sql`${table.maxRps} > 0`),
+  ],
 );
 
 export const plans = pgTable('plans', {
@@ -111,6 +161,10 @@ export const runs = pgTable('runs', {
   state: text('state').notNull(),
   /** Perfil do motor (orçamento de unidades): quick | standard | deep. Define o custo em créditos. */
   profile: text('profile').notNull().default('standard'),
+  /** Autorização vigente no disparo (0005). Null = portão desligado. */
+  authorizationId: uuid('authorization_id').references(() => authorizations.id),
+  /** sha256 do scope.json canônico — preenchido em F3. */
+  scopeSha256: text('scope_sha256'),
   startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   counters: jsonb('counters').$type<Record<string, number>>().default({}).notNull(),

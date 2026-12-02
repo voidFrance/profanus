@@ -6,6 +6,11 @@ import { assets, runs } from '@/db/schema';
 import { apiError, internalError, notFound, unauthorized } from '@/lib/api-error';
 import { append } from '@/lib/audit';
 import {
+  AuthorizationGateError,
+  assertRunAuthorized,
+  authorizationRequired,
+} from '@/lib/authorization';
+import {
   ForbiddenError,
   requireRequestAuth,
   UnauthorizedError,
@@ -151,16 +156,34 @@ export async function POST(request: Request) {
       requestHash: requestHashOf(parsed.data),
       run: async (tx) => {
         const [asset] = await tx
-          .select({ id: assets.id, value: assets.value, verifiedAt: assets.verifiedAt })
+          .select({
+            id: assets.id,
+            value: assets.value,
+            verifiedAt: assets.verifiedAt,
+            verificationExpiresAt: assets.verificationExpiresAt,
+          })
           .from(assets)
           .where(eq(assets.id, parsed.data.assetId))
           .limit(1);
         // RLS esconde ativos de outra org: para quem pergunta, é "não existe" (404).
         if (!asset) return null;
 
+        // Portão F1, antes do insert e da reserva: lança → rollback de tudo e a
+        // Idempotency-Key não é gravada (withIdempotency só grava após run retornar).
+        const authorizationId = authorizationRequired()
+          ? await assertRunAuthorized(tx, asset)
+          : null;
+
         const [run] = await tx
           .insert(runs)
-          .values({ orgId, assetId: asset.id, state: 'pending', profile: parsed.data.profile, counters: {} })
+          .values({
+            orgId,
+            assetId: asset.id,
+            state: 'pending',
+            profile: parsed.data.profile,
+            counters: {},
+            authorizationId,
+          })
           .returning(runColumns);
         if (!run) throw new Error('Failed to create run');
 
@@ -177,6 +200,8 @@ export async function POST(request: Request) {
               assetId: asset.id,
               assetValue: asset.value,
               verified: asset.verifiedAt !== null,
+              verificationExpiresAt: asset.verificationExpiresAt?.toISOString() ?? null,
+              authorizationId,
               profile: parsed.data.profile,
             },
           },
@@ -204,6 +229,17 @@ export async function POST(request: Request) {
       { status: result.replayed ? 200 : 201, headers: NO_STORE },
     );
   } catch (err) {
+    if (err instanceof AuthorizationGateError) {
+      // A tx rolou de volta (inclusive o audit). A recusa fica no rastro numa tx
+      // própria; falha do audit não troca o 409 por 500.
+      await append({
+        orgId,
+        actorId,
+        action: 'run.refused',
+        payload: { assetId: parsed.data.assetId, code: err.code, ...err.detail },
+      }).catch(() => undefined);
+      return apiError(err.code, err.message, 409, err.detail);
+    }
     if (err instanceof IdempotencyConflictError) {
       return apiError('idempotency_conflict', err.message, 409);
     }
