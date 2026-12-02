@@ -1,0 +1,595 @@
+"use client";
+
+import Link from "next/link";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { csrfHeaders } from "@/app/(app)/assets/csrf";
+import { Frame } from "@/components/hud/frame";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import {
+  REASON_MAX_LENGTH,
+  REASON_MIN_LENGTH,
+  computeSignedDelta,
+  formatInt,
+  validateCreditForm,
+  type CreditDirection,
+  type CreditFormErrors,
+  type CreditFormField,
+} from "../_lib/format";
+
+export interface CreditAdjustmentFormProps {
+  onAdjusted: () => void | Promise<void>;
+}
+
+interface CreditAdjustmentReceipt {
+  id: number;
+  orgId: string;
+  delta: number;
+  balance: number;
+  reason: string;
+}
+
+interface CreditAdjustmentFailure {
+  id: number;
+  title: string;
+  message: string;
+  showLoginLink: boolean;
+}
+
+const DIRECTION_OPTIONS: readonly {
+  value: CreditDirection;
+  label: string;
+}[] = [
+  { value: "grant", label: "CONCEDER (+)" },
+  { value: "revoke", label: "ESTORNAR (-)" },
+];
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readServerMessage(body: unknown): string | null {
+  if (!isPlainRecord(body)) return null;
+  if (typeof body.message !== "string") return null;
+  const trimmed = body.message.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readServerBalance(body: unknown): number | null {
+  if (!isPlainRecord(body)) return null;
+  if (typeof body.balance !== "number" || !Number.isFinite(body.balance)) {
+    return null;
+  }
+  return body.balance;
+}
+
+function parseRetryAfterSeconds(headerValue: string | null): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const seconds = Number(trimmed);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+function extractFieldErrorsFromIssues(body: unknown): {
+  errors: CreditFormErrors;
+  firstInvalidField: CreditFormField | null;
+} {
+  const errors: CreditFormErrors = {};
+  if (!isPlainRecord(body)) {
+    return { errors, firstInvalidField: null };
+  }
+
+  const rawIssues = Array.isArray(body.issues)
+    ? body.issues
+    : typeof body.field === "string" && typeof body.message === "string"
+      ? [{ field: body.field, message: body.message }]
+      : [];
+
+  for (const item of rawIssues) {
+    if (!isPlainRecord(item)) continue;
+    const field = typeof item.field === "string" ? item.field : "";
+    const message =
+      typeof item.message === "string" ? item.message.trim() : "";
+    if (!message) continue;
+
+    if (field === "orgId" && errors.orgId === undefined) {
+      errors.orgId = message;
+    } else if (
+      (field === "delta" || field === "amount") &&
+      errors.amount === undefined
+    ) {
+      errors.amount = message;
+    } else if (field === "reason" && errors.reason === undefined) {
+      errors.reason = message;
+    }
+  }
+
+  const firstInvalidField: CreditFormField | null =
+    errors.orgId !== undefined
+      ? "orgId"
+      : errors.amount !== undefined
+        ? "amount"
+        : errors.reason !== undefined
+          ? "reason"
+          : null;
+
+  return { errors, firstInvalidField };
+}
+
+function formatSignedDelta(delta: number): string {
+  const sign = delta > 0 ? "+" : "-";
+  return `${sign}${formatInt(Math.abs(delta))}`;
+}
+
+export function CreditAdjustmentForm({
+  onAdjusted,
+}: CreditAdjustmentFormProps) {
+  const [orgId, setOrgId] = useState("");
+  const [direction, setDirection] = useState<CreditDirection>("grant");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<CreditFormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<CreditAdjustmentReceipt | null>(null);
+  const [submitError, setSubmitError] =
+    useState<CreditAdjustmentFailure | null>(null);
+
+  const inFlightRef = useRef(false);
+  const feedbackSeqRef = useRef(0);
+  const orgIdRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+
+  const reasonId = useId();
+  const reasonErrorId = `${reasonId}-error`;
+  const reasonHintId = `${reasonId}-hint`;
+
+  const signedDelta = computeSignedDelta(direction, amount);
+  const reasonLength = reason.trim().length;
+  const hasReasonError = Boolean(fieldErrors.reason);
+  const reasonDescribedBy = hasReasonError ? reasonErrorId : reasonHintId;
+
+  function clearFieldError(field: CreditFormField) {
+    setFieldErrors((prev) => {
+      if (prev[field] === undefined) return prev;
+      const next: CreditFormErrors = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function focusField(field: CreditFormField | null) {
+    if (field === "orgId") {
+      orgIdRef.current?.focus();
+    } else if (field === "amount") {
+      amountRef.current?.focus();
+    } else if (field === "reason") {
+      reasonRef.current?.focus();
+    }
+  }
+
+  function nextFeedbackId(): number {
+    feedbackSeqRef.current += 1;
+    return feedbackSeqRef.current;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlightRef.current) return;
+
+    const validation = validateCreditForm({
+      orgId,
+      direction,
+      amount,
+      reason,
+    });
+
+    if (!validation.ok) {
+      setFieldErrors(validation.errors);
+      setSubmitError(null);
+      focusField(validation.firstInvalidField);
+      return;
+    }
+
+    inFlightRef.current = true;
+    setIsSubmitting(true);
+    setFieldErrors({});
+    setSubmitError(null);
+    setReceipt(null);
+
+    try {
+      const response = await fetch("/api/admin/credits", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          ...csrfHeaders(),
+        },
+        body: JSON.stringify(validation.payload),
+      });
+
+      const body: unknown = await response.json().catch(() => null);
+      const serverMessage = readServerMessage(body);
+
+      if (response.status === 201 || response.ok) {
+        const balance = readServerBalance(body);
+        if (balance === null) {
+          setSubmitError({
+            id: nextFeedbackId(),
+            title: "RESPOSTA INVÁLIDA DO SERVIDOR",
+            message:
+              "O servidor não retornou o saldo atualizado da organização. Atualize o painel antes de tentar novamente.",
+            showLoginLink: false,
+          });
+          return;
+        }
+
+        setReceipt({
+          id: nextFeedbackId(),
+          orgId: validation.payload.orgId,
+          delta: validation.payload.delta,
+          balance,
+          reason: validation.payload.reason,
+        });
+        setAmount("");
+        setReason("");
+        void Promise.resolve(onAdjusted()).catch(() => {});
+        return;
+      }
+
+      if (response.status === 409) {
+        setSubmitError({
+          id: nextFeedbackId(),
+          title: "AJUSTE RECUSADO",
+          message:
+            serverMessage ??
+            "Conflito ao aplicar o ajuste na carteira da organização.",
+          showLoginLink: false,
+        });
+        return;
+      }
+
+      if (response.status === 400) {
+        const mapped = extractFieldErrorsFromIssues(body);
+        if (mapped.firstInvalidField !== null) {
+          setFieldErrors(mapped.errors);
+          focusField(mapped.firstInvalidField);
+        }
+        setSubmitError({
+          id: nextFeedbackId(),
+          title: "DADOS INVÁLIDOS",
+          message:
+            serverMessage ??
+            "Verifique os campos informados e tente novamente.",
+          showLoginLink: false,
+        });
+        return;
+      }
+
+      if (response.status === 401) {
+        setSubmitError({
+          id: nextFeedbackId(),
+          title: "SESSÃO EXPIRADA",
+          message:
+            serverMessage ??
+            "Sua sessão não está mais ativa. Entre novamente para registrar o ajuste.",
+          showLoginLink: true,
+        });
+        return;
+      }
+
+      if (response.status === 403) {
+        setSubmitError({
+          id: nextFeedbackId(),
+          title: "ACESSO NEGADO",
+          message:
+            serverMessage ??
+            "Permissão insuficiente ou validação CSRF recusada para esta operação.",
+          showLoginLink: false,
+        });
+        return;
+      }
+
+      if (response.status === 429) {
+        const retryAfter = parseRetryAfterSeconds(
+          response.headers.get("retry-after"),
+        );
+        const message =
+          retryAfter !== null
+            ? serverMessage
+              ? `${serverMessage} — aguarde ${retryAfter}s antes de tentar novamente.`
+              : `Muitas tentativas em sequência. Aguarde ${retryAfter}s antes de tentar novamente.`
+            : serverMessage ??
+              "Muitas tentativas em sequência. Aguarde alguns instantes antes de tentar novamente.";
+        setSubmitError({
+          id: nextFeedbackId(),
+          title: "LIMITE DE REQUISIÇÕES EXCEDIDO",
+          message,
+          showLoginLink: false,
+        });
+        return;
+      }
+
+      setSubmitError({
+        id: nextFeedbackId(),
+        title:
+          response.status >= 500
+            ? "FALHA INTERNA DO SERVIDOR"
+            : "FALHA NA OPERAÇÃO",
+        message:
+          serverMessage ??
+          "Não foi possível registrar o ajuste de créditos no momento. Tente novamente em instantes.",
+        showLoginLink: false,
+      });
+    } catch {
+      setSubmitError({
+        id: nextFeedbackId(),
+        title: "FALHA DE CONEXÃO",
+        message:
+          "Não foi possível alcançar o servidor. Verifique sua conexão e tente novamente.",
+        showLoginLink: false,
+      });
+    } finally {
+      inFlightRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="admin-credits-heading">
+      <Frame
+        variant="flush"
+        header={<span id="admin-credits-heading">/03  AJUSTE DE CRÉDITOS</span>}
+        meta="AUDITADO · LEDGER"
+      >
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-5 p-4 sm:p-6"
+        >
+          {receipt !== null ? (
+            <div
+              key={receipt.id}
+              role="status"
+              aria-live="polite"
+              className="fx-print space-y-2 border border-void-700 border-t-2 border-t-state-verified bg-void-950 p-4"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 bg-state-verified"
+                />
+                <span className="hud-micro text-state-verified">
+                  AJUSTE REGISTRADO
+                </span>
+              </div>
+              <p className="font-text text-body text-alabaster-300">
+                Saldo atual da organização:{" "}
+                <strong className="font-mono text-h3 font-bold tabular-nums text-state-verified">
+                  {formatInt(receipt.balance)} créditos
+                </strong>
+              </p>
+              <p className="break-words font-mono text-micro tabular-nums text-alabaster-400">
+                ORG {receipt.orgId} · LANÇAMENTO{" "}
+                {formatSignedDelta(receipt.delta)} CRÉDITOS · MOTIVO:{" "}
+                {receipt.reason}
+              </p>
+            </div>
+          ) : null}
+
+          {submitError !== null ? (
+            <div
+              key={submitError.id}
+              role="alert"
+              className="fx-print space-y-3 border border-void-700 border-t-2 border-t-sev-critical bg-void-950 p-4"
+            >
+              <div className="space-y-1">
+                <p className="hud-micro text-ember-text">{submitError.title}</p>
+                <p className="break-words font-text text-body text-alabaster-100">
+                  {submitError.message}
+                </p>
+              </div>
+              {submitError.showLoginLink ? (
+                <div>
+                  <Link
+                    href="/login"
+                    className={buttonClasses({ variant: "outline", size: "sm" })}
+                  >
+                    Entrar novamente
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <Field
+            ref={orgIdRef}
+            label="ID da organização (UUID)"
+            name="orgId"
+            placeholder="00000000-0000-0000-0000-000000000000"
+            autoComplete="off"
+            spellCheck={false}
+            required
+            disabled={isSubmitting}
+            value={orgId}
+            onChange={(event) => {
+              setOrgId(event.target.value);
+              clearFieldError("orgId");
+            }}
+            error={fieldErrors.orgId}
+            hint="UUID exato da organização cuja carteira será ajustada."
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <fieldset
+              disabled={isSubmitting}
+              className="flex min-w-0 flex-col gap-2"
+            >
+              <legend className="mb-2 text-micro font-medium uppercase text-text-secondary">
+                Operação
+              </legend>
+              <div className="grid grid-cols-2 gap-px border border-line-ui bg-void-700">
+                {DIRECTION_OPTIONS.map((option) => {
+                  const selected = direction === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      className={[
+                        "relative flex h-11 cursor-pointer select-none items-center justify-center gap-2 px-3 font-mono text-micro font-semibold uppercase transition-colors duration-(--motion-dur-1) ease-out sm:h-10",
+                        "focus-within:z-10 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember-hot",
+                        isSubmitting ? "cursor-not-allowed opacity-60" : "",
+                        selected
+                          ? "bg-void-800 text-alabaster-100"
+                          : "bg-void-900 text-alabaster-400 hover-fine:bg-void-850 hover-fine:text-alabaster-300",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <input
+                        type="radio"
+                        name="direction"
+                        value={option.value}
+                        checked={selected}
+                        disabled={isSubmitting}
+                        onChange={() => setDirection(option.value)}
+                        className="sr-only"
+                      />
+                      {selected ? (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 shrink-0 bg-ember"
+                        />
+                      ) : null}
+                      <span>{option.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <Field
+              ref={amountRef}
+              label="Quantidade (créditos)"
+              name="amount"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="100"
+              autoComplete="off"
+              required
+              disabled={isSubmitting}
+              value={amount}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                clearFieldError("amount");
+              }}
+              error={fieldErrors.amount}
+              hint="Inteiro positivo (mínimo 1). Zero é recusado."
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-void-700 bg-void-950 px-3 py-2.5 font-mono text-micro tabular-nums">
+            <span className="uppercase text-alabaster-400">
+              LANÇAMENTO PREVISTO
+            </span>
+            {signedDelta !== null ? (
+              <span
+                className={
+                  signedDelta > 0
+                    ? "font-semibold text-alabaster-100"
+                    : "font-semibold text-ember-text"
+                }
+              >
+                {formatSignedDelta(signedDelta)} créditos
+              </span>
+            ) : (
+              <span className="text-alabaster-400">
+                informe quantidade inteira &gt;= 1
+              </span>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <label
+                htmlFor={reasonId}
+                className="text-micro font-medium uppercase text-text-secondary"
+              >
+                MOTIVO
+                <span aria-hidden="true" className="ml-1 text-sev-critical">
+                  *
+                </span>
+              </label>
+              <span
+                className={`font-mono text-micro tabular-nums ${
+                  hasReasonError ? "text-ember-text" : "text-alabaster-400"
+                }`}
+              >
+                {reasonLength}/{REASON_MAX_LENGTH}
+              </span>
+            </div>
+            <textarea
+              ref={reasonRef}
+              id={reasonId}
+              name="reason"
+              rows={3}
+              maxLength={REASON_MAX_LENGTH}
+              required
+              disabled={isSubmitting}
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+                clearFieldError("reason");
+              }}
+              placeholder="Ex.: bonificação contratual Q4 ou estorno de cobrança duplicada"
+              aria-invalid={hasReasonError ? true : undefined}
+              aria-describedby={reasonDescribedBy}
+              className={[
+                "w-full min-w-0 resize-y rounded-none border bg-void-900 px-3 py-2.5 font-mono text-body text-text-primary",
+                "placeholder:text-text-meta",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot",
+                "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-950 disabled:text-text-meta",
+                "transition-colors duration-(--motion-dur-1) ease-out",
+                hasReasonError
+                  ? "border-sev-critical focus-visible:border-sev-critical"
+                  : "border-line-ui hover-fine:border-text-meta focus-visible:border-ember-hot",
+              ].join(" ")}
+            />
+            {hasReasonError ? (
+              <p
+                key={fieldErrors.reason}
+                id={reasonErrorId}
+                role="alert"
+                className="fx-print text-micro uppercase text-ember-text"
+              >
+                ERRO — {fieldErrors.reason}
+              </p>
+            ) : (
+              <p id={reasonHintId} className="text-micro text-text-meta">
+                Obrigatório ({REASON_MIN_LENGTH} a {REASON_MAX_LENGTH}{" "}
+                caracteres). Gravado em credit_transactions e audit_log.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 border-t border-void-700 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-mono text-micro text-alabaster-400">
+              Registro gravado em credit_transactions e audit_log.
+            </p>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={isSubmitting}
+              className="w-full sm:w-auto"
+            >
+              {direction === "grant" ? "Conceder créditos" : "Estornar créditos"}
+            </Button>
+          </div>
+        </form>
+      </Frame>
+    </section>
+  );
+}
