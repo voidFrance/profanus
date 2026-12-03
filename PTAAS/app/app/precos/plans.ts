@@ -102,7 +102,7 @@ export const PLANS: readonly Plan[] = [
     credits: 900,
     priceBrl: 650,
     bullets: [
-      "5 alvos",
+      "20 alvos",
       "varredura diária",
       "retenção de 180 dias",
       "resposta ativa no seu edge",
