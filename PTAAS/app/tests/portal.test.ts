@@ -65,7 +65,7 @@ test('assinatura adulterada, payload trocado, outro segredo ou lixo → recusado
     reason: 'invalid_signature',
   });
 
-  assert.deepEqual(verifyPortalTokenSignature(token, { secret: 'outro-segredo-0123456789abcdef', nowSec: NOW }), {
+  assert.deepEqual(verifyPortalTokenSignature(token, { secret: 'outro-segredo-0123456789abcdef', nowSec: NOW }), { // gitleaks:allow
     ok: false,
     reason: 'invalid_signature',
   });
