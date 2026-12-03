@@ -297,6 +297,116 @@ export async function limitLoginEmail(
   return limit(`login:email:${normalized}`, LOGIN_EMAIL_MAX, LOGIN_WINDOW_SEC, now);
 }
 
+// ---------------------------------------------------------------------------
+// Bloqueio por conta (pentest 2026-11-30, L1): conta só falhas, na janela de
+// login. A partir da 5.ª falha cada tentativa espera 30 s, dobrando até 900 s,
+// contados da última falha. Vale igual para e-mail inexistente: não revela conta.
+// ---------------------------------------------------------------------------
+
+export const LOGIN_FAIL_FREE = 5;
+export const LOGIN_BACKOFF_BASE_SEC = 30;
+export const LOGIN_BACKOFF_MAX_SEC = 900;
+
+export function loginBackoffSec(failures: number): number {
+  if (failures < LOGIN_FAIL_FREE) return 0;
+  return Math.min(
+    LOGIN_BACKOFF_BASE_SEC * 2 ** (failures - LOGIN_FAIL_FREE),
+    LOGIN_BACKOFF_MAX_SEC,
+  );
+}
+
+function loginFailureKey(email: string): string {
+  return `login:${email.trim().toLowerCase()}`;
+}
+
+interface FailureWindow {
+  count: number;
+  lastMs: number | null;
+}
+
+async function readFailures(key: string, now: Date): Promise<FailureWindow> {
+  const windowMs = LOGIN_WINDOW_SEC * 1000;
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    const active = (memoryStore.get(key) ?? []).filter((ts) => ts > now.getTime() - windowMs);
+    if (active.length === 0) memoryStore.delete(key);
+    else memoryStore.set(key, active);
+    return { count: active.length, lastMs: active.length ? Math.max(...active) : null };
+  }
+  const pool = await getPgPool(databaseUrl);
+  await ensureRateLimitsTable(pool);
+  const res = await pool.query<{ cnt: number; last_ts: Date | string | null }>(
+    `
+    WITH pruned AS (
+      DELETE FROM rate_limits
+      WHERE key = $1 AND ts <= $2::timestamptz - make_interval(secs => $3)
+    )
+    SELECT COUNT(*)::int AS cnt, MAX(ts) AS last_ts
+    FROM rate_limits
+    WHERE key = $1 AND ts > $2::timestamptz - make_interval(secs => $3)
+    `,
+    [key, now.toISOString(), LOGIN_WINDOW_SEC],
+  );
+  const row = res.rows[0];
+  return {
+    count: Number(row?.cnt ?? 0),
+    lastMs: row?.last_ts ? new Date(row.last_ts).getTime() : null,
+  };
+}
+
+/** Bloqueado se a conta já passou de 5 falhas e o backoff desde a última ainda corre. */
+export async function checkLoginLockout(
+  email: string,
+  now: Date = new Date(),
+): Promise<RateLimitResult> {
+  const { count, lastMs } = await readFailures(loginFailureKey(email), now);
+  const waitSec = loginBackoffSec(count);
+  if (waitSec > 0 && lastMs !== null) {
+    const until = lastMs + waitSec * 1000;
+    if (now.getTime() < until) {
+      return { ok: false, remaining: 0, resetAt: new Date(until) };
+    }
+  }
+  return { ok: true, remaining: Math.max(0, LOGIN_FAIL_FREE - count), resetAt: now };
+}
+
+export async function recordLoginFailure(email: string, now: Date = new Date()): Promise<void> {
+  const key = loginFailureKey(email);
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    if (memoryStore.size >= MEMORY_MAX_KEYS && !memoryStore.has(key)) {
+      pruneMemoryStore(now, LOGIN_WINDOW_SEC);
+      if (memoryStore.size >= MEMORY_MAX_KEYS) {
+        const victim = memoryStore.keys().next().value;
+        if (victim !== undefined) memoryStore.delete(victim);
+      }
+    }
+    const list = memoryStore.get(key) ?? [];
+    list.push(now.getTime());
+    memoryStore.set(key, list);
+    return;
+  }
+  const pool = await getPgPool(databaseUrl);
+  await ensureRateLimitsTable(pool);
+  await pool.query('INSERT INTO rate_limits (key, ts) VALUES ($1, $2::timestamptz)', [
+    key,
+    now.toISOString(),
+  ]);
+}
+
+/** Login com sucesso zera o contador de falhas da conta. */
+export async function clearLoginFailures(email: string): Promise<void> {
+  const key = loginFailureKey(email);
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    memoryStore.delete(key);
+    return;
+  }
+  const pool = await getPgPool(databaseUrl);
+  await ensureRateLimitsTable(pool);
+  await pool.query('DELETE FROM rate_limits WHERE key = $1', [key]);
+}
+
 export interface RouteRateLimitInput {
   /** Prefixo lógico da rota (e.g. `assets:create`). */
   scope: string;

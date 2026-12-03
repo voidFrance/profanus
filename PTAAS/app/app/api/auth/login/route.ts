@@ -16,9 +16,12 @@ import {
 import { apiError, internalError, unauthorized } from '@/lib/api-error';
 import { assertSameOrigin, CsrfError } from '@/lib/csrf';
 import {
+  checkLoginLockout,
+  clearLoginFailures,
   limitLoginEmail,
   limitLoginIp,
   rateLimitExceededResponse,
+  recordLoginFailure,
 } from '@/lib/ratelimit';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
@@ -58,6 +61,11 @@ export async function POST(request: Request) {
   }
 
   const { email, password } = parsed.data;
+  const lockout = await checkLoginLockout(email);
+  if (!lockout.ok) {
+    return rateLimitExceededResponse(lockout.resetAt);
+  }
+
   const emailRateLimit = await limitLoginEmail(email);
   if (!emailRateLimit.ok) {
     return rateLimitExceededResponse(emailRateLimit.resetAt);
@@ -82,13 +90,17 @@ export async function POST(request: Request) {
     const user = rows[0];
     if (!user) {
       await verifyPassword(DUMMY_ARGON2_HASH, password);
+      await recordLoginFailure(email);
       return unauthorized('Invalid credentials');
     }
 
     const valid = await verifyPassword(user.passwordHash, password);
     if (!valid) {
+      await recordLoginFailure(email);
       return unauthorized('Invalid credentials');
     }
+
+    await clearLoginFailures(email);
 
     const ip = clientIp === 'unknown' ? null : clientIp;
     const ua = request.headers.get('user-agent') ?? null;
