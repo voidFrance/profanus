@@ -5,7 +5,7 @@ const QUESTIONS = [
   {
     question: "O que é testado?",
     answer:
-      "Superfície HTTP e APIs, autenticação e sessão, injeção e parsing, lógica de negócio e dependências expostas. Tudo em modo leitura, com taxa limitada.",
+      "Superfície HTTP e APIs, autenticação e sessão, injeção e parsing, lógica de negócio e dependências expostas. Tudo em modo leitura, com taxa limitada: se um teste exigir escrever no seu sistema, ele não roda. Sem varredura destrutiva, sem credential stuffing, sem post-exploitation fora do escopo autorizado.",
   },
   {
     question: "Como a posse é confirmada?",

@@ -8,8 +8,6 @@
  * `plans` e a página passa a lê-los no servidor.
  */
 
-import { salesWhatsappHref } from "@/lib/sales";
-
 export type PlanCode = "essencial" | "continuo" | "operado" | "enterprise";
 
 export interface Plan {
@@ -24,37 +22,24 @@ export interface Plan {
   readonly from?: boolean;
   readonly bullets: readonly string[];
   readonly featured: boolean;
-  /** signup = cadastro self-serve; buy = compra pelo WhatsApp; sales = pedido de proposta. */
-  readonly cta: "signup" | "buy" | "sales";
+  /** signup = cadastro self-serve; sales = pedido de proposta (só sem preço fixo). */
+  readonly cta: "signup" | "sales";
 }
 
 export interface PlanCta {
   readonly label: string;
-  readonly href: "/registro" | `/precos?plano=${PlanCode}#proposta` | `https://${string}`;
-  /** true = abre o WhatsApp em nova aba. */
-  readonly external: boolean;
+  readonly href: "/registro" | `/precos?plano=${PlanCode}#proposta`;
 }
 
 export function planCta(plan: Plan): PlanCta {
   switch (plan.cta) {
     case "signup":
-      return { label: "Criar conta", href: "/registro", external: false };
+      return { label: "Pedir varredura", href: "/registro" };
     case "sales":
       return {
         label: "Falar com vendas",
         href: `/precos?plano=${plan.code}#proposta`,
-        external: false,
       };
-    case "buy": {
-      const price = planPriceBrl(plan);
-      return {
-        label: "Comprar agora",
-        href: salesWhatsappHref(
-          `Olá, quero comprar o plano ${plan.name}${price ? ` (${plan.from ? "a partir de " : ""}${price}/mês)` : ""}.`,
-        ),
-        external: true,
-      };
-    }
   }
 }
 
@@ -65,7 +50,7 @@ const brl = new Intl.NumberFormat("pt-BR", {
 });
 const int = new Intl.NumberFormat("pt-BR");
 
-/** "R$ 250", ou null quando o preço é definido em contrato. */
+/** "R$ 99", ou null quando o preço é definido em contrato. */
 export function planPriceBrl(plan: Plan): string | null {
   return plan.priceBrl === null ? null : brl.format(plan.priceBrl);
 }
@@ -85,7 +70,7 @@ export const PLANS: readonly Plan[] = [
     name: "Essencial",
     pitch: "Superfície pequena e conhecida, verificada toda a semana.",
     credits: 340,
-    priceBrl: 250,
+    priceBrl: 99,
     bullets: [
       "5 alvos",
       "varredura semanal",
@@ -93,14 +78,14 @@ export const PLANS: readonly Plan[] = [
       "relatório em .md por varredura",
     ],
     featured: false,
-    cta: "buy",
+    cta: "signup",
   },
   {
     code: "continuo",
     name: "Contínuo",
     pitch: "A superfície não para. A verificação também não.",
     credits: 900,
-    priceBrl: 650,
+    priceBrl: 179,
     bullets: [
       "20 alvos",
       "varredura diária",
@@ -115,7 +100,7 @@ export const PLANS: readonly Plan[] = [
     name: "Operado",
     pitch: "Um operador dedicado revisa os críticos e acompanha a correção.",
     credits: 2600,
-    priceBrl: 1850,
+    priceBrl: 399,
     from: true,
     bullets: [
       "100 alvos",
@@ -124,7 +109,7 @@ export const PLANS: readonly Plan[] = [
       "operador dedicado",
     ],
     featured: false,
-    cta: "buy",
+    cta: "signup",
   },
   {
     code: "enterprise",

@@ -9,19 +9,19 @@ import { ProofLayers } from "./proof-layers";
 
 const STEPS = [
   {
-    code: "01 POSSE",
-    title: "Primeiro, a posse.",
+    code: "01 PEDIDO",
+    title: "Você pede.",
+    body: "Aponta o domínio e paga a varredura. Não há botão de iniciar teste: o pedido entra na fila do operador.",
+  },
+  {
+    code: "02 POSSE",
+    title: "Antes, a posse.",
     body: "Um registro TXT em _profanus.loja.exemplo.com.br prova que o domínio é seu. Sem ele, nenhum pedido sai.",
   },
   {
-    code: "02 SUPERFÍCIE",
-    title: "Depois, a superfície.",
-    body: "Cada rota descoberta é testada em modo leitura e com taxa limitada: autorização, sessão, injeção e lógica.",
-  },
-  {
     code: "03 PROVA",
-    title: "No fim, a prova.",
-    body: "O que se confirma vira um arquivo .md com pedido, resposta, correção e o hash que o sela.",
+    title: "Depois, a prova.",
+    body: "O operador roda a varredura. O que se confirma vira um .md com pedido, resposta, correção e o hash que o sela.",
   },
 ] as const;
 
