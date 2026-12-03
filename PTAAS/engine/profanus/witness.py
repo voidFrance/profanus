@@ -16,7 +16,7 @@ import time
 import urllib.parse
 from typing import Any, Callable
 
-from . import netguard
+from . import netguard, scope as scope_mod
 from .contract import Verdict, Witness
 
 UA = "Profanus/0.2 (verificacao autorizada)"
@@ -32,6 +32,8 @@ def http_full(url: str, timeout: int = 20, origin: str | None = None,
     classes de acesso ficavam impossiveis de provar. Os argumentos novos sao opcionais:
     quem chama `http(url, timeout=, origin=)` continua a funcionar igual.
     """
+    if not scope_mod.method_allowed(scope_mod.active(), method):
+        raise scope_mod.MethodNotAllowed(method)
     hdrs = {"User-Agent": UA}
     hdrs.update({str(k): str(v) for k, v in (headers or {}).items()})
     if origin and not any(k.lower() == "origin" for k in hdrs):
@@ -72,9 +74,17 @@ def _cookies_of(headers) -> list[str]:
 
 
 def fetch(request: dict[str, Any], http: Callable | None = None,
-          timeout: int = 20) -> dict[str, Any]:
+          timeout: int = 20, scope: dict | None = None) -> dict[str, Any]:
     """Executa o pedido do testemunho e devolve a resposta normalizada."""
     fn = http or http_full
+    sc = scope if scope is not None else scope_mod.active()
+    method = str(request.get("method") or "GET").upper()
+    t0 = time.monotonic()
+    if not scope_mod.method_allowed(sc, method):
+        return {"status": 0, "headers": {}, "body": b"", "cookies": [],
+                "error": "metodo HTTP fora do scope: " + method,
+                "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                "len": 0, "elapsed": 0.0}
     url = str(request.get("url") or "")
     origin = request.get("origin")
     hdrs = request.get("headers") or {}
@@ -82,7 +92,6 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
         for name, value in hdrs.items():
             if str(name).lower() == "origin":
                 origin = value
-    t0 = time.monotonic()
     # F2: o pedido do testemunho leva o que trouxer — metodo, cabecalhos (a sessao da conta)
     # e corpo. Um transporte que nao os aceite (o `http` com ritmo, um duplo de teste)
     # recebe so o que a sua assinatura declara, e nada parte.
@@ -97,7 +106,6 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
     # Sem isto, a sessao de uma conta nao chegava a sonda nenhuma (medido no DVWA).
     if hdrs and ("headers" in accepts or var_kw):
         kw["headers"] = hdrs
-    method = str(request.get("method") or "GET").upper()
     if method != "GET" and ("method" in accepts or var_kw):
         kw["method"] = method
     if request.get("body") not in (None, "") and ("body" in accepts or var_kw):
@@ -437,8 +445,52 @@ def replace_param(url: str, name: str, value: str) -> str:
         return url
 
 
-def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None) -> dict:
+def _browser_url_ok(url: str, scope: dict | None = None) -> tuple[bool, str]:
+    """Um testemunho de browser so navega http(s), sem opcao de chromium e dentro do scope."""
+    if url.startswith("-"):
+        return False, "URL de browser nao pode comecar por '-': " + url[:80]
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port or (443 if (parts.scheme or "").lower() == "https" else 80)
+    except ValueError:
+        return False, "URL de browser invalida: " + url[:80]
+    if (parts.scheme or "").lower() not in ("http", "https") or not parts.hostname:
+        return False, "browser so http/https: " + url[:80]
+    sc = scope if scope is not None else scope_mod.active()
+    if not scope_mod.method_allowed(sc, "GET"):
+        return False, "metodo GET fora do scope"
+    host = (parts.hostname or "").lower()
+    if sc is not None:
+        if not scope_mod.host_allowed(sc, host):
+            return False, "host fora do escopo: " + host
+        if sc.get("ports") and port not in sc["ports"]:
+            return False, "porta fora do escopo: %d" % port
+        if not scope_mod.url_allowed(sc, url):
+            return False, "url excluida pelo escopo: " + url[:80]
+    bound = netguard.bound()
+    if bound is not None:
+        if not scope_mod.host_matches(str(bound.get("host") or ""), host):
+            return False, "host fora do escopo: " + host
+        if bound.get("ports") and port not in bound["ports"]:
+            return False, "porta fora do escopo: %d" % port
+        try:
+            netguard.assert_public_url(url)
+        except Exception as e:                            # noqa: BLE001
+            return False, repr(e)[:120]
+    elif host not in ("127.0.0.1", "localhost", "::1"):
+        # Sem escopo (bench/testes) o netguard ainda exige endereco publico; loopback e
+        # o laboratorio local e ja e isolado pelo bwrap do browser.
+        try:
+            netguard.assert_public_url(url)
+        except Exception as e:                            # noqa: BLE001
+            return False, repr(e)[:120]
+    return True, ""
+
+
+def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None,
+        scope: dict | None = None) -> dict:
     """Uma amostra do testemunho, com o irmao e a base que a prova exigir."""
+    sc = scope if scope is not None else scope_mod.active()
     exp = w.expect or {}
     token = str(exp.get("token") or "")
     oasty = w.verifier == "oast_hit" and oast is not None
@@ -457,6 +509,12 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
         if secret and "{totp}" in target:
             from .login import totp
             target = target.replace("{totp}", totp(secret))
+        url_ok, url_why = _browser_url_ok(target, sc)
+        if not url_ok:
+            # Falha fechada: o driver (chromium) nao chega a ver a URL.
+            return {"ok": False, "why": "URL de browser recusada: " + url_why,
+                    "status": 0, "sha": hashlib.sha256(b"").hexdigest()[:16],
+                    "excerpt": "", "elapsed": 0.0}
         dom, status, secs, err = driver(target)
         body = (dom or "").encode()
         r = {"status": status, "headers": {}, "body": body, "text": dom or "",
@@ -464,7 +522,7 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
              "excerpt": " ".join((dom or "").split())[:300], "len": len(body),
              "elapsed": secs, "error": err}
     else:
-        r = fetch(w.request, http, timeout)
+        r = fetch(w.request, http, timeout, scope=sc)
     if oasty and oast is not None:
         hits = oast.wait_for(token, before + 1, float(exp.get("wait") or 20))
         last = (hits[-1] if hits else {}) or {}
@@ -476,10 +534,12 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
         ok, why = check(w.verifier, exp, r)
         return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
                 "excerpt": r["excerpt"], "elapsed": r.get("elapsed"), "hit": bool(r["hit"])}
-    other = fetch(w.compare.get("request") or {}, http, timeout) if w.compare else None
+    other = (fetch(w.compare.get("request") or {}, http, timeout, scope=sc)
+             if w.compare else None)
     base = None
     if exp.get("baseline_url"):
-        base = fetch({"method": "GET", "url": str(exp["baseline_url"])}, http, timeout)
+        base = fetch({"method": "GET", "url": str(exp["baseline_url"])}, http, timeout,
+                     scope=sc)
     ok, why = check(w.verifier, exp, r, other, base)
     return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
             "excerpt": r["excerpt"], "elapsed": r.get("elapsed"),
@@ -488,11 +548,13 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
 
 
 def verify(w: Witness, http: Callable | None = None, timeout: int = 20,
-           samples: int | None = None, oast=None, driver=None) -> Verdict:
+           samples: int | None = None, oast=None, driver=None,
+           scope: dict | None = None) -> Verdict:
     """Reexecuta o testemunho N vezes e o controlo N vezes. Passa so se for 2/2 e 0/2."""
     from .contract import _now
+    sc = scope if scope is not None else scope_mod.active()
     n = max(1, int(samples or w.samples or 2))
-    runs: list[dict] = [_one(w, http, timeout, oast, driver) for _ in range(n)]
+    runs: list[dict] = [_one(w, http, timeout, oast, driver, sc) for _ in range(n)]
     ctrl_runs: list[dict] = []
     ctrl = w.control or None
     if ctrl:
@@ -501,7 +563,7 @@ def verify(w: Witness, http: Callable | None = None, timeout: int = 20,
                      control=None, samples=1)
         for _ in range(n):
             # no controlo, ok=True significa "o controlo tambem passou" => o teste nao morde.
-            ctrl_runs.append(_one(cw, http, timeout, oast, driver))
+            ctrl_runs.append(_one(cw, http, timeout, oast, driver, sc))
     witness_ok = bool(runs) and all(r["ok"] for r in runs)
     control_ok = (not ctrl_runs) or all(not r["ok"] for r in ctrl_runs)
     if not witness_ok:

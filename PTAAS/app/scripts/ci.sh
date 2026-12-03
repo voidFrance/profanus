@@ -60,12 +60,22 @@ export DATABASE_URL PROFANUS_HMAC
 export PROFANUS_SMOKE_PORT="$PORT" PROFANUS_SMOKE_BASE_URL="$BASE_URL"
 export PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR"
 export PROFANUS_ENGINE_REMOTE=offline
+export PROFANUS_ALLOW_FIXTURE_RUNS=1
 mkdir -p "$EVIDENCE_DIR"
 
 echo "repo:   $REPO_DIR"
 echo "porta:  $PORT"
 echo "evid.:  $EVIDENCE_DIR"
 echo "logs:   $LOG_DIR"
+
+# 0. Supply chain ------------------------------------------------------------
+log '0/6 supply chain: npm ci, audit de produção e segredos'
+( cd "$APP_DIR" && npm ci && npm audit --omit=dev --audit-level=high )
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo 'ERRO: gitleaks ausente; instala-o para o gate de segredos' >&2
+  exit 2
+fi
+gitleaks detect --source "$REPO_DIR" --no-git --redact --exit-code 1
 
 # 1. Tipos -------------------------------------------------------------------
 log '1/6 tsc --noEmit'
@@ -116,7 +126,7 @@ fi
 
 (
   cd "$APP_DIR"
-  exec env NODE_ENV=production PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR" \
+  exec env NODE_ENV=production PROFANUS_EVIDENCE_DIR="$EVIDENCE_DIR" RESEND_API_KEY= \
     node node_modules/next/dist/bin/next start -p "$PORT" -H 127.0.0.1
 ) >"$LOG_DIR/5-next-start.log" 2>&1 &
 SERVER_PID=$!

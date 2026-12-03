@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 
+from . import scope as scope_mod
 from .contract import AttackUnit, CoverageRow
 
 PROFILES: dict[str, dict[str, int]] = {
@@ -100,17 +101,46 @@ def _params(obs) -> list[str]:
     return [p for p in (obs.data.get("params") or []) if isinstance(p, str) and p]
 
 
+def _scope_of(ctx) -> dict | None:
+    """O scope do run (posto em `ctx.state['scope']` pelo CLI), se houver."""
+    state = getattr(ctx, "state", None)
+    if isinstance(state, dict) and isinstance(state.get("scope"), dict):
+        return state["scope"]
+    sc = getattr(ctx, "scope", None)
+    return sc if isinstance(sc, dict) else None
+
+
 def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
-    """Materializa o plano: reflect para todos os params, redirect para os que apontam a destino."""
+    """Materializa o plano: reflect para todos os params, redirect para os que apontam a destino.
+
+    O scope manda: `methods` exige GET (o plano inteiro e GET) e `exclusions` tira classes
+    e caminhos. Sem scope (bench/testes) o plano e o de sempre.
+    """
     conf = profile_of(ctx)
+    sc = _scope_of(ctx)
+    # Todas as unidades do plano sao executadas com GET. Sem GET no scope nao ha plano:
+    # as etapas nao podem trocar o verbo para contornar a autorizacao.
+    if not scope_mod.method_allowed(sc, "GET"):
+        return []
+
+    def cls_ok(cls: str) -> bool:
+        return scope_mod.class_allowed(sc, cls)
+
+    def url_ok(url: str) -> bool:
+        return scope_mod.url_allowed(sc, url)
+
     units: list[AttackUnit] = []
     # config: uma unidade por host (headers/cors/cookies saem do mesmo GET)
     for base in bases:
+        if not url_ok(base):
+            continue
         for cls in ("headers", "cors", "cookies"):
-            units.append(AttackUnit(endpoint=base, cls=cls, score=1.0, source="e0", budget=2))
+            if cls_ok(cls):
+                units.append(AttackUnit(endpoint=base, cls=cls, score=1.0, source="e0", budget=2))
 
     budget = int(getattr(ctx.limits, "units_max", 0) or 0)
-    usable = [e for e in endpoints if _params(e)]
+    usable = [e for e in endpoints
+              if _params(e) and url_ok(str(e.data.get("url") or ""))]
     # um endpoint que o E1 ja viu 404/410 nao gasta pedido; um 200 tem prioridade
     live = [e for e in usable if int(e.data.get("status") or 0) not in (404, 410)]
     usable = live or usable
@@ -123,6 +153,8 @@ def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
 
     def add(url: str, source: str, cls: str, flavor: str, param: str, score: float,
             budget: int) -> None:
+        if not cls_ok(cls):
+            return
         cap = int(conf.get(flavor, 0) or 0)
         if used.get(flavor, 0) >= cap:
             return
@@ -138,10 +170,10 @@ def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
         params = _params(ep)[: int(conf["params_per_endpoint"])]
         for i, p in enumerate(params):
             rank = 0.5 - i * 0.01
-            if n_reflect < int(conf["reflect"]):
+            if cls_ok("reflect") and n_reflect < int(conf["reflect"]):
                 add(url, source, "reflect", "reflect", p, rank, 1)
                 n_reflect += 1
-            if redirect_param(p) and n_redirect < int(conf["redirect"]):
+            if cls_ok("redirect") and redirect_param(p) and n_redirect < int(conf["redirect"]):
                 add(url, source, "redirect", "redirect", p, 0.9, 3)
                 n_redirect += 1
             # F1: as classes de injectcao. Cada uma com o seu orcamento e o seu cap por perfil.

@@ -80,7 +80,10 @@ function Code({ label, children }: { label: string; children: string }) {
         {label}
         <CopyButton text={children} />
       </figcaption>
-      <pre className="overflow-x-auto p-3 font-mono text-micro normal-case tracking-normal leading-6 text-alabaster-300">
+      <pre
+        tabIndex={0}
+        className="overflow-x-auto p-3 font-mono text-micro normal-case tracking-normal leading-6 text-alabaster-300"
+      >
         <code>{children}</code>
       </pre>
     </figure>
@@ -164,18 +167,19 @@ export default function DocsPage() {
         <div className="flex min-w-0 max-w-[72ch] flex-col lg:col-span-8 lg:col-start-4">
           <Step id="criar-conta" n="01" title="Criar conta">
             <p>
-              Crie a organização e a primeira conta. O cadastro devolve a sessão
-              num cookie; o usuário fica como proprietário.
+              Crie a organização e a primeira conta. O cadastro envia um link de
+              confirmação; a conta só nasce quando o e-mail é confirmado.
             </p>
             <Code label="cadastro">{`BASE=https://profanus.com.br
-curl -sS -c cookies.txt -X POST "$BASE/api/auth/register" \\
+curl -sS -X POST "$BASE/api/auth/register" \\
   -H 'content-type: application/json' \\
-  -d '{"email":"ops@exemplo.com","password":"TrocarJa12345","orgName":"Exemplo"}'`}</Code>
+  -d '{"email":"ops@exemplo.com","orgName":"Exemplo","acceptedTerms":"<versão>","acceptedPrivacy":"<versão>"}'`}</Code>
             <Note>
-              A resposta é <C>201</C> com <C>{"{ user, org }"}</C>. A
-              senha tem 12 a 128 caracteres, com minúscula, maiúscula e
-              dígito. Já tem conta? <C>POST /api/auth/login</C> com{" "}
-              <C>email</C> e <C>password</C> substitui este passo.
+              A resposta é <C>202</C> com <C>{"ok: true"}</C>, igual para
+              e-mail novo ou já cadastrado. Abra o link recebido e defina a
+              senha (12 a 128 caracteres, com minúscula, maiúscula e dígito).
+              Depois use <C>POST /api/auth/login</C> com <C>email</C> e{" "}
+              <C>password</C> para obter a sessão.
             </Note>
           </Step>
 

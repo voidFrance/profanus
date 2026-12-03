@@ -27,6 +27,7 @@ import html as html_mod
 import json
 import os
 import re
+import secrets
 import shlex
 import subprocess
 import threading
@@ -34,7 +35,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request
 
-from .. import netguard, tisme
+from .. import netguard, scope as scope_mod, tisme
 from ..contract import Context, Coverage, Observation, StageResult, write_evidence
 
 STAGE = "e1"
@@ -55,8 +56,6 @@ MAX_BODY = 2_000_000
 MAX_LINE = 4_000_000
 MAX_PER_SOURCE = 5000
 MAX_RAW = 8_000_000
-REMOTE_WORDLIST = "/tmp/pf-dirs.txt"
-REMOTE_FFUF_OUT = "/tmp/pf-ffuf.json"
 
 TIMEOUT_CRAWL = 280
 TIMEOUT_FFUF = 280
@@ -96,6 +95,42 @@ def _tool(bucket: TokenBucket | None, cmd: str, timeout: int,
 def _wordlist_path() -> str:
     here = os.path.dirname(os.path.abspath(__file__))
     return os.path.normpath(os.path.join(here, "..", "..", "fixtures", "wordlist-dirs.txt"))
+
+
+_REMOTE_DIRS: dict[str, str] = {}
+
+
+def _remote_dir() -> str:
+    """Diretorio por run no tisme: token aleatorio, nunca um caminho fixo em /tmp."""
+    rid = re.sub(r"[^A-Za-z0-9._-]+", "_", tisme.run_id())[:48] or "run"
+    if rid not in _REMOTE_DIRS:
+        _REMOTE_DIRS[rid] = "/tmp/pf-%s-%s" % (rid, secrets.token_hex(16))
+    return _REMOTE_DIRS[rid]
+
+
+def _remote_wordlist() -> str:
+    return _remote_dir() + "/dirs.txt"
+
+
+def _remote_ffuf_out() -> str:
+    return _remote_dir() + "/ffuf.json"
+
+
+def _wordlist_upload_cmd(payload: str) -> str:
+    return ("umask 077; mkdir -p " + shlex.quote(_remote_dir())
+            + "; cat > " + shlex.quote(_remote_wordlist()) + " <<'PFEOF'\n"
+            + payload + "\nPFEOF")
+
+
+def _upload_wordlist(bucket: TokenBucket | None, payload: str) -> int:
+    """Cria o diretorio do run com umask 077 e escreve a wordlist la dentro.
+
+    Corre na classe `target` de proposito: o ffuf corre como prof-scan e tem de ler
+    a wordlist e escrever o JSON no mesmo diretorio. Em `none` os ficheiros ficariam
+    do utilizador de login e o cerco nao os abriria.
+    """
+    rc, _ = _tool(bucket, _wordlist_upload_cmd(payload), TIMEOUT_UPLOAD, egress="target")
+    return rc
 
 
 def _is_static(url: str) -> bool:
@@ -483,14 +518,19 @@ def _discover_http(ctx: Context, base: str, bucket: TokenBucket | None, http,
 
 
 def _ffuf_cmd(ctx: Context, base: str) -> str:
-    """ffuf explicitamente GET, com auto-calibração, rate e timeout de pedido."""
+    """ffuf explicitamente GET, com auto-calibração, rate e timeout de pedido.
+
+    Wordlist e saida vivem no diretorio aleatorio do run (umask 077), nunca em
+    /tmp/pf-dirs.txt ou /tmp/pf-ffuf.json partilhados por todos os runs.
+    """
+    out = _remote_ffuf_out()
     return ("ffuf -u " + shlex.quote(base.rstrip("/") + "/FUZZ")
-            + " -w " + shlex.quote(REMOTE_WORDLIST)
+            + " -w " + shlex.quote(_remote_wordlist())
             + " -mc 200,204,301,302,401,403 -ac -X GET -timeout "
             + str(max(1, int(ctx.limits.timeout))) + " -rate "
             + str(max(1, int(ctx.limits.rps))) + " -of json -o "
-            + shlex.quote(REMOTE_FFUF_OUT) + " >/dev/null 2>&1; cat "
-            + shlex.quote(REMOTE_FFUF_OUT))
+            + shlex.quote(out) + " >/dev/null 2>&1; cat "
+            + shlex.quote(out))
 
 
 def _from_ffuf(ctx: Context, base: str, bucket: TokenBucket | None = None,
@@ -506,8 +546,7 @@ def _from_ffuf(ctx: Context, base: str, bucket: TokenBucket | None = None,
         return [], 0, "", "wordlist vazia"
 
     payload = "\n".join(words)
-    rc, _ = _tool(bucket, "cat > " + REMOTE_WORDLIST + " <<'PFEOF'\n" + payload + "\nPFEOF",
-                  TIMEOUT_UPLOAD)
+    rc = _upload_wordlist(bucket, payload)
     if rc != 0:
         return [], len(words), "", f"wordlist rc={rc}"
 
@@ -702,14 +741,24 @@ def _from_spa(ctx: Context, base: str, seen: list[Observation], bucket: TokenBuc
 
 
 def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
+    sc = ctx.state.get("scope")
+    if sc is not None and not scope_mod.method_allowed(sc, "GET"):
+        res.coverage.append(Coverage(stage=STAGE, tool="scope",
+                                     note="GET fora dos metodos autorizados"))
+        return
     bases, e0_ran = _hosts(ctx)
     if not e0_ran:
         res.coverage.append(Coverage(stage=STAGE, tool="e0",
                                      note="sem E0 no contexto: usei só o apex"))
     http = ctx.state.get("http")
     collected: list[Observation] = []
+    deadline = float(ctx.state.get("deadline") or 0)
 
     for base in bases:
+        if deadline and time.time() > deadline:
+            res.coverage.append(Coverage(stage=STAGE, tool="deadline",
+                                         note="prazo do run/janela de autorizacao"))
+            break
         try:
             kat: list[Observation] = []
             kerr: list[str] = []

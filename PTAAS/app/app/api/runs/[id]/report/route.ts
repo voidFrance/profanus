@@ -136,7 +136,7 @@ export async function GET(
     const runDirReal = await realPathInside(rootReal, runDir);
     if (!runDirReal) return notFound(MISSING_REPORT_MESSAGE);
 
-    const reportReal = await realPathInside(rootReal, path.join(runDirReal, FORMATS[format].file));
+    const reportReal = await realPathInside(runDirReal, path.join(runDirReal, FORMATS[format].file));
     if (!reportReal) return notFound(MISSING_REPORT_MESSAGE);
 
     let content: string;

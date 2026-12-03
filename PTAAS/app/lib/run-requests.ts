@@ -141,6 +141,14 @@ export async function assertOrgLimits(tx: DbTransaction, orgId: string): Promise
 }
 
 const DEFAULT_METHODS = ['GET', 'HEAD'];
+const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+
+/** Verbo HTTP vai em maiúsculas; nome de classe fica minúsculo (o motor aceita os dois). */
+function normalizeMethod(raw: string): string {
+  const value = raw.trim();
+  const upper = value.toUpperCase();
+  return HTTP_METHODS.has(upper) ? upper : value.toLowerCase();
+}
 
 export interface FulfillResult {
   runId: string;
@@ -221,7 +229,9 @@ export async function fulfillRunRequest(
     host,
     verified_ips: asset.verifiedIp ? [asset.verifiedIp] : [],
     ports: [80, 443],
-    methods: auth.methods.length > 0 ? [...new Set(auth.methods)].sort() : DEFAULT_METHODS,
+    methods: auth.methods.length > 0
+      ? [...new Set(auth.methods.map(normalizeMethod).filter(Boolean))].sort()
+      : DEFAULT_METHODS,
     exclusions: [...auth.exclusions],
     max_rps: auth.maxRps,
     window_from: scopeTimestamp(auth.windowFrom),

@@ -128,6 +128,12 @@ function assertLocalUrl(raw) {
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // mkdir nao corrige diretorios pre-criados com modo frouxo.
+  try {
+    fs.chmodSync(dir, 0o700);
+  } catch {
+    // FS sem chmod (ou sem posse): o modo de criacao ainda vale para novos.
+  }
 }
 
 function fileExists(file) {
@@ -157,6 +163,19 @@ function sha256File(file) {
 function isInsideDir(dir, candidate) {
   const relative = path.relative(path.resolve(dir), path.resolve(candidate));
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+/** Arquivo regular (sem symlink) cujo realpath continua dentro do run. */
+function realFileInside(dir, candidate) {
+  try {
+    const lst = fs.lstatSync(candidate);
+    if (!lst.isFile() || lst.isSymbolicLink()) return null;
+    const root = fs.realpathSync(dir);
+    const real = fs.realpathSync(candidate);
+    return isInsideDir(root, real) ? real : null;
+  } catch {
+    return null;
+  }
 }
 
 function readJsonFile(file) {
@@ -271,6 +290,10 @@ function readConfig(argv) {
   const shutdownGraceMs = intEnv('PROFANUS_WORKER_SHUTDOWN_GRACE_MS', 30000, 0, 600000);
   const staleMin = intEnv('PROFANUS_WORKER_STALE_MIN', 30, 0, 10080);
   const timeoutMs = intEnv('PROFANUS_ENGINE_TIMEOUT_MS', 16 * 60 * 1000, 1000, 24 * 60 * 60 * 1000);
+  // O recover nunca pode fechar um run cujo motor ainda está dentro do timeout.
+  const staleSec = staleMin === 0
+    ? 0
+    : Math.max(staleMin * 60, Math.ceil(timeoutMs / 1000) + 300);
   const onceMax = intEnv('PROFANUS_WORKER_ONCE_MAX', 1000, 1, 100000);
   const rps = Number(strEnv('PROFANUS_ENGINE_RPS', '5'));
   if (!Number.isFinite(rps) || rps <= 0) throw new Error('PROFANUS_ENGINE_RPS inválido');
@@ -310,7 +333,7 @@ function readConfig(argv) {
     pollMs,
     callbackTimeoutMs,
     shutdownGraceMs,
-    staleSec: staleMin * 60,
+    staleSec,
     timeoutMs,
     onceMax,
     rps,
@@ -530,11 +553,12 @@ async function persistEvidence(pool, orgId, runId, runDir, files, rlog) {
         rlog.write('warn', 'evidence.outside_run', { path: declaredPath });
         continue;
       }
-      if (!fileExists(declaredPath)) {
+      const safePath = realFileInside(runDir, declaredPath);
+      if (!safePath) {
         rlog.write('warn', 'evidence.file_missing', { path: declaredPath });
         continue;
       }
-      const digest = sha256File(declaredPath);
+      const digest = sha256File(safePath);
       const declaredDigest = text(entry.sha256, 128).toLowerCase();
       if (declaredDigest && declaredDigest !== digest) {
         rlog.write('warn', 'evidence.sha256_mismatch', {
@@ -786,6 +810,7 @@ async function postCallback(config, rlog, payload) {
         method: 'POST',
         headers,
         body,
+        redirect: 'error',
         signal: AbortSignal.timeout(config.callbackTimeoutMs),
       });
       const responseText = await res.text();
@@ -989,7 +1014,8 @@ function pickEvidencePath(item, byStage, runDir) {
     try {
       const absolute = path.resolve(candidate);
       if (!isInsideDir(runDir, absolute)) continue;
-      if (fs.statSync(absolute).isFile()) return absolute;
+      const safePath = realFileInside(runDir, absolute);
+      if (safePath) return safePath;
     } catch {
       // tenta o próximo
     }

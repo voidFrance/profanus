@@ -37,6 +37,7 @@ jobs:
       PROFANUS_HMAC: ci-only-hmac-not-a-secret-0000000000000000
       PROFANUS_ENGINE_REMOTE: offline
       PROFANUS_EVIDENCE_DIR: ${{ github.workspace }}/ev/runs
+      RLS_DATABASE_URL: postgres://rls:rls_ci@127.0.0.1:5432/profanus
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,9 +63,26 @@ jobs:
           mkdir -p "$PROFANUS_EVIDENCE_DIR"
           node scripts/migrate.mjs
 
+      - name: Create NOBYPASSRLS role for integration tests
+        env:
+          PGPASSWORD: profanus_ci
+        run: |
+          psql -h 127.0.0.1 -U profanus -d profanus -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE rls LOGIN NOBYPASSRLS PASSWORD 'rls_ci';
+          GRANT ALL ON ALL TABLES IN SCHEMA public TO rls;
+          GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO rls;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rls;
+          SQL
+
       - name: App tests (offline)
         working-directory: PTAAS/app
         run: node --test $(ls tests/*.test.ts | grep -v 'a11y-gates')
+
+      - name: RLS and auth tests (NOBYPASSRLS)
+        working-directory: PTAAS/app
+        env:
+          DATABASE_URL: ${{ env.RLS_DATABASE_URL }}
+        run: node --test tests/rls.test.ts tests/password-reset.test.ts tests/register-wallet.test.ts tests/auth.test.ts tests/consent.test.ts
 
       - name: Worker tests
         working-directory: PTAAS

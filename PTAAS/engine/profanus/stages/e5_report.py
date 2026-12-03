@@ -10,10 +10,13 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import time
 from typing import Any, Iterator
 
-from ..contract import Context, Coverage, Finding, StageResult, prove_file, sha256_file, to_json
+from ..contract import (Context, Coverage, Finding, StageResult, looks_like_set_cookie,
+                        prove_file, redact_data, redact_set_cookie, redact_text, redact_url,
+                        sha256_file, to_json)
 from ..kb import KB
 
 REPORT_VERSION = 1
@@ -36,6 +39,31 @@ _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _PATH_KEYS = ("path", "evidence_path", "response_path", "file")
 
 
+def _is_cookie_finding(f: Finding) -> bool:
+    return f.title.startswith("Cookie sem ") or bool(
+        {"CWE-614", "CWE-1004", "CWE-1275"}.intersection(f.cwe or []))
+
+
+def _safe_payload(f: Finding) -> str:
+    """Payload para o relatorio: o Set-Cookie de um achado de cookie nao leva o valor."""
+    payload = str(f.payload or "")
+    if _is_cookie_finding(f) or looks_like_set_cookie(payload):
+        return redact_set_cookie(payload)
+    return redact_text(payload)
+
+
+def _finding_json(f: Finding) -> dict[str, Any]:
+    """Finding serializavel sem Cookie/Authorization/Set-Cookie/tokens de sessao."""
+    raw_payload = str(f.payload or "")
+    cookie_payload = _is_cookie_finding(f) or looks_like_set_cookie(raw_payload)
+    data = redact_data(to_json(f))
+    if isinstance(data, dict) and cookie_payload:
+        # A redacao generica (`sid=***`) nao pode comer os atributos antes de os
+        # separarmos: o Set-Cookie sai do valor original, so com nome/flags.
+        data["payload"] = redact_set_cookie(raw_payload)
+    return data
+
+
 def _repro(f: Finding) -> str:
     w = getattr(f, "witness", None)
     if w is not None:
@@ -43,11 +71,14 @@ def _repro(f: Finding) -> str:
             return w.curl()
         except Exception:                       # noqa: BLE001 — cai no curl simples
             pass
-    url = f.endpoint or "<endpoint>"
-    if f.payload:
+    # Fallback: tudo citado. O metodo nao entra aqui (GET implicito), mas URL e payload
+    # passam por shlex.quote para um `'` no alvo nao partir o comando.
+    url = redact_url(f.endpoint or "<endpoint>")
+    payload = _safe_payload(f)
+    if payload:
         sep = "&" if "?" in url else "?"
-        url = url + sep + f.payload.lstrip("?&")
-    return "curl -sS -D- '" + url + "' | head -40"
+        url = url + sep + payload.lstrip("?&")
+    return "curl -sS -D- " + shlex.quote(url) + " | head -40"
 
 
 def _sha256(s: str) -> str:
@@ -188,8 +219,9 @@ def _summary(ctx: Context, findings: list[Finding]) -> str:
         + str(counts["high"]) + " altos.\n"
         "Cada achado abaixo tem evidência guardada e um comando para reproduzir: se o cliente não reproduzir,\n"
         "o achado está errado e nós queremos saber.\n\n"
-        "Começar por **" + top.id + " — " + top.title + "** (" + top.severity + ", " + str(top.cvss) + "): "
-        + (top.endpoint or "sem endpoint") + ". Correção: " + (top.remediation or REMEDIATION.get(
+        "Começar por **" + top.id + " — " + redact_text(top.title) + "** (" + top.severity + ", "
+        + str(top.cvss) + "): " + (redact_url(top.endpoint) or "sem endpoint")
+        + ". Correção: " + (top.remediation or REMEDIATION.get(
             top.cwe[0] if top.cwe else "", "ver referência do CWE.")) + "\n"
     )
 
@@ -293,7 +325,7 @@ def _proof_line(f: Finding) -> str:
         return ("por " + (f.proof or "template")) if (f.proof or "") != "witness" else "sem testemunho"
     base = "testemunho reexecutado " + str(getattr(v, "samples", w.samples or 2)) + "x (" + w.verifier + ")"
     if v is not None and getattr(v, "reason", ""):
-        base += " — " + v.reason
+        base += " — " + redact_text(v.reason)
     if w.control:
         base += "; controlo negativo presente"
     return base
@@ -303,7 +335,7 @@ def _description(f: Finding) -> str:
     for key in ("description", "desc"):
         value = f.evidence.get(key)
         if value:
-            return str(value)
+            return redact_text(str(value))
     return ("Achado confirmado no estágio " + (f.stage or "?")
             + "; o título e a evidência abaixo descrevem o comportamento observado.")
 
@@ -381,16 +413,17 @@ def _kb_lines(f: Finding) -> list[str]:
 def _finding_md(ctx: Context, f: Finding) -> str:
     kb_lines = _kb_lines(f)
     out = [
-        "### " + f.id + " — " + f.title, "",
+        "### " + f.id + " — " + redact_text(f.title), "",
         "- **Severidade:** " + f.severity + " (CVSS " + str(f.cvss) + ")",
         "- **Confiança:** " + f.confidence,
         "- **Prova:** " + _proof_line(f),
         "- **CWE:** " + (", ".join(f.cwe) or "-"),
         "- **CVE:** " + (", ".join(f.cve) or "-"),
-        "- **Endpoint:** " + (f.endpoint or "-"),
+        "- **Endpoint:** " + (redact_url(f.endpoint) or "-"),
     ]
     if f.instances and len(f.instances) > 1:
-        out.append("- **Instâncias:** " + str(len(f.instances)) + " (" + ", ".join(f.instances[:5]) + ")")
+        out.append("- **Instâncias:** " + str(len(f.instances)) + " ("
+                   + ", ".join(redact_url(i) for i in f.instances[:5]) + ")")
     if f.fixed_version:
         out.append("- **Versão corrigida:** " + f.fixed_version)
     out += [
@@ -401,7 +434,7 @@ def _finding_md(ctx: Context, f: Finding) -> str:
         *kb_lines, *([""] if kb_lines else []),
         "**Evidência:**", "",
         "```http",
-        str(f.evidence.get("request", "(ver ficheiro de evidência)"))[:1200],
+        str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200],
         "```", "",
         _evidence_table(ctx, f), "",
         "**Reproduzir:**", "",
@@ -550,7 +583,7 @@ def run(ctx: Context) -> StageResult:
                 "contrato": str(ctx.state.get("contract_version", "1")),
                 "run": ctx.run_id,
                 "asset": ctx.asset.value,
-                "findings": [to_json(f) for f in findings],
+                "findings": [_finding_json(f) for f in findings],
             },
             fh, ensure_ascii=False, indent=1, default=str,
         )
@@ -560,13 +593,16 @@ def run(ctx: Context) -> StageResult:
         rule_id = (f.cwe[0] if f.cwe else (f.cve[0] if f.cve else "profanus.generic"))
         if rule_id not in [r["id"] for r in rules]:
             rules.append({"id": rule_id, "name": (f.cwe[0] if f.cwe else "ProfanusFinding").replace("-", ""),
-                          "shortDescription": {"text": f.title},
+                          "shortDescription": {"text": redact_text(f.title)},
                           "properties": {"cwe": f.cwe, "cve": f.cve, "security-severity": str(f.cvss)}})
-        loc = [{"physicalLocation": {"artifactLocation": {"uri": f.endpoint or ctx.asset.value}}}]
+        loc = [{"physicalLocation": {"artifactLocation": {
+            "uri": redact_url(f.endpoint) or ctx.asset.value}}}]
         results.append({"ruleId": rule_id, "level": LEVEL.get(f.severity, "note"),
-                        "message": {"text": f.title + " (" + f.severity + ", CVSS " + str(f.cvss) + ")"},
+                        "message": {"text": redact_text(f.title) + " (" + f.severity
+                                    + ", CVSS " + str(f.cvss) + ")"},
                         "locations": loc,
-                        "properties": {"confidence": f.confidence, "id": f.id, "repro": _repro(f)}})
+                        "properties": {"confidence": f.confidence, "id": f.id,
+                                       "repro": _repro(f)}})
     sarif = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
              "runs": [{"tool": {"driver": {"name": "Profanus", "version": "0.1.0",
                                                 "informationUri": "https://profanus.dev", "rules": rules}},

@@ -30,4 +30,10 @@ paths = [
   '''PTAAS/app/\.next[^/]*/''',
   '''PTAAS/app/tmp/''',
   '''tmp/''',
+  # Segredos locais de desenvolvimento (gitignored) e senhas fictícias de teste.
+  '''PTAAS/app/\.env''',
+  '''PTAAS/app/tests/consent\.test\.ts''',
+  '''PTAAS/app/tests/register-wallet\.test\.ts''',
+  '''PTAAS/app/tests/password-reset\.test\.ts''',
+  '''PTAAS/worker/tests/worker\.test\.mjs''',
 ]

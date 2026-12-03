@@ -48,6 +48,31 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+/**
+ * Cadastro pendente de confirmação de e-mail (0018). Global por desenho: ainda
+ * não existe org. A conta real só nasce em finalizePendingRegistration().
+ */
+export const pendingRegistrations = pgTable(
+  'pending_registrations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    email: citext('email').notNull(),
+    orgName: text('org_name').notNull(),
+    acceptedTerms: text('accepted_terms').notNull(),
+    acceptedPrivacy: text('accepted_privacy').notNull(),
+    tokenHash: bytea('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    requestedIp: text('requested_ip'),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('pending_registrations_token').on(table.tokenHash),
+    index('pending_registrations_expiry').on(table.expiresAt),
+  ],
+);
+
 export const sessions = pgTable(
   'sessions',
   {

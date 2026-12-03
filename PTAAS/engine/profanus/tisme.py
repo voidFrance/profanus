@@ -68,7 +68,16 @@ def wrapped(cmd: "str | list[str]", egress: str, run: str = "") -> str:
         raise EgressUnavailable("sem escopo vinculado: %s nao corre sem IPs verificados" % egress)
     argv = ["sudo", "-n", EGRESS_BIN, "--run", rid, "--class", egress]
     if egress == "target":
-        ports = [p for p in state["ports"] if p in (80, 443)] or [80, 443]
+        # Sem fallback para 80/443: o wrapper so sabe impor essas portas, e um scope
+        # com 8443 nao autoriza varrer 80/443 no lugar. Fecha em vez de alargar.
+        scope_ports = [int(p) for p in state["ports"]]
+        bad = [p for p in scope_ports if p not in (80, 443)]
+        if bad:
+            raise EgressUnavailable(
+                "portas fora de 80/443 no escopo: %s" % ",".join(str(p) for p in bad))
+        if not scope_ports:
+            raise EgressUnavailable("escopo sem portas para egress target")
+        ports = list(dict.fromkeys(scope_ports))
         argv += ["--allow", ",".join(_hostport(ip, p) for ip in state["ips"] for p in ports)]
     else:
         argv += ["--deny", ",".join(state["ips"])]

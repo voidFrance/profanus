@@ -1,6 +1,6 @@
 // Cadastro cria a carteira com saldo 0, na mesma transação da org, sem crédito inicial.
 // Corre: node --env-file=.env --test tests/register-wallet.test.ts   (a partir de app/)
-// Sem DATABASE_URL, skip honesto. Assume 0004 + 0009 + policies.
+// Sem DATABASE_URL, skip honesto. Assume 0004 + 0009 + 0018 + policies.
 import { register } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -15,6 +15,7 @@ const { POST: registerPost } = (await import(
 )) as typeof import('../app/api/auth/register/route');
 const { ensureWallet } = (await import('../lib/credits.ts')) as typeof import('../lib/credits');
 const consent = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
+const helpers = (await import('./registration-helper.ts')) as typeof import('./registration-helper');
 
 const HAS_DB = !!process.env.DATABASE_URL;
 const RUN = randomUUID().slice(0, 8);
@@ -37,7 +38,6 @@ async function body(email: string): Promise<Record<string, unknown>> {
   const versions = await currentVersions();
   return {
     email,
-    password: 'Senha-Forte-123',
     orgName: `Carteira ${RUN}`,
     acceptedTerms: versions.terms,
     acceptedPrivacy: versions.privacy,
@@ -53,16 +53,18 @@ async function currentVersions(): Promise<{ terms: string; privacy: string }> {
 }
 
 test('register_creates_one_wallet_with_zero_balance_and_no_grant', { skip: !HAS_DB }, async () => {
+  helpers.disableOutboundMail();
   const email = `carteira-${RUN}@wallet.test`;
   const first = await registerPost(registerRequest(await body(email)));
-  const created = (await first.json()) as { org?: { id: string }; user?: { orgId?: string } };
-  assert.equal(first.status, 201, JSON.stringify(created));
-  const orgId = created.org?.id ?? created.user?.orgId;
-  assert.ok(orgId, JSON.stringify(created));
+  assert.deepEqual(await first.json(), { ok: true });
+  assert.equal(first.status, 202);
 
-  // Segundo cadastro com o mesmo e-mail é recusado e não gera outra carteira.
+  const { orgId } = await helpers.completeRegistrationForTest(email);
+
+  // Segundo cadastro com o mesmo e-mail tem a mesma resposta e não gera carteira.
   const second = await registerPost(registerRequest(await body(email)));
-  assert.equal(second.status, 409);
+  assert.equal(second.status, 202);
+  assert.deepEqual(await second.json(), { ok: true });
 
   // ensureWallet repetido é no-op: continua uma carteira, saldo 0.
   await withTenant(orgId, (tx) => ensureWallet(tx, orgId));
@@ -77,6 +79,12 @@ test('register_creates_one_wallet_with_zero_balance_and_no_grant', { skip: !HAS_
     tx.execute(sql`SELECT count(*)::int AS n FROM credit_transactions WHERE org_id = ${orgId}::uuid`),
   );
   assert.deepEqual(ledger.rows, [{ n: 0 }], 'sem bônus de cadastro');
+
+  const { db } = await import('../db/client.ts');
+  const { orgs } = await import('../db/schema.ts');
+  const { eq } = await import('drizzle-orm');
+  await db.delete(orgs).where(eq(orgs.id, orgId));
+  await helpers.clearPendingRegistration(email);
 });
 
 test.after(async () => {

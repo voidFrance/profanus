@@ -30,6 +30,7 @@ const SENTINELS = {
   '0005': `SELECT to_regclass('public.authorizations') IS NOT NULL`,
   '0006': `SELECT to_regclass('public.password_resets') IS NOT NULL`,
   '0010': `SELECT EXISTS (SELECT 1 FROM terms_versions WHERE version = '2026-12-03' AND kind = 'terms')`,
+  '0018': `SELECT to_regclass('public.pending_registrations') IS NOT NULL`,
 };
 
 function usage(msg) {
@@ -104,6 +105,14 @@ async function main() {
   await client.connect();
   let code = 0;
   try {
+    // 0007/0008 criam funções SECURITY DEFINER: com o role da app (NOBYPASSRLS)
+    // elas ficariam sujeitas ao RLS do dono e os agregados voltariam vazios.
+    const { rows: roleRows } = await client.query(
+      'SELECT rolsuper OR rolbypassrls AS ok FROM pg_roles WHERE rolname = current_user',
+    );
+    if (!roleRows[0]?.ok) {
+      throw new Error('migrações exigem role superuser/BYPASSRLS (funções SECURITY DEFINER)');
+    }
     await client.query('SELECT pg_advisory_lock($1)', [LOCK_KEY]);
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename   text PRIMARY KEY,

@@ -13,15 +13,60 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import urllib.parse
 
-from .. import race as race_mod
-from .. import witness
+from .. import netguard, race as race_mod, scope as scope_mod, witness
 from ..contract import Candidate, Coverage, CoverageRow, StageResult, Witness, write_evidence
 from ..plan import merge_rows
 
 
 def _u(value: str, base: str) -> str:
     return (value or "").replace("{base}", (base or "").rstrip("/"))
+
+
+def _scope(ctx) -> dict | None:
+    state = getattr(ctx, "state", None)
+    sc = state.get("scope") if isinstance(state, dict) else None
+    return sc if isinstance(sc, dict) else None
+
+
+def _n(value) -> int:
+    """N da corrida: sempre 2..50, mesmo que o intake peca 1 ou 1000."""
+    try:
+        asked = int(value or 8)
+    except (TypeError, ValueError):
+        asked = 8
+    return min(50, max(2, asked))
+
+
+def _check_method(ctx, method: str) -> None:
+    if not scope_mod.method_allowed(_scope(ctx), method):
+        raise scope_mod.MethodNotAllowed(method)
+
+
+def _check_url(ctx, url: str) -> None:
+    """Valida uma URL da corrida no ponto unico de rede antes de qualquer socket."""
+    if not url:
+        return
+    if url.startswith("-"):
+        raise netguard.SsrfBlocked("url invalida: " + url[:120])
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port or (443 if (parts.scheme or "").lower() == "https" else 80)
+    except ValueError as exc:
+        raise netguard.SsrfBlocked("url invalida: " + url[:120]) from exc
+    if (parts.scheme or "").lower() not in ("http", "https") or not parts.hostname:
+        raise netguard.SsrfBlocked("esquema ou host invalido: " + url[:120])
+    sc = _scope(ctx)
+    if sc is not None:
+        host = (parts.hostname or "").lower()
+        if not scope_mod.host_allowed(sc, host):
+            raise netguard.SsrfBlocked("host fora do escopo: " + host)
+        if sc.get("ports") and port not in sc["ports"]:
+            raise netguard.SsrfBlocked("porta fora do escopo: %d" % port)
+        if not scope_mod.url_allowed(sc, url):
+            raise netguard.SsrfBlocked("url excluida pelo escopo: " + url[:120])
+    netguard.assert_public_url(url)
 
 
 def _count(http, url: str, pat: str, timeout: int) -> int | None:
@@ -46,11 +91,22 @@ def probe(ctx, base: str, spec: dict, http, timeout: int) -> Candidate | None:
     safe = _u(str(spec.get("safe") or ""), base)
     safe_state = _u(str(spec.get("safe_state") or ""), base)
     reset = _u(str(spec.get("reset") or ""), base)
+    sc = _scope(ctx)
+    if sc is not None and not scope_mod.class_allowed(sc, "race"):
+        raise netguard.SsrfBlocked("classe race excluida pelo escopo")
     method = str(spec.get("method") or "POST")
+    # A leitura do estado e GET; o disparo usa o verbo do intake. Nenhum dos dois pode
+    # sair se o scope nao autorizar o verbo.
+    _check_method(ctx, "GET")
+    _check_method(ctx, method)
+    # O alvo e o estado (e o irmao/reset) tem de estar no scope antes de qualquer pedido;
+    # o socket cru da corrida so sai depois desta validacao.
+    for target in (url, state, safe, safe_state, reset):
+        _check_url(ctx, target)
     body = spec.get("body") or ""
     headers = dict(spec.get("headers") or {})
     pat = str(spec.get("pat") or r"(\d+)")
-    n = max(2, int(spec.get("n") or 8))
+    n = _n(spec.get("n"))
 
     if reset:
         witness.fetch({"method": "GET", "url": reset}, http, timeout)
@@ -68,8 +124,9 @@ def probe(ctx, base: str, spec: dict, http, timeout: int) -> Candidate | None:
         return None
 
     # 2) a corrida
-    round_trip = race_mod.rtt(url, timeout)
-    burst = race_mod.Burst(url, n=n, method=method, headers=headers, body=body, timeout=timeout)
+    round_trip = race_mod.rtt(url, timeout, scope=sc)
+    burst = race_mod.Burst(url, n=n, method=method, headers=headers, body=body,
+                           timeout=timeout, scope=sc)
     fired = burst.fire()
     after_n = _count(http, state, pat, timeout)
     if after_n is None:
@@ -83,7 +140,7 @@ def probe(ctx, base: str, spec: dict, http, timeout: int) -> Candidate | None:
     if safe and safe_state:
         s_before = _count(http, safe_state, pat, timeout)
         race_mod.Burst(safe, n=n, method=method, headers=headers, body=body,
-                       timeout=timeout).fire()
+                       timeout=timeout, scope=sc).fire()
         s_after = _count(http, safe_state, pat, timeout)
         if s_before is None or s_after != s_before + n:
             return None                   # o irmao tambem perde: sem controlo, sem achado
@@ -135,6 +192,14 @@ def run(ctx):
                                                  _rows("sem surface.race no intake"))
         res.coverage.append(Coverage(stage="e3d", tool="race", tested=0,
                                      note="nenhuma corrida declarada"))
+        return res
+    sc = _scope(ctx)
+    if sc is not None and not scope_mod.class_allowed(sc, "race"):
+        note = "classe race excluida pelo scope"
+        ctx.state["coverage_rows"] = merge_rows(ctx.state.get("coverage_rows") or [],
+                                                _rows(note))
+        res.coverage.append(Coverage(stage="e3d", tool="race", tested=0, note=note))
+        res.seconds = round(time.time() - t0, 2)
         return res
 
     deadline = float(ctx.state.get("deadline") or 0)

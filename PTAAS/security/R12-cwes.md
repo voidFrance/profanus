@@ -55,7 +55,7 @@ Não aplicáveis (14, com razão): CWE-787/125/120/121/122/416/476 (memória —
 | **117 log injection** | **não havia log**; agora `sanitize()` mata CR/LF/controlo e corta a 200 | **corrigido nesta ronda** |
 | 918 SSRF | `isPublicIp` + DNS fixado | coberto |
 | 502 deserialization | `JSON.parse` + zod | coberto |
-| **204 account enumeration** | registo devolve 409 "Email already registered" | **aberto** (aceite, ver abaixo) |
+| **204 account enumeration** | registo responde 202 uniforme e a conta só nasce após confirmação do e-mail (`pending_registrations`) | **corrigido** |
 
 ## Corrigido nesta ronda
 
@@ -67,8 +67,9 @@ Não aplicáveis (14, com razão): CWE-787/125/120/121/122/416/476 (memória —
 
 ## Aberto (assumido, com nome)
 
-- **CWE-204**: 409 no registo revela contas. A correção sem perder UX é responder 202 sempre e
-  mandar o e-mail de confirmação; fica para quando houver envio de e-mail.
+- **CWE-204**: fechado com cadastro em duas etapas — 202 uniforme, token de 256 bits
+  (sha256 no banco) e conta criada só após o clique; a senha é definida depois, o que
+  também elimina o pre-hijacking.
 - **A07**: sem MFA/step-up; sessões sem binding a IP/UA.
 - **A09**: há linhas de log, mas **não há alerta** — falta um consumidor (journald → regra) que
   grite quando `rate_limit` ou `bot_deny` dispara N vezes.

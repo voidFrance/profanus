@@ -260,6 +260,22 @@ class TestE0(unittest.TestCase):
         self.assertFalse(errs)
         self.assertTrue(all(os.path.exists(e["path"]) for e in ev))
 
+    def test_subfinder_fora_do_escopo_e_descartado(self):
+        subs = "\n".join(["www." + ASSET, "fora.test", ASSET,
+                          "x." + ASSET + ".evil.test"]) + "\n"
+        calls: list = []
+        r = self.run_stage(ctx(), subs=subs, calls=calls)
+        httpx_cmd = next(cmd for _s, cmd, _t in calls if "httpx" in cmd)
+        tlsx_cmd = next(cmd for _s, cmd, _t in calls if "tlsx" in cmd)
+        for cmd in (httpx_cmd, tlsx_cmd):
+            self.assertNotIn("fora.test", cmd)
+            self.assertNotIn("evil.test", cmd)
+            self.assertIn("www." + ASSET, cmd)
+        row = next(c for c in r.coverage if c.tool == "subfinder")
+        self.assertEqual(row.tested, 2)          # apex + www; os dois de fora nao contam
+        self.assertEqual(row.skipped, 2)
+        self.assertIn("fora de escopo", row.note)
+
     def test_split_tech(self):
         self.assertEqual(e0_recon.split_tech("nginx:1.24.0"), ("nginx", "1.24.0"))
         self.assertEqual(e0_recon.split_tech("Caddy"), ("Caddy", ""))

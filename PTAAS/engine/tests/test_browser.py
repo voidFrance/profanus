@@ -116,6 +116,7 @@ class BrowserArgvTests(unittest.TestCase):
 
         with mock.patch.object(browser, "where", return_value="tisme"), \
                 mock.patch.object(browser, "remote_bin", return_value="/usr/bin/chromium"), \
+                mock.patch.object(browser.netguard, "assert_public_url", return_value="203.0.113.7"), \
                 mock.patch.object(tisme, "run", fake), mock.patch("subprocess.run"):
             _dom, status, _s, err = browser.dom("https://alvo.test/")
         self.assertEqual((status, seen["egress"]), (200, "target"), err)
@@ -124,6 +125,7 @@ class BrowserArgvTests(unittest.TestCase):
     def test_remoto_sem_cerco_propaga(self) -> None:
         with mock.patch.object(browser, "where", return_value="tisme"), \
                 mock.patch.object(browser, "remote_bin", return_value="/usr/bin/chromium"), \
+                mock.patch.object(browser.netguard, "assert_public_url", return_value="203.0.113.7"), \
                 mock.patch.object(tisme, "run", side_effect=tisme.EgressUnavailable("x")), \
                 mock.patch("subprocess.run"):
             with self.assertRaises(tisme.EgressUnavailable):

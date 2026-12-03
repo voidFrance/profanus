@@ -33,13 +33,18 @@ def _tag(*parts: str) -> str:
 
 
 def _snap(ctx, cls: str, resp: dict, why: str = "") -> dict:
-    """Guarda a resposta no run e devolve a evidencia com os nomes que os portoes leem."""
-    name = "e3b-%s-%s.json" % (cls, _tag(cls, str(resp.get("url") or ""), resp.get("sha", "")))
+    """Guarda a resposta no run e devolve a evidencia com os nomes que os portoes leem.
+
+    A evidencia fica no run: URL/excerpt passam pela redacao (token/cookie/senha no corpo
+    ou na query nao podem ficar em claro).
+    """
+    url = access.redact(str(resp.get("url") or ""))
+    name = "e3b-%s-%s.json" % (cls, _tag(cls, url, resp.get("sha", "")))
     ev = write_evidence(ctx, name, json.dumps(
-        {"url": resp.get("url"), "status": resp.get("status"), "sha": resp.get("sha"),
-         "len": resp.get("len"), "why": why,
-         "excerpt": (resp.get("text") or "")[:1500]}, ensure_ascii=False, indent=1)[:200_000],
-        stage="e3b")
+        {"url": url, "status": resp.get("status"), "sha": resp.get("sha"),
+         "len": resp.get("len"), "why": access.redact(str(why)),
+         "excerpt": access.redact((resp.get("text") or "")[:1500])},
+        ensure_ascii=False, indent=1)[:200_000], stage="e3b")
     return dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path"))
 
 
@@ -51,6 +56,26 @@ def _cand(title: str, cwe: list[str], severity: str, endpoint: str, payload: str
                      severity=severity, confidence="proved", reachability="proved",
                      evidence=dict(ev, note=note) if note else ev, witness=w, proof="witness",
                      dedup_key=hashlib.sha256(("e3b|" + host + "|" + title).encode()).hexdigest()[:16])
+
+
+def _sealed(ctx, headers: dict | None, label: str) -> dict:
+    """Headers do testemunho: Cookie/Authorization/token viram placeholder.
+
+    O valor real fica so no vault em memoria do run; o transporte instalado por
+    `_install_transport` reidrata-o no replay do E4, sem o gravar no Witness.
+    """
+    vault = ctx.state.setdefault("access_header_vault", {})
+    _install_transport(ctx)
+    return access.seal_headers(headers, vault, label)
+
+
+def _install_transport(ctx) -> None:
+    """E4 reexecuta o Witness pelo `ctx.state['http_full']`: so o envio ve o segredo."""
+    current = ctx.state.get("http_full")
+    if current is None or getattr(current, "_profanus_vault", False):
+        return
+    vault = ctx.state.setdefault("access_header_vault", {})
+    ctx.state["http_full"] = access.vault_transport(current, vault)
 
 
 def _get(url: str, headers: dict | None, http, timeout: int) -> dict:
@@ -108,10 +133,12 @@ def probe_idor(ctx, surf, accts, http, timeout):
                 ev = _snap(ctx, "idor", r, "leitura cruzada")
                 w = Witness(kind="http", verifier="body_contains",
                             request={"method": "GET", "url": target,
-                                     "headers": attacker.session()},
+                                     "headers": _sealed(ctx, attacker.session(),
+                                                         attacker.name)},
                             expect={"contains": victim.marker, "status": 200},
                             control={"request": {"method": "GET", "url": own,
-                                                  "headers": attacker.session()},
+                                                  "headers": _sealed(ctx, attacker.session(),
+                                                         attacker.name)},
                                      "expect": {"contains": victim.marker, "status": 200}},
                             samples=2,
                             note="%s le o recurso de %s" % (attacker.name, victim.name))
@@ -154,7 +181,8 @@ def probe_bfla(ctx, surf, accts, http, timeout):
             continue          # aberta a toda a gente: e falta de auth, nao BFLA
         ev = _snap(ctx, "bfla", r_low, "conta de menor privilegio na funcao de admin")
         w = Witness(kind="http", verifier="body_contains",
-                    request={"method": "GET", "url": url, "headers": low.session()},
+                    request={"method": "GET", "url": url,
+                             "headers": _sealed(ctx, low.session(), low.name)},
                     expect={"contains": marker, "status": 200},
                     control={"request": {"method": "GET", "url": url, "headers": {}},
                              "expect": {"contains": marker, "status": 200}},
@@ -226,12 +254,15 @@ def probe_bypass(ctx, surf, accts, http, timeout):
             ev = _snap(ctx, "bypass403", r, "bypass por " + name)
             w = Witness(kind="http", verifier="body_contains",
                         request={"method": "GET", "url": variant,
-                                 "headers": dict(sess, **hdrs)},
+                                 "headers": _sealed(ctx, dict(sess, **hdrs),
+                                                     lows[0].name if lows else "anon")},
                         expect={"contains": marker or "", "status": 200},
                         # o controlo NAO leva o cabecalho do truque: senao o bypass
                         # viaja com ele e o controlo passa por construcao (medido).
                         control={"request": {"method": "GET", "url": url,
-                                             "headers": dict(sess)},
+                                             "headers": _sealed(
+                                                 ctx, dict(sess),
+                                                 lows[0].name if lows else "anon")},
                                  "expect": {"contains": marker or "", "status": 200}},
                         samples=2, note="bypass " + name)
             out.append(_cand(
@@ -329,10 +360,12 @@ def probe_jwt(ctx, surf, accts, http, timeout):
                 continue
             ev = _snap(ctx, "jwt", r, "token forjado aceite: " + name)
             w = Witness(kind="http", verifier="body_contains",
-                        request={"method": "GET", "url": url, "headers": hdrs},
+                        request={"method": "GET", "url": url,
+                                 "headers": _sealed(ctx, hdrs, low.name)},
                         expect={"contains": marker, "status": 200},
                         control={"request": {"method": "GET", "url": url,
-                                             "headers": low.session()},
+                                             "headers": _sealed(ctx, low.session(),
+                                                                 low.name)},
                                  "expect": {"contains": marker, "status": 200}},
                         samples=2, note="token forjado: " + name)
             out.append(_cand(
@@ -383,7 +416,7 @@ def probe_csrf(ctx, surf, accts, http, timeout):
             ev = _snap(ctx, "csrf", r, "POST aceite com Origin de fora")
             w = Witness(kind="http", verifier="status",
                         request={"method": str(p.get("method") or "POST"), "url": url,
-                                 "headers": hdrs, "body": body},
+                                 "headers": _sealed(ctx, hdrs, low.name), "body": body},
                         expect={"status": [200, 201, 204]},
                         control={"request": {"method": str(p.get("method") or "POST"),
                                              "url": url,
@@ -475,10 +508,10 @@ def probe_massassign(ctx, surf, accts, http, timeout):
                 ev = _snap(ctx, "massassign", g, "campo extra gravado: " + json.dumps(extra))
                 w = Witness(kind="http", verifier="body_contains",
                             request={"method": "GET", "url": low.marker_url,
-                                     "headers": low.session()},
+                                     "headers": _sealed(ctx, low.session(), low.name)},
                             expect={"contains": val, "status": 200},
                             control={"request": {"method": "GET", "url": sib.marker_url,
-                                                 "headers": sib.session()},
+                                                 "headers": _sealed(ctx, sib.session(), sib.name)},
                                      "expect": {"contains": val, "status": 200}},
                             samples=2, note="gravado por " + url)
                 out.append(_cand(
@@ -491,10 +524,11 @@ def probe_massassign(ctx, surf, accts, http, timeout):
             ev = _snap(ctx, "massassign", r, "campo extra aceite: " + ",".join(extra))
             w = Witness(kind="http", verifier="body_contains",
                         request={"method": str(p.get("method") or "POST"), "url": url,
-                                 "headers": hdrs, "body": body},
+                                 "headers": _sealed(ctx, hdrs, low.name), "body": body},
                         expect={"contains": val, "status": [200, 201, 204]},
                         control={"request": {"method": str(p.get("method") or "POST"),
-                                             "url": url, "headers": hdrs,
+                                             "url": url,
+                                             "headers": _sealed(ctx, hdrs, low.name),
                                              "body": str(p.get("body") or "")},
                                  "expect": {"contains": val, "status": [200, 201, 204]}},
                         samples=2,
@@ -710,6 +744,7 @@ def run_class(name: str, ctx, surf, accts, http, timeout) -> list[Candidate]:
     fn, needs = entry
     if len([a for a in accts if a.ok]) < needs:
         return []
+    _install_transport(ctx)
     try:
         return fn(ctx, surf, accts, http, timeout)
     except Exception as e:                               # noqa: BLE001

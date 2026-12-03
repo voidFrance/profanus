@@ -12,6 +12,7 @@ import ipaddress
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 VERSION = 1
 
@@ -29,6 +30,30 @@ FIELDS = frozenset(("v", "mode", "profile", "asset_kind", "host", "verified_ips"
 
 class ScopeInvalid(ValueError):
     """O scope nao cumpre o contrato A1."""
+
+
+class MethodNotAllowed(ValueError):
+    """O pedido usaria um verbo HTTP que o scope nao autoriza."""
+
+    def __init__(self, method: str) -> None:
+        self.method = str(method or "").upper()
+        super().__init__("metodo HTTP fora do scope: " + (self.method or "-"))
+
+
+HTTP_METHODS = frozenset(("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"))
+DEFAULT_METHODS = frozenset(("GET", "HEAD"))
+
+_ACTIVE: dict[str, Any] | None = None
+
+
+def set_active(scope: dict[str, Any] | None) -> None:
+    """Scope do run corrente (o CLI chama); browser/witness/race consultam daqui."""
+    global _ACTIVE
+    _ACTIVE = scope if isinstance(scope, dict) else None
+
+
+def active() -> dict[str, Any] | None:
+    return _ACTIVE
 
 
 def _bad_float(_s: str) -> Any:
@@ -104,6 +129,14 @@ def _ip(x: str) -> str:
     return x
 
 
+def _http_method(x: str) -> str:
+    # Semantica dupla: um token e um verbo HTTP (maiusculas) ou uma classe conhecida
+    # (minusculas). Qualquer outra coisa e erro de grafia, nao "libera tudo".
+    if x not in HTTP_METHODS and x not in KNOWN_CLASSES:
+        raise ScopeInvalid("methods: verbo HTTP ou classe conhecida: " + x)
+    return x
+
+
 def _ts(x: str) -> _dt.datetime:
     try:
         return _dt.datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
@@ -154,7 +187,7 @@ def validate(s: Any) -> dict[str, Any]:
     if (not isinstance(ports, list) or not ports or not all(_is_int(p) and 1 <= p <= 65535 for p in ports)
             or ports != sorted(set(ports))):
         raise ScopeInvalid("ports: inteiros 1-65535, ordenados, sem repetidos")
-    _str_list(s, "methods")
+    _str_list(s, "methods", _http_method)
     _str_list(s, "exclusions")
     if not _is_int(s["max_rps"]) or s["max_rps"] < 1:
         raise ScopeInvalid("max_rps: inteiro >= 1")
@@ -187,3 +220,169 @@ def window_open(scope: dict[str, Any], now: _dt.datetime | float | None = None) 
     elif now.tzinfo is None:
         now = now.replace(tzinfo=_dt.timezone.utc)
     return _ts(scope["window_from"]) <= now < _ts(scope["window_to"])
+
+
+def window_to_epoch(scope: dict[str, Any]) -> float:
+    """`window_to` em segundos epoch (UTC) — o tecto duro do prazo de um run."""
+    return _ts(scope["window_to"]).timestamp()
+
+
+# --- metodos (verbos e/ou classes) e exclusoes ------------------------------
+# `methods` mistura dois usos reais: verbos HTTP (app/lib/run-requests.ts:
+# DEFAULT_METHODS = GET/HEAD) e nomes de classe (autorizacoes antigas:
+# ["xss","sqli"]). Verbos viram allowlist de verbos; classes viram allowlist de
+# classes. Vazio = GET/HEAD + todas as classes. `exclusions` sao strings livres:
+# uma entrada que casa com uma classe conhecida tira essa classe; uma entrada de
+# caminho/URL tira as URLs correspondentes.
+KNOWN_CLASSES = frozenset((
+    "headers", "cors", "cookies", "reflect", "redirect", "xss", "sqli", "ssti",
+    "lfi", "crlf", "ssrf", "xxe", "cmdi", "nosqli", "upload", "idor", "bfla",
+    "jwt", "csrf", "bypass403", "graphql", "massassign", "reset", "ratelimit",
+    "enum", "domxss", "race", "logic",
+))
+
+
+def _token(value: Any) -> str:
+    return str(value or "").strip().lower()
+
+
+def _method_tokens(scope: dict[str, Any] | None) -> list[str]:
+    if not scope:
+        return []
+    return [str(m).strip() for m in (scope.get("methods") or []) if str(m).strip()]
+
+
+def allowed_methods(scope: dict[str, Any] | None) -> set[str]:
+    """Verbos autorizados.
+
+    - sem scope (bench/testes): todos;
+    - `methods` vazio: GET/HEAD;
+    - so verbos: esses verbos;
+    - so classes (ou classes + verbos): os verbos listados; se nao houver nenhum
+      verbo, as classes podem usar qualquer verbo que precisem.
+    """
+    if not scope:
+        return set(HTTP_METHODS)
+    tokens = _method_tokens(scope)
+    if not tokens:
+        return set(DEFAULT_METHODS)
+    verbs = {t for t in tokens if t in HTTP_METHODS}
+    if verbs:
+        return verbs
+    return set(HTTP_METHODS)
+
+
+def method_allowed(scope: dict[str, Any] | None, method: str) -> bool:
+    return str(method or "GET").strip().upper() in allowed_methods(scope)
+
+
+def excluded_classes(scope: dict[str, Any] | None) -> set[str]:
+    """Classes retiradas por `exclusions` (so entradas que sao nomes de classe)."""
+    if not scope:
+        return set()
+    out: set[str] = set()
+    for raw in scope.get("exclusions") or []:
+        token = _token(raw)
+        if not token or token.startswith(("/", "http://", "https://")):
+            continue
+        if token in KNOWN_CLASSES:
+            out.add(token)
+    return out
+
+
+def allowed_classes(scope: dict[str, Any] | None) -> set[str] | None:
+    """Allowlist de classes vinda de `methods` (menos exclusoes), ou None.
+
+    None = `methods` nao lista classes (so verbos ou vazio): todas as classes valem.
+    """
+    if not scope:
+        return None
+    classes = {t for t in _method_tokens(scope) if t in KNOWN_CLASSES}
+    if not classes:
+        return None
+    return classes - excluded_classes(scope)
+
+
+def class_allowed(scope: dict[str, Any] | None, cls: str) -> bool:
+    """A classe `cls` esta na allowlist de classes (se houver) e nao foi excluida."""
+    name = _token(cls)
+    if not name:
+        return False
+    if not scope:
+        return True
+    allowed = allowed_classes(scope)
+    if allowed is not None and name not in allowed:
+        return False
+    return name not in excluded_classes(scope)
+
+
+def host_matches(scope_host: str, host: str) -> bool:
+    """O host do scope ou um subdominio dele (nunca `alvo.test.evil.com`).
+
+    Para ativo IP vale so o endereco exacto: nao ha subdominio de IP.
+    """
+    base, name = _token(scope_host), _token(host)
+    if not base or not name:
+        return False
+    if name == base:
+        return True
+    try:
+        ipaddress.ip_address(base)
+        return False
+    except ValueError:
+        return name.endswith("." + base)
+
+
+def host_allowed(scope: dict[str, Any] | None, host: str) -> bool:
+    if not scope:
+        return True
+    return host_matches(str(scope.get("host") or ""), host)
+
+
+def _path_hit(path: str, exclusion: str) -> bool:
+    """`/admin` cobre `/admin`, `/admin/` e `/admin/x`, mas nao `/administrator`."""
+    base = "/" + exclusion.split("?", 1)[0].split("#", 1)[0].lstrip("/")
+    if base == "/":
+        return True
+    path = path or "/"
+    return path == base or path.startswith(base.rstrip("/") + "/")
+
+
+def _url_hit(url: str, exclusion: str) -> bool:
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(url)
+        exc = urlsplit(exclusion)
+    except ValueError:
+        return False
+    if exc.scheme and (parts.scheme, parts.netloc) != (exc.scheme, exc.netloc):
+        return False
+    return _path_hit(parts.path or "/", exc.path or "/")
+
+
+def url_allowed(scope: dict[str, Any] | None, url: str) -> bool:
+    """A URL nao cai numa exclusao de caminho/URL do scope.
+
+    Uma exclusao que e nome de classe nao mexe em URL. As outras entradas sao
+    caminho/prefixo: `/admin` e `admin` cobrem `/admin`, `/admin/` e `/admin/x`.
+    """
+    if not scope:
+        return True
+    path = urlsplit(url).path or "/"
+    for raw in scope.get("exclusions") or []:
+        token = str(raw or "").strip()
+        if not token:
+            continue
+        if token.lower().startswith(("http://", "https://")):
+            if _url_hit(url, token):
+                return False
+        elif _token(token) in KNOWN_CLASSES:
+            continue
+        elif _path_hit(path, token):
+            return False
+    return True
+
+
+def filter_urls(scope: dict[str, Any] | None, urls: list[str]) -> list[str]:
+    """Atalho para as etapas: remove URLs excluidas, preservando a ordem."""
+    return [u for u in urls if url_allowed(scope, u)]

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db/client';
 import { users } from '@/db/schema';
@@ -8,7 +8,7 @@ import { apiError, internalError } from '@/lib/api-error';
 import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
 import { resolveClientIpFromHeaders } from '@/lib/client-ip';
 import { LIMITS } from '@/lib/limits';
-import { mailConfigured, sendMail } from '@/lib/mail';
+import { sendMail } from '@/lib/mail';
 import { limit } from '@/lib/ratelimit';
 import { parseBodyLimited } from '@/lib/validate';
 
@@ -98,22 +98,28 @@ export async function POST(request: Request): Promise<Response> {
         'O link vale uma vez só e deixa de funcionar assim que a senha for trocada.',
       ].join('\n');
 
-      const envio = await sendMail({
-        to: email,
-        subject: 'Profanus - redefinir a senha',
-        text: texto,
-        html: `<p>Alguém pediu para redefinir a senha da sua conta no <strong>Profanus</strong>.</p><p><a href="${link}">Redefinir a senha</a> (vale 1 hora)</p><p>Se não foi você, ignore: a senha atual continua valendo.</p>`,
-      });
-      if (!envio.ok) {
-        console.warn(JSON.stringify({ ev: 'reset_mail_failed', ip, error: envio.error }));
+      const enviar = async () => {
+        const envio = await sendMail({
+          to: email,
+          subject: 'Profanus - redefinir a senha',
+          text: texto,
+          html: `<p>Alguém pediu para redefinir a senha da sua conta no <strong>Profanus</strong>.</p><p><a href="${link}">Redefinir a senha</a> (vale 1 hora)</p><p>Se não foi você, ignore: a senha atual continua valendo.</p>`,
+        });
+        if (!envio.ok) {
+          console.warn(JSON.stringify({ ev: 'reset_mail_failed', ip, error: envio.error }));
+        }
+      };
+      // O envio não pode ficar no caminho da resposta: a latência do Resend
+      // distinguia conta existente de inexistente. Em teste, fora do contexto
+      // de request do Next, executa inline.
+      try {
+        after(enviar);
+      } catch {
+        await enviar();
       }
     }
 
-    // {"ok":true}
-    return NextResponse.json(
-      { ok: true, mail: mailConfigured() ? 'enviado' : 'sem-canal' },
-      { status: 202, headers: NO_STORE },
-    );
+    return NextResponse.json({ ok: true }, { status: 202, headers: NO_STORE });
   } catch {
     return internalError();
   }

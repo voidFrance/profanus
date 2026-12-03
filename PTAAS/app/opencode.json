@@ -117,7 +117,7 @@
         "type": "remote",
         "url": "https://thinkui.xyz/mcp",
         "headers": {
-          "Authorization": "Bearer tk_tLsgNY1h6F2PWIh0yllypel3lybWaMsZCSGxA"
+          "Authorization": "Bearer {env:THINKUI_MCP_TOKEN}"
         }
       },
       "magicui": {

@@ -48,7 +48,7 @@ sudo -u profanus git clone <repo> "/srv/profanus/releases/$REL/app"   # ou rsync
 # (detalhe em §5: npm ci && npm run build && npm prune --omit=dev)
 
 # 4. env (detalhe em §3) e migrações (§4)
-sudo install -m 0640 -o root -g profanus /dev/null /etc/profanus/profanus.env
+sudo install -m 0600 -o root -g root /dev/null /etc/profanus/profanus.env
 sudo -u profanus psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f "/srv/profanus/releases/$REL/app/db/migrations/0001_init.sql"
 # ... 0002, policies.sql
@@ -105,7 +105,7 @@ primeira emissão, o HTTP-01 pode falhar. Emitir antes de ligar o proxy, ou usar
   releases/<UTC>/{app/}        # builds imutáveis
   app -> releases/<UTC>/app    # symlink ativo (rollback = trocar o link)
 /etc/profanus/
-  profanus.env                 # root:profanus 0640 (segredos)
+  profanus.env                 # root:root 0600 (segredos; o systemd lê antes de baixar o UID)
   response.nft                 # root:root 0644
 /usr/local/lib/profanus/
   respond.py                   # root:root 0755 (NUNCA em /home)
@@ -183,8 +183,8 @@ umask 077
   echo "PROFANUS_BASE_URL=https://profanus.com.br"
   echo "NODE_ENV=production"
 } | sudo tee /etc/profanus/profanus.env >/dev/null
-sudo chown root:profanus /etc/profanus/profanus.env
-sudo chmod 0640 /etc/profanus/profanus.env
+sudo chown root:root /etc/profanus/profanus.env
+sudo chmod 0600 /etc/profanus/profanus.env
 ```
 
 Notas:
@@ -891,3 +891,61 @@ Validação feita nesta máquina (28/11/2026):
 **Critério de "sobe e cai limpa":** §11 verde numa máquina limpa, `scripts/backup.sh`
 com restore provado, e rollback de app executado uma vez (troca de symlink + restart)
 sem intervenção manual na BD.
+
+---
+
+## 16. Hardening de 2026-12-03
+
+### No repositório
+
+- **Cadastro sem oráculo e sem pre-hijacking:** `POST /api/auth/register` responde
+  `202 {"ok":true}` para e-mail novo ou existente; a conta só nasce em
+  `GET /api/auth/verify-email` (token de 256 bits, sha256 no banco, 24 h) e a senha é
+  definida depois, em `/redefinir`. Migração `0018_pending_registrations.sql`.
+- **Reset de senha sob RLS:** a confirmação agora descobre a org, faz
+  `set_config('app.org_id', …, true)` e confere `rowCount`; antes devolvia 200 sem
+  trocar a senha quando o role era `NOBYPASSRLS`.
+- **Sessão:** `revokeAllSessionsForToken` só aceita token vivo; token revogado/expirado
+  não derruba mais as sessões novas.
+- **Caddy:** `log_skip` para `/redefinir`, `/api/auth/verify-email`, `/p/*` e `/i/*`
+  (token fora do access log); `trusted_proxies` só loopback + ranges publicados da
+  Cloudflare e `client_ip_headers CF-Connecting-IP X-Forwarded-For`.
+- **Segredos:** removido o bearer inline de `app/opencode.json` (agora
+  `Bearer {env:THINKUI_MCP_TOKEN}`); `profanus.env` passa a `root:root 0600` e as units
+  bloqueiam a leitura do ficheiro pelo processo.
+- **Worker/backup:** `staleSec` nunca fica abaixo de `timeout + 5 min`; callback não
+  segue redirects; evidências rejeitam symlink; backup inclui worker e evidências e
+  falha se faltar artefacto; logrotate cobre `worker.log`.
+- **CI:** `npm ci`, `npm audit --omit=dev --audit-level=high`, gitleaks e uma etapa
+  `NOBYPASSRLS` para RLS/autenticação.
+
+### Operador (fora do git)
+
+1. **Cloudflare:** SSL/TLS **Full (strict)**, **Always Use HTTPS**, HSTS sem preload;
+   fechar 80/443 da origem aos ranges da Cloudflare (ou Tunnel) e, se possível, ativar
+   Authenticated Origin Pulls. Sem isso o IP real e o rate limit continuam errados.
+2. **DNS:** DNSSEC na zona + DS no registrador; CAA para as CAs reais da origem e do
+   edge; SPF/DKIM do Resend e DMARC com `rua`, evoluindo para `quarantine`/`reject`.
+3. **E-mail:** instalar `RESEND_API_KEY`, `MAIL_FROM` (domínio verificado) e
+   `MAIL_REPLY_TO` em `/etc/profanus/profanus.env`; sem isso cadastro e reset não saem.
+4. **Deploy:** `npm ci`, migrações com role administrativo, `profanus-worker.service`,
+   `profanus-check.timer`, logrotate e `scripts/backup.sh` com restore provado.
+5. **Token thinkui:** revogar/rotacionar o bearer que estava em `app/opencode.json`,
+   exportar `THINKUI_MCP_TOKEN` no ambiente e limpar o histórico Git se o repositório
+   for partilhado.
+6. **OpenCode:** o token antigo continua no histórico até reescrita; a revogação no
+   fornecedor é obrigatória mesmo depois da remoção do ficheiro.
+
+### Motor (engine)
+
+- **Escopo:** `methods` aceita verbos HTTP e/ou classes; verbos limitam cada pedido,
+  classes limitam o plano, `exclusions` remove classes e caminhos/URLs.
+- **Rede:** `netguard` exige hostname do escopo (ou subdomínio) **e** interseção com os
+  IPs verificados; redirects não trocam de vhost; subfinder e filtrado pelo apex;
+  nuclei corre com `egress="target"`; a corrida usa socket com IP fixado e `n` ≤ 50;
+  browser remoto recusa `file:`/`data:`/opções de Chromium e valida host/porta.
+- **Tempo:** `deadline` do run e o menor entre `run_minutes` e `window_to`; e0/e1/e3
+  cortam antes de ultrapassar a janela.
+- **Evidência:** cookies/tokens/`Set-Cookie` são redigidos em `curl_of`,
+  `report.md/json/sarif` e witnesses; valores de sessão ficam só num vault em memória
+  para o replay; ffuf usa diretório aleatório por run (`umask 077`).

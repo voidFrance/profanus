@@ -17,6 +17,8 @@ const letter = (await import('../lib/authorization-letter.ts')) as typeof import
 const { POST: registerPost } = (await import(
   '../app/api/auth/register/route.ts'
 )) as typeof import('../app/api/auth/register/route');
+const helpers = (await import('./registration-helper.ts')) as typeof import('./registration-helper');
+helpers.disableOutboundMail();
 const { POST: consentsPost } = (await import(
   '../app/api/consents/route.ts'
 )) as typeof import('../app/api/consents/route');
@@ -277,23 +279,29 @@ function registerBody(suffix: string, extra: Record<string, unknown>): Record<st
 
 test('register_records_both_consents_with_ip', { skip: !HAS_DB }, async () => {
   const ip = nextIp();
-  const { status, body } = await json(
-    await registerPost(
-      registerRequest(registerBody('ok', { acceptedTerms: versions.terms, acceptedPrivacy: versions.privacy }), ip),
-    ),
-  );
-  assert.equal(status, 201, JSON.stringify(body));
-  const orgId = body.org?.id ?? body.user?.orgId;
-  const newUser = body.user?.id;
-  assert.ok(orgId && newUser, JSON.stringify(body));
+  const payload = registerBody('ok', {
+    acceptedTerms: versions.terms,
+    acceptedPrivacy: versions.privacy,
+  });
+  const { status, body } = await json(await registerPost(registerRequest(payload, ip)));
+  assert.equal(status, 202, JSON.stringify(body));
+  assert.deepEqual(body, { ok: true });
+
+  const { orgId, userId } = await helpers.completeRegistrationForTest(String(payload.email));
   const rows = await withTenant(orgId, (tx) =>
     tx.execute(sql`SELECT kind, version, host(ip) AS ip, user_agent FROM consents
-                   WHERE user_id = ${newUser}::uuid ORDER BY kind`),
+                   WHERE user_id = ${userId}::uuid ORDER BY kind`),
   );
   assert.deepEqual(rows.rows, [
     { kind: 'privacy', version: versions.privacy, ip, user_agent: 'consent-test/1' },
     { kind: 'terms', version: versions.terms, ip, user_agent: 'consent-test/1' },
   ]);
+
+  const { db } = await import('../db/client.ts');
+  const { orgs } = await import('../db/schema.ts');
+  const { eq } = await import('drizzle-orm');
+  await db.delete(orgs).where(eq(orgs.id, orgId));
+  await helpers.clearPendingRegistration(String(payload.email));
 });
 
 test('register_rejects_stale_terms_version_naming_field', { skip: !HAS_DB }, async () => {
