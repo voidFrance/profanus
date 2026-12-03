@@ -98,8 +98,9 @@ test(
         await claimNonce(tx, nonce, 't', '{"a":1}'),
         await claimNonce(tx, nonce, 't', '{"a":1}'),
         await claimNonce(tx, nonce, 't', '{"a":2}'),
+        await claimNonce(tx, nonce, 'outra-rota', '{"a":1}'),
       ]);
-      assert.deepEqual(results, ['fresh', 'idempotent', 'conflict']);
+      assert.deepEqual(results, ['fresh', 'idempotent', 'conflict', 'conflict']);
 
       await assert.rejects(
         db.transaction(async (tx) => {

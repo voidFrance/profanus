@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import time
 
-from .. import access, access_probes, witness
+from .. import access, access_probes, scope as scope_mod, witness
 from ..contract import Coverage, CoverageRow, StageResult, write_evidence
 from ..ratelimit import TokenBucket
 
@@ -37,7 +37,8 @@ def run(ctx):
     spec = ctx.state.get("accounts_spec") or {}
     raw = ctx.state.get("http_full")
     timeout = ctx.limits.timeout
-    classes = list(access_probes.PROBES)
+    sc = ctx.state.get("scope")
+    classes = [c for c in access_probes.PROBES if scope_mod.class_allowed(sc, c)]
     executed: dict[str, int] = {}
     failed: dict[str, int] = {}
     notes: dict[str, str] = {}
@@ -63,7 +64,10 @@ def run(ctx):
                                  skipped=len(accounts) - len(entered),
                                  note="contas com sessao: " + (", ".join(entered) or "nenhuma")))
 
-    status = {c: access_probes.ready(c, surface, accounts) for c in classes}
+    status = {
+        c: (access_probes.ready(c, surface, accounts) if c in classes else (False, "excluida pelo scope"))
+        for c in access_probes.PROBES
+    }
     deadline = float(ctx.state.get("deadline") or 0)
     for cls in classes:
         ok, why = status[cls]

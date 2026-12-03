@@ -15,6 +15,8 @@ Group=profanus
 WorkingDirectory=/srv/profanus/app
 EnvironmentFile=/etc/profanus/profanus.env
 Environment=NODE_ENV=production
+# O systemd lê o EnvironmentFile como root; o processo não precisa do ficheiro.
+InaccessiblePaths=/etc/profanus/profanus.env
 # 127.0.0.1 apenas: o backend não fala com a rede; quem fala é o Caddy.
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3100
 Restart=on-failure

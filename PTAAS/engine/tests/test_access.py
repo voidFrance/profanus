@@ -69,7 +69,7 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(sorted(c.endpoint.rsplit("/", 1)[-1] for c in cands), ["1", "2"])
         for c in cands:
             self.assertIn("IDOR", c.title)
-            v = witness.verify(c.witness, witness.http_full, timeout=10)
+            v = witness.verify(c.witness, self.ctx.state["http_full"], timeout=10)
             self.assertTrue(v.ok, v.reason)
         self.assertIn("alice", " ".join(c.evidence.get("note", "") for c in cands))
 
@@ -78,47 +78,47 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(len(cands), 1, cands)
         self.assertIn("BFLA", cands[0].title)
         self.assertIn("/admin/stats", cands[0].endpoint)
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_bypass403_abre_o_admin_com_x_original_url(self) -> None:
         cands = self.classes("bypass403")
         self.assertTrue(cands, "o /admin/users devia abrir com um cabecalho")
         self.assertIn("Bypass", cands[0].title)
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_jwt_forjado_abre_o_admin(self) -> None:
         cands = self.classes("jwt")
         self.assertTrue(cands, "um token forjado devia entrar")
         self.assertIn("JWT", cands[0].title)
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_csrf_post_sem_token_com_origin_externo(self) -> None:
         cands = self.classes("csrf")
         self.assertTrue(cands, "o POST /api/profile devia passar sem token")
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_graphql_introspeccao(self) -> None:
         cands = self.classes("graphql")
         self.assertEqual(len(cands), 1, cands)
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_massassign_aceita_role(self) -> None:
         cands = self.classes("massassign")
         self.assertTrue(cands, "o campo role devia ser aceite")
         self.assertIn("persistiu", cands[0].evidence.get("note", ""))
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_reset_poisoning(self) -> None:
         cands = self.classes("reset")
         self.assertEqual(len(cands), 1, cands)
         self.assertIn("evil.example", cands[0].payload)
-        v = witness.verify(cands[0].witness, witness.http_full, timeout=10)
+        v = witness.verify(cands[0].witness, self.ctx.state["http_full"], timeout=10)
         self.assertTrue(v.ok, v.reason)
 
     def test_ratelimit_e_enum(self) -> None:

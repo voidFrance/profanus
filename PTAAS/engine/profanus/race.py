@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from typing import Any
 
-from . import witness
+from . import netguard, scope as scope_mod, witness
 
 UA = "Profanus-race/1.0"
 TAIL = "\r\n"            # o pedaco que fica para o fim: fecha a linha final do pedido
@@ -33,6 +33,39 @@ def _target(url: str) -> tuple[bool, str, int, str]:
     port = p.port or (443 if tls else 80)
     path = (p.path or "/") + (("?" + p.query) if p.query else "")
     return tls, host, int(port), path
+
+
+def _pin(url: str, scope: dict | None = None) -> str:
+    """Valida a URL e devolve o IP fixado pelo netguard para TODOS os sockets da corrida.
+
+    Nada de DNS cru: sem isto, N sockets podiam resolver para enderecos diferentes (ou
+    para dentro da rede) entre a checagem e o connect.
+    """
+    if url.startswith("-"):
+        raise netguard.SsrfBlocked("url invalida: " + url[:120])
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port or (443 if (parts.scheme or "").lower() == "https" else 80)
+    except ValueError as exc:
+        raise netguard.SsrfBlocked("url invalida: " + url[:120]) from exc
+    if (parts.scheme or "").lower() not in ("http", "https") or not parts.hostname:
+        raise netguard.SsrfBlocked("esquema ou host invalido: " + url[:120])
+    sc = scope if scope is not None else scope_mod.active()
+    host = (parts.hostname or "").lower()
+    if sc is not None:
+        if not scope_mod.host_allowed(sc, host):
+            raise netguard.SsrfBlocked("host fora do escopo: " + host)
+        if sc.get("ports") and port not in sc["ports"]:
+            raise netguard.SsrfBlocked("porta fora do escopo: %d" % port)
+        if not scope_mod.url_allowed(sc, url):
+            raise netguard.SsrfBlocked("url excluida pelo escopo: " + url[:120])
+    bound = netguard.bound()
+    if bound is not None:
+        if not scope_mod.host_matches(str(bound.get("host") or ""), host):
+            raise netguard.SsrfBlocked("host fora do escopo: " + host)
+        if bound.get("ports") and port not in bound["ports"]:
+            raise netguard.SsrfBlocked("porta fora do escopo: %d" % port)
+    return netguard.assert_public_url(url)
 
 
 def _request(method: str, path: str, host: str, headers: dict | None, body: Any) -> bytes:
@@ -79,8 +112,9 @@ def _read(sock: socket.socket, deadline: float) -> dict:
             "sha": hashlib.sha256(rest).hexdigest()[:16], "text": text}
 
 
-def _connect(tls: bool, host: str, port: int, timeout: float) -> socket.socket:
-    sock = socket.create_connection((host, port), timeout=timeout)
+def _connect(tls: bool, host: str, port: int, timeout: float, ip: str = "") -> socket.socket:
+    # O socket vai no IP ja validado; SNI/Host continuam a ser o nome do alvo.
+    sock = socket.create_connection((ip or host, port), timeout=timeout)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     if tls:
         ctx = ssl.create_default_context()
@@ -88,11 +122,15 @@ def _connect(tls: bool, host: str, port: int, timeout: float) -> socket.socket:
     return sock
 
 
-def rtt(url: str, timeout: float = 8.0) -> float:
+def rtt(url: str, timeout: float = 8.0, scope: dict | None = None) -> float:
     """O tempo de ida-e-volta de UM pedido simples: a escala contra a qual a janela se mede."""
+    sc = scope if scope is not None else scope_mod.active()
+    if not scope_mod.method_allowed(sc, "GET"):
+        raise scope_mod.MethodNotAllowed("GET")
     tls, host, port, path = _target(url)
+    ip = _pin(url, sc)
     t0 = time.monotonic()
-    sock = _connect(tls, host, port, timeout)
+    sock = _connect(tls, host, port, timeout, ip)
     try:
         sock.sendall(_request("GET", path, host, None, b""))
         _read(sock, time.monotonic() + timeout)
@@ -105,13 +143,18 @@ class Burst:
     """N pedidos identicos, com a janela fechada no ultimo pedaco de cada um."""
 
     def __init__(self, url: str, n: int = 8, method: str = "POST", headers: dict | None = None,
-                 body: Any = "", timeout: float = 8.0) -> None:
+                 body: Any = "", timeout: float = 8.0, scope: dict | None = None) -> None:
         self.url = url
-        self.n = max(2, int(n or 8))
+        try:
+            asked = int(n or 8)
+        except (TypeError, ValueError):
+            asked = 8
+        self.n = min(50, max(2, asked))
         self.method = (method or "POST").upper()
         self.headers = dict(headers or {})
         self.body = body
         self.timeout = float(timeout)
+        self.scope = scope
 
     def request(self) -> dict:
         """O pedido como o Witness o guarda (reexecutavel a mao, com curl)."""
@@ -120,7 +163,11 @@ class Burst:
 
     def fire(self) -> dict:
         """Abre N sockets, manda o pedido em duas partes e fecha a janela em lockstep."""
+        sc = self.scope if self.scope is not None else scope_mod.active()
+        if not scope_mod.method_allowed(sc, self.method):
+            raise scope_mod.MethodNotAllowed(self.method)
         tls, host, port, path = _target(self.url)
+        ip = _pin(self.url, sc)
         raw = _request(self.method, path, host, self.headers, self.body)
         head_part, tail = raw[:-len(TAIL)], raw[-len(TAIL):]
         socks: list[socket.socket] = []
@@ -129,7 +176,7 @@ class Burst:
         try:
             for _ in range(self.n):
                 try:
-                    socks.append(_connect(tls, host, port, self.timeout))
+                    socks.append(_connect(tls, host, port, self.timeout, ip))
                 except OSError as e:
                     out["errors"].append("connect: " + repr(e)[:60])
             if len(socks) < 2:

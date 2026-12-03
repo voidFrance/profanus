@@ -21,7 +21,7 @@ import json
 import time
 import urllib.parse
 
-from .. import agent, plan, witness
+from .. import agent, plan, scope as scope_mod, witness
 from ..contract import Candidate, Coverage, CoverageRow, Observation, StageResult, Witness, write_evidence
 from ..ratelimit import TokenBucket
 
@@ -105,6 +105,9 @@ def _tools(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
         driver = ctx.state.get("browser")
         if driver is None:
             return "sem browser neste run"
+        sc = ctx.state.get("scope")
+        if sc is not None and not scope_mod.method_allowed(sc, "GET"):
+            return "GET fora dos metodos autorizados"
         url = str(args.get("url") or "")
         dom, status, secs, err = driver(url, timeout=max(20, timeout))
         if not status:
@@ -151,6 +154,13 @@ def run(ctx):
     timeout = ctx.limits.timeout
     # `"llm" in state` com valor None e uma decisao explicita: "nao ha modelo". Sem a chave,
     # procura-se um (nodecode sem chave, ou a API por env).
+    sc = ctx.state.get("scope")
+    if sc is not None and not scope_mod.class_allowed(sc, "logic"):
+        ctx.state["coverage_rows"] = plan.merge_rows(
+            ctx.state.get("coverage_rows") or [],
+            [CoverageRow(cls="logic", na="excluida pelo scope")],
+        )
+        return res
     llm = ctx.state["llm"] if "llm" in ctx.state else agent.default_llm()
     if llm is None:
         res.coverage.append(Coverage(stage="e3e", tool="agent", tested=0,

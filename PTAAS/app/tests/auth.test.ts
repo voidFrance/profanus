@@ -213,16 +213,18 @@ test('requireOrg returns userId/orgId or throws 401 UnauthorizedError', async ()
 });
 
 test(
-  'duplicate email registration returns 409',
+  'cadastro nao revela e-mail existente',
   { skip: !process.env.DATABASE_URL ? 'DATABASE_URL not set' : false },
   async () => {
     const registerRoutePath = '../app/api/auth/register/route.ts';
     const { POST: registerPost } = (await import(registerRoutePath)) as typeof import('../app/api/auth/register/route');
     const { currentTerms } = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
+    const helpers = (await import('./registration-helper.ts')) as typeof import('./registration-helper');
+    helpers.disableOutboundMail();
+
     const email = `dup-${Date.now()}@example.com`;
     const payload = {
       email,
-      password: 'ValidPassword123!',
       orgName: 'Duplicate Test Org',
       acceptedTerms: (await currentTerms('terms')).version,
       acceptedPrivacy: (await currentTerms('privacy')).version,
@@ -233,20 +235,77 @@ test(
       'x-real-ip': `198.51.100.${(Date.now() % 200) + 20}`,
     };
 
-    const req1 = new Request('http://localhost/api/auth/register', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    });
-    const res1 = await registerPost(req1);
-    assert.equal(res1.status, 201);
+    const post = () =>
+      registerPost(
+        new Request('http://localhost/api/auth/register', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        }),
+      );
 
-    const req2 = new Request('http://localhost/api/auth/register', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    });
-    const res2 = await registerPost(req2);
-    assert.equal(res2.status, 409);
+    const res1 = await post();
+    assert.equal(res1.status, 202);
+    assert.deepEqual(await res1.json(), { ok: true });
+    assert.equal(res1.headers.get('set-cookie'), null, 'cadastro não abre sessão');
+
+    const { orgId } = await helpers.completeRegistrationForTest(email);
+
+    // E-mail já cadastrado: mesma resposta, sem cookie e sem revelar a conta.
+    const res2 = await post();
+    assert.equal(res2.status, 202);
+    assert.deepEqual(await res2.json(), { ok: true });
+    assert.equal(res2.headers.get('set-cookie'), null);
+
+    const { db } = (await import('../db/client.ts')) as typeof import('../db/client');
+    const { orgs } = (await import('../db/schema.ts')) as typeof import('../db/schema');
+    const { eq } = await import('drizzle-orm');
+    await db.delete(orgs).where(eq(orgs.id, orgId));
+    await helpers.clearPendingRegistration(email);
+  },
+);
+
+test(
+  'logout com token revogado nao derruba sessoes vivas',
+  { skip: !process.env.DATABASE_URL ? 'DATABASE_URL not set' : false },
+  async () => {
+    const { randomUUID } = await import('node:crypto');
+    const { and, eq, isNull } = await import('drizzle-orm');
+    const { db, withTenant } = (await import('../db/client.ts')) as typeof import('../db/client');
+    const { orgs, users, sessions } = (await import('../db/schema.ts')) as typeof import('../db/schema');
+    const {
+      createSession,
+      hashSessionToken,
+      revokeAllSessionsForToken,
+      revokeSessionByToken,
+    } = (await import('../lib/auth.ts')) as typeof import('../lib/auth');
+
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    await db.insert(orgs).values({ id: orgId, name: 'Logout QA', slug: `logout-${orgId.slice(0, 8)}` });
+    await withTenant(orgId, (tx) =>
+      tx.insert(users).values({
+        id: userId,
+        orgId,
+        email: `logout-${orgId.slice(0, 8)}@qa.profanus.test`,
+        passwordHash: 'x',
+      }),
+    );
+
+    try {
+      const old = await createSession(userId);
+      await revokeSessionByToken(old.token);
+      const live = await createSession(userId);
+
+      assert.equal(await revokeAllSessionsForToken(old.token), 0);
+
+      const [row] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(and(eq(sessions.tokenHash, hashSessionToken(live.token)), isNull(sessions.revokedAt)));
+      assert.ok(row, 'a sessao viva nao pode ser revogada por um token antigo');
+    } finally {
+      await db.delete(orgs).where(eq(orgs.id, orgId));
+    }
   },
 );

@@ -169,7 +169,7 @@ export async function claimNonce(
   `);
   if (inserted.rows.length > 0) return 'fresh';
   const existing = await tx.execute(sql`
-    SELECT body_sha256 FROM hmac_nonces WHERE nonce = ${nonce}
+    SELECT body_sha256 FROM hmac_nonces WHERE nonce = ${nonce} AND route = ${route}
   `);
   const row = existing.rows[0] as { body_sha256: string } | undefined;
   return row?.body_sha256 === digest ? 'idempotent' : 'conflict';

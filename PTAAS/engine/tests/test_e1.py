@@ -135,6 +135,33 @@ class TestHelpers(Base):
         for w in ("/api", "/graphql", "/.git/HEAD", "/.env"):
             self.assertIn(w, words)
 
+    def test_ffuf_usa_diretorio_por_run_com_umask_077(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(e1.tisme, "run_id", return_value="run-teste"):
+            e1._REMOTE_DIRS.pop("run-teste", None)
+            c = _ctx(tmp)
+            directory = e1._remote_dir()
+            ffuf_cmd = e1._ffuf_cmd(c, "https://alvo.test")
+            upload = e1._wordlist_upload_cmd("/api")
+        self.assertTrue(directory.startswith("/tmp/pf-run-teste-"), directory)
+        self.assertGreater(len(directory.rsplit("-", 1)[-1]), 16)   # token aleatorio
+        self.assertNotIn("/tmp/pf-dirs.txt", ffuf_cmd)
+        self.assertNotIn("/tmp/pf-ffuf.json", ffuf_cmd)
+        self.assertIn(directory + "/dirs.txt", ffuf_cmd)
+        self.assertIn(directory + "/ffuf.json", ffuf_cmd)
+        self.assertIn("umask 077", upload)
+        self.assertIn("mkdir -p " + directory, upload)
+        self.assertIn(directory + "/dirs.txt", upload)
+
+    def test_diretorio_remoto_muda_com_o_run(self):
+        with mock.patch.object(e1.tisme, "run_id", return_value="run-a"):
+            e1._REMOTE_DIRS.pop("run-a", None)
+            a = e1._remote_dir()
+        with mock.patch.object(e1.tisme, "run_id", return_value="run-b"):
+            e1._REMOTE_DIRS.pop("run-b", None)
+            b = e1._remote_dir()
+        self.assertNotEqual(a, b)
+
     def test_katana_parses_fixture_e_grava_evidencia(self):
         with tempfile.TemporaryDirectory() as tmp:
             ev: list = []

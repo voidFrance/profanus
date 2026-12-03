@@ -31,7 +31,7 @@ Artefato único: `scope.json`, canônico, hasheado, guardado por run. Tudo o mai
                      "window": { "from": "...", "to": "...", "tz": "America/Sao_Paulo" },
                      "max_rps": 5,
                      "methods": ["xss","sqli","idor","domxss"],
-                     "exclusions": ["dos","social"],
+                     "exclusions": ["/logout","/admin"],
                      "third_party_infra": null },
   "issued_at": "..." }
 ```

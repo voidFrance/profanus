@@ -44,6 +44,12 @@ SystemCallArchitectures=native
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=CAP_NET_ADMIN
 UMask=0077
+# O processo precisa de nft e do log, não dos segredos da app.
+InaccessiblePaths=/etc/profanus/profanus.env
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=512M
+TasksMax=128
 # /var/log/profanus é criado pelo LogsDirectory da unit profanus.service; se ainda não
 # existir, o respond.py apenas não encontra o log e volta a tentar (não falha o arranque).
 ReadWritePaths=/var/lib/profanus

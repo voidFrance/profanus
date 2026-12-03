@@ -122,6 +122,7 @@ function runWorkerOnce(extraEnv: Record<string, string>): Promise<{
         ...process.env,
         ...extraEnv,
         PROFANUS_ENGINE_REMOTE: 'offline',
+        PROFANUS_ALLOW_FIXTURE_RUNS: '1',
         PROFANUS_EVIDENCE_DIR: EVIDENCE_DIR,
         PROFANUS_WORKER_CONCURRENCY: '1',
         PROFANUS_WORKER_ONCE_MAX: '50',
@@ -166,22 +167,40 @@ test(
     assert.equal(health.res.status, 200, `healthz ${health.res.status}: ${health.text.slice(0, 200)}`);
     console.log(`[e2e] healthz 200 em ${BASE_URL}`);
 
-    // 1. Registo (org nova + sessão).
+    // 1. Registo: 202 uniforme; a conta nasce na confirmação do e-mail.
+    const { currentTerms } = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
+    const [terms, privacy] = await Promise.all([
+      currentTerms('terms'),
+      currentTerms('privacy'),
+    ]);
     const register = await call('/api/auth/register', {
       method: 'POST',
-      body: { email: EMAIL, password: PASSWORD, orgName: ORG_NAME },
+      body: {
+        email: EMAIL,
+        orgName: ORG_NAME,
+        acceptedTerms: terms.version,
+        acceptedPrivacy: privacy.version,
+      },
     });
     if (register.res.status === 404) {
       t.skip('POST /api/auth/register ausente (404) — auth de outra wave não integrada');
       return;
     }
-    assert.equal(register.res.status, 201, `registo ${register.res.status}: ${register.text.slice(0, 300)}`);
-    assert.ok(jar.has('__Host-sess'), 'registo não devolveu __Host-sess');
-    console.log(`[e2e] registo 201 ${EMAIL}`);
+    assert.equal(register.res.status, 202, `registo ${register.res.status}: ${register.text.slice(0, 300)}`);
+    assert.equal(jar.has('__Host-sess'), false, 'cadastro não pode abrir sessão');
 
-    // 2. Logout + login com as mesmas credenciais (prova o login real).
-    await call('/api/auth/logout', { method: 'POST' });
-    jar.clear();
+    const dbUrl = process.env.DATABASE_URL ?? envFromFile('DATABASE_URL');
+    if (dbUrl) process.env.DATABASE_URL = dbUrl;
+    const helpers = (await import('./registration-helper.ts')) as typeof import('./registration-helper');
+    const { setupToken } = await helpers.completeRegistrationForTest(EMAIL);
+    const setup = await call('/api/auth/password-reset/confirm', {
+      method: 'POST',
+      body: { token: setupToken, password: PASSWORD },
+    });
+    assert.equal(setup.res.status, 200, `definir senha ${setup.res.status}: ${setup.text.slice(0, 300)}`);
+    console.log(`[e2e] registo confirmado e senha definida ${EMAIL}`);
+
+    // 2. Login com a senha definida no passo anterior.
     const login = await call('/api/auth/login', {
       method: 'POST',
       body: { email: EMAIL, password: PASSWORD },
@@ -248,14 +267,34 @@ test(
     });
     console.log('[e2e] posse + autorização (fixture) gravadas');
 
-    // 5. Criar run.
+    // 5. Cliente pede o run (202); o operador interno cria o run (201).
     const run = await call('/api/runs', {
       method: 'POST',
       headers: { 'idempotency-key': `w09-run-${Date.now()}` },
       body: { assetId },
     });
-    assert.equal(run.res.status, 201, `run ${run.res.status}: ${run.text.slice(0, 300)}`);
-    const runId = String((run.json?.run as Json | undefined)?.id ?? '');
+    assert.equal(run.res.status, 202, `run ${run.res.status}: ${run.text.slice(0, 300)}`);
+    const requestId = String(run.json?.requestId ?? '');
+    assert.match(requestId, /^[0-9a-f-]{36}$/i);
+
+    const operatorHmac = process.env.PROFANUS_HMAC ?? envFromFile('PROFANUS_HMAC');
+    assert.ok(operatorHmac, 'PROFANUS_HMAC ausente para o operador');
+    const { sign } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
+    const opPayload = { orgId, requestId, operator: 'e2e', mode: 'fixture' };
+    const opBody = JSON.stringify(opPayload);
+    const nonce = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const ts = Math.floor(Date.now() / 1000);
+    const fulfilled = await call('/api/internal/operator/runs', {
+      method: 'POST',
+      headers: {
+        'x-prof-ts': String(ts),
+        'x-prof-nonce': nonce,
+        'x-prof-sig': sign(opBody, ts, nonce, operatorHmac),
+      },
+      body: opPayload,
+    });
+    assert.equal(fulfilled.res.status, 201, `operador ${fulfilled.res.status}: ${fulfilled.text.slice(0, 300)}`);
+    const runId = String(fulfilled.json?.runId ?? '');
     assert.match(runId, /^[0-9a-f-]{36}$/i);
     console.log(`[e2e] run 201 ${runId}`);
 

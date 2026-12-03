@@ -1,45 +1,29 @@
-import { buildCsrfCookieOptions, CSRF_COOKIE_NAME, generateCsrfToken } from '@/lib/csrf';
 import crypto from 'node:crypto';
-import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/db/client';
-import { orgs, users } from '@/db/schema';
-import {
-  buildSessionCookieOptions,
-  createSession,
-  hashPassword,
-  resolveClientIp,
-  SESSION_COOKIE_NAME,
-} from '@/lib/auth';
-import { apiError, conflict, internalError } from '@/lib/api-error';
+import { resolveClientIp } from '@/lib/auth';
+import { apiError, internalError } from '@/lib/api-error';
 import { assertSameOrigin, CsrfError } from '@/lib/csrf';
 import {
   CONSENT_FIELD,
   ConsentVersionError,
   currentTerms,
   LEGAL_KINDS,
-  recordConsents,
 } from '@/lib/consent';
-import { ensureWallet } from '@/lib/credits';
-import { limit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { bodyErrorResponse, LIMITS, readJson } from '@/lib/limits';
+import { sendMail } from '@/lib/mail';
+import { limit, rateLimitExceededResponse } from '@/lib/ratelimit';
+import { createPendingRegistration, findUserByEmail } from '@/lib/registration';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
-// 10 orgs por IP por hora: Argon2 custa ~25 ms de CPU por registo (DoS barato sem isto).
+// 10 pedidos por IP por hora: o cadastro também dispara e-mail e escrita.
 const REGISTER_WINDOW_SEC = 3600;
 const REGISTER_IP_MAX = 10;
+// Reenvio do link: o limite por e-mail evita usar o cadastro como bomba de e-mail.
+const REGISTER_EMAIL_MAX = 3;
 
 const registerSchema = z.object({
   email: z.string().trim().max(255).email().transform((v) => v.normalize('NFC').toLowerCase()),
-  password: z
-    .string()
-    .min(12, 'Password must be at least 12 characters')
-    .max(128)
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/,
-      'Password must contain lowercase, uppercase, and a digit',
-    ),
   orgName: z.string().trim().min(2).max(100),
   // Versão aceita de cada texto; conferida contra a corrente fora do zod (422).
   acceptedTerms: z.string().max(32).optional(),
@@ -53,18 +37,12 @@ function consentRefused(err: ConsentVersionError): Response {
   });
 }
 
-function slugify(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  const suffix = crypto.randomBytes(3).toString('hex');
-  return `${base || 'org'}-${suffix}`;
+function baseUrl(): string {
+  const url = (process.env.PROFANUS_BASE_URL ?? '').trim();
+  return (url.length > 0 ? url : 'https://profanus.com.br').replace(/\/+$/, '');
 }
 
 function isUniqueViolation(err: unknown): boolean {
-  // Drizzle/pg podem embrulhar o erro original (DrizzleQueryError) — segue a cadeia de cause.
   let current: unknown = err;
   for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth++) {
     if (typeof current === 'object' && 'code' in current) {
@@ -73,6 +51,39 @@ function isUniqueViolation(err: unknown): boolean {
     current = (current as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/** Resposta única para e-mail novo, pendente ou já cadastrado. */
+function accepted(): Response {
+  return NextResponse.json({ ok: true }, { status: 202, headers: NO_STORE });
+}
+
+async function sendConfirmation(email: string, token: string, ip: string): Promise<void> {
+  const link = `${baseUrl()}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+  const text = [
+    'Confirme seu e-mail para ativar a organização no Profanus.',
+    '',
+    `Abra este link em até 24 horas: ${link}`,
+    '',
+    'Depois da confirmação você define a senha. Se não foi você, ignore este e-mail: nenhuma conta será criada.',
+  ].join('\n');
+  const envio = await sendMail({ to: email, subject: 'Profanus - confirme seu e-mail', text });
+  if (!envio.ok) {
+    console.warn(JSON.stringify({ ev: 'register_mail_failed', ip, error: envio.error }));
+  }
+}
+
+async function sendExistingNotice(email: string, ip: string): Promise<void> {
+  const text = [
+    'Alguém tentou criar uma organização no Profanus com este e-mail.',
+    '',
+    `Se foi você, entre em ${baseUrl()}/login ou use a recuperação de senha.`,
+    'Se não foi você, ignore este e-mail: nada foi alterado.',
+  ].join('\n');
+  const envio = await sendMail({ to: email, subject: 'Profanus - tentativa de cadastro', text });
+  if (!envio.ok) {
+    console.warn(JSON.stringify({ ev: 'register_existing_mail_failed', ip, error: envio.error }));
+  }
 }
 
 export async function POST(request: Request) {
@@ -109,7 +120,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const { email, password, orgName } = parsed.data;
+  const { email, orgName } = parsed.data;
   const versions = { terms: parsed.data.acceptedTerms, privacy: parsed.data.acceptedPrivacy };
   // Antes do Argon2: recusar o aceite não deve custar CPU.
   try {
@@ -123,90 +134,41 @@ export async function POST(request: Request) {
     if (err instanceof ConsentVersionError) return consentRefused(err);
     return internalError();
   }
-  const passwordHash = await hashPassword(password);
+
+  // O balde por e-mail usa hash: o limitador não guarda PII.
+  const emailKey = crypto.createHash('sha256').update(email).digest('hex').slice(0, 32);
+  const emailLimit = await limit(
+    `register:email:${emailKey}`,
+    REGISTER_EMAIL_MAX,
+    REGISTER_WINDOW_SEC,
+  );
+  if (!emailLimit.ok) {
+    return rateLimitExceededResponse(emailLimit.resetAt);
+  }
+
   const ua = request.headers.get('user-agent') ?? null;
 
   try {
-    const result = await db.transaction(async (tx) => {
-      const [org] = await tx
-        .insert(orgs)
-        .values({
-          name: orgName,
-          slug: slugify(orgName),
-        })
-        .returning({
-          id: orgs.id,
-          name: orgs.name,
-          slug: orgs.slug,
-        });
-
-      if (!org) {
-        throw new Error('Failed to create organization');
-      }
-
-      // Scope app.org_id locally so INSERT into users satisfies FORCE ROW LEVEL SECURITY
-      await tx.execute(sql`SELECT set_config('app.org_id', ${org.id}, true)`);
-
-      // Carteira com saldo 0, sem crédito inicial: todo crédito entra por ajuste admin.
-      await ensureWallet(tx, org.id);
-
-      const [user] = await tx
-        .insert(users)
-        .values({
-          orgId: org.id,
-          email,
-          passwordHash,
-          role: 'owner',
-        })
-        .returning({
-          id: users.id,
-          email: users.email,
-          role: users.role,
-          orgId: users.orgId,
-        });
-
-      if (!user) {
-        throw new Error('Failed to create user');
-      }
-
-      await recordConsents(tx, { userId: user.id, orgId: org.id, ip, ua, versions });
-
-      const session = await createSession(user.id, { ip, ua }, tx);
-      return { org, user, session };
-    });
-
-    const response = NextResponse.json(
-      {
-        user: {
-          id: result.user.id,
-          email: result.user.email,
-          role: result.user.role,
-          orgId: result.user.orgId,
-        },
-        org: {
-          id: result.org.id,
-          name: result.org.name,
-          slug: result.org.slug,
-        },
-      },
-      { status: 201, headers: NO_STORE },
-    );
-
-    response.cookies.set(
-      SESSION_COOKIE_NAME,
-      result.session.token,
-      buildSessionCookieOptions(result.session.expiresAt),
-    );
-    // Double-submit: o cliente lê este cookie e repete no header x-csrf-token.
-    response.cookies.set(CSRF_COOKIE_NAME, generateCsrfToken(), buildCsrfCookieOptions());
-
-    return response;
-  } catch (err) {
-    if (isUniqueViolation(err)) {
-      return conflict('Email already registered');
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      await sendExistingNotice(email, ip);
+      return accepted();
     }
-    // Versão nova publicada entre a conferência e a gravação.
-    if (err instanceof ConsentVersionError) return consentRefused(err);
+
+    const { token } = await createPendingRegistration({
+      email,
+      orgName,
+      acceptedTerms: versions.terms as string,
+      acceptedPrivacy: versions.privacy as string,
+      ip,
+      ua,
+    });
+    await sendConfirmation(email, token, ip);
+    return accepted();
+  } catch (err) {
+    // Duas requisições simultâneas para o mesmo e-mail: uma vence, a outra não
+    // pode virar 409/500 e reabrir o oráculo.
+    if (isUniqueViolation(err)) return accepted();
     return internalError();
   }
 }

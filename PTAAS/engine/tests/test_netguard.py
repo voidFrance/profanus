@@ -189,6 +189,29 @@ class BoundTest(_Scoped):
         with self.assertRaises(netguard.SsrfBlocked):
             netguard.open_pinned(self.url(), timeout=5)
 
+    def test_host_fora_do_escopo_mesmo_com_ip_verificado(self):
+        """So a interseccao de IP nao basta: o nome tambem tem de ser o do escopo."""
+        self.bind()
+        with self.assertRaises(netguard.SsrfBlocked) as cm:
+            netguard.open_pinned("http://outro.test:%d/" % self.port, timeout=5)
+        self.assertIn("host fora do escopo", cm.exception.reason)
+
+    def test_subdominio_do_escopo_conecta(self):
+        self.bind()
+        status, _, body = netguard.open_pinned(
+            "http://www.alvo.test:%d/" % self.port, timeout=5)
+        self.assertEqual((status, body), (200, b"ok"))
+
+    def test_sufixo_do_escopo_nao_e_subdominio(self):
+        self.bind()
+        with self.assertRaises(netguard.SsrfBlocked):
+            netguard.open_pinned("http://alvo.test.evil.com:%d/" % self.port, timeout=5)
+
+    def test_ip_literal_nao_substitui_o_host_do_escopo(self):
+        self.bind()
+        with self.assertRaises(netguard.SsrfBlocked):
+            netguard.open_pinned("http://127.0.0.1:%d/" % self.port, timeout=5)
+
     def test_resolver_default_e_getaddrinfo_e_unbind_limpa(self):
         netguard.set_resolver(None)
         self.assertEqual(netguard._resolve("127.0.0.1", 80), ["127.0.0.1"])
@@ -235,10 +258,20 @@ class RedirectFollowerTest(unittest.TestCase):
             out = netguard.fetch_following("https://alvo.test/a", timeout=5)
         return out, op
 
-    def test_salto_valido_mesmo_host_relativo_e_ip_verificado(self):
-        (status, _, body, final), op = self.follow("/b", "http://203.0.113.7/c")
-        self.assertEqual((status, body, final), (200, b"fim", "http://203.0.113.7/c"))
+    def test_salto_valido_mesmo_host_relativo_e_subdominio(self):
+        (status, _, body, final), op = self.follow("/b", "https://www.alvo.test/c")
+        self.assertEqual((status, body, final), (200, b"fim", "https://www.alvo.test/c"))
         self.assertEqual(op.call_count, 3)
+
+    def test_rejeita_ip_mesmo_verificado(self):
+        """Redirect para o IP verificado troca o vhost: nao e o host do escopo."""
+        for loc in ("http://203.0.113.7/c", "https://203.0.113.7/"):
+            with self.assertRaises(netguard.SsrfBlocked, msg=loc):
+                self.follow(loc)
+
+    def test_rejeita_subdominio_falso(self):
+        with self.assertRaises(netguard.SsrfBlocked):
+            self.follow("https://alvo.test.evil.com/x")
 
     def test_rejeita_esquema(self):
         for loc in ("ftp://alvo.test/x", "file:///etc/passwd", "gopher://alvo.test/"):
@@ -264,8 +297,8 @@ class RedirectFollowerTest(unittest.TestCase):
             self.follow("/1", "/2", "/3", "/4")
         self.assertIn("saltos", cm.exception.reason)
 
-    def test_authorization_nao_atravessa_para_ip(self):
-        seq = [(302, {"Location": "http://203.0.113.7/x"}, b""), (200, {}, b"")]
+    def test_authorization_nao_atravessa_para_outro_host(self):
+        seq = [(302, {"Location": "https://www.alvo.test/x"}, b""), (200, {}, b"")]
         with mock.patch.object(netguard, "open_pinned", side_effect=seq) as op:
             netguard.fetch_following("https://alvo.test/a", headers={"Authorization": "t"})
         self.assertNotIn("Authorization", op.call_args_list[1].kwargs["headers"])

@@ -1,7 +1,19 @@
-# Profanus — rotação do log da app. systemd mantém o fd aberto em append; por isso
-# copytruncate (o respond.py deteta truncagem e recomeça o offset).
+# Profanus — rotação dos logs da app e do worker. systemd mantém o fd aberto em
+# append; por isso copytruncate (o respond.py deteta truncagem e recomeça o offset).
 # Instalar: /etc/logrotate.d/profanus   (root:root 0644)
 /var/log/profanus/app.log {
+    daily
+    maxsize 50M
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    su profanus profanus
+}
+
+/var/log/profanus/worker.log {
     daily
     maxsize 50M
     rotate 14

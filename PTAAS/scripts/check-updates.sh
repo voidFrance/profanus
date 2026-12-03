@@ -2,7 +2,7 @@
 # Profanus — vigilância semanal: CVEs dos pacotes, updates pendentes, digests das imagens.
 # Corre como utilizador normal; só lê. Instalar como timer systemd (ver docs/OPERACAO.md).
 set -uo pipefail
-R=/home/teteu/profanus/PTAAS
+R="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK="$R/deploy/images.lock"
 NOW=$(mktemp)
 trap 'rm -f "$NOW"' EXIT

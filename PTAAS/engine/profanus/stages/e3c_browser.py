@@ -22,7 +22,7 @@ import secrets
 import time
 import urllib.parse
 
-from .. import browser, plan, witness
+from .. import browser, plan, scope as scope_mod, witness
 from ..contract import Candidate, Coverage, CoverageRow, Observation, StageResult, Witness, write_evidence
 from ..ratelimit import TokenBucket
 
@@ -91,6 +91,13 @@ def run(ctx):
     timeout = ctx.limits.timeout
     mode = browser.where()
     classes = ["domxss"]
+    sc = ctx.state.get("scope")
+    if sc is not None and not scope_mod.class_allowed(sc, "domxss"):
+        ctx.state["coverage_rows"] = plan.merge_rows(
+            ctx.state.get("coverage_rows") or [],
+            [CoverageRow(cls="domxss", na="excluida pelo scope")],
+        )
+        return res
 
     def rows(tested: int, failed: int, na: str, note: str) -> list[CoverageRow]:
         row = (CoverageRow(cls="domxss", na=na) if na else

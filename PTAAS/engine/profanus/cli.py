@@ -32,10 +32,21 @@ def _utcnow():
 def _unenforceable(e: BaseException) -> bool:
     if isinstance(e, Unenforceable):
         return True
-    if isinstance(e, netguard.SsrfBlocked) and getattr(e, "reason", "") == "dns_drift":
-        return True
+    if isinstance(e, netguard.SsrfBlocked):
+        # netguard anexa detalhe ("dns_drift: host resolve para ..."): o prefixo manda.
+        if str(getattr(e, "reason", "")).startswith("dns_drift"):
+            return True
     egress = getattr(tisme, "EgressUnavailable", None)
     return isinstance(egress, type) and isinstance(e, egress)
+
+
+def _run_deadline(scope: dict | None, run_minutes: int, now: float | None = None) -> float:
+    """Tecto do run: o menor entre `run_minutes` e o fim da janela autorizada."""
+    base = time.time() if now is None else float(now)
+    deadline = base + max(1, int(run_minutes)) * 60
+    if scope is not None:
+        deadline = min(deadline, scopemod.window_to_epoch(scope))
+    return deadline
 
 STAGES = "e0,e1,e2,e3,e3b,e4,e5"
 
@@ -60,6 +71,8 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         resume: bool = False, scope: dict | None = None, scope_sha256: str = "") -> Run:
     import os
     os.makedirs(out, exist_ok=True)
+    # Um run anterior pode ter caido antes do finally: nunca herdar o scope dele.
+    scopemod.set_active(None)
 
     def _window() -> None:
         if scope is not None and not scopemod.window_open(scope, _utcnow()):
@@ -67,6 +80,8 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
     _window()
     ctx = Context(run_id=scope["run_id"] if scope else time.strftime("%Y%m%d-%H%M%S"), asset=asset, workdir=out,
                   limits=Limits(rps=rps, profile=profile, run_minutes=run_minutes), creds=creds or {}, remote=remote)
+    # O prazo do run nunca passa do fim da janela autorizada (scope.window_to).
+    ctx.state["deadline"] = _run_deadline(scope, ctx.limits.run_minutes)
     offline = remote.strip().lower() in ("", "offline", "fixtures", "local")
     if offline:
         tisme.enable_offline()
@@ -87,8 +102,6 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         # F0: em run real os portoes reexecutam de verdade (antes so existia no sandbox).
         ctx.state.setdefault("probe", gates.http_probe(timeout=ctx.limits.timeout))
         ctx.state.setdefault("http_full", wtn.http_full)
-        # tecto do run inteiro: as etapas cortam o plano quando o tempo acaba (cobertura honesta)
-        ctx.state["deadline"] = time.time() + max(1, int(ctx.limits.run_minutes)) * 60
     # F2: o intake das contas. Sem ele o E3b diz 'nao testado, sem contas' em vez de fingir.
     if accounts:
         ctx.state["accounts_spec"] = accounts
@@ -117,6 +130,8 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         else:
             print("oast: indisponivel (" + "; ".join(oast.errors[-1:]) + ")")
     reuse = bool(resume)       # reaproveita o prefixo ja feito; no primeiro buraco, para
+    # Browser/witness/race consultam o scope ativo para recusar verbos fora de `methods`.
+    scopemod.set_active(scope)
     try:
         for s in [x.strip() for x in stages.split(",") if x.strip()]:
             _window()
@@ -147,6 +162,7 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
             ctx.state[s] = res
             dump(f"{out}/stage-{s}.json", res)
     finally:
+        scopemod.set_active(None)
         if oast is not None:
             oast.stop()
     r.finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

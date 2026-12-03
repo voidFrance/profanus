@@ -193,10 +193,18 @@ export async function revokeAllSessionsForToken(
   const { db } = await import('../db/client');
   const { sessions } = await import('../db/schema');
   const exec = executor ?? db;
+  const now = new Date();
   const [row] = await exec
     .select({ userId: sessions.userId })
     .from(sessions)
-    .where(eq(sessions.tokenHash, hashSessionToken(token)))
+    .where(
+      and(
+        eq(sessions.tokenHash, hashSessionToken(token)),
+        isNull(sessions.revokedAt),
+        gt(sessions.expiresAt, now),
+        gt(sessions.absoluteExpiresAt, now),
+      ),
+    )
     .limit(1);
   if (!row) return 0;
   const revoked = await exec

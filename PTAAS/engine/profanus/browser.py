@@ -20,7 +20,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from . import netguard, tisme
+from . import netguard, scope as scope_mod, tisme
 
 BINS = ("google-chrome", "chromium", "chromium-browser", "google-chrome-stable")
 REMOTE_BINS = "google-chrome chromium"
@@ -71,8 +71,44 @@ def available() -> bool:
 
 
 def _argv(binary: str, url: str, budget_ms: int, profile_dir: str) -> list[str]:
+    if url.startswith("-"):
+        # Sem isto o chromium le a URL como opcao (injecao de argumentos).
+        raise BrowserUnavailable("URL de browser nao pode comecar por '-': " + url[:80])
     return [binary, *FLAGS, "--user-data-dir=" + profile_dir,
             "--virtual-time-budget=%d" % budget_ms, "--dump-dom", url]
+
+
+def _remote_url(url: str, scope: dict | None = None) -> str:
+    """O browser no tisme so navega http(s) dentro do escopo vinculado."""
+    if url.startswith("-"):
+        raise BrowserUnavailable("URL de browser nao pode comecar por '-': " + url[:80])
+    try:
+        parts = urlsplit(url)
+        port = parts.port or (443 if (parts.scheme or "").lower() == "https" else 80)
+    except ValueError as exc:
+        raise BrowserUnavailable("URL de browser invalida: " + url[:80]) from exc
+    if (parts.scheme or "").lower() not in ("http", "https") or not parts.hostname:
+        raise BrowserUnavailable("browser remoto so http/https: " + url[:80])
+    sc = scope if scope is not None else scope_mod.active()
+    if not scope_mod.method_allowed(sc, "GET"):
+        raise BrowserUnavailable("metodo GET fora do scope")
+    host = (parts.hostname or "").lower()
+    if sc is not None:
+        if not scope_mod.host_allowed(sc, host):
+            raise BrowserUnavailable("host fora do escopo: " + host)
+        if sc.get("ports") and port not in sc["ports"]:
+            raise BrowserUnavailable("porta fora do escopo: %d" % port)
+        if not scope_mod.url_allowed(sc, url):
+            raise BrowserUnavailable("url excluida pelo escopo: " + url[:80])
+    bound = netguard.bound()
+    if bound is not None:
+        if not scope_mod.host_matches(str(bound.get("host") or ""), host):
+            raise BrowserUnavailable("host fora do escopo: " + host)
+        if bound.get("ports") and port not in bound["ports"]:
+            raise BrowserUnavailable("porta fora do escopo: %d" % port)
+    # Ponto unico de rede: valida (e, com bind, fixa o IP) antes de o chrome navegar.
+    netguard.assert_public_url(url)
+    return url
 
 
 class BrowserUnavailable(Exception):
@@ -99,21 +135,33 @@ def _bwrap_prefix(profile_dir: str, share_net: bool, fixture_dir: str = "") -> l
     return argv
 
 
-def local_argv(binary: str, url: str, budget_ms: int, profile_dir: str) -> list[str]:
+def local_argv(binary: str, url: str, budget_ms: int, profile_dir: str,
+               scope: dict | None = None) -> list[str]:
     """argv do chromium local: dentro de `bwrap --unshare-net`, so contra file:/data:.
 
     O unico http(s) local e o laboratorio em loopback, e so SEM escopo vinculado (bench e
     testes; num run com escopo nao ha chromium local); qualquer outro URL e recusado.
+    `file:`/`data:` tambem so existem sem escopo: com bind, o browser e sempre remoto.
     """
+    if url.startswith("-"):
+        raise BrowserUnavailable("URL de browser nao pode comecar por '-': " + url[:80])
     scheme = (urlsplit(url).scheme or "").lower()
+    sc = scope if scope is not None else scope_mod.active()
+    if scheme in ("http", "https") and not scope_mod.method_allowed(sc, "GET"):
+        raise BrowserUnavailable("metodo GET fora do scope")
+    if sc is not None and not scope_mod.url_allowed(sc, url):
+        raise BrowserUnavailable("url excluida pelo escopo: " + url[:80])
+    bound = netguard.bound() is not None
     fixture_dir = ""
     if scheme in ("file", "data"):
+        if bound:
+            raise BrowserUnavailable("file:/data: so sem escopo vinculado: " + url[:80])
         share = False
         if scheme == "file":
             fixture_dir = os.path.dirname(urlsplit(url).path) or ""
             if not os.path.isdir(fixture_dir):
                 fixture_dir = ""
-    elif (scheme in ("http", "https") and netguard.bound() is None
+    elif (scheme in ("http", "https") and not bound
           and (urlsplit(url).hostname or "") in ("127.0.0.1", "localhost", "::1")):
         share = True
     else:
@@ -122,12 +170,14 @@ def local_argv(binary: str, url: str, budget_ms: int, profile_dir: str) -> list[
     return _bwrap_prefix(profile_dir, share, fixture_dir) + _argv(binary, url, budget_ms, profile_dir)
 
 
-def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, float, str]:
+def dom(url: str, timeout: int = 30, budget_ms: int = 3000,
+        scope: dict | None = None) -> tuple[str, int, float, str]:
     """Carrega `url` num Chromium e devolve (dom, status, segundos, erro).
 
     status: 200 quando o browser correu e devolveu DOM, 0 quando nao correu. E um sinal do
     BROWSER, nao do alvo — o status do alvo nao existe quando quem o pede e o JavaScript.
     """
+    sc = scope if scope is not None else scope_mod.active()
     mode = where()
     if not mode:
         return "", 0, 0.0, "sem browser (nem local nem no tisme)"
@@ -135,7 +185,7 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, f
     t0 = time.monotonic()
     try:
         if mode == "local":
-            argv = local_argv(local_bin(), url, budget_ms, profile_dir)
+            argv = local_argv(local_bin(), url, budget_ms, profile_dir, sc)
             proc = subprocess.run(argv, capture_output=True, timeout=timeout,
                                   start_new_session=True)
             out = proc.stdout.decode("utf-8", "replace")
@@ -144,6 +194,7 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, f
         else:
             # No tisme: um `timeout` do lado de la mata o chrome mesmo que o ssh caia —
             # senao o processo fica orfao a queimar um nucleo para sempre.
+            _remote_url(url, sc)
             inner = " ".join(shlex.quote(a) for a in _argv(remote_bin(), url, budget_ms,
                                                            profile_dir))
             cmd = ("timeout -s KILL %d %s; rm -rf %s" % (int(timeout), inner,

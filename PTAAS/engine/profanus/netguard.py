@@ -124,12 +124,47 @@ def is_public(raw: str) -> bool:
     return not any(ip in net for net in _NETS if net.version == ip.version)
 
 
+def _host_only(raw: str) -> str:
+    return str(raw or "").strip().lower().rstrip(".")
+
+
+def _is_ip_literal(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host.strip("[]").split("%")[0])
+    except ValueError:
+        return False
+    return True
+
+
+def _host_in_scope(host: str, scope_host: str) -> bool:
+    """O nome tem de ser o do escopo ou um subdominio dele.
+
+    IP literal so casa exacto: nao ha subdominio de IP, e aceitar o IP verificado
+    como Host deixaria qualquer vhost desse endereco passar por escopo.
+    """
+    h, s = _host_only(host), _host_only(scope_host)
+    if not h or not s:
+        return False
+    if h == s:
+        return True
+    if _is_ip_literal(s):
+        return False
+    return h.endswith("." + s)
+
+
 def _resolve_bound(host: str, port: int) -> str:
-    """Escopo ativo: conecta so a um endereco que o DNS de AGORA e o verify de ONTEM
-    ambos reconhecem. Interseccao vazia = o nome mudou de dono."""
+    """Escopo ativo: o nome tem de ser o host vinculado (ou subdominio) E resolver
+    para um endereco que o DNS de AGORA e o verify de ONTEM ambos reconhecem.
+
+    So a interseccao de IP nao basta: sem o nome, qualquer vhost do IP verificado
+    passaria por escopo. Interseccao vazia = o nome mudou de dono.
+    """
     assert _BOUND is not None
     if _BOUND["ports"] and port not in _BOUND["ports"]:
         raise SsrfBlocked("porta fora do escopo: %d" % port)
+    if not _host_in_scope(host, _BOUND["host"]):
+        raise SsrfBlocked("host fora do escopo: %s (escopo %s)"
+                          % (host, _BOUND["host"]))
     try:
         addrs = [_norm(a) for a in _resolve(host, port)]
     except (socket.gaierror, OSError) as exc:
@@ -229,7 +264,10 @@ def open_pinned(url: str, timeout: int = 20, headers: dict[str, Any] | None = No
 
 def _hop_ok(url: str, origin_host: str) -> None:
     """Um salto de redirect so passa com esquema http(s), porta 80/443 e destino que ja
-    era nosso: o host do escopo (ou o do pedido, sem escopo) ou um IP verificado."""
+    era nosso: o host do escopo (ou o do pedido, sem escopo) ou um subdominio dele.
+
+    IP verificado nao e destino de redirect: o Host tem de continuar a ser o nome
+    vinculado, senao o salto troca o vhost sem passar pela regra do escopo."""
     try:
         parts = urlsplit(url)
         port = parts.port or DEFAULT_PORTS.get(parts.scheme, 0)
@@ -241,9 +279,7 @@ def _hop_ok(url: str, origin_host: str) -> None:
         raise SsrfBlocked("redirect: porta fora de 80/443: %s" % port)
     host = parts.hostname.lower()
     scope_host = _BOUND["host"] if _BOUND is not None else origin_host
-    if host == scope_host:
-        return
-    if _BOUND is not None and _norm(host) in _BOUND["ips"]:
+    if _host_in_scope(host, scope_host):
         return
     raise SsrfBlocked("redirect: host fora do escopo: " + host)
 

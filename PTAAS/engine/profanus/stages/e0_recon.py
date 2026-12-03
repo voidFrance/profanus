@@ -33,7 +33,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from .. import tisme
+from .. import scope as scope_mod, tisme
 from ..contract import Context, Coverage, Observation, StageResult, write_evidence
 
 STAGE = "e0"
@@ -247,11 +247,17 @@ def _subdomains(ctx: Context, bucket: TokenBucket, cov: list[Coverage],
         errs.append(f"subfinder rc={rc}: {out.strip()[-200:]}")
 
     names: list[str] = []
-    truncated = 0
+    truncated = skipped = 0
+    apex = _valid_host(ctx.asset.value) or ctx.asset.value.strip().lower()
     for line in out.splitlines():
         s = line.strip().lower().rstrip(".")
         host = _valid_host(s)
         if not host or " " in s:
+            continue
+        # subfinder e passivo e devolve nomes de fontes de terceiros: so o apex e
+        # subdominios dele sao do ativo autorizado; o resto nao vira alvo nem observacao.
+        if not _in_scope(host, apex):
+            skipped += 1
             continue
         if host in names:
             continue
@@ -259,9 +265,13 @@ def _subdomains(ctx: Context, bucket: TokenBucket, cov: list[Coverage],
             truncated += 1
             continue
         names.append(host)
-    note = "passivo" + (f"; {truncated} cortados" if truncated else "")
+    note = "passivo"
+    if skipped:
+        note += f"; {skipped} fora de escopo"
+    if truncated:
+        note += f"; {truncated} cortados"
     cov.append(Coverage(stage=STAGE, tool="subfinder", tested=len(names),
-                        skipped=truncated, note=note))
+                        skipped=skipped + truncated, note=note))
     return names
 
 
@@ -494,14 +504,30 @@ def run(ctx: Context) -> StageResult:
         cov.append(Coverage(stage=STAGE, tool="dry_run", tested=0,
                             note="nenhuma ferramenta executada"))
         return StageResult(stage=STAGE, coverage=cov, seconds=round(time.time() - t0, 2))
+    sc = ctx.state.get("scope")
+    if sc is not None and not scope_mod.method_allowed(sc, "GET"):
+        cov.append(Coverage(stage=STAGE, tool="scope",
+                            note="GET fora dos metodos autorizados"))
+        return StageResult(stage=STAGE, coverage=cov, seconds=round(time.time() - t0, 2))
     errs: list[str] = []
     evidence: list[dict] = []
     hosts: list[Observation] = []
     kept: list[Observation] = []
     components: list[Observation] = []
+    deadline = float(ctx.state.get("deadline") or 0)
+
+    def _cut() -> StageResult:
+        cov.append(Coverage(stage=STAGE, tool="deadline",
+                            note="prazo do run/janela de autorizacao"))
+        return StageResult(stage=STAGE, observations=kept + components, coverage=cov,
+                           errors=errs, seconds=round(time.time() - t0, 2),
+                           evidence=evidence)
+
     try:
         bucket = TokenBucket(ctx.limits.rps)
         apex = _valid_host(ctx.asset.value) or ctx.asset.value.strip().lower()
+        if deadline and time.time() > deadline:
+            return _cut()
         subs = _subdomains(ctx, bucket, cov, errs, evidence)
         targets = _dedupe(([apex] if apex else []) + subs)
         if len(targets) > MAX_TARGETS:
@@ -510,6 +536,8 @@ def run(ctx: Context) -> StageResult:
                                 note=f"cortado em {MAX_TARGETS}"))
             targets = targets[:MAX_TARGETS]
 
+        if deadline and time.time() > deadline:
+            return _cut()
         sans = _tls_sans(ctx, targets, bucket, cov, errs, evidence)
         if sans:
             merged = _dedupe(targets + sans)
@@ -520,7 +548,11 @@ def run(ctx: Context) -> StageResult:
                 merged = merged[:MAX_TARGETS]
             targets = merged
 
+        if deadline and time.time() > deadline:
+            return _cut()
         resolved = _resolve(ctx, targets, bucket, cov, errs, evidence)
+        if deadline and time.time() > deadline:
+            return _cut()
         hosts = _httpx(ctx, targets, resolved, bucket, cov, errs, evidence)
 
         hosts.sort(key=lambda o: (0 if o.data.get("host") == apex else 1,

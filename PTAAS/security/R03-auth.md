@@ -46,8 +46,8 @@
 ## Lacunas que ainda ficam (para as rondas seguintes)
 
 1. **Sem limite de sessões por utilizador** — N logins criam N linhas; um bot pode inflar a tabela.
-2. **Registo devolve 409 "Email already registered"** → enumeração de contas. Alternativa: resposta
-   idêntica (201) + e-mail de confirmação.
+2. **Registo não revela mais contas** — 202 uniforme para e-mail novo/existente; a conta
+   nasce só após confirmação do e-mail e a senha é definida nesse fluxo (sem pre-hijacking).
 3. **Sem verificação de password comprometida (HIBP/k-anonymity)** e sem bloqueio por password repetida.
 4. **Sem MFA/TOTP** — e sem step-up para ações destrutivas (apagar org, rodar chaves).
 5. **Sessão não está ligada ao IP/UA** para deteção de roubo de cookie (só regista).

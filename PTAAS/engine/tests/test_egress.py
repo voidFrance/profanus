@@ -55,9 +55,22 @@ class WrapTest(unittest.TestCase):
                                    "203.0.113.7,2001:4860::1"])
 
     def test_ativo_com_porta_80_e_443_apenas(self) -> None:
-        netguard.bind("alvo.test", [IP4], [443, 8443])
+        netguard.bind("alvo.test", [IP4], [80, 443])
         tok = _tokens(tisme.wrap("x", "target"))
-        self.assertEqual(tok[tok.index("--allow") + 1], "203.0.113.7:443")
+        self.assertEqual(tok[tok.index("--allow") + 1],
+                         "203.0.113.7:80,203.0.113.7:443")
+
+    def test_porta_fora_de_80_443_nao_cai_em_fallback(self) -> None:
+        """Scope com 8443 nao autoriza varrer 80/443: fecha em vez de alargar."""
+        for ports in ([8443], [443, 8443], [80, 8080]):
+            netguard.bind("alvo.test", [IP4], ports)
+            with self.assertRaises(tisme.EgressUnavailable, msg=str(ports)):
+                tisme.wrap("x", "target")
+
+    def test_scope_sem_portas_fecha(self) -> None:
+        netguard.bind("alvo.test", [IP4], [])
+        with self.assertRaises(tisme.EgressUnavailable):
+            tisme.wrap("x", "target")
 
     def test_ativo_com_aspas_e_ponto_e_virgula_nao_vira_sintaxe(self) -> None:
         asset = ";rm -rf /"
@@ -168,7 +181,9 @@ class ClassificationTest(unittest.TestCase):
 
     def test_e1(self) -> None:
         got = self.classes(e1_surface)
-        self.assertEqual(sorted(got), ["none", "passive", "target", "target", "target"])
+        # o upload da wordlist tambem corre no cerco target: o ffuf (prof-scan) tem de
+        # ler/escrever no diretorio 077 do run.
+        self.assertEqual(sorted(got), ["passive", "target", "target", "target", "target"])
 
     def test_sem_cerco_o_estagio_nao_engole_a_excecao(self) -> None:
         for mod in (e0_recon, e1_surface):

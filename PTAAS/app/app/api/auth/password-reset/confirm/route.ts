@@ -65,7 +65,22 @@ export async function POST(request: Request): Promise<Response> {
       `);
       const linha = (claimed.rows as unknown as Linha[])[0];
       if (!linha) return false;
-      await tx.update(users).set({ passwordHash: novoHash }).where(eq(users.id, linha.user_id));
+
+      // users tem FORCE RLS: sem app.org_id o UPDATE afetaria zero linhas e a
+      // rota devolveria 200 sem trocar a senha. Descobre a org antes de escrever.
+      const dono = await tx.execute(sql`
+        select org_id from users where id = ${linha.user_id}
+      `);
+      const orgId = (dono.rows as unknown as { org_id: string }[])[0]?.org_id;
+      if (!orgId) throw new Error('usuario do token sem org');
+      await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+
+      const atualizado = await tx
+        .update(users)
+        .set({ passwordHash: novoHash })
+        .where(eq(users.id, linha.user_id));
+      if (atualizado.rowCount !== 1) throw new Error('falha ao atualizar a senha');
+
       await tx.execute(sql`
         update sessions set revoked_at = now()
         where user_id = ${linha.user_id} and revoked_at is null

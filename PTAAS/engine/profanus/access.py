@@ -36,18 +36,23 @@ a evidencia guarda-o com os valores redigidos.
 """
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import witness
+from .contract import REDACTED, is_sensitive_header, redact_text
 
 ADMINISH = re.compile(r"(?i)^(admin|administrator|root|superuser|staff|owner|manager)$")
 TOKENS = re.compile(r"(?i)^(csrf|xsrf|_token|token|authenticity_token|__requestverificationtoken)$")
-PW = re.compile(r"(?i)(password|passwd|pwd|pass)=([^&\s]+)")
+PW = re.compile(r"(?i)(password|passwd|pwd|pass|senha|token|secret|api[_-]?key|authorization|cookie)"
+                r"=([^&\s]+)")
 # o mesmo segredo em JSON ({"password":"..."}) — o Juice Shop e muitos outros levam corpo JSON
-PW_JSON = re.compile(r"(?i)(\"(?:password|passwd|pwd|pass)\"\s*:\s*\")([^\"]*)(\")")
+PW_JSON = re.compile(r"(?i)(\"(?:password|passwd|pwd|pass|senha|token|secret|api[_-]?key|"
+                     r"authorization|cookie)\"\s*:\s*\")([^\"]*)(\")")
 
 
 def rank_of(role: str) -> int:
@@ -69,9 +74,89 @@ def subst(value: str, base: str = "", ident: str = "") -> str:
 
 
 def redact(text: str) -> str:
-    """Tira as passwords da evidencia, em query string e em JSON."""
-    out = PW.sub(lambda m: m.group(1) + "=***", text or "")
-    return PW_JSON.sub(lambda m: m.group(1) + "***" + m.group(3), out)
+    """Tira segredos da evidencia: password/passwd/pwd/pass/senha/token/secret/api_key/
+    authorization/cookie, em query string, JSON, URL com userinfo ou linha de header."""
+    return redact_text(text)
+
+
+def _redact_optional(value: Any) -> Any:
+    return None if value is None else redact(str(value))
+
+
+def _seal_label(label: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", label or "session")[:40] or "session"
+
+
+SESSION_REF_HEADER = "X-Profanus-Session-Ref"
+
+
+def seal_headers(headers: dict[str, Any] | None, vault: dict[str, Any],
+                 label: str = "session") -> dict[str, Any]:
+    """Headers para testemunho/evidencia: sensiveis viram `***`, valor vai ao vault.
+
+    Um header de referencia (sem segredo) diz ao transporte do run qual era o conjunto
+    de valores; o placeholder e deterministico (rotulo + hash), nao carrega o segredo.
+    """
+    out: dict[str, Any] = {}
+    secrets: dict[str, str] = {}
+    who = _seal_label(label)
+    for name, value in (headers or {}).items():
+        if is_sensitive_header(name):
+            secrets[str(name)] = str(value)
+            out[name] = REDACTED
+        else:
+            out[name] = value
+    if secrets:
+        digest = hashlib.sha256(
+            (who + "|" + json.dumps(secrets, sort_keys=True)).encode()).hexdigest()[:12]
+        ref = "***<redacted:%s:%s>" % (who, digest)
+        vault[ref] = secrets
+        out[SESSION_REF_HEADER] = ref
+    return out
+
+
+def resolve_headers(headers: dict[str, Any] | None, vault: dict[str, Any]) -> dict[str, Any]:
+    """Reidrata os placeholders de `seal_headers` para o replay (nunca para evidencia)."""
+    out = dict(headers or {})
+    ref = out.pop(SESSION_REF_HEADER, None)
+    secrets = vault.get(ref) if isinstance(ref, str) else None
+    if isinstance(secrets, dict):
+        for name, value in secrets.items():
+            if out.get(name) == REDACTED:
+                out[name] = value
+        return out
+    # Compatibilidade com placeholders por valor (versoes anteriores do vault).
+    for name, value in list(out.items()):
+        if isinstance(value, str) and isinstance(vault.get(value), str):
+            out[name] = vault[value]
+    return out
+
+
+def vault_transport(http, vault: dict[str, str]):
+    """Transporte que resolve placeholders de sessao so no envio.
+
+    Mantem a assinatura cheia (headers/method/body) quando o transporte de baixo a tem;
+    senao degrada para o que ele aceita, como `witness.fetch` faz.
+    """
+    try:
+        params = set(inspect.signature(http).parameters)
+        var_kw = any(p.kind is p.VAR_KEYWORD
+                     for p in inspect.signature(http).parameters.values())
+    except (TypeError, ValueError):
+        params, var_kw = {"timeout", "origin"}, False
+
+    def transport(url, timeout=20, origin=None, headers=None, method="GET", body=None):
+        kwargs: dict[str, Any] = {"timeout": timeout, "origin": origin}
+        if "headers" in params or var_kw:
+            kwargs["headers"] = resolve_headers(headers or {}, vault)
+        if "method" in params or var_kw:
+            kwargs["method"] = method
+        if "body" in params or var_kw:
+            kwargs["body"] = body
+        return http(url, **kwargs)
+
+    transport._profanus_vault = True  # type: ignore[attr-defined]
+    return transport
 
 
 @dataclass
@@ -267,19 +352,22 @@ def load(spec: dict[str, Any] | None, http, timeout: int) -> tuple[list[Account]
 
 
 def evidence(accounts: list[Account], surface: Surface) -> str:
-    """O que o relatorio pode mostrar do intake — sem passwords."""
+    """O que o relatorio pode mostrar do intake — sem passwords/tokens/cookies."""
     return json.dumps({
         "accounts": [{"name": a.name, "role": a.role, "rank": a.rank, "id": a.ident,
-                      "ok": a.ok, "why": a.why, "marker": a.marker,
+                      "ok": a.ok, "why": redact(str(a.why)), "marker": a.marker,
                       "samesite": a.samesite(), "bearer": a.bearer(),
                       "login": {"method": a.login.get("method"),
-                                "url": a.login.get("url"),
+                                "url": _redact_optional(a.login.get("url")),
                                 "body": redact(str(a.login.get("body") or ""))}}
                      for a in accounts],
-        "surface": {"idor": surface.idor, "admin": surface.admin,
-                    "graphql": surface.graphql, "reset": surface.reset,
-                    "login": surface.login,
-                    "post": [{"url": p.get("url"), "body": redact(str(p.get("body") or "")),
+        "surface": {"idor": [redact(u) for u in surface.idor],
+                    "admin": [redact(u) for u in surface.admin],
+                    "graphql": [redact(u) for u in surface.graphql],
+                    "reset": [redact(u) for u in surface.reset],
+                    "login": [redact(u) for u in surface.login],
+                    "post": [{"url": _redact_optional(p.get("url")),
+                              "body": redact(str(p.get("body") or "")),
                               "fields": p.get("fields") or {}} for p in surface.post],
                     "admin_marker": surface.admin_marker},
     }, ensure_ascii=False, indent=1)

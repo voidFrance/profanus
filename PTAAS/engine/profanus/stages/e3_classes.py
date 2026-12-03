@@ -9,10 +9,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import time
 import urllib.parse
 
-from .. import netguard, plan, probes, tisme
+from .. import netguard, plan, probes, scope as scope_mod, tisme
 from ..ratelimit import TokenBucket
 from ..witness import _cookies_of
 from ..contract import (AttackUnit, Candidate, Context, Coverage, Observation, StageResult,
@@ -30,6 +31,8 @@ def _get(url, origin=None, timeout=20, http=None):
         # Transporte injetado (teste/duplo) pode levantar: a etapa nunca deixa escapar.
         try:
             return http(url, timeout=timeout, origin=origin)
+        except netguard.SsrfBlocked:
+            raise
         except Exception:
             return 0, {}, b""
     hdrs = {"User-Agent": UA}
@@ -40,7 +43,8 @@ def _get(url, origin=None, timeout=20, http=None):
             url, timeout=timeout, headers=hdrs, method="GET")
         return status, {str(k).lower(): str(v) for k, v in resp_headers.items()}, payload[:65536]
     except netguard.SsrfBlocked:
-        return 0, {}, b""
+        # Fora do escopo/deriva de DNS nao pode virar 'status 0' e o run seguir.
+        raise
     except Exception:
         return 0, {}, b""
 
@@ -201,15 +205,39 @@ def _cwes(cls):
     return out
 
 
-def _nuclei(ctx, urls, cov, evidence=None):
+def _nuclei(ctx, urls, cov, evidence=None, deadline=0.0, scope=None):
     out = []
     if not tisme.have("nuclei"):
         cov.append(Coverage(stage="e3", tool="nuclei", note="missing"))
         return out
+    # Sem scope vinculado (bench/testes) nao ha cerco de egress: nao corre nuclei.
+    if netguard.bound() is None and not tisme.OFFLINE:
+        cov.append(Coverage(stage="e3", tool="nuclei", skipped=len(urls),
+                            note="sem escopo vinculado para egress"))
+        return out
+    # Os templates do nuclei misturam verbos; sem autorizacao explicita de todos,
+    # a etapa nao corre para nao emitir metodo fora do scope.
+    if scope is not None and scope_mod.allowed_methods(scope) != set(scope_mod.HTTP_METHODS):
+        cov.append(Coverage(stage="e3", tool="nuclei", skipped=len(urls),
+                            note="methods do scope nao cobrem todos os verbos dos templates"))
+        return out
+    tags = TAGS
+    if scope is not None:
+        allowed = scope_mod.allowed_classes(scope)
+        if allowed is not None:
+            tags = ",".join(t for t in TAGS.split(",") if t in allowed)
+            if not tags:
+                cov.append(Coverage(stage="e3", tool="nuclei", skipped=len(urls),
+                                    note="nenhuma tag autorizada pelos methods"))
+                return out
     for url in urls[:2]:
+        if deadline and time.time() > deadline:
+            break
         cmd = ("nuclei -u %s -json -severity critical,high,medium -tags %s "
-               "-rl %d -timeout 20 -retries 1 -silent" % (url, TAGS, max(1, int(ctx.limits.rps))))
-        rc, raw = tisme.run(cmd, timeout=420)
+               "-rl %d -timeout 20 -retries 1 -silent"
+               % (shlex.quote(url), tags, max(1, int(ctx.limits.rps))))
+        remaining = 420 if not deadline else max(1, min(420, int(deadline - time.time())))
+        rc, raw = tisme.run(cmd, timeout=remaining, egress="target")
         name = "e3-nuclei-" + url.split("//")[-1].replace("/", "_") + ".jsonl"
         ev = write_evidence(ctx, name, raw, stage="e3")
         if evidence is not None:
@@ -348,6 +376,12 @@ def run(ctx):
                 break
         urls.append(live or ("https://" + h))
 
+    sc = ctx.state.get("scope")
+    urls = scope_mod.filter_urls(sc, urls)
+    if sc is not None and not scope_mod.method_allowed(sc, "GET"):
+        # Sem GET nao ha checagem de cabecalho/CORS/cookie nem nuclei (templates GET).
+        urls = []
+
     e1 = ctx.state.get("e1")
     endpoints = [o for o in getattr(e1, "observations", []) or [] if o.kind == "endpoint"]
     units = plan.build(ctx, urls, endpoints)
@@ -431,8 +465,10 @@ def run(ctx):
     ctx.state["e3_witnesses"] = sum(1 for c in res.candidates if c.witness is not None)
 
     try:
-        res.candidates.extend(_nuclei(ctx, urls, res.coverage, res.evidence))
+        res.candidates.extend(_nuclei(ctx, urls, res.coverage, res.evidence, deadline, sc))
     except Exception as e:
+        if isinstance(e, tisme.EgressUnavailable):
+            raise
         res.errors.append("nuclei: " + repr(e))
     res.seconds = round(time.time() - t0, 2)
     return res
