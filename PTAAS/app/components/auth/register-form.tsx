@@ -167,7 +167,6 @@ export function RegisterForm({ versions }: { versions: ConsentVersions }) {
       />
 
       <ConsentCheckbox
-        versions={versions}
         checked={accepted}
         disabled={pending}
         error={fieldErrors.consent}

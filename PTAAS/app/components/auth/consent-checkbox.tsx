@@ -5,15 +5,13 @@ export interface ConsentVersions {
   privacy: string;
 }
 
-/** Um aceite cobre os dois textos; cada link abre a versão que está sendo aceita. */
+/** Um aceite cobre os dois textos; a versão aceita segue no envio do formulário. */
 export function ConsentCheckbox({
-  versions,
   checked,
   disabled,
   error,
   onChange,
 }: {
-  versions: ConsentVersions;
   checked: boolean;
   disabled?: boolean | undefined;
   error?: string | undefined;
@@ -40,11 +38,11 @@ export function ConsentCheckbox({
           <a href="/termos" target="_blank" rel="noopener" className={linkClass}>
             Termos de Uso
           </a>{" "}
-          (versão {versions.terms}) e a{" "}
+          e a{" "}
           <a href="/privacidade" target="_blank" rel="noopener" className={linkClass}>
             Política de Privacidade
-          </a>{" "}
-          (versão {versions.privacy}).
+          </a>
+          .
         </span>
       </label>
       {error ? (
