@@ -38,10 +38,24 @@ process.env.PROFANUS_BASE_URL = 'https://profanus.test';
 const { POST: pedir } = await import('../app/api/auth/password-reset/route.ts');
 const { POST: confirmar } = await import('../app/api/auth/password-reset/confirm/route.ts');
 
-function req(body: unknown): Request {
+/** Pedido com Origin same-origin (o CSRF da rota é por Origin) e IP controlável. */
+function req(body: unknown, ip?: string): Request {
   return new Request('https://profanus.test/api/auth/password-reset', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-real-ip': `198.51.100.${Math.floor(Math.random() * 200)}` },
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://profanus.test',
+      'x-real-ip': ip ?? `198.51.100.${Math.floor(Math.random() * 200)}`,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Sem Origin e sem cookie: o duplo envio também não tem token. */
+function reqSemCsrf(body: unknown): Request {
+  return new Request('https://profanus.test/api/auth/password-reset', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.199' },
     body: JSON.stringify(body),
   });
 }
@@ -105,4 +119,38 @@ test('token inventado e senha fraca sao recusados', { skip: !HAS_DB }, async () 
   assert.equal(r1.status, 400);
   const r2 = await confirmar(req({ token: 'a'.repeat(43), password: '123456' }));
   assert.equal(r2.status, 400);
+});
+
+test('pedido sem CSRF e recusado com 403 e nao envia e-mail', { skip: !HAS_DB }, async () => {
+  const { orgId, email } = await criarConta();
+  try {
+    ultimo = null;
+    const r = await pedir(reqSemCsrf({ email }));
+    assert.equal(r.status, 403, 'sem Origin nem token, a rota tem de recusar');
+    assert.equal(ultimo, null, 'recusa de CSRF nao dispara e-mail');
+  } finally {
+    await apagar(orgId);
+  }
+});
+
+test('limite e por e-mail: um vizinho de IP nao nega reset a outro e-mail', { skip: !HAS_DB }, async () => {
+  const a = await criarConta();
+  const b = await criarConta();
+  const ip = `203.0.113.${1 + Math.floor(Math.random() * 200)}`;
+  try {
+    // tres pedidos para o mesmo e-mail passam (RESET_MAX_PER_EMAIL = 3)
+    for (let i = 0; i < 3; i += 1) {
+      const r = await pedir(req({ email: a.email }, ip));
+      assert.equal(r.status, 202, `pedido ${i + 1} do mesmo e-mail tem de passar`);
+    }
+    // o quarto, do mesmo e-mail, bate no limite por e-mail
+    const quarto = await pedir(req({ email: a.email }, ip));
+    assert.equal(quarto.status, 429, 'o quarto pedido do mesmo e-mail e barrado');
+    // e um e-mail diferente, no MESMO IP, continua passando (NAT)
+    const outro = await pedir(req({ email: b.email }, ip));
+    assert.equal(outro.status, 202, 'outro e-mail no mesmo IP nao pode herdar o bloqueio');
+  } finally {
+    await apagar(a.orgId);
+    await apagar(b.orgId);
+  }
 });
