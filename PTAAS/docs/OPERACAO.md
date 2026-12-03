@@ -635,7 +635,7 @@ curl -sSI "$BASE/" | grep -Ei \
   'strict-transport|content-security|x-content-type|referrer-policy|permissions-policy|^server|^x-powered-by'
 ```
 
-Esperado: HSTS `max-age=63072000; includeSubDomains; preload`; `nosniff`;
+Esperado: HSTS `max-age=63072000; includeSubDomains`; `nosniff`;
 `Referrer-Policy: no-referrer`; `Permissions-Policy` presente; **uma** CSP com
 `nonce-...` e `strict-dynamic`; sem `Server` nem `X-Powered-By`.
 
