@@ -123,6 +123,9 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
   }
   const input = parsed.data;
   const now = deps.now ?? (() => new Date());
+  // Só a tentativa que obteve 'fresh' pode marcar falha; um erro pré-claim
+  // (ou um replay idempotente) não pode rebaixar um nonce já concluído.
+  let claimed = false;
 
   try {
     const run = await deps.store.findRun(input.run_id);
@@ -157,6 +160,7 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
     if (claim === 'idempotent') {
       return Response.json({ ok: true, idempotent: true }, { status: 200, headers: NO_STORE });
     }
+    claimed = true;
 
     const report = await deps.store.getOrCreateReport(run);
 
@@ -214,10 +218,12 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
       { status: 200, headers: NO_STORE },
     );
   } catch (err) {
-    try {
-      await deps.nonce.markStatus?.(signed.nonce, 500);
-    } catch {
-      // melhor esforço: o nonce pendente expira e libera retry em 10 min.
+    if (claimed) {
+      try {
+        await deps.nonce.markStatus?.(signed.nonce, 500);
+      } catch {
+        // melhor esforço: o nonce pendente expira e libera retry em 10 min.
+      }
     }
     if (err instanceof Error && /PORTAL_SECRET/.test(err.message)) {
       return apiError('internal_error', 'Segredo do portal não configurado (PROFANUS_PORTAL_SECRET)', 500);

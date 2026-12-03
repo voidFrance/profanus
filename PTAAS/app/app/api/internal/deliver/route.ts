@@ -1,5 +1,5 @@
 import { db } from '@/db/client';
-import { claimDeliveryNonce, markNonceStatus } from '@/lib/hmac';
+import { claimDeliveryNonce, markDeliveryNonceStatus } from '@/lib/hmac';
 import { createResendMailer } from '@/lib/mailer';
 import { handleDeliver } from '@/lib/operator/deliver';
 import { dbDeliverStore } from '@/lib/operator/store';
@@ -10,7 +10,7 @@ const nonce = {
   claim: (value: string, route: string, rawBody: string) =>
     db.transaction((tx) => claimDeliveryNonce(tx, value, route, rawBody)),
   markStatus: (value: string, status: number) =>
-    db.transaction((tx) => markNonceStatus(tx, value, status)),
+    db.transaction((tx) => markDeliveryNonceStatus(tx, value, status)),
 };
 
 /** Entrega de um run ao cliente (HMAC com nonce). Lógica em lib/operator/deliver.ts. */

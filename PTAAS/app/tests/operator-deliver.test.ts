@@ -73,7 +73,7 @@ function memoryNonce() {
     },
     async markStatus(nonce: string, status: number) {
       const entry = seen.get(nonce);
-      if (entry) entry.status = status;
+      if (entry && entry.status === null) entry.status = status;
     },
   };
 }
@@ -208,6 +208,32 @@ test('replay do mesmo nonce/corpo não reenvia e-mail nem duplica entrega', asyn
   assert.deepEqual(await replay.json(), { ok: true, idempotent: true });
   assert.equal(store.deliveries.length, 1);
   assert.equal(calls.length, 1);
+});
+
+test('erro antes do claim não rebaixa nonce já concluído', async () => {
+  const store = memoryStore();
+  const marks: Array<[string, number]> = [];
+  const nonce = {
+    claim: async (): Promise<DeliveryNonceClaim> => 'idempotent',
+    markStatus: async (value: string, status: number) => {
+      marks.push([value, status]);
+    },
+  };
+  const broken: DeliverStore = {
+    ...store,
+    async findRun() {
+      throw new Error('db indisponível');
+    },
+  };
+  const res = await handleDeliver(signedRequest(PATH, { run_id: RUN_DONE }), {
+    store: broken,
+    mailer: createResendMailer({ apiKey: 're_test', fetchImpl: async () => Response.json({}) }),
+    nonce,
+    baseUrl: BASE,
+    portalSecret: PORTAL_SECRET,
+  });
+  assert.equal(res.status, 500);
+  assert.deepEqual(marks, []);
 });
 
 test('falha de e-mail deixa o nonce repetível, sem falso sucesso idempotente', async () => {

@@ -18,6 +18,7 @@ const {
   HMAC_SIG_HEADER,
   HMAC_TS_HEADER,
   claimDeliveryNonce,
+  markDeliveryNonceStatus,
   markNonceStatus,
   sign,
 } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
@@ -254,6 +255,15 @@ test('nonce de entrega: falha libera retry e sucesso vira idempotente', { skip: 
     assert.equal(
       await db.transaction((tx) => claimDeliveryNonce(tx, nonce, 'test', body)),
       'idempotent',
+    );
+    await db.transaction((tx) => markDeliveryNonceStatus(tx, nonce, 500));
+    const terminal = await db.transaction((tx) =>
+      tx.execute(sql`SELECT status FROM hmac_nonces WHERE nonce = ${nonce}`),
+    );
+    assert.equal(
+      (terminal.rows[0] as { status: number }).status,
+      200,
+      'status terminal não pode ser rebaixado por outra tentativa',
     );
   } finally {
     await pool.query('DELETE FROM hmac_nonces WHERE nonce = $1', [nonce]);

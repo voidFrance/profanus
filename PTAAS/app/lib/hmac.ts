@@ -229,6 +229,21 @@ export async function markNonceStatus(
   await tx.execute(sql`UPDATE hmac_nonces SET status = ${status} WHERE nonce = ${nonce}`);
 }
 
+/**
+ * Marca o resultado de uma tentativa de entrega sem rebaixar um terminal (200/500)
+ * de outra tentativa. Só transita a partir de pendente (status IS NULL).
+ */
+export async function markDeliveryNonceStatus(
+  tx: DbTransaction,
+  nonce: string,
+  status: number,
+): Promise<void> {
+  await tx.execute(sql`
+    UPDATE hmac_nonces SET status = ${status}
+     WHERE nonce = ${nonce} AND status IS NULL
+  `);
+}
+
 export type SignedBody =
   | { ok: true; rawBody: string; nonce: string }
   | { ok: false; response: Response };
