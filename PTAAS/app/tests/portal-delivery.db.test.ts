@@ -225,11 +225,15 @@ test('deliver sela, grava entrega, abre o portal da org e replay não duplica', 
 });
 
 test('withOperatorLookup não ativa policies de login cross-tenant', { skip: !HAS_DB }, async () => {
-  const rows = await withOperatorLookup(async (tx) => ({
-    users: await tx.select().from(users),
-    apiKeys: await tx.select().from(apiKeys),
-    run: await tx.select().from(runs).where(eq(runs.id, RUN)),
-  }));
+  const rows = await withOperatorLookup(async (tx) => {
+    // Superuser ignora FORCE RLS; o teste precisa do papel NOBYPASSRLS da app.
+    await tx.execute(sql`SET LOCAL ROLE rls`);
+    return {
+      users: await tx.select().from(users),
+      apiKeys: await tx.select().from(apiKeys),
+      run: await tx.select().from(runs).where(eq(runs.id, RUN)),
+    };
+  });
   assert.equal(rows.users.length, 0, 'app.org_id sentinela não pode casar users_auth_lookup');
   assert.equal(rows.apiKeys.length, 0, 'app.org_id sentinela não pode casar api_keys_auth_lookup');
   assert.equal(rows.run.length, 1, 'o lookup do operador continua enxergando o run');
