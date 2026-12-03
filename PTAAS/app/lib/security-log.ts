@@ -25,12 +25,22 @@ export function sanitize(value: unknown, max = MAX_FIELD): string {
   return String(value).replace(CTRL, ' ').slice(0, max);
 }
 
+/**
+ * Rotas cujo segmento seguinte é uma credencial (link mágico): `/p/<token>` (portal) e
+ * `/i/<token>` (intake). O token nunca chega ao log; fica só o prefixo da rota.
+ */
+const CREDENTIAL_ROUTE = /^(\/(?:p|i))\/[^/?#]+/;
+
+export function redactRoute(route: string): string {
+  return route.replace(CREDENTIAL_ROUTE, '$1/[redacted]').replace(/[?#].*$/, '');
+}
+
 const counters = new Map<string, number>();
 
 export function secLog(event: SecEvent): void {
   const rec: Record<string, string | number> = { t: new Date().toISOString(), ev: sanitize(event.ev, 32) };
   if (event.ip !== undefined) rec['ip'] = sanitize(event.ip, 64);
-  if (event.route !== undefined) rec['route'] = sanitize(event.route, 120);
+  if (event.route !== undefined) rec['route'] = sanitize(redactRoute(String(event.route)), 120);
   if (event.status !== undefined) rec['status'] = event.status;
   if (event.tier !== undefined) rec['tier'] = sanitize(event.tier, 32);
   if (event.reason !== undefined) rec['reason'] = sanitize(event.reason, 80);

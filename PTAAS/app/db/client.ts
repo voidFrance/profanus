@@ -45,3 +45,16 @@ export async function withTenant<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Lookup máquina-a-máquina (rotas /api/internal/* já autenticadas por HMAC): abre uma
+ * transação com `app.operator = 'on'`, que as policies `*_operator_lookup` aceitam para
+ * SELECT em assets/runs. Serve só para descobrir a org de um id; o resto passa por
+ * withTenant(orgId).
+ */
+export async function withOperatorLookup<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.operator', 'on', true)`);
+    return fn(tx);
+  });
+}

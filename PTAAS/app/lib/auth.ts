@@ -3,8 +3,9 @@ import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { resolveClientIpFromHeaders } from './client-ip.ts';
 import type { db as dbType, DbTransaction } from '../db/client';
+import { SESSION_COOKIE_NAME } from './session-cookie.ts';
 
-export const SESSION_COOKIE_NAME = '__Host-sess';
+export { SESSION_COOKIE_NAME };
 export const IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 /** Uma sessão só reescreve last_seen se estiver mais velha que isto (evita UPDATE por pedido). */

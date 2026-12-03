@@ -571,7 +571,7 @@ export const deliveries = pgTable(
     email: text('email').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
     /** sent | failed */
-    state: text('state').notNull(),
+    state: text('state').$type<'sent' | 'failed'>().notNull(),
     error: text('error'),
     providerId: text('provider_id'),
   },

@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -36,6 +37,8 @@ const BROWSER_UA =
 const jar = new Map<string, string>();
 /** Fecha o pool do db/client se a fixture o abriu (senão o processo do teste não sai). */
 let closePool: (() => Promise<void>) | null = null;
+let cleanupOrgId: string | null = null;
+let cleanupRunId: string | null = null;
 
 type Json = Record<string, unknown>;
 
@@ -153,11 +156,8 @@ test(
       ? 'BASE_URL não definido (este ficheiro corre no smoke do ci.sh, depois do next start)'
       : false,
   },
-  async (t) => {
-    if (!fs.existsSync(WORKER)) {
-      t.skip(`worker em falta: ${WORKER} (tarefa W04 não integrada)`);
-      return;
-    }
+  async () => {
+    assert.ok(fs.existsSync(WORKER), `worker em falta: ${WORKER}`);
 
     fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
     fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -182,10 +182,6 @@ test(
         acceptedPrivacy: privacy.version,
       },
     });
-    if (register.res.status === 404) {
-      t.skip('POST /api/auth/register ausente (404) — auth de outra wave não integrada');
-      return;
-    }
     assert.equal(register.res.status, 202, `registo ${register.res.status}: ${register.text.slice(0, 300)}`);
     assert.equal(jar.has('__Host-sess'), false, 'cadastro não pode abrir sessão');
 
@@ -244,6 +240,7 @@ test(
     process.env.DATABASE_URL ??= databaseUrl;
     const orgId = String((session.json?.user as Json | undefined)?.orgId ?? '');
     assert.match(orgId, /^[0-9a-f-]{36}$/i, 'sessão sem user.orgId');
+    cleanupOrgId = orgId;
     const { withTenant, pool } = (await import('../db/client.ts')) as typeof import('../db/client');
     const { sql } = await import('drizzle-orm');
     closePool = () => pool.end();
@@ -274,8 +271,24 @@ test(
       body: { assetId },
     });
     assert.equal(run.res.status, 202, `run ${run.res.status}: ${run.text.slice(0, 300)}`);
+    assert.equal(run.res.headers.get('deprecation'), 'true');
     const requestId = String(run.json?.requestId ?? '');
     assert.match(requestId, /^[0-9a-f-]{36}$/i);
+    assert.equal(run.json?.state, 'requested');
+
+    const pending = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT state, run_id FROM run_requests WHERE id = ${requestId}::uuid`);
+      return res.rows[0] as { state?: string; run_id?: string | null } | undefined;
+    });
+    assert.equal(pending?.state, 'requested');
+    assert.equal(pending?.run_id, null);
+    const runsBefore = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT count(*)::int AS n FROM runs WHERE org_id = ${orgId}::uuid`);
+      return (res.rows[0] as { n: number }).n;
+    });
+    assert.equal(runsBefore, 0, 'cliente não pode criar run');
 
     const operatorHmac = process.env.PROFANUS_HMAC ?? envFromFile('PROFANUS_HMAC');
     assert.ok(operatorHmac, 'PROFANUS_HMAC ausente para o operador');
@@ -295,7 +308,61 @@ test(
     });
     assert.equal(fulfilled.res.status, 201, `operador ${fulfilled.res.status}: ${fulfilled.text.slice(0, 300)}`);
     const runId = String(fulfilled.json?.runId ?? '');
+    const scopeSha256 = String(fulfilled.json?.scopeSha256 ?? '');
     assert.match(runId, /^[0-9a-f-]{36}$/i);
+    assert.match(scopeSha256, /^[0-9a-f]{64}$/);
+    cleanupRunId = runId;
+
+    const requestAfter = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT state, run_id FROM run_requests WHERE id = ${requestId}::uuid`);
+      return res.rows[0] as { state?: string; run_id?: string | null } | undefined;
+    });
+    assert.deepEqual(requestAfter, { state: 'fulfilled', run_id: runId });
+
+    const runRow = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT state, mode, scope_sha256, scope_canonical
+          FROM runs WHERE id = ${runId}::uuid`);
+      return res.rows[0] as
+        | { state: string; mode: string; scope_sha256: string; scope_canonical: string }
+        | undefined;
+    });
+    assert.ok(runRow, 'run criado pelo operador não apareceu');
+    assert.equal(runRow.state, 'pending');
+    assert.equal(runRow.mode, 'fixture');
+    assert.equal(runRow.scope_sha256, scopeSha256);
+    const scope = JSON.parse(runRow.scope_canonical) as Record<string, unknown>;
+    assert.equal(scope.run_id, runId);
+    assert.equal(scope.org_id, orgId);
+    assert.equal(scope.asset_id, assetId);
+    assert.equal(scope.host, domain);
+    assert.equal(scope.mode, 'fixture');
+    const reserved = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT count(*)::int AS n FROM credit_reservations WHERE run_id = ${runId}::uuid`);
+      return (res.rows[0] as { n: number }).n;
+    });
+    assert.equal(reserved, 0, 'run fixture não pode reservar crédito');
+
+    // Replay do mesmo nonce/corpo: 200 idempotente e nenhum run adicional.
+    const replay = await call('/api/internal/operator/runs', {
+      method: 'POST',
+      headers: {
+        'x-prof-ts': String(ts),
+        'x-prof-nonce': nonce,
+        'x-prof-sig': sign(opBody, ts, nonce, operatorHmac),
+      },
+      body: opPayload,
+    });
+    assert.equal(replay.res.status, 200, `replay ${replay.res.status}: ${replay.text.slice(0, 300)}`);
+    assert.deepEqual(replay.json, { ok: true, idempotent: true });
+    const runsAfterReplay = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT count(*)::int AS n FROM runs WHERE org_id = ${orgId}::uuid`);
+      return (res.rows[0] as { n: number }).n;
+    });
+    assert.equal(runsAfterReplay, 1, 'replay do nonce não pode criar outro run');
     console.log(`[e2e] run 201 ${runId}`);
 
     // 6. Worker --once. A BD de dev tem um role com BYPASSRLS, por isso ele pode
@@ -327,6 +394,34 @@ test(
     assert.equal(state, 'done', `run não fechou done (state=${state})`);
     assert.equal(detail?.finishedAt !== null, true, 'run done sem finished_at');
 
+    const runDir = path.join(EVIDENCE_DIR, runId);
+    for (const file of ['scope.json', 'run.json', 'evidence.json', 'report.md', 'worker-summary.json']) {
+      assert.ok(fs.existsSync(path.join(runDir, file)), `artefacto do worker em falta: ${file}`);
+    }
+    const scopeOnDisk = fs.readFileSync(path.join(runDir, 'scope.json'), 'utf8');
+    assert.equal(createHash('sha256').update(scopeOnDisk).digest('hex'), scopeSha256);
+    const runJson = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8')) as {
+      scope_sha256?: string;
+    };
+    assert.equal(runJson.scope_sha256, scopeSha256);
+    const workerSummary = JSON.parse(
+      fs.readFileSync(path.join(runDir, 'worker-summary.json'), 'utf8'),
+    ) as { state?: string; callbackFailures?: number };
+    assert.equal(workerSummary.state, 'done');
+    assert.equal(workerSummary.callbackFailures, 0);
+
+    const persisted = await withTenant(orgId, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT
+          (SELECT count(*)::int FROM phases WHERE run_id = ${runId}::uuid) AS phases,
+          (SELECT count(*)::int FROM coverage WHERE run_id = ${runId}::uuid) AS coverage,
+          (SELECT count(*)::int FROM findings WHERE run_id = ${runId}::uuid) AS findings`);
+      return res.rows[0] as { phases: number; coverage: number; findings: number };
+    });
+    assert.ok(persisted.phases > 0, 'worker não gravou phases');
+    assert.ok(persisted.coverage > 0, 'callback não gravou coverage');
+    assert.ok(persisted.findings > 0, 'callback não gravou findings');
+
     // 7. Achados do run e da org.
     const byRun = await call(`/api/findings?runId=${runId}&limit=100`);
     assert.equal(byRun.res.status, 200);
@@ -348,15 +443,49 @@ test(
 
     // 8. Download do relatório .md.
     const report = await call(`/api/runs/${runId}/report`);
-    if (report.res.status === 404) {
-      t.skip('GET /api/runs/:id/report ausente (404) — relatório de outra wave não integrado');
-      return;
-    }
     assert.equal(report.res.status, 200, `relatório ${report.res.status}: ${report.text.slice(0, 300)}`);
-    assert.match(report.res.headers.get('content-type') ?? '', /text\/markdown/);
-    assert.match(report.res.headers.get('content-disposition') ?? '', /\.md"/);
+    assert.equal(report.res.headers.get('content-type'), 'text/markdown; charset=utf-8');
+    assert.equal(report.res.headers.get('cache-control'), 'no-store');
+    assert.equal(report.res.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(
+      report.res.headers.get('content-disposition') ?? '',
+      new RegExp(`^attachment; filename="profanus-${runId}-\\d{4}-\\d{2}-\\d{2}\\.md"$`),
+    );
     assert.match(report.text, /(?:^|\n)# /, 'relatório sem título markdown (front matter YAML + #)');
     assert.ok(report.text.includes(domain), 'relatório não menciona o alvo');
+
+    // 9. Entrega selada + portal do cliente (link mágico, sem login).
+    const deliverPayload = { run_id: runId };
+    const deliverBody = JSON.stringify(deliverPayload);
+    const deliverNonce = `e2e-deliver-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const deliverTs = Math.floor(Date.now() / 1000);
+    const delivered = await call('/api/internal/deliver', {
+      method: 'POST',
+      headers: {
+        'x-prof-ts': String(deliverTs),
+        'x-prof-nonce': deliverNonce,
+        'x-prof-sig': sign(deliverBody, deliverTs, deliverNonce, operatorHmac),
+      },
+      body: deliverPayload,
+    });
+    assert.equal(delivered.res.status, 200, `deliver ${delivered.res.status}: ${delivered.text.slice(0, 300)}`);
+    const portalUrl = String(delivered.json?.portalUrl ?? '');
+    assert.match(portalUrl, /^https?:\/\/[^/]+\/p\/v1\./);
+    const reportInfo = delivered.json?.report as Json | undefined;
+    assert.match(String(reportInfo?.sha256 ?? ''), /^[0-9a-f]{64}$/);
+
+    const portalPath = new URL(portalUrl).pathname;
+    const portal = await call(portalPath);
+    assert.equal(portal.res.status, 200, `portal ${portal.res.status}: ${portal.text.slice(0, 200)}`);
+    assert.equal(portal.res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(portal.text, new RegExp(domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+
+    const portalReport = await call(`${portalPath}/report?run=${runId}`);
+    assert.equal(portalReport.res.status, 200, `portal .md ${portalReport.res.status}`);
+    assert.equal(portalReport.res.headers.get('content-type'), 'text/markdown; charset=utf-8');
+    assert.match(portalReport.res.headers.get('content-disposition') ?? '', /attachment; filename="profanus-/);
+    assert.ok(portalReport.text.includes(domain));
+    console.log('[e2e] entrega selada + portal do cliente 200');
 
     const reportPath = path.join(ARTIFACT_DIR, `w09-report-${runId}.md`);
     fs.writeFileSync(reportPath, report.text, 'utf8');
@@ -386,5 +515,15 @@ test(
 );
 
 test.after(async () => {
-  if (closePool) await closePool();
+  try {
+    if (cleanupOrgId && process.env.DATABASE_URL) {
+      const { pool } = (await import('../db/client.ts')) as typeof import('../db/client');
+      await pool.query('DELETE FROM orgs WHERE id = $1', [cleanupOrgId]);
+    }
+    if (cleanupRunId) {
+      fs.rmSync(path.join(EVIDENCE_DIR, cleanupRunId), { recursive: true, force: true });
+    }
+  } finally {
+    if (closePool) await closePool();
+  }
 });

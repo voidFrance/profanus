@@ -24,7 +24,7 @@ BEGIN
     'users','assets','subscriptions','runs','findings','audit_log',
     'api_keys','phases','evidence','idempotency_keys',
     'credit_wallets','credit_transactions','credit_reservations','credit_payments',
-    'authorizations','consents'
+    'authorizations','consents','reports','deliveries'
   ]
   LOOP
     IF to_regclass(t) IS NULL THEN
@@ -74,5 +74,26 @@ BEGIN
     WHERE c.relname = 'api_keys' AND p.polname = 'api_keys_auth_lookup'
   ) THEN
     CREATE POLICY api_keys_auth_lookup ON api_keys FOR SELECT USING (app_org_id() IS NULL);
+  END IF;
+END $$;
+
+-- assets/runs: o operador (HMAC, /api/internal/deliver) só recebe o id; a org
+-- descobre-se pela linha. Só SELECT e só com app.operator = 'on' posto na transação
+-- (withOperatorLookup em db/client.ts). Esquecer withTenant NÃO abre isto.
+DO $$
+BEGIN
+  IF to_regclass('assets') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+    WHERE c.relname = 'assets' AND p.polname = 'assets_operator_lookup'
+  ) THEN
+    CREATE POLICY assets_operator_lookup ON assets FOR SELECT
+      USING (current_setting('app.operator', true) = 'on');
+  END IF;
+  IF to_regclass('runs') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+    WHERE c.relname = 'runs' AND p.polname = 'runs_operator_lookup'
+  ) THEN
+    CREATE POLICY runs_operator_lookup ON runs FOR SELECT
+      USING (current_setting('app.operator', true) = 'on');
   END IF;
 END $$;

@@ -3,6 +3,7 @@ import { buildCspHeader, CSP_HEADER, generateNonce, NONCE_HEADER } from './lib/c
 import { classOf, clientIp, take, type RlClass } from './lib/edge-limit';
 import { gate, headerBag, markHostile } from './lib/bots';
 import { secLog } from './lib/security-log';
+import { isConsolePath, SESSION_COOKIE_NAME } from './lib/session-cookie';
 
 /**
  * Erro de primeira linha. Em /api/* segue o contrato `{code,message}`; nas páginas
@@ -20,6 +21,29 @@ function gateError(
     return NextResponse.json({ code, message }, { status, headers: base });
   }
   return new NextResponse(message, { status, headers: base });
+}
+
+/**
+ * `/p/<token>` é um link mágico (credencial na URL): não pode vazar por Referer, cache
+ * partilhado nem indexação. O log já o redige (lib/security-log.ts).
+ */
+const CREDENTIAL_PATH_HEADERS = {
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+} as const;
+
+function isCredentialPath(pathname: string): boolean {
+  return pathname === '/p' || pathname.startsWith('/p/');
+}
+
+function withCredentialHeaders(response: NextResponse, pathname: string): NextResponse {
+  if (isCredentialPath(pathname)) {
+    for (const [name, value] of Object.entries(CREDENTIAL_PATH_HEADERS)) {
+      response.headers.set(name, value);
+    }
+  }
+  return response;
 }
 
 export function middleware(request: NextRequest) {
@@ -89,6 +113,14 @@ export function middleware(request: NextRequest) {
         'X-RateLimit-Tier': tier,
       });
     }
+    // Portão de borda do console: só presença do cookie, sem BD. Vale para documento,
+    // RSC (`RSC: 1`) e prefetch — sem isto o Next responde 200 text/x-component com o
+    // redirect embutido no payload. A validação real continua em app/(app)/layout.tsx.
+    if (isConsolePath(pathname) && !request.cookies.get(SESSION_COOKIE_NAME)?.value) {
+      const res = NextResponse.redirect(new URL('/login', request.url), 307);
+      res.headers.set('Cache-Control', 'no-store');
+      return res;
+    }
     const nonce = generateNonce();
     const baseCsp = buildCspHeader(nonce);
     // O React Refresh do dev precisa de eval(); em producao a CSP fica estrita.
@@ -107,7 +139,7 @@ export function middleware(request: NextRequest) {
     response.headers.set('X-RateLimit-Limit', String(cfg.max));
     response.headers.set('X-RateLimit-Remaining', String(rl.remaining));
     response.headers.set('X-RateLimit-Tier', tier);
-    return response;
+    return withCredentialHeaders(response, pathname);
   }
 
   const nonce = generateNonce();
@@ -118,7 +150,7 @@ export function middleware(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CSP_HEADER, csp);
   response.headers.set(NONCE_HEADER, nonce);
-  return response;
+  return withCredentialHeaders(response, pathname);
 }
 
 export const config = {

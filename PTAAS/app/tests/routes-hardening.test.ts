@@ -32,12 +32,12 @@ const { clearRateLimitMemoryStore, LOGIN_IP_MAX } = (await import(
 
 test('middleware sets per-request nonce CSP without unsafe-eval', async () => {
   resetEdgeLimits();
-  const req1 = new NextRequest('https://app.profanus.test/dashboard');
+  const req1 = new NextRequest('https://app.profanus.test/precos');
   const res1 = await middleware(req1);
   const csp1 = res1.headers.get('content-security-policy') ?? '';
   const nonce1 = res1.headers.get('x-nonce') ?? '';
 
-  const req2 = new NextRequest('https://app.profanus.test/dashboard');
+  const req2 = new NextRequest('https://app.profanus.test/precos');
   const res2 = await middleware(req2);
   const nonce2 = res2.headers.get('x-nonce') ?? '';
 
@@ -48,6 +48,57 @@ test('middleware sets per-request nonce CSP without unsafe-eval', async () => {
   assert.ok(csp1.includes("object-src 'none'"));
   assert.ok(csp1.includes("base-uri 'none'"));
   assert.equal(csp1.includes('unsafe-eval'), false);
+});
+
+// Pentest 2026-11-30 (M1): `RSC: 1` em /dashboard devolvia 200 text/x-component com o
+// redirect embutido no payload. O portão de borda tem de responder 307 antes do render.
+test('middleware: rota do console sem cookie de sessao -> 307 /login, com ou sem RSC', async () => {
+  const variants: Array<[string, Record<string, string>]> = [
+    ['/dashboard', {}],
+    ['/dashboard', { RSC: '1' }],
+    ['/dashboard', { RSC: '1', 'Next-Router-Prefetch': '1' }],
+    ['/dashboard?_rsc=abc', { RSC: '1', Accept: 'text/x-component' }],
+    ['/runs/123', { RSC: '1' }],
+    ['/findings', {}],
+    ['/assets', {}],
+    ['/creditos', {}],
+    ['/dashboard', { cookie: '__Host-sess=' }],
+  ];
+  for (const [path, headers] of variants) {
+    resetEdgeLimits();
+    const res = await middleware(new NextRequest(`https://app.profanus.test${path}`, { headers }));
+    assert.equal(res.status, 307, `${path} ${JSON.stringify(headers)}`);
+    assert.equal(new URL(res.headers.get('location') ?? '').pathname, '/login');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('middleware: rota do console com cookie de sessao segue para o layout (autoridade)', async () => {
+  resetEdgeLimits();
+  const res = await middleware(
+    new NextRequest('https://app.profanus.test/dashboard', {
+      headers: { RSC: '1', cookie: '__Host-sess=qualquer' },
+    }),
+  );
+  assert.equal(res.headers.get('x-middleware-next'), '1');
+});
+
+test('middleware: rotas publicas nao exigem sessao', async () => {
+  for (const path of ['/', '/login', '/precos', '/docs', '/dashboards', '/assetsx']) {
+    resetEdgeLimits();
+    const res = await middleware(new NextRequest(`https://app.profanus.test${path}`, { headers: { RSC: '1' } }));
+    assert.equal(res.headers.get('x-middleware-next'), '1', path);
+  }
+});
+
+test('middleware: link do portal nao vaza por Referer, cache ou indice', async () => {
+  for (const path of ['/p/v1.token.assinatura', '/p/v1.token.assinatura/report?run=abc']) {
+    resetEdgeLimits();
+    const res = await middleware(new NextRequest(`https://app.profanus.test${path}`));
+    assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+  }
 });
 
 test('write routes reject cross-origin requests with HTTP 403', async () => {
