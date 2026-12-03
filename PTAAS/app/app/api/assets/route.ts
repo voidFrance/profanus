@@ -4,6 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withTenant } from '@/db/client';
+import { isValidIpAsset } from '@/lib/asset-ip';
 import { assets } from '@/db/schema';
 import { apiError, internalError, unauthorized } from '@/lib/api-error';
 import { append } from '@/lib/audit';
@@ -50,13 +51,6 @@ function isValidDomain(raw: string): boolean {
   }
   const tld = labels[labels.length - 1];
   return Boolean(tld && DOMAIN_TLD_RE.test(tld));
-}
-
-function isValidIpAsset(raw: string): boolean {
-  const val = raw.trim();
-  if (net.isIP(val) === 0) return false;
-  if (val === '0.0.0.0' || val === '::') return false;
-  return true;
 }
 
 const createAssetSchema = z

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '@/db/client';
 import { users } from '@/db/schema';
 import { apiError, internalError } from '@/lib/api-error';
+import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
 import { resolveClientIpFromHeaders } from '@/lib/client-ip';
 import { LIMITS } from '@/lib/limits';
 import { mailConfigured, sendMail } from '@/lib/mail';
@@ -30,7 +31,8 @@ export const runtime = 'nodejs';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hora
-const RESET_MAX_PER_IP = 5; // por hora, por IP
+const RESET_MAX_PER_EMAIL = 3; // por hora, por e-mail (o alvo do spam de link)
+const RESET_MAX_PER_IP = 30; // por hora, por IP: 10x o valor antigo, para NAT/escritorio
 
 const bodySchema = z.object({
   email: z.string().trim().max(255).email().transform((v) => v.normalize('NFC').toLowerCase()),
@@ -41,16 +43,34 @@ function baseUrl(): string {
   return (url.length > 0 ? url : 'https://profanus.com.br').replace(/\/+$/, '');
 }
 
+/** 429 com a janela que falta, igual em todos os limites. */
+function tooMany(resetAt: Date): Response {
+  return apiError('rate_limited', 'Too many reset requests', 429, {
+    'Retry-After': String(Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000))),
+  });
+}
+
 export async function POST(request: Request): Promise<Response> {
-  const ip = resolveClientIpFromHeaders(request.headers);
-  const rl = await limit(`reset:ip:${ip}`, RESET_MAX_PER_IP, 3600);
-  if (!rl.ok) {
-    return apiError('rate_limited', 'Too many reset requests', 429, { 'Retry-After': String(Math.max(1, Math.ceil((rl.resetAt.getTime() - Date.now()) / 1000))) });
+  // CSRF primeiro: um pedido sem Origin/token nao consome o limite de ninguem.
+  try {
+    requireCsrfForRequest(request);
+  } catch (err) {
+    if (err instanceof CsrfError) return apiError('forbidden', err.message, 403);
+    throw err;
   }
 
   const parsed = await parseBodyLimited(request, bodySchema, LIMITS.auth);
   if (!parsed.ok) return parsed.response;
   const { email } = parsed.data;
+
+  const ip = resolveClientIpFromHeaders(request.headers);
+  // A chave do e-mail e hash: o limitador nao guarda PII.
+  const emailKey = crypto.createHash('sha256').update(email).digest('hex').slice(0, 32);
+
+  const byEmail = await limit(`reset:email:${emailKey}`, RESET_MAX_PER_EMAIL, 3600);
+  if (!byEmail.ok) return tooMany(byEmail.resetAt);
+  const byIp = await limit(`reset:ip:${ip}`, RESET_MAX_PER_IP, 3600);
+  if (!byIp.ok) return tooMany(byIp.resetAt);
 
   try {
     const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
