@@ -147,6 +147,13 @@
   --text-h3: 18px;
   --text-h3--line-height: 24px;
   --text-h3--letter-spacing: 0.01em;
+  /* Leitura longa (páginas jurídicas): texto corrido em Plex, medida ~70ch. */
+  --text-prose: 18px;
+  --text-prose--line-height: 30px;
+  --text-prose--font-weight: 400;
+  --text-prose-h: 22px;
+  --text-prose-h--line-height: 28px;
+  --text-prose-h--letter-spacing: 0.01em;
   --text-h2: clamp(24px, 1.6vw + 14px, 32px);
   --text-h2--line-height: 1;
   --text-h2--letter-spacing: -0.01em;

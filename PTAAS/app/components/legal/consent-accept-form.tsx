@@ -50,7 +50,6 @@ export function ConsentAcceptForm({ versions }: { versions: ConsentVersions }) {
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <ConsentCheckbox
-        versions={versions}
         checked={accepted}
         disabled={pending}
         error={fieldError}
