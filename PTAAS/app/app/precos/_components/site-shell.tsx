@@ -8,7 +8,7 @@ import { PublicFooter } from "@/components/auth/public-footer";
  */
 
 export interface SiteShellProps {
-  current: "precos" | "docs";
+  current?: "precos" | "docs";
   children: ReactNode;
 }
 
