@@ -7,6 +7,9 @@ const LINKS = [
   { label: "Perguntas", href: "/#perguntas" },
   { label: "Documentação", href: "/docs" },
   { label: "Entrar", href: "/login" },
+  { label: "Termos", href: "/termos" },
+  { label: "Privacidade", href: "/privacidade" },
+  { label: "Segurança", href: "/seguranca" },
 ] as const;
 
 /** Rodapé numa linha: marca e aviso legal à esquerda, links à direita. */

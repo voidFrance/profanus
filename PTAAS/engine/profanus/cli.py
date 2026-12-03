@@ -7,10 +7,35 @@ from __future__ import annotations
 
 import time
 
-from . import gates, sandbox, tisme
+from . import gates, netguard, sandbox, scope as scopemod, tisme
 from . import witness as wtn
-from .contract import (CONTRACT_VERSION, Asset, Context, Limits, Run, dump,
+from .contract import (CONTRACT_VERSION, Asset, Context, Limits, Run, classify_stage, dump,
                        evidence_manifest)
+
+# Codigos de saida do `run` (contrato A1).
+EXIT_OK, EXIT_CRASH, EXIT_USAGE, EXIT_SCOPE, EXIT_UNENFORCEABLE, EXIT_WINDOW, EXIT_STAGE_FAILED = range(7)
+
+
+class WindowClosed(Exception):
+    """A janela do scope nao esta aberta."""
+
+
+class Unenforceable(Exception):
+    """O scope nao pode ser imposto (deriva de DNS, wrapper de egress em falta)."""
+
+
+def _utcnow():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _unenforceable(e: BaseException) -> bool:
+    if isinstance(e, Unenforceable):
+        return True
+    if isinstance(e, netguard.SsrfBlocked) and getattr(e, "reason", "") == "dns_drift":
+        return True
+    egress = getattr(tisme, "EgressUnavailable", None)
+    return isinstance(egress, type) and isinstance(e, egress)
 
 STAGES = "e0,e1,e2,e3,e3b,e4,e5"
 
@@ -32,10 +57,15 @@ def _load(stage: str):
 def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float = 5.0,
         creds: dict | None = None, profile: str = "standard",
         run_minutes: int = 15, accounts: dict | None = None,
-        resume: bool = False) -> Run:
+        resume: bool = False, scope: dict | None = None, scope_sha256: str = "") -> Run:
     import os
     os.makedirs(out, exist_ok=True)
-    ctx = Context(run_id=time.strftime("%Y%m%d-%H%M%S"), asset=asset, workdir=out,
+
+    def _window() -> None:
+        if scope is not None and not scopemod.window_open(scope, _utcnow()):
+            raise WindowClosed(scope["window_from"] + " .. " + scope["window_to"])
+    _window()
+    ctx = Context(run_id=scope["run_id"] if scope else time.strftime("%Y%m%d-%H%M%S"), asset=asset, workdir=out,
                   limits=Limits(rps=rps, profile=profile, run_minutes=run_minutes), creds=creds or {}, remote=remote)
     offline = remote.strip().lower() in ("", "offline", "fixtures", "local")
     if offline:
@@ -47,6 +77,12 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         ctx.state.setdefault("http_full", wtn.http_full)
     else:
         tisme.disable_offline()
+        if scope is not None:
+            # O scope manda: so os IPs verificados e as portas autorizadas. Sem `bind`
+            # (netguard antigo) nao ha como impor, logo nao ha run real.
+            if not hasattr(netguard, "bind"):
+                raise Unenforceable("netguard.bind em falta")
+            netguard.bind(scope["host"], list(scope["verified_ips"]), list(scope["ports"]))
         ctx.state["tools"] = {t: tisme.version(t) for t in TOOLS}
         # F0: em run real os portoes reexecutam de verdade (antes so existia no sandbox).
         ctx.state.setdefault("probe", gates.http_probe(timeout=ctx.limits.timeout))
@@ -67,7 +103,9 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
     # E5 (relatório) lê estas chaves; sem elas o .md sai sem datas.
     ctx.state["started"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
-    r = Run(run_id=ctx.run_id, asset=asset, plan=stages)
+    if scope is not None:
+        ctx.state["scope"] = scope
+    r = Run(run_id=ctx.run_id, asset=asset, plan=stages, scope_sha256=scope_sha256)
     # F1: uma sessao interactsh para todo o run. O E3 precisa dela para provar SSRF/CMDi,
     # o E4 para reexecutar o testemunho e exigir call-back novo. Sem ela, o scan continua.
     oast = None
@@ -81,6 +119,7 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
     reuse = bool(resume)       # reaproveita o prefixo ja feito; no primeiro buraco, para
     try:
         for s in [x.strip() for x in stages.split(",") if x.strip()]:
+            _window()
             t0 = time.time()
             # O E5 escreve o .md durante a própria etapa; "fim" é o fim da recolha.
             if s == "e5":
@@ -90,13 +129,18 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
                 print("resume: " + s + " reaproveitada")
             else:
                 reuse = False
+                raised = False
                 try:
                     res = _load(s).run(ctx)
                 except NotImplementedError:
                     continue
                 except Exception as e:                  # uma etapa que cai não mata o run
+                    if _unenforceable(e):               # ... salvo se o scope deixou de ser imposto
+                        raise
                     from .contract import StageResult
                     res = StageResult(stage=s, errors=[repr(e)])
+                    raised = True
+                res.status = classify_stage(res, raised)
                 res.seconds = round(time.time() - t0, 2)
                 _store(out, s, res, ctx)
             r.stages[s] = res
@@ -166,11 +210,15 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="profanus")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--asset", required=True, help="domain=exemplo.com | ip=1.2.3.4 | repo=org/name")
+    r.add_argument("--scope", default="", help="scope.json v1 (obrigatorio salvo PROFANUS_ENGINE_REQUIRE_SCOPE=0)")
+    r.add_argument("--run-id", default="", help="uuid; tem de ser igual a scope.run_id")
+    r.add_argument("--scope-sha256", default="", help="sha256 esperado do scope canonico")
+    r.add_argument("--asset", default="", help="so bench (REQUIRE_SCOPE=0): domain=exemplo.com | ip=1.2.3.4")
     r.add_argument("--stages", default=STAGES)
     r.add_argument("--out", default="/tmp/profanus-run")
-    r.add_argument("--remote", default="offline", choices=["offline", "fixtures", "tisme"],
-                   help="offline/fixtures (omissão, sem rede) ou tisme (ssh, explícito)")
+    r.add_argument("--remote", default="", choices=["", "offline", "fixtures", "tisme"],
+                   help="offline/fixtures (sem rede; com scope exige PROFANUS_ALLOW_FIXTURE_RUNS=1 e mode=fixture) "
+                        "ou tisme. Omitido: PROFANUS_ENGINE_REMOTE, senao tisme com scope e offline sem")
     r.add_argument("--offline", action="store_true", help="alias de --remote offline")
     r.add_argument("--rps", type=float, default=5.0)
     r.add_argument("--profile", default="standard", choices=["quick", "standard", "deep"],
@@ -211,22 +259,75 @@ def main(argv: list[str] | None = None) -> int:
         for tool in TOOLS:
             print(tool, tisme.version(tool))
         return 0
-    kind, _, value = a.asset.partition("=")
-    remote = "offline" if a.offline else a.remote
+    return _main_run(a)
+
+
+def _main_run(a) -> int:
+    import json
+    import os
+    import sys
+    require = os.environ.get("PROFANUS_ENGINE_REQUIRE_SCOPE", "1") != "0"
+    scope = None
+    sha = ""
+    if a.scope:
+        try:
+            scope = scopemod.load_scope(a.scope)
+            sha = scopemod.sha256_hex(scope)
+        except scopemod.ScopeInvalid as e:
+            print("scope invalido: " + str(e), file=sys.stderr)
+            return EXIT_SCOPE
+        if a.run_id and a.run_id != scope["run_id"]:
+            print("run_id difere do scope", file=sys.stderr)
+            return EXIT_SCOPE
+        if a.scope_sha256 and a.scope_sha256.strip().lower() != sha:
+            print("scope sha256 difere: " + sha, file=sys.stderr)
+            return EXIT_SCOPE
+        asset = Asset(kind=scope["asset_kind"], value=scope["host"], asset_id=scope["asset_id"])
+        profile, rps = scope["profile"], float(min(a.rps, scope["max_rps"]))
+    elif require:
+        print("--scope e obrigatorio (PROFANUS_ENGINE_REQUIRE_SCOPE=0 so para bench)", file=sys.stderr)
+        return EXIT_SCOPE
+    elif not a.asset:
+        print("--asset ou --scope", file=sys.stderr)
+        return EXIT_USAGE
+    else:
+        kind, _, value = a.asset.partition("=")
+        asset, profile, rps = Asset(kind=kind, value=value), a.profile, a.rps
+    remote = "offline" if a.offline else (a.remote or os.environ.get("PROFANUS_ENGINE_REMOTE")
+                                          or ("tisme" if scope else "offline"))
+    if scope is not None and remote.strip().lower() in ("", "offline", "fixtures", "local"):
+        if os.environ.get("PROFANUS_ALLOW_FIXTURE_RUNS") != "1" or scope["mode"] != "fixture":
+            print("offline exige PROFANUS_ALLOW_FIXTURE_RUNS=1 e scope.mode=fixture", file=sys.stderr)
+            return EXIT_SCOPE
+    if scope is not None and not scopemod.window_open(scope, _utcnow()):
+        print("janela fechada: " + scope["window_from"] + " .. " + scope["window_to"], file=sys.stderr)
+        return EXIT_WINDOW
     accounts = None
     if a.accounts:
-        import json
         try:
             with open(a.accounts, encoding="utf-8") as f:
                 accounts = json.load(f)
         except (OSError, ValueError) as e:
             print("accounts: " + a.accounts + " ilegivel: " + str(e))
-            return 2
-    res = run(Asset(kind=kind, value=value), a.stages, a.out, remote, a.rps, profile=a.profile,
-              run_minutes=a.run_minutes, accounts=accounts, resume=a.resume)
+            return EXIT_USAGE
+    try:
+        res = run(asset, a.stages, a.out, remote, rps, profile=profile,
+                  run_minutes=a.run_minutes, accounts=accounts, resume=a.resume,
+                  scope=scope, scope_sha256=sha)
+    except WindowClosed as e:
+        print("janela fechada: " + str(e), file=sys.stderr)
+        return EXIT_WINDOW
+    except Exception as e:                       # noqa: BLE001 — so o scope inimplementavel tem codigo proprio
+        if _unenforceable(e):
+            print("scope inimplementavel: " + (getattr(e, "reason", "") or repr(e)), file=sys.stderr)
+            return EXIT_UNENFORCEABLE
+        raise
     print("run", res.run_id, "stages", list(res.stages), "findings", len(res.findings))
-    return 0
-
+    failed = [s for s, x in res.stages.items() if x.status == "failed"]
+    if failed:
+        print("etapas falhadas: " + ",".join(failed), file=sys.stderr)
+        return EXIT_STAGE_FAILED
+    return EXIT_OK
 
 if __name__ == "__main__":
     raise SystemExit(main())

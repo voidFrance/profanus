@@ -121,6 +121,8 @@ export async function hasCurrentConsent(tx: DbTransaction, userId: string | null
     .from(consents)
     .where(
       and(
+        // Explícito além da RLS: um papel com BYPASSRLS não pode aceitar o aceite de outra org.
+        sql`${consents.orgId} = app_org_id()`,
         userId === null ? undefined : eq(consents.userId, userId),
         inArray(
           consents.version,

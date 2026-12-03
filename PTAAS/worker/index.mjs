@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { recoverStale, withOrg } from './recover.mjs';
+import { pruneNonces, recoverEvidence, recoverStale, withOrg } from './recover.mjs';
 
 const WORKER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(WORKER_DIR, '..');
@@ -244,7 +244,12 @@ function readConfig(argv) {
 
   const appDir = path.resolve(strEnv('PROFANUS_APP_DIR', path.join(REPO_DIR, 'app')));
   const engineDir = path.resolve(strEnv('PROFANUS_ENGINE_DIR', path.join(REPO_DIR, 'engine')));
-  const evidenceDir = path.resolve(strEnv('PROFANUS_EVIDENCE_DIR', path.join(REPO_DIR, 'ev', 'runs')));
+  const production = process.env.NODE_ENV === 'production';
+  const evidenceRaw = strEnv('PROFANUS_EVIDENCE_DIR', '');
+  if (production && !evidenceRaw) {
+    throw new Error('PROFANUS_EVIDENCE_DIR em falta (obrigatório com NODE_ENV=production)');
+  }
+  const evidenceDir = path.resolve(evidenceRaw || path.join(REPO_DIR, 'ev', 'runs'));
 
   const databaseUrl = strEnv('DATABASE_URL', '');
   if (!databaseUrl) throw new Error('DATABASE_URL em falta (app/.env ou ambiente)');
@@ -273,9 +278,17 @@ function readConfig(argv) {
   const stages = strEnv('PROFANUS_ENGINE_STAGES', STAGE_ORDER.join(','));
   if (!/^[a-z0-9_,]+$/i.test(stages)) throw new Error('PROFANUS_ENGINE_STAGES inválido');
 
-  const remote = strEnv('PROFANUS_ENGINE_REMOTE', 'offline');
+  // D5: em produção não há default 'offline'; o valor tem de ser dito.
+  const remote = strEnv('PROFANUS_ENGINE_REMOTE', production ? '' : 'offline');
+  if (!remote) {
+    throw new Error('PROFANUS_ENGINE_REMOTE em falta (sem default offline com NODE_ENV=production)');
+  }
   if (!['offline', 'fixtures', 'tisme'].includes(remote)) {
     throw new Error(`PROFANUS_ENGINE_REMOTE inválido: ${remote}`);
+  }
+  const allowFixtureRuns = process.env.PROFANUS_ALLOW_FIXTURE_RUNS === '1';
+  if (remote !== 'tisme' && production && !allowFixtureRuns) {
+    throw new Error(`PROFANUS_ENGINE_REMOTE=${remote} exige PROFANUS_ALLOW_FIXTURE_RUNS=1 em produção`);
   }
 
   if (!fileExists(path.join(appDir, 'package.json'))) {
@@ -303,6 +316,7 @@ function readConfig(argv) {
     rps,
     stages,
     remote,
+    allowFixtureRuns,
     python: strEnv('PROFANUS_PYTHON', 'python3'),
   };
 }
@@ -346,43 +360,107 @@ async function detectBypassRls(pool) {
   }
 }
 
-async function claimGlobal(pool) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const res = await client.query(
-      `
-      SELECT r.id::text AS id,
+const CLAIM_COLUMNS = `r.id::text AS id,
              r.org_id::text AS org_id,
              r.asset_id::text AS asset_id,
              r.profile,
+             r.mode,
+             r.scope_canonical,
+             r.scope_sha256,
              a.kind,
-             a.value
-        FROM runs r
-        JOIN assets a ON a.id = r.asset_id
-       WHERE r.state = 'pending'
-       ORDER BY r.started_at ASC
-         FOR UPDATE OF r SKIP LOCKED
-       LIMIT 1
-      `,
-    );
-    if (res.rowCount === 0) {
-      await client.query('COMMIT');
-      return null;
-    }
-    const row = res.rows[0];
+             a.value`;
+
+/**
+ * Reivindica um run pending dentro da transação já aberta (e com app.org_id posto
+ * no ramo RLS). Devolve { row } (agora running), { gateFailed } (portão != 'ok': o
+ * run foi fechado em error + reembolso e o chamador tenta o seguinte) ou null (fila vazia).
+ * Um só running por org: lock consultivo por org serializa o NOT EXISTS entre workers.
+ */
+async function claimInTx(client, orgId) {
+  const res = await client.query(
+    `
+    SELECT ${CLAIM_COLUMNS}
+      FROM runs r
+      JOIN assets a ON a.id = r.asset_id
+     WHERE r.state = 'pending'
+       AND ($1::uuid IS NULL OR r.org_id = $1::uuid)
+       AND NOT EXISTS (
+             SELECT 1 FROM runs x WHERE x.org_id = r.org_id AND x.state = 'running'
+       )
+     ORDER BY r.started_at ASC
+       FOR UPDATE OF r SKIP LOCKED
+     LIMIT 1
+    `,
+    [orgId],
+  );
+  if (res.rowCount === 0) return null;
+  const row = res.rows[0];
+
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('profanus:run-claim:' || $1::text))", [
+    row.org_id,
+  ]);
+  const busy = await client.query(
+    "SELECT 1 FROM runs WHERE org_id = $1::uuid AND state = 'running' LIMIT 1",
+    [row.org_id],
+  );
+  if ((busy.rowCount ?? 0) > 0) return null;
+
+  const gate = await client.query('SELECT run_gate_check($1::uuid) AS code', [row.id]);
+  const code = String(gate.rows[0]?.code ?? 'scope_mismatch');
+  if (code !== 'ok') {
     await client.query(
-      "UPDATE runs SET state = 'running', started_at = now() WHERE id = $1::uuid",
-      [row.id],
+      `
+      UPDATE runs
+         SET state = 'error',
+             finished_at = now(),
+             counters = counters || jsonb_build_object($2::text, 1)
+       WHERE id = $1::uuid
+      `,
+      [row.id, `gate_${code}`],
     );
-    await client.query('COMMIT');
-    return row;
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
+    // Run fixture não reservou crédito: nada a devolver.
+    if (row.mode !== 'fixture') {
+      await client.query("SELECT credit_close_run($1::uuid, 'error', $2::uuid)", [
+        row.id,
+        row.org_id,
+      ]);
+    }
+    return { gateFailed: { id: row.id, orgId: row.org_id, code } };
   }
+
+  await client.query(
+    "UPDATE runs SET state = 'running', started_at = now() WHERE id = $1::uuid",
+    [row.id],
+  );
+  return { row };
+}
+
+/** Uma transação de claim; repete enquanto o portão fechar runs (cada um commitado). */
+async function claimLoop(pool, orgId) {
+  for (;;) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      if (orgId) await client.query("SELECT set_config('app.org_id', $1, true)", [orgId]);
+      const claimed = await claimInTx(client, orgId);
+      await client.query('COMMIT');
+      if (!claimed) return null;
+      if (claimed.gateFailed) {
+        log('warn', 'run.gate_failed', claimed.gateFailed);
+        continue;
+      }
+      return claimed.row;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+async function claimGlobal(pool) {
+  return claimLoop(pool, null);
 }
 
 async function claimOne(pool, getOrgIds, bypassRls) {
@@ -392,47 +470,18 @@ async function claimOne(pool, getOrgIds, bypassRls) {
   if (orgIds.length === 0) return null;
 
   for (const orgId of shuffle(orgIds)) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query("SELECT set_config('app.org_id', $1, true)", [orgId]);
-      const res = await client.query(
-        `
-        SELECT r.id::text AS id,
-               r.org_id::text AS org_id,
-               r.asset_id::text AS asset_id,
-               r.profile,
-               a.kind,
-               a.value
-          FROM runs r
-          JOIN assets a ON a.id = r.asset_id
-         WHERE r.state = 'pending'
-           AND r.org_id = $1::uuid
-         ORDER BY r.started_at ASC
-           FOR UPDATE OF r SKIP LOCKED
-         LIMIT 1
-        `,
-        [orgId],
-      );
-      if (res.rowCount === 0) {
-        await client.query('COMMIT');
-        continue;
-      }
-      const row = res.rows[0];
-      await client.query(
-        "UPDATE runs SET state = 'running', started_at = now() WHERE id = $1::uuid",
-        [row.id],
-      );
-      await client.query('COMMIT');
-      return row;
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
+    const row = await claimLoop(pool, orgId);
+    if (row) return row;
   }
   return null;
+}
+
+/** Re-checagem do portão numa transação nova, imediatamente antes do spawn. */
+async function gateCheck(pool, orgId, runId) {
+  return withOrg(pool, orgId, async (client) => {
+    const res = await client.query('SELECT run_gate_check($1::uuid) AS code', [runId]);
+    return String(res.rows[0]?.code ?? 'scope_mismatch');
+  });
 }
 
 /** Último recurso quando o callback não aceita o estado final: run nunca fica running. */
@@ -510,6 +559,23 @@ async function persistEvidence(pool, orgId, runId, runDir, files, rlog) {
     }
   });
   return inserted;
+}
+
+async function countEvidence(pool, orgId, runId) {
+  return withOrg(pool, orgId, async (client) => {
+    const res = await client.query(
+      'SELECT count(*)::int AS n FROM evidence WHERE run_id = $1::uuid',
+      [runId],
+    );
+    return Number(res.rows[0]?.n ?? 0);
+  });
+}
+
+/** Status da etapa segundo o motor (ok|degraded|failed); sem status, `errors` => failed. */
+function stageStatus(result) {
+  const status = result?.status;
+  if (status === 'ok' || status === 'degraded' || status === 'failed') return status;
+  return Array.isArray(result?.errors) && result.errors.length > 0 ? 'failed' : 'ok';
 }
 
 /** Liga cada evidência ao achado que a referencia (evidence.path = findings.evidence_path). */
@@ -602,6 +668,8 @@ function startEngine({ config, args, rlog }) {
     SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK ?? '',
   };
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
+  // O motor recusa offline sem esta flag (cli.py); o worker já a exigiu para o run fixture.
+  if (config.allowFixtureRuns) childEnv.PROFANUS_ALLOW_FIXTURE_RUNS = '1';
 
   let child;
   try {
@@ -656,16 +724,47 @@ function startEngine({ config, args, rlog }) {
 
 /* --------------------------------------------------------------- callback */
 
-function signBody(secret, ts, body) {
-  return crypto.createHmac('sha256', secret).update(String(ts), 'utf8').update('.', 'utf8').update(body, 'utf8').digest('hex');
+/** A2: sig = hex HMAC-SHA256(secret, ts + "." + nonce + "." + body). */
+function signBody(secret, ts, nonce, body) {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(String(ts), 'utf8')
+    .update('.', 'utf8')
+    .update(nonce, 'utf8')
+    .update('.', 'utf8')
+    .update(body, 'utf8')
+    .digest('hex');
+}
+
+function sha256Hex(value) {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+/** A2: nonce = sha256(run_id|stage|seq|sha256hex(body)); estável entre tentativas. */
+function callbackNonce(runId, stage, seq, body) {
+  return sha256Hex(`${runId}|${stage}|${seq}|${sha256Hex(body)}`);
+}
+
+// Contador de callbacks por run (seq no corpo e no nonce).
+const callbackSeq = new Map();
+function nextSeq(runId) {
+  const seq = callbackSeq.get(runId) ?? 0;
+  callbackSeq.set(runId, seq + 1);
+  return seq;
 }
 
 /**
  * Envia um callback assinado. Máx. 5 tentativas, backoff exponencial com jitter.
- * 401 replay é repetível: o nãoce do servidor é o timestamp (1 por segundo).
+ * O nonce é fixo por callback (reenvio = idempotente no servidor); só o ts é
+ * reassinado a cada tentativa. 409 evidence_incomplete reemite com seq novo.
  */
 async function postCallback(config, rlog, payload) {
-  const body = JSON.stringify(payload);
+  const sign = () => {
+    const seq = nextSeq(payload.runId);
+    const body = JSON.stringify({ ...payload, seq });
+    return { body, nonce: callbackNonce(payload.runId, payload.stage, seq, body) };
+  };
+  let { body, nonce } = sign();
   let lastError = 'sem tentativas';
 
   for (let attempt = 1; attempt <= CALLBACK_MAX_ATTEMPTS; attempt += 1) {
@@ -673,7 +772,8 @@ async function postCallback(config, rlog, payload) {
     const headers = {
       'content-type': 'application/json',
       'x-prof-ts': String(ts),
-      'x-prof-sig': signBody(config.hmacSecret, ts, body),
+      'x-prof-nonce': nonce,
+      'x-prof-sig': signBody(config.hmacSecret, ts, nonce, body),
     };
 
     let retryAfterMs = Math.min(
@@ -706,8 +806,9 @@ async function postCallback(config, rlog, payload) {
       }
 
       const reason = typeof responseJson?.reason === 'string' ? responseJson.reason : '';
+      const evidenceIncomplete = res.status === 409 && reason === 'evidence_incomplete';
       const retryable =
-        (res.status === 401 && reason === 'replay') ||
+        evidenceIncomplete ||
         res.status === 408 ||
         res.status === 425 ||
         res.status === 429 ||
@@ -724,8 +825,9 @@ async function postCallback(config, rlog, payload) {
         });
         return { ok: false, status: res.status, error: lastError, permanent: true };
       }
-      if (res.status === 401 && reason === 'replay') {
-        retryAfterMs = 1100 + jitter(400);
+      if (evidenceIncomplete) {
+        retryAfterMs = 1000 + jitter(400);
+        ({ body, nonce } = sign());
       }
     } catch (err) {
       lastError = err.message;
@@ -905,13 +1007,18 @@ function writeJson(file, value) {
 
 /* ---------------------------------------------------------------- execução */
 
-async function failRun({ config, pool, row, rlog, reason, details, counters }) {
+const HEX64 = /^[0-9a-f]{64}$/;
+
+async function failRun({ config, pool, row, rlog, reason, details, counters, engineExitCode }) {
   const payload = {
     runId: row.id,
     orgId: row.org_id,
     stage: 'worker',
     state: 'error',
     final: true,
+    evidenceCount: 0,
+    ...(Number.isInteger(engineExitCode) ? { engineExitCode } : {}),
+    ...(HEX64.test(String(row.scope_sha256 ?? '')) ? { scopeSha256: row.scope_sha256 } : {}),
     counters: {
       engine_failed: 1,
       errors: 1,
@@ -972,6 +1079,44 @@ async function processRun(config, pool, row) {
     });
   }
 
+  // D5: motor offline só para runs fixture e só com PROFANUS_ALLOW_FIXTURE_RUNS=1.
+  const offlineRemote = config.remote !== 'tisme';
+  if (offlineRemote && (row.mode !== 'fixture' || !config.allowFixtureRuns)) {
+    return failRun({
+      config,
+      pool,
+      row,
+      rlog,
+      reason: `remote=${config.remote} só serve runs fixture com PROFANUS_ALLOW_FIXTURE_RUNS=1 (mode=${row.mode ?? 'null'})`,
+      counters: { offline_live_refused: 1 },
+    });
+  }
+
+  const scopeText = typeof row.scope_canonical === 'string' ? row.scope_canonical : '';
+  if (scopeText === '' || !HEX64.test(String(row.scope_sha256 ?? ''))) {
+    return failRun({
+      config,
+      pool,
+      row,
+      rlog,
+      reason: 'run sem scope_canonical/scope_sha256',
+      counters: { scope_missing: 1 },
+    });
+  }
+  const scopeFile = path.join(runDir, 'scope.json');
+  try {
+    fs.writeFileSync(scopeFile, scopeText, { mode: 0o600 });
+  } catch (err) {
+    return failRun({
+      config,
+      pool,
+      row,
+      rlog,
+      reason: `scope.json não gravado: ${err.message}`,
+      counters: { scope_write_failed: 1 },
+    });
+  }
+
   const args = [
     '-m',
     'profanus',
@@ -986,6 +1131,12 @@ async function processRun(config, pool, row) {
     config.remote,
     '--rps',
     String(config.rps),
+    '--scope',
+    scopeFile,
+    '--run-id',
+    row.id,
+    '--scope-sha256',
+    row.scope_sha256,
   ];
   // O perfil define o orçamento de unidades do motor — e foi o que o cliente pagou.
   if (typeof row.profile === 'string' && row.profile !== '') {
@@ -997,6 +1148,26 @@ async function processRun(config, pool, row) {
     args: [...args],
   });
 
+  // Re-checagem do portão numa tx nova: revogação entre claim e spawn não corre.
+  let gateCode;
+  try {
+    gateCode = await gateCheck(pool, row.org_id, row.id);
+  } catch (err) {
+    gateCode = `gate_check_failed`;
+    rlog.write('error', 'gate.check_failed', { error: err.message });
+  }
+  if (gateCode !== 'ok') {
+    rlog.write('error', 'gate.blocked_before_spawn', { code: gateCode });
+    return failRun({
+      config,
+      pool,
+      row,
+      rlog,
+      reason: `portão fechado antes do spawn: ${gateCode}`,
+      counters: { [`gate_${gateCode}`]: 1 },
+    });
+  }
+
   const engine = startEngine({ config, args, rlog });
   const outcome = await engine.done;
   rlog.write(outcome.spawnError || outcome.code !== 0 || outcome.timedOut ? 'error' : 'info', 'engine.exit', {
@@ -1007,7 +1178,10 @@ async function processRun(config, pool, row) {
     spawnError: outcome.spawnError ? outcome.spawnError.message : null,
   });
 
-  if (outcome.spawnError || outcome.timedOut || outcome.code !== 0) {
+  // Exit 6 = alguma etapa falhou mas há run.json: segue o caminho normal (fases
+  // reportadas) e o run fecha em error. 3/4/5 e o resto: sem resultado utilizável.
+  const stageFailedExit = !outcome.spawnError && !outcome.timedOut && outcome.code === 6;
+  if (!stageFailedExit && (outcome.spawnError || outcome.timedOut || outcome.code !== 0)) {
     const reason = outcome.spawnError
       ? `Falha ao arrancar o motor: ${outcome.spawnError.message}`
       : outcome.timedOut
@@ -1020,7 +1194,12 @@ async function processRun(config, pool, row) {
       rlog,
       reason,
       details: [`exit=${outcome.code ?? 'null'}`, `signal=${outcome.signal ?? 'null'}`],
-      counters: { engine_exit_code: Number.isInteger(outcome.code) ? outcome.code : -1, timeout: outcome.timedOut ? 1 : 0 },
+      counters: {
+        engine_exit_code: Number.isInteger(outcome.code) ? outcome.code : -1,
+        ...(Number.isInteger(outcome.code) ? { [`engine_exit_${outcome.code}`]: 1 } : {}),
+        timeout: outcome.timedOut ? 1 : 0,
+      },
+      engineExitCode: Number.isInteger(outcome.code) ? outcome.code : undefined,
     });
   }
 
@@ -1069,27 +1248,70 @@ async function processRun(config, pool, row) {
   const callbackFailures = { count: 0 };
   const phases = stages.length > 0 ? stages : [{ name: 'worker', result: {} }];
 
+  // A3: evidência gravada ANTES do callback final; falhar a gravar fecha o run em error.
+  let evidenceInserted = 0;
+  let evidencePersistFailed = false;
+  const manifestFiles =
+    manifest && Array.isArray(manifest.files) && manifest.files.length > 0 ? manifest.files : [];
+  if (manifestFiles.length > 0) {
+    try {
+      evidenceInserted = await persistEvidence(
+        pool,
+        row.org_id,
+        row.id,
+        runDir,
+        manifestFiles,
+        rlog,
+      );
+      rlog.write('info', 'evidence.persisted', {
+        manifestFiles: manifestFiles.length,
+        inserted: evidenceInserted,
+      });
+    } catch (err) {
+      evidencePersistFailed = true;
+      rlog.write('error', 'evidence.persist_failed', { error: err.message });
+    }
+  }
+  let evidenceCount = 0;
+  try {
+    evidenceCount = await countEvidence(pool, row.org_id, row.id);
+  } catch (err) {
+    evidencePersistFailed = true;
+    rlog.write('error', 'evidence.count_failed', { error: err.message });
+  }
+
+  const phaseStatuses = phases.map((phase) => ({
+    name: phase.name,
+    status: stageStatus(phase.result),
+  }));
+
   let lastDelivered = false;
   for (const [index, phase] of phases.entries()) {
     const isLast = index === phases.length - 1;
-    const phaseState =
-      Array.isArray(phase.result.errors) && phase.result.errors.length > 0 ? 'error' : 'done';
+    const status = phaseStatuses[index].status;
+    const phaseState = status === 'failed' ? 'error' : 'done';
     const coverage = aggregateCoverage(phase.result);
+    const finalState =
+      phaseState === 'error' || evidencePersistFailed || stageFailedExit ? 'error' : phaseState;
     const payload = {
       runId: row.id,
       orgId: row.org_id,
       stage: phase.name,
-      state: phaseState,
+      state: isLast ? finalState : phaseState,
       // O run fecha no último callback; os anteriores só fecham a fase.
       final: isLast,
       counters: {
         ...stageCounters(phase.name, phase.result),
+        ...(status === 'degraded' ? { degraded: 1 } : {}),
         ...(isLast
           ? {
               ...totals,
               findings_total: findings.length,
               suppressed_total: countOf(runJson?.suppressed),
               callback_failed: callbackFailures.count,
+              ...(phaseStatuses.some((p) => p.status === 'degraded') ? { degraded: 1 } : {}),
+              ...(evidencePersistFailed ? { evidence_persist_failed: 1 } : {}),
+              ...(stageFailedExit ? { engine_exit_6: 1 } : {}),
               ...(Number.isInteger(outcome.code) ? { engine_exit_code: outcome.code } : {}),
             }
           : {}),
@@ -1099,6 +1321,16 @@ async function processRun(config, pool, row) {
       // Só o último callback leva os achados; os anteriores criam fase + cobertura.
       ...(isLast && Array.isArray(phase.result.errors) && phase.result.errors.length > 0
         ? { errors: phase.result.errors.slice(0, 20) }
+        : {}),
+      ...(isLast
+        ? {
+            engineExitCode: Number.isInteger(outcome.code) ? outcome.code : -1,
+            ...(typeof runJson?.scope_sha256 === 'string'
+              ? { scopeSha256: runJson.scope_sha256.toLowerCase() }
+              : {}),
+            evidenceCount,
+            phases: phaseStatuses,
+          }
         : {}),
     };
 
@@ -1117,29 +1349,11 @@ async function processRun(config, pool, row) {
         }
       }
     } else if (isLast) {
-      lastDelivered = true;
-    }
-  }
-
-  let evidenceInserted = 0;
-  if (lastDelivered && manifest && Array.isArray(manifest.files) && manifest.files.length > 0) {
-    try {
-      evidenceInserted = await persistEvidence(
-        pool,
-        row.org_id,
-        row.id,
-        runDir,
-        manifest.files,
-        rlog,
-      );
-      rlog.write('info', 'evidence.persisted', {
-        manifestFiles: manifest.files.length,
-        inserted: evidenceInserted,
-      });
-      const linked = await linkEvidenceToFindings(pool, row.org_id, row.id, rlog);
-      if (linked > 0) rlog.write('info', 'evidence.linked', { linked });
-    } catch (err) {
-      rlog.write('error', 'evidence.persist_failed', { error: err.message });
+      lastDelivered = payload.state === 'done';
+      if (manifestFiles.length > 0 && !evidencePersistFailed) {
+        const linked = await linkEvidenceToFindings(pool, row.org_id, row.id, rlog);
+        if (linked > 0) rlog.write('info', 'evidence.linked', { linked });
+      }
     }
   }
 
@@ -1155,8 +1369,8 @@ async function processRun(config, pool, row) {
     },
     stages: phases.map((phase) => ({
       name: phase.name,
-      state:
-        Array.isArray(phase.result.errors) && phase.result.errors.length > 0 ? 'error' : 'done',
+      state: stageStatus(phase.result) === 'failed' ? 'error' : 'done',
+      status: stageStatus(phase.result),
       seconds: round2(phase.result.seconds),
       counters: stageCounters(phase.name, phase.result),
     })),
@@ -1326,6 +1540,22 @@ async function main() {
       await pool.end().catch(() => {});
       return 1;
     }
+  }
+
+  try {
+    const evidence = await recoverEvidence(pool, getOrgIds, config.evidenceDir, {
+      persist: async (orgId, runId, runDir, files) => {
+        const rlog = new RunLog(runDir, runId);
+        return persistEvidence(pool, orgId, runId, runDir, files, rlog);
+      },
+      readManifest: (file) => readJsonFile(file),
+      log,
+    });
+    log('info', 'worker.evidence_recover', evidence);
+    const pruned = await pruneNonces(pool, log);
+    log('info', 'worker.nonce_prune', { pruned });
+  } catch (err) {
+    log('error', 'worker.recover_extra_failed', { error: err.message });
   }
 
   const onceState = { count: 0 };

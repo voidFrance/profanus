@@ -38,7 +38,7 @@ function FailedRunAlert({ run }: { run: DashboardRun }) {
             <ArrowLink href={`/runs/${run.id}` as Route}>Ver onde parou</ArrowLink>
           </p>
         </div>
-        <RerunButton assetId={run.assetId} />
+        <RerunButton assetId={run.assetId} retestOf={run.id} />
       </div>
     </section>
   );

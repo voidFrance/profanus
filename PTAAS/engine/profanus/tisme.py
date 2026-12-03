@@ -8,14 +8,97 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import shlex
 import subprocess
 
+from . import netguard
+
 HOST = "tisme"
+EGRESS_BIN = "/usr/local/sbin/profanus-egress"
+EGRESS_CLASSES = ("target", "passive", "none")
+EGRESS_SETUP_RC = 78          # o wrapper nao conseguiu montar o cerco (nft/cgroup/uid)
 PATH_PREFIX = "export PATH=$HOME/go/bin:$HOME/.local/bin:/usr/local/bin:$PATH;"
 _FIXTURES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                           "..", "fixtures", "offline"))
 OFFLINE = False
+_RUN_ID = ""
+
+
+class EgressUnavailable(Exception):
+    """O cerco de rede do tisme (profanus-egress) nao esta la ou nao arma. Fecha, nunca contorna."""
+
+
+def set_run_id(run_id: str) -> None:
+    """Identificador do run no wrapper (`--run`): [A-Za-z0-9._-]{1,48}."""
+    global _RUN_ID
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,48}", str(run_id or "")):
+        raise ValueError("run id invalido para o wrapper de egress")
+    _RUN_ID = str(run_id)
+
+
+def run_id() -> str:
+    global _RUN_ID
+    if not _RUN_ID:
+        _RUN_ID = "r" + secrets.token_hex(6)
+    return _RUN_ID
+
+
+def _hostport(ip: str, port: int) -> str:
+    return ("[%s]:%d" % (ip, port)) if ":" in ip else ("%s:%d" % (ip, port))
+
+
+def wrapped(cmd: "str | list[str]", egress: str, run: str = "") -> str:
+    """O comando remoto completo. `target`/`passive` passam pelo wrapper de root; cada
+    elemento do argv do wrapper e `shlex.quote`d e o comando do chamador vai como UM
+    argumento de `sh -c` — nada do que o alvo escreveu chega a ser sintaxe de shell.
+
+    Sem `bind()` nao ha IPs verificados: levanta EgressUnavailable (o motor fecha).
+    """
+    if egress not in EGRESS_CLASSES:
+        raise ValueError("egress desconhecido: %r" % (egress,))
+    inner = cmd if isinstance(cmd, str) else " ".join(shlex.quote(str(a)) for a in cmd)
+    if egress == "none":
+        return inner
+    rid = run or run_id()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,48}", rid):
+        raise ValueError("run id invalido para o wrapper de egress")
+    state = netguard.bound()
+    if state is None or not state["ips"]:
+        raise EgressUnavailable("sem escopo vinculado: %s nao corre sem IPs verificados" % egress)
+    argv = ["sudo", "-n", EGRESS_BIN, "--run", rid, "--class", egress]
+    if egress == "target":
+        ports = [p for p in state["ports"] if p in (80, 443)] or [80, 443]
+        argv += ["--allow", ",".join(_hostport(ip, p) for ip in state["ips"] for p in ports)]
+    else:
+        argv += ["--deny", ",".join(state["ips"])]
+    argv += ["--", "env", 'PATH="$PATH"', "sh", "-c", inner]
+    # `PATH="$PATH"` tem de expandir no shell remoto: so esse elemento fica sem aspas.
+    parts = [a if a == 'PATH="$PATH"' else shlex.quote(a) for a in argv]
+    return " ".join(parts)
+
+
+def wrap(cmd: "str | list[str]", egress: str, run: str = "") -> str:
+    """`wrapped` com o PATH do tisme: o que o ssh executa."""
+    return PATH_PREFIX + " " + wrapped(cmd, egress, run)
+
+
+def stop_cmd(run: str) -> str:
+    """Pede ao wrapper que pare o scope de `run` (sessoes longas, ex. interactsh)."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,48}", run or ""):
+        raise ValueError("run id invalido para o wrapper de egress")
+    return "sudo -n %s --stop --run %s" % (EGRESS_BIN, shlex.quote(run))
+
+
+def _egress_missing(rc: int, out: str) -> bool:
+    low = (out or "").lower()
+    if rc == EGRESS_SETUP_RC:
+        return True
+    if "sudo: a password is required" in low or "sudo: a terminal is required" in low:
+        return True
+    if "is not in the sudoers" in low or "may not run sudo" in low:
+        return True
+    return rc == 127 and ("profanus-egress" in low or "sudo" in low)
 
 
 def enable_offline(path: str | None = None) -> None:
@@ -62,14 +145,28 @@ def _offline_run(cmd: str) -> tuple[int, str]:
     return 0, ""
 
 
-def run(cmd: str, timeout: int = 600, sudo: bool = False) -> tuple[int, str]:
-    """Corre cmd no tisme. Devolve (rc, stdout+stderr). Em offline, lê a fixture."""
+def run(cmd: "str | list[str]", timeout: int = 600, sudo: bool = False,
+        egress: str = "none") -> tuple[int, str]:
+    """Corre cmd no tisme. Devolve (rc, stdout+stderr). Em offline, lê a fixture.
+
+    `egress`: "target" (so os IPs verificados, 80/443), "passive" (so 443 publico, nunca o
+    alvo) ou "none" (nao toca a rede: `command -v`, ler ficheiros). target/passive correm
+    dentro de profanus-egress; se ele falta -> EgressUnavailable, nunca sem cerco.
+    """
     if OFFLINE:
-        return _offline_run(cmd)
-    full = PATH_PREFIX + " " + ("sudo -n " if sudo else "") + cmd
+        return _offline_run(cmd if isinstance(cmd, str) else " ".join(map(str, cmd)))
+    if egress != "none" and sudo:
+        raise ValueError("sudo e egress nao se combinam")
+    full = wrap(cmd, egress)
+    if sudo:
+        full = PATH_PREFIX + " sudo -n " + wrapped(cmd, "none")
     p = subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, full],
                        capture_output=True, text=True, timeout=timeout)
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    out = (p.stdout or "") + (p.stderr or "")
+    if egress != "none" and _egress_missing(p.returncode, out):
+        raise EgressUnavailable("profanus-egress indisponivel no tisme (rc=%d): %s"
+                                % (p.returncode, out.strip()[-160:]))
+    return p.returncode, out
 
 
 def have(tool: str) -> bool:

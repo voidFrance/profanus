@@ -1,6 +1,7 @@
 /**
- * Carta de autorização (T7): o modelo vive em content/legal/letter-<versão dos
- * Termos>.html; aqui só se preenche e se embrulha para impressão. O sha256 do
+ * Carta de autorização (T7): o modelo vive em content/legal/letter-<versão da
+ * carta>.html; a versão da carta é authorizations.letter_version ou, na falta,
+ * content/legal/letter-map.json[termsVersion] (D7: carta e Termos versionam à parte); aqui só se preenche e se embrulha para impressão. O sha256 do
  * rodapé é o do conteúdo preenchido (o que fica entre os marcadores), e é o
  * mesmo gravado em authorizations.pdf_sha256 quando a autorização é declarada.
  */
@@ -16,6 +17,8 @@ export interface LetterFields {
   org: string;
   target: string;
   termsVersion: string;
+  /** authorizations.letter_version (0015); ausente/null => letter-map.json[termsVersion]. */
+  letterVersion?: string | null | undefined;
   methods: string[];
   maxRps: number;
   windowFrom: Date;
@@ -43,9 +46,46 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
 }
 
-function letterPath(termsVersion: string): string {
-  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(termsVersion)) throw new Error('versão inválida');
-  return path.join(process.cwd(), 'content', 'legal', `letter-${termsVersion}.html`);
+const VERSION_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+function legalDir(): string {
+  return path.join(process.cwd(), 'content', 'legal');
+}
+
+/** terms_version -> letter_version, de content/legal/letter-map.json. */
+export async function readLetterMap(): Promise<Record<string, string>> {
+  const raw = await readFile(path.join(legalDir(), 'letter-map.json'), 'utf8');
+  const parsed: unknown = JSON.parse(raw);
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('letter-map.json: esperado objeto {termos: carta}');
+  }
+  return parsed as Record<string, string>;
+}
+
+/** letter_version gravada, senão o mapa. Sem nenhuma das duas: erro, nunca um padrão. */
+export async function resolveLetterVersion(
+  termsVersion: string,
+  letterVersion?: string | null,
+): Promise<string> {
+  if (!VERSION_RE.test(termsVersion)) throw new Error('versão inválida');
+  const version = letterVersion ?? (await readLetterMap())[termsVersion];
+  if (version === undefined || !VERSION_RE.test(version)) {
+    throw new Error(`carta: sem modelo para os Termos ${termsVersion} (letter-map.json)`);
+  }
+  return version;
+}
+
+async function readTemplate(termsVersion: string, letterVersion?: string | null): Promise<string> {
+  const version = await resolveLetterVersion(termsVersion, letterVersion);
+  const file = path.join(legalDir(), `letter-${version}.html`);
+  try {
+    return await readFile(file, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(`carta: modelo letter-${version}.html não existe (Termos ${termsVersion})`);
+    }
+    throw err;
+  }
 }
 
 function list(values: string[]): string {
@@ -73,7 +113,7 @@ function placeholders(f: LetterFields): Record<string, string> {
 }
 
 export async function renderLetterContent(fields: LetterFields): Promise<string> {
-  const template = await readFile(letterPath(fields.termsVersion), 'utf8');
+  const template = await readTemplate(fields.termsVersion, fields.letterVersion);
   const values = placeholders(fields);
   return template.replace(/\{\{(\w+)\}\}/g, (match, key: string) => {
     const value = values[key];
@@ -141,6 +181,7 @@ export async function loadLetterFields(
     org: row.org,
     target: row.target,
     termsVersion: row.a.termsVersion,
+    letterVersion: row.a.letterVersion,
     methods: row.a.methods,
     maxRps: row.a.maxRps,
     windowFrom: row.a.windowFrom,

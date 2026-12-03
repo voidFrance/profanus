@@ -56,3 +56,4 @@ ev/
 # Artefatos locais da skill impeccable e do next dev
 .impeccable/
 .next-dev/
+.next-cut/

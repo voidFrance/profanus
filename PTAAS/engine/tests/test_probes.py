@@ -6,7 +6,9 @@ sonda so acerta porque o alvo cospe tudo o que lhe mandam, o controlo apanha-a a
 from __future__ import annotations
 
 import sys
+import os
 import unittest
+from unittest import mock
 
 from profanus import probes, witness
 from profanus.contract import AttackUnit, Context, Asset, Limits
@@ -24,6 +26,10 @@ class ProbeTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.lab = Lab()
 
     @classmethod

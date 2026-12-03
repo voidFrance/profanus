@@ -99,14 +99,17 @@ def _have(ctx: Context, tool: str) -> bool:
         return False
 
 
-def _tool(bucket: TokenBucket | None, cmd: str, timeout: int) -> tuple[int, str]:
+def _tool(bucket: TokenBucket | None, cmd: str, timeout: int,
+          egress: str = "none") -> tuple[int, str]:
     """Uma chamada ao tisme, sempre com timeout e nunca a subir exceção."""
     if bucket is not None:
         bucket.take()
     try:
-        rc, out = tisme.run(cmd, timeout=max(1, int(timeout)))
+        rc, out = tisme.run(cmd, timeout=max(1, int(timeout)), egress=egress)
     except subprocess.TimeoutExpired:
         return 124, ""
+    except tisme.EgressUnavailable:
+        raise                               # sem cerco de rede o motor fecha, não degrada
     except Exception as e:                  # noqa: BLE001 — contenção deliberada
         return 125, "tool error: " + repr(e)[:160]
     return int(rc), (out or "")[:MAX_RAW]
@@ -230,7 +233,7 @@ def _subdomains(ctx: Context, bucket: TokenBucket, cov: list[Coverage],
 
     cmd = ("subfinder -d " + shlex.quote(ctx.asset.value) + " -all -silent -timeout "
            + str(max(1, int(ctx.limits.timeout))))
-    rc, out = _tool(bucket, cmd, TIMEOUT_SUBFINDER)
+    rc, out = _tool(bucket, cmd, TIMEOUT_SUBFINDER, egress="passive")
     evidence.append(write_evidence(ctx, "e0-subfinder.txt", out, stage=STAGE))
     if rc == 124:
         errs.append(f"subfinder timeout após {TIMEOUT_SUBFINDER}s")
@@ -274,7 +277,7 @@ def _tls_sans(ctx: Context, targets: list[str], bucket: TokenBucket, cov: list[C
     feed = "\n".join(targets) + "\n"
     cmd = ("printf '%s' " + shlex.quote(feed) + " | tlsx -san -silent -timeout "
            + str(max(1, int(ctx.limits.timeout))))
-    rc, out = _tool(bucket, cmd, TIMEOUT_TLSX)
+    rc, out = _tool(bucket, cmd, TIMEOUT_TLSX, egress="target")
     evidence.append(write_evidence(ctx, "e0-tlsx.txt", out, stage=STAGE))
     if rc == 124:
         errs.append(f"tlsx timeout após {TIMEOUT_TLSX}s")
@@ -324,7 +327,7 @@ def _resolve(ctx: Context, targets: list[str], bucket: TokenBucket, cov: list[Co
     feed = "\n".join(targets) + "\n"
     cmd = ("printf '%s' " + shlex.quote(feed) + " | dnsx -a -resp -silent -timeout "
            + str(max(1, int(ctx.limits.timeout))))
-    rc, out = _tool(bucket, cmd, TIMEOUT_DNSX)
+    rc, out = _tool(bucket, cmd, TIMEOUT_DNSX, egress="passive")
     evidence.append(write_evidence(ctx, "e0-dnsx.txt", out, stage=STAGE))
     if rc == 124:
         errs.append(f"dnsx timeout após {TIMEOUT_DNSX}s")
@@ -437,7 +440,7 @@ def _httpx(ctx: Context, targets: list[str], resolved: dict[str, str], bucket: T
         "-tech-detect -cdn -tls-grab -timeout " + str(max(1, int(ctx.limits.timeout)))
         + " -rl " + str(max(1, int(ctx.limits.rps)))
     )
-    rc, out = _tool(bucket, cmd, TIMEOUT_HTTPX)
+    rc, out = _tool(bucket, cmd, TIMEOUT_HTTPX, egress="target")
     evidence.append(write_evidence(ctx, "e0-httpx.jsonl", out, stage=STAGE))
 
     if rc == 124:

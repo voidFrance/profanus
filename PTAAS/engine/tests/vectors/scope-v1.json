@@ -1,0 +1,25 @@
+{
+ "input": {
+  "window_to": "2026-12-10T00:00:00Z",
+  "v": 1,
+  "verified_ips": ["203.0.113.10"],
+  "run_id": "00000000-0000-4000-8000-000000000001",
+  "profile": "standard",
+  "ports": [80, 443],
+  "org_id": "00000000-0000-4000-8000-000000000002",
+  "methods": ["GET", "HEAD"],
+  "host": "exemplo.com.br",
+  "mode": "live",
+  "asset_id": "00000000-0000-4000-8000-000000000003",
+  "authorization_id": "00000000-0000-4000-8000-000000000004",
+  "asset_kind": "domain",
+  "exclusions": ["/admin"],
+  "issued_at": "2026-12-03T12:00:00Z",
+  "letter_version": "2026-12-02",
+  "max_rps": 5,
+  "terms_version": "2026-12-03",
+  "window_from": "2026-12-03T00:00:00Z"
+ },
+ "canonical": "{\"asset_id\":\"00000000-0000-4000-8000-000000000003\",\"asset_kind\":\"domain\",\"authorization_id\":\"00000000-0000-4000-8000-000000000004\",\"exclusions\":[\"/admin\"],\"host\":\"exemplo.com.br\",\"issued_at\":\"2026-12-03T12:00:00Z\",\"letter_version\":\"2026-12-02\",\"max_rps\":5,\"methods\":[\"GET\",\"HEAD\"],\"mode\":\"live\",\"org_id\":\"00000000-0000-4000-8000-000000000002\",\"ports\":[80,443],\"profile\":\"standard\",\"run_id\":\"00000000-0000-4000-8000-000000000001\",\"terms_version\":\"2026-12-03\",\"v\":1,\"verified_ips\":[\"203.0.113.10\"],\"window_from\":\"2026-12-03T00:00:00Z\",\"window_to\":\"2026-12-10T00:00:00Z\"}",
+ "sha256": "ed25602f28a85951642ce0a79f6b2685fb344771b852c7fbda71107dc1b715b5"
+}

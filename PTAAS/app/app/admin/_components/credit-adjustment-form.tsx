@@ -145,6 +145,8 @@ export function CreditAdjustmentForm({
 
   const inFlightRef = useRef(false);
   const feedbackSeqRef = useRef(0);
+  // Mesma chave enquanto o payload não muda: reenviar após falha de rede não duplica o ajuste.
+  const idempotencyRef = useRef<{ payload: string; key: string } | null>(null);
   const orgIdRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -205,6 +207,11 @@ export function CreditAdjustmentForm({
     setSubmitError(null);
     setReceipt(null);
 
+    const payloadJson = JSON.stringify(validation.payload);
+    if (idempotencyRef.current?.payload !== payloadJson) {
+      idempotencyRef.current = { payload: payloadJson, key: crypto.randomUUID() };
+    }
+
     try {
       const response = await fetch("/api/admin/credits", {
         method: "POST",
@@ -212,9 +219,10 @@ export function CreditAdjustmentForm({
         cache: "no-store",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyRef.current.key,
           ...csrfHeaders(),
         },
-        body: JSON.stringify(validation.payload),
+        body: payloadJson,
       });
 
       const body: unknown = await response.json().catch(() => null);
@@ -233,6 +241,8 @@ export function CreditAdjustmentForm({
           return;
         }
 
+        // Ajuste concluído: um novo envio igual é outro ajuste, com chave nova.
+        idempotencyRef.current = null;
         setReceipt({
           id: nextFeedbackId(),
           orgId: validation.payload.orgId,

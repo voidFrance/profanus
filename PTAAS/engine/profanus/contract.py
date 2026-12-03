@@ -243,6 +243,7 @@ class StageResult:
     errors: list[str] = field(default_factory=list)
     seconds: float = 0.0
     evidence: list[dict[str, Any]] = field(default_factory=list)
+    status: str = "ok"                # ok | degraded | failed — ver classify_stage
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -302,6 +303,34 @@ class Run:
     suppressed: list[str] = field(default_factory=list)
     # F4: as métricas do run (o que se mediu, e o que ficou n/d) vão no run.json.
     metrics: dict[str, Any] = field(default_factory=dict)
+    scope_sha256: str = ""            # sha256 do scope canonico (A1); vazio so em bench
+
+
+STAGE_STATUS = ("ok", "degraded", "failed")
+
+# Ferramenta em falta ou indisponivel: o erro diz-o por estas palavras (minusculas).
+_TOOL_MISSING = ("missing", "not found", "nao instalad", "não instalad", "ausente", "indispon")
+
+
+def classify_stage(res: "StageResult", raised: bool = False) -> str:
+    """Estado de uma etapa, de forma conservadora (so `failed` fecha o run com exit 6).
+
+    failed   — a etapa levantou excecao (`raised`), ou trouxe erros e NAO produziu nada
+               (sem observacoes, candidatos, cobertura nem evidencia) e algum erro nao e
+               de ferramenta em falta.
+    degraded — ha erros e (a) todos sao de ferramenta em falta/indisponivel, ou (b) a etapa
+               ainda produziu saida: resultado parcial, honesto sobre o que falta.
+    ok       — sem erros.
+    """
+    if raised:
+        return "failed"
+    errors = [str(e).lower() for e in res.errors]
+    if not errors:
+        return "ok"
+    if all(any(m in e for m in _TOOL_MISSING) for e in errors):
+        return "degraded"
+    produced = bool(res.observations or res.candidates or res.coverage or res.evidence)
+    return "degraded" if produced else "failed"
 
 
 def to_json(obj: Any) -> Any:

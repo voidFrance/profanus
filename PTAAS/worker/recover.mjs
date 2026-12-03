@@ -3,6 +3,8 @@
  * Extraído de index.mjs para ser testável sem arrancar o worker (index.mjs corre
  * main() ao importar). Sem dependências: recebe o pool e o logger por parâmetro.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 
 /** Corre fn dentro de uma transação com app.org_id posto (RLS). */
 export async function withOrg(pool, orgId, fn) {
@@ -114,4 +116,78 @@ export async function recoverStale(pool, getOrgIds, staleSec, bypassRls, log = (
     }
   }
   return recovered;
+}
+
+/**
+ * A3: runs 'done' sem nenhuma linha em evidence (últimos 30 dias). Se existir
+ * <evidenceDir>/<run>/evidence.json volta a gravar; senão counters.evidence_lost=1
+ * (o estado não muda).
+ * @param {object} pool
+ * @param {() => Promise<string[]>} getOrgIds
+ * @param {string} evidenceDir
+ * @param {{persist: Function, readManifest: (file: string) => any, log?: Function}} deps
+ * @returns {Promise<{repersisted: number, lost: number}>}
+ */
+export async function recoverEvidence(pool, getOrgIds, evidenceDir, deps) {
+  const { persist, readManifest, log = () => {} } = deps;
+  const out = { repersisted: 0, lost: 0 };
+  for (const orgId of await getOrgIds()) {
+    let rows;
+    try {
+      rows = await withOrg(pool, orgId, async (client) => {
+        const res = await client.query(
+          `
+          SELECT r.id::text AS id, r.org_id::text AS org_id
+            FROM runs r
+           WHERE r.state = 'done'
+             AND r.org_id = $1::uuid
+             AND r.finished_at > now() - interval '30 days'
+             AND NOT EXISTS (SELECT 1 FROM evidence e WHERE e.run_id = r.id)
+             AND COALESCE((r.counters ->> 'evidence_lost')::int, 0) = 0
+          `,
+          [orgId],
+        );
+        return res.rows;
+      });
+    } catch (err) {
+      log('error', 'evidence.recover_query_failed', { orgId, error: err.message });
+      continue;
+    }
+    for (const row of rows) {
+      const runDir = path.join(evidenceDir, row.id);
+      const manifestFile = path.join(runDir, 'evidence.json');
+      try {
+        let files = null;
+        if (fs.existsSync(manifestFile)) {
+          const manifest = readManifest(manifestFile);
+          if (Array.isArray(manifest?.files) && manifest.files.length > 0) files = manifest.files;
+        }
+        const inserted = files ? await persist(row.org_id, row.id, runDir, files) : 0;
+        if (inserted > 0) {
+          out.repersisted += 1;
+          log('info', 'evidence.repersisted', { runId: row.id, orgId, inserted });
+          continue;
+        }
+        await withOrg(pool, orgId, (client) =>
+          client.query(
+            `UPDATE runs SET counters = counters || '{"evidence_lost":1}'::jsonb WHERE id = $1::uuid`,
+            [row.id],
+          ),
+        );
+        out.lost += 1;
+        log('warn', 'evidence.lost', { runId: row.id, orgId });
+      } catch (err) {
+        log('error', 'evidence.recover_failed', { runId: row.id, orgId, error: err.message });
+      }
+    }
+  }
+  return out;
+}
+
+/** hmac_nonces (global, sem RLS): apaga linhas com mais de 7 dias. */
+export async function pruneNonces(pool, log = () => {}) {
+  const res = await pool.query("DELETE FROM hmac_nonces WHERE created_at < now() - interval '7 days'");
+  const pruned = res.rowCount ?? 0;
+  if (pruned > 0) log('info', 'hmac_nonces.pruned', { pruned });
+  return pruned;
 }

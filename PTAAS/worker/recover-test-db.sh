@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recria a BD de teste do worker (profanus_worker_test) do zero:
-# migrations 0001-0004 + policies.sql + grants.sql, pela mesma ordem de docs/OPERACAO.md.
+# todas as migrations (app/scripts/migrate.mjs, que também aplica policies.sql) + grants.sql.
 #
 # Uso (superuser dono das tabelas, ex. profanus na 5433):
 #   RECOVER_TEST_ADMIN_BASE=postgres://profanus:<senha>@127.0.0.1:5433 \
@@ -24,15 +24,10 @@ fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$HERE/../app"
-for f in \
-  "$APP/db/migrations/0001_init.sql" \
-  "$APP/db/migrations/0002_apikeys_phases_evidence_idempotency.sql" \
-  "$APP/db/migrations/0003_finding_detail.sql" \
-  "$APP/db/migrations/0004_credits.sql" \
-  "$APP/db/policies.sql" \
-  "$APP/db/grants.sql"; do
+for f in "$APP/scripts/migrate.mjs" "$APP/db/policies.sql" "$APP/db/grants.sql"; do
   [[ -f "$f" ]] || { echo "ficheiro em falta: $f" >&2; exit 2; }
 done
+command -v node >/dev/null || { echo "node não encontrado no PATH" >&2; exit 2; }
 
 ADMIN_DB_URL="$BASE/postgres"
 TEST_DB_URL="$BASE/$DB_NAME"
@@ -41,17 +36,10 @@ echo "-> recriar $DB_NAME"
 psql "$ADMIN_DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP DATABASE IF EXISTS $DB_NAME" >/dev/null
 psql "$ADMIN_DB_URL" -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE $DB_NAME" >/dev/null
 
-for f in \
-  "$APP/db/migrations/0001_init.sql" \
-  "$APP/db/migrations/0002_apikeys_phases_evidence_idempotency.sql" \
-  "$APP/db/migrations/0003_finding_detail.sql" \
-  "$APP/db/migrations/0004_credits.sql" \
-  "$APP/db/policies.sql" \
-  "$APP/db/grants.sql"; do
-  # NOTICEs de 'does not exist, skipping' são esperados (policies antes das tabelas).
-  psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q -f "$f" >/dev/null
-  echo "ok $(basename "$f")"
-done
+DATABASE_URL="$TEST_DB_URL" node "$APP/scripts/migrate.mjs" | tail -n 3
+# grants.sql: o role rls não é dono das tabelas (NOTICEs de 'skipping' são esperados).
+psql "$TEST_DB_URL" -v ON_ERROR_STOP=1 -q -f "$APP/db/grants.sql" >/dev/null
+echo "ok grants.sql"
 
 policies="$(psql "$TEST_DB_URL" -Atc 'SELECT count(*) FROM pg_policies')"
 echo "-> $DB_NAME pronta ($policies policies)"

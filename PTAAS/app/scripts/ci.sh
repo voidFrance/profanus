@@ -4,7 +4,7 @@
 #
 #   bash app/scripts/ci.sh
 #
-# Requer Postgres de dev (app/.env), Node 22+ e Python 3. Sem rede externa:
+# Requer Postgres EFÉMERO em 127.0.0.1/localhost com PROFANUS_CI_EPHEMERAL=1 (app/.env), Node 22+ e Python 3. Sem rede externa:
 # o engine corre com fixtures (PROFANUS_ENGINE_REMOTE=offline) e o smoke usa
 # 127.0.0.1. O servidor de smoke sobe nesta porta e é derrubado no fim.
 set -euo pipefail
@@ -77,6 +77,15 @@ log '2/6 node --test tests/*.test.ts'
 # Limpar só essas chaves (tabela de rate limit, não dados de tenant) evita um
 # 429 espúrio no teste de registo duplicado; os testes de limite em memória
 # continuam a correr contra o seu próprio store.
+# O DELETE só corre numa BD efémera: host local E PROFANUS_CI_EPHEMERAL=1.
+db_host="${DATABASE_URL#*://}"; db_host="${db_host##*@}"; db_host="${db_host%%[/:?]*}"
+if [[ "$db_host" != "127.0.0.1" && "$db_host" != "localhost" ]] \
+  || [[ "$DATABASE_URL" == *host=* ]] \
+  || [[ "${PROFANUS_CI_EPHEMERAL:-}" != "1" ]]; then
+  printf 'ERRO: recuso apagar rate_limits fora de uma BD efémera (host=%s, PROFANUS_CI_EPHEMERAL=%s). Usa 127.0.0.1/localhost e PROFANUS_CI_EPHEMERAL=1.\n' \
+    "${db_host:-?}" "${PROFANUS_CI_EPHEMERAL:-}" >&2
+  exit 2
+fi
 if command -v psql >/dev/null 2>&1; then
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
     -c "DELETE FROM rate_limits WHERE key LIKE 'register:%' OR key LIKE 'login:%'" \
@@ -90,8 +99,8 @@ fi
 ( cd "$APP_DIR" && NODE_ENV=test node --test $(ls tests/*.test.ts | grep -v 'a11y-gates') ) 2>&1 | tee "$LOG_DIR/2-app-tests.log"
 
 # 3. Testes do engine --------------------------------------------------------
-log '3/6 engine pytest'
-( cd "$REPO_DIR/engine" && python3 -m pytest -q ) 2>&1 | tee "$LOG_DIR/3-engine-pytest.log"
+log '3/6 engine unittest'
+( cd "$REPO_DIR/engine" && python3 -m unittest discover -s tests -t . ) 2>&1 | tee "$LOG_DIR/3-engine-unittest.log"
 
 # 4. Build de produção -------------------------------------------------------
 log '4/6 next build'

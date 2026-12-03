@@ -18,12 +18,13 @@ import shutil
 import subprocess
 import tempfile
 import time
+from urllib.parse import urlsplit
 
-from . import tisme
+from . import netguard, tisme
 
 BINS = ("google-chrome", "chromium", "chromium-browser", "google-chrome-stable")
 REMOTE_BINS = "google-chrome chromium"
-FLAGS = ("--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+FLAGS = ("--headless=new", "--disable-gpu", "--disable-dev-shm-usage",
          "--disable-extensions", "--no-first-run", "--no-default-browser-check",
          "--disable-background-networking", "--disable-sync", "--mute-audio",
          "--run-all-compositor-stages-before-draw")
@@ -74,6 +75,53 @@ def _argv(binary: str, url: str, budget_ms: int, profile_dir: str) -> list[str]:
             "--virtual-time-budget=%d" % budget_ms, "--dump-dom", url]
 
 
+class BrowserUnavailable(Exception):
+    """O sandbox ou o isolamento de rede do browser nao esta disponivel: o estagio falha.
+
+    Nunca ha fallback para um chromium sem sandbox nem para um chromium com rede aberta.
+    """
+
+
+def _bwrap_prefix(profile_dir: str, share_net: bool, fixture_dir: str = "") -> list[str]:
+    """Isolamento do chromium local: fs so de leitura (menos o perfil), sem rede propria
+    (salvo `share_net`, so para o laboratorio em loopback), uid nao-root dentro."""
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        raise BrowserUnavailable("bwrap indisponivel: sem isolamento nao ha browser local")
+    argv = [bwrap, "--unshare-user", "--uid", "1000", "--gid", "1000", "--unshare-pid",
+            "--unshare-ipc", "--unshare-uts", "--die-with-parent",
+            "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+    if fixture_dir:                                    # o /tmp novo esconderia as fixtures
+        argv += ["--ro-bind", fixture_dir, fixture_dir]
+    argv += ["--bind", profile_dir, profile_dir, "--setenv", "HOME", profile_dir]
+    if not share_net:
+        argv.insert(1, "--unshare-net")
+    return argv
+
+
+def local_argv(binary: str, url: str, budget_ms: int, profile_dir: str) -> list[str]:
+    """argv do chromium local: dentro de `bwrap --unshare-net`, so contra file:/data:.
+
+    O unico http(s) local e o laboratorio em loopback, e so SEM escopo vinculado (bench e
+    testes; num run com escopo nao ha chromium local); qualquer outro URL e recusado.
+    """
+    scheme = (urlsplit(url).scheme or "").lower()
+    fixture_dir = ""
+    if scheme in ("file", "data"):
+        share = False
+        if scheme == "file":
+            fixture_dir = os.path.dirname(urlsplit(url).path) or ""
+            if not os.path.isdir(fixture_dir):
+                fixture_dir = ""
+    elif (scheme in ("http", "https") and netguard.bound() is None
+          and (urlsplit(url).hostname or "") in ("127.0.0.1", "localhost", "::1")):
+        share = True
+    else:
+        raise BrowserUnavailable("chromium local so corre contra file:/data: (ou o lab em "
+                                 "loopback sem escopo): " + url[:80])
+    return _bwrap_prefix(profile_dir, share, fixture_dir) + _argv(binary, url, budget_ms, profile_dir)
+
+
 def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, float, str]:
     """Carrega `url` num Chromium e devolve (dom, status, segundos, erro).
 
@@ -87,7 +135,7 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, f
     t0 = time.monotonic()
     try:
         if mode == "local":
-            argv = _argv(local_bin(), url, budget_ms, profile_dir)
+            argv = local_argv(local_bin(), url, budget_ms, profile_dir)
             proc = subprocess.run(argv, capture_output=True, timeout=timeout,
                                   start_new_session=True)
             out = proc.stdout.decode("utf-8", "replace")
@@ -100,7 +148,7 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, f
                                                            profile_dir))
             cmd = ("timeout -s KILL %d %s; rm -rf %s" % (int(timeout), inner,
                                                           shlex.quote(profile_dir)))
-            rc, raw = tisme.run(cmd, timeout=timeout + 15)
+            rc, raw = tisme.run(cmd, timeout=timeout + 15, egress="target")
             out = raw or ""
             err = ""
             code = 0 if out.strip() else 1
@@ -108,6 +156,8 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000) -> tuple[str, int, f
         out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else ""
         err = "timeout depois de %ds" % timeout
         code = 124
+    except (BrowserUnavailable, tisme.EgressUnavailable):
+        raise                                          # sem sandbox/cerco o estagio falha
     except Exception as e:                             # noqa: BLE001
         out, err, code = "", repr(e)[:160], 1
     finally:

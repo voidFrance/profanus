@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import unittest
+from unittest import mock
 
 from profanus import bench
 
@@ -26,6 +27,11 @@ def baseline() -> dict:
 class BenchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # Os labs vivem em 127.0.0.1: sem a escotilha do netguard cada sonda era bloqueada e o
+        # bench esperava o timeout do OAST em cada uma (parecia pendurado).
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.result = bench.run(bench.targets())
 
     def test_every_planted_flaw_is_found(self) -> None:

@@ -153,9 +153,18 @@ PROFANUS_BASE_URL=https://profanus.com.br
 
 NODE_ENV=production
 
-# Worker de execução (lido só por profanus-worker.service; ver app/.env.example):
-# PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
-# PROFANUS_ENGINE_REMOTE=offline
+# Execução e evidência (worker e app; ver app/.env.example):
+# Evidência: OBRIGATÓRIA em produção (sem fallback), mesmo valor no app e no worker.
+# O worker escreve (ReadWritePaths), o app só lê (ReadOnlyPaths). Dono/grupo `profanus`, dirs 2750:
+#   install -d -m 2750 -o profanus -g profanus /var/lib/profanus/evidence
+PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
+# Motor remoto: em produção é `tisme` (ferramentas correm no host remoto com egress controlado).
+PROFANUS_ENGINE_REMOTE=tisme
+# Runs de fixture/offline: NÃO definir em produção.
+# PROFANUS_ALLOW_FIXTURE_RUNS=1
+# Limites por organização (ativos em simultâneo / runs em 30 dias).
+# PROFANUS_ORG_MAX_ACTIVE=
+# PROFANUS_ORG_MAX_RUNS_30D=
 # PROFANUS_WORKER_CONCURRENCY=2
 ```
 

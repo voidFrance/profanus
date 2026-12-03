@@ -1,0 +1,295 @@
+import { domainToASCII } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import type { DbTransaction } from '../db/client.ts';
+import { assets, authorizations, runRequests, runs } from '../db/schema.ts';
+import { append } from './audit.ts';
+import { assertRunAuthorized, AuthorizationGateError } from './authorization.ts';
+import { resolveLetterVersion } from './authorization-letter.ts';
+import { currentTerms } from './consent.ts';
+import { InsufficientCreditsError, reserveForRun } from './credits.ts';
+import { canonicalScope, scopeSha256, scopeTimestamp, type Scope } from './scope.ts';
+
+export type RunProfile = 'quick' | 'standard' | 'deep';
+export type RunMode = 'live' | 'fixture';
+
+export type FulfillErrorCode =
+  | AuthorizationGateError['code']
+  | 'limit_active'
+  | 'limit_period'
+  | 'request_state'
+  | 'insufficient_credits'
+  | 'fixture_disabled'
+  | 'request_not_found'
+  | 'asset_not_found';
+
+export class FulfillError extends Error {
+  readonly code: FulfillErrorCode;
+  readonly detail: Record<string, unknown>;
+  constructor(code: FulfillErrorCode, message: string, detail: Record<string, unknown> = {}) {
+    super(message);
+    this.name = 'FulfillError';
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+export class OpenRequestExistsError extends Error {
+  constructor() {
+    super('Já existe um pedido aberto para este ativo');
+    this.name = 'OpenRequestExistsError';
+  }
+}
+
+function intFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw || !/^\d{1,6}$/.test(raw)) return fallback;
+  return Number(raw);
+}
+
+export function fixtureRunsAllowed(): boolean {
+  return process.env.PROFANUS_ALLOW_FIXTURE_RUNS === '1';
+}
+
+export interface CreateRequestInput {
+  orgId: string;
+  assetId: string;
+  profile: RunProfile;
+  kind: 'scan' | 'retest';
+  retestOf?: string | null | undefined;
+  note?: string | null | undefined;
+  requestedBy: string | null;
+}
+
+/**
+ * Cria um pedido (nunca um run). Devolve null se o ativo não existe para o tenant
+ * (RLS) e lança OpenRequestExistsError se já há pedido aberto (índice parcial único).
+ */
+export async function createRunRequest(
+  tx: DbTransaction,
+  input: CreateRequestInput,
+): Promise<{ id: string; state: 'requested' } | null> {
+  const [asset] = await tx
+    .select({ id: assets.id })
+    .from(assets)
+    .where(eq(assets.id, input.assetId))
+    .limit(1);
+  if (!asset) return null;
+
+  if (input.retestOf) {
+    const [origin] = await tx
+      .select({ assetId: runs.assetId })
+      .from(runs)
+      .where(eq(runs.id, input.retestOf))
+      .limit(1);
+    if (!origin || origin.assetId !== input.assetId) return null;
+  }
+
+  const inserted = await tx
+    .insert(runRequests)
+    .values({
+      orgId: input.orgId,
+      assetId: input.assetId,
+      kind: input.kind,
+      retestOf: input.retestOf ?? null,
+      profile: input.profile,
+      note: input.note ?? null,
+      requestedBy: input.requestedBy,
+    })
+    .onConflictDoNothing()
+    .returning({ id: runRequests.id });
+  const row = inserted[0];
+  if (!row) throw new OpenRequestExistsError();
+
+  await append(
+    {
+      orgId: input.orgId,
+      actorId: input.requestedBy,
+      action: 'run_request.create',
+      payload: { requestId: row.id, assetId: input.assetId, kind: input.kind, profile: input.profile },
+    },
+    tx,
+  );
+  return { id: row.id, state: 'requested' };
+}
+
+/** active (pending+running) e criados nos últimos 30 dias, sob lock consultivo por org. */
+export async function assertOrgLimits(tx: DbTransaction, orgId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`org-runs:${orgId}`}))`);
+  const maxActive = intFromEnv('PROFANUS_ORG_MAX_ACTIVE', 1);
+  const maxPeriod = intFromEnv('PROFANUS_ORG_MAX_RUNS_30D', 10);
+  const res = await tx.execute(sql`
+    SELECT
+      count(*) FILTER (WHERE state IN ('pending', 'running'))::int AS active,
+      count(*) FILTER (WHERE started_at > now() - interval '30 days')::int AS period
+    FROM runs
+    WHERE org_id = ${orgId}::uuid
+  `);
+  const row = res.rows[0] as { active: number; period: number };
+  if (row.active >= maxActive) {
+    throw new FulfillError('limit_active', 'Limite de runs ativos da organização atingido', {
+      active: row.active,
+      max: maxActive,
+    });
+  }
+  if (row.period >= maxPeriod) {
+    throw new FulfillError('limit_period', 'Limite de runs dos últimos 30 dias atingido', {
+      used: row.period,
+      max: maxPeriod,
+    });
+  }
+}
+
+const DEFAULT_METHODS = ['GET', 'HEAD'];
+
+export interface FulfillResult {
+  runId: string;
+  scopeSha256: string;
+}
+
+/**
+ * Operador aceita um pedido: UMA transação, na ordem do contrato A4. Qualquer lançamento
+ * (FulfillError, AuthorizationGateError, InsufficientCreditsError) desfaz tudo e o
+ * pedido fica como estava.
+ */
+export async function fulfillRunRequest(
+  tx: DbTransaction,
+  orgId: string,
+  requestId: string,
+  operator: string,
+  mode: RunMode,
+  now: Date = new Date(),
+): Promise<FulfillResult> {
+  if (mode === 'fixture' && !fixtureRunsAllowed()) {
+    throw new FulfillError('fixture_disabled', 'Runs de fixture exigem PROFANUS_ALLOW_FIXTURE_RUNS=1');
+  }
+
+  const lockedRes = await tx.execute(sql`
+    SELECT id, asset_id, profile, state, requested_by
+    FROM run_requests WHERE id = ${requestId}::uuid FOR UPDATE
+  `);
+  const request = lockedRes.rows[0] as
+    | { id: string; asset_id: string; profile: RunProfile; state: string; requested_by: string | null }
+    | undefined;
+  if (!request) throw new FulfillError('request_not_found', 'Pedido não encontrado');
+  if (request.state !== 'requested' && request.state !== 'accepted') {
+    throw new FulfillError('request_state', 'Pedido já decidido', { state: request.state });
+  }
+
+  const [asset] = await tx
+    .select({
+      id: assets.id,
+      orgId: assets.orgId,
+      kind: assets.kind,
+      value: assets.value,
+      verifiedAt: assets.verifiedAt,
+      verificationExpiresAt: assets.verificationExpiresAt,
+      verifiedIp: assets.verifiedIp,
+    })
+    .from(assets)
+    .where(eq(assets.id, request.asset_id))
+    .limit(1);
+  if (!asset) throw new FulfillError('asset_not_found', 'Ativo não encontrado');
+
+  const authorizationId = await assertRunAuthorized(tx, asset, request.requested_by, now);
+  await assertOrgLimits(tx, orgId);
+
+  const runId = randomUUID();
+
+  const [auth] = await tx
+    .select()
+    .from(authorizations)
+    .where(eq(authorizations.id, authorizationId))
+    .limit(1);
+  if (!auth) throw new FulfillError('authorization_missing', 'Autorização vigente não encontrada');
+
+  const termsVersion = auth.termsVersion ?? (await currentTerms('terms', tx)).version;
+  const letterVersion = await resolveLetterVersion(termsVersion, auth.letterVersion);
+  const assetKind = asset.kind === 'ip' ? 'ip' : 'domain';
+  const host = assetKind === 'ip' ? asset.value.trim() : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
+  if (!host) throw new FulfillError('asset_not_found', 'Ativo com host inválido');
+
+  const scope: Scope = {
+    v: 1,
+    run_id: runId,
+    org_id: orgId,
+    asset_id: asset.id,
+    authorization_id: authorizationId,
+    mode,
+    profile: request.profile,
+    asset_kind: assetKind,
+    host,
+    verified_ips: asset.verifiedIp ? [asset.verifiedIp] : [],
+    ports: [80, 443],
+    methods: auth.methods.length > 0 ? [...new Set(auth.methods)].sort() : DEFAULT_METHODS,
+    exclusions: [...auth.exclusions],
+    max_rps: auth.maxRps,
+    window_from: scopeTimestamp(auth.windowFrom),
+    window_to: scopeTimestamp(auth.windowTo),
+    issued_at: scopeTimestamp(now),
+    terms_version: termsVersion,
+    letter_version: letterVersion,
+  };
+  const canonical = canonicalScope(scope);
+  const sha = scopeSha256(scope);
+
+  await tx.insert(runs).values({
+    id: runId,
+    orgId,
+    assetId: asset.id,
+    state: 'pending',
+    profile: request.profile,
+    mode,
+    counters: {},
+    authorizationId,
+    scopeSha256: sha,
+    scopeCanonical: canonical,
+  });
+
+  // credit_reservations.run_id tem FK imediata para runs: a reserva vem logo após o
+  // insert, na mesma transação (falha de saldo desfaz o run). Fixture não reserva nada.
+  if (mode === 'live') {
+    await reserveForRunChecked(tx, orgId, runId, request.profile);
+  }
+
+  await tx
+    .update(runRequests)
+    .set({
+      state: 'fulfilled',
+      runId,
+      decidedBy: operator,
+      decidedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(runRequests.id, requestId));
+
+  await append(
+    {
+      orgId,
+      actorId: null,
+      action: 'run_request.fulfill',
+      payload: { requestId, runId, operator, mode, scopeSha256: sha },
+    },
+    tx,
+  );
+  return { runId, scopeSha256: sha };
+}
+
+async function reserveForRunChecked(
+  tx: DbTransaction,
+  orgId: string,
+  runId: string,
+  profile: string,
+): Promise<void> {
+  try {
+    await reserveForRun(tx, orgId, runId, profile);
+  } catch (err) {
+    if (err instanceof InsufficientCreditsError) {
+      throw new FulfillError('insufficient_credits', 'Saldo de créditos insuficiente', {
+        required: err.required,
+        balance: err.balance,
+      });
+    }
+    throw err;
+  }
+}

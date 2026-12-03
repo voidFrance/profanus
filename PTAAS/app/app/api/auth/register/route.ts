@@ -21,6 +21,7 @@ import {
   LEGAL_KINDS,
   recordConsents,
 } from '@/lib/consent';
+import { ensureWallet } from '@/lib/credits';
 import { limit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { bodyErrorResponse, LIMITS, readJson } from '@/lib/limits';
 
@@ -145,6 +146,9 @@ export async function POST(request: Request) {
 
       // Scope app.org_id locally so INSERT into users satisfies FORCE ROW LEVEL SECURITY
       await tx.execute(sql`SELECT set_config('app.org_id', ${org.id}, true)`);
+
+      // Carteira com saldo 0, sem crédito inicial: todo crédito entra por ajuste admin.
+      await ensureWallet(tx, org.id);
 
       const [user] = await tx
         .insert(users)

@@ -11,6 +11,8 @@
 import { sql } from 'drizzle-orm';
 import { pool, withTenant } from '../db/client.ts';
 import { append } from './audit.ts';
+import { settledCredits24h } from './credits.ts';
+import { IdempotencyConflictError } from './idempotency.ts';
 import { getSession, type AuthenticatedSession, type RequestAuth } from './auth.ts';
 
 export class NotAdminError extends Error {
@@ -94,7 +96,18 @@ export async function adminOverview(): Promise<AdminOverview> {
   const res = await pool.query<{ data: AdminOverview }>('SELECT admin_overview() AS data');
   const data = res.rows[0]?.data;
   if (!data) throw new Error('admin_overview() não devolveu nada');
-  return data;
+  // admin_overview().creditsSettled24h soma delta de 'settlement', que é sempre 0
+  // (0004_credits.sql:158). O valor vem das reservas liquidadas, org a org (RLS FORCE).
+  let settled = 0;
+  let cursor: { at: string; id: string } | null = null;
+  do {
+    const page: AdminPage<AdminOrgRow> = await adminOrgs({ limit: ADMIN_PAGE_MAX, cursor });
+    for (const org of page.items) {
+      settled += await withTenant(org.id, (tx) => settledCredits24h(tx, org.id));
+    }
+    cursor = page.nextCursor ? decodeCursor(page.nextCursor) : null;
+  } while (cursor);
+  return { ...data, creditsSettled24h: settled };
 }
 
 /** Teto de linhas por página nas listas do painel. */
@@ -187,6 +200,14 @@ export interface CreditAdjustment {
   /** Positivo concede, negativo estorna. Zero não é ajuste. */
   readonly delta: number;
   readonly reason: string;
+  /** Idempotency-Key do pedido: mesma chave + mesmo corpo repete o resultado sem nova linha. */
+  readonly idempotencyKey?: string;
+}
+
+export interface CreditAdjustmentResult {
+  balance: number;
+  /** true = a chave já tinha sido usada com o mesmo corpo; nada foi gravado agora. */
+  replayed: boolean;
 }
 
 /**
@@ -196,16 +217,37 @@ export interface CreditAdjustment {
 export async function adjustCredits(
   actor: { userId: string },
   adj: CreditAdjustment,
-): Promise<{ balance: number }> {
+): Promise<CreditAdjustmentResult> {
   if (!Number.isInteger(adj.delta) || adj.delta === 0) {
     throw new Error('delta tem de ser inteiro e diferente de zero');
   }
   const reason = adj.reason.trim();
   if (reason.length < 3) throw new Error('motivo obrigatório (mínimo 3 caracteres)');
 
+  const key = adj.idempotencyKey ?? null;
+
   return withTenant(adj.orgId, async (tx) => {
-    // O cadastro não cria carteira (app/api/auth/register): sem isto, a
-    // primeira concessão a uma org nova seria recusada.
+    if (key) {
+      // Serializa pedidos concorrentes com a mesma chave.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`credit-adjust:${adj.orgId}:${key}`}))`,
+      );
+      const prior = await tx.execute(sql`
+        SELECT delta, reference, balance_after FROM credit_transactions
+         WHERE org_id = ${adj.orgId}::uuid AND idempotency_key = ${key}`);
+      const row = prior.rows[0] as
+        | { delta: number; reference: string | null; balance_after: number }
+        | undefined;
+      if (row) {
+        if (Number(row.delta) !== adj.delta || row.reference !== reason) {
+          throw new IdempotencyConflictError();
+        }
+        return { balance: Number(row.balance_after), replayed: true };
+      }
+    }
+
+    // Carteiras nascem no cadastro (register) e no backfill 0016; org criada
+    // por outro caminho ainda precisa de uma antes da primeira concessão.
     try {
       await tx.execute(sql`
         INSERT INTO credit_wallets (org_id) VALUES (${adj.orgId}::uuid)
@@ -240,20 +282,31 @@ export async function adjustCredits(
     }
 
     const balance = Number(row.balance);
-    await tx.execute(sql`
-      INSERT INTO credit_transactions (org_id, kind, delta, balance_after, reference)
-      VALUES (${adj.orgId}::uuid, 'adjustment', ${adj.delta}, ${balance}, ${reason})`);
+    const inserted = await tx.execute(sql`
+      INSERT INTO credit_transactions (org_id, kind, delta, balance_after, reference, idempotency_key)
+      VALUES (${adj.orgId}::uuid, 'adjustment', ${adj.delta}, ${balance}, ${reason}, ${key})
+      ON CONFLICT (org_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+      RETURNING id`);
+    if (inserted.rows.length === 0) {
+      // Só acontece se outra transação gravou a chave entre o SELECT e aqui; rola o saldo.
+      throw new IdempotencyConflictError();
+    }
 
     await append(
       {
         orgId: adj.orgId,
         actorId: actor.userId,
         action: 'credit.adjust',
-        payload: { delta: adj.delta, reason, balance },
+        payload: {
+          delta: adj.delta,
+          reason,
+          balance,
+          ...(key ? { idempotencyKey: key } : {}),
+        },
       },
       tx,
     );
 
-    return { balance };
+    return { balance, replayed: false };
   });
 }

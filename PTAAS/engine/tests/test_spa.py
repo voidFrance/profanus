@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from unittest import mock
 
 from profanus import browser, spa
 
@@ -37,6 +38,10 @@ class SpaUnitTests(unittest.TestCase):
 class SpaLabTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.lab = Lab5()
 
     @classmethod
@@ -65,6 +70,10 @@ class SpaE1Tests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.lab = Lab5()
 
     @classmethod

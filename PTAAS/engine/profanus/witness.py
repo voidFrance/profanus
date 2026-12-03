@@ -13,24 +13,13 @@ from __future__ import annotations
 import hashlib
 import re
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from typing import Any, Callable
 
+from . import netguard
 from .contract import Verdict, Witness
 
 UA = "Profanus/0.2 (verificacao autorizada)"
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Sem seguir redirects: o Location e a prova, nao o destino."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def http_full(url: str, timeout: int = 20, origin: str | None = None,
@@ -48,13 +37,15 @@ def http_full(url: str, timeout: int = 20, origin: str | None = None,
     if origin and not any(k.lower() == "origin" for k in hdrs):
         hdrs["Origin"] = origin
     data = body.encode("utf-8") if isinstance(body, str) else body
-    req = urllib.request.Request(url, headers=hdrs, data=data,
-                                 method=(method or "GET").upper())
     try:
-        with _OPENER.open(req, timeout=timeout) as r:
-            return r.status, _hdrs(r.headers), r.read(200_000)
-    except urllib.error.HTTPError as e:                 # 3xx/4xx/5xx sao resposta valida
-        return e.code, _hdrs(e.headers), e.read(200_000)
+        # O alvo e de terceiro: o IP e fixado antes de conectar e nenhum
+        # endereco nao-publico passa (profanus/netguard.py).
+        status, resp_headers, payload = netguard.open_pinned(
+            url, timeout=timeout, headers=hdrs,
+            method=(method or "GET").upper(), body=data)
+        return status, {str(k).lower(): str(v) for k, v in resp_headers.items()}, payload
+    except netguard.SsrfBlocked:
+        raise                        # alvo interno: quem chama decide (evidence), nao e "sem resposta"
     except Exception:                                    # noqa: BLE001 — timeout/DNS
         return 0, {}, b""
 

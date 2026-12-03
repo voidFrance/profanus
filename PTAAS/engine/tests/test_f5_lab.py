@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from profanus import gates, witness
 from profanus.contract import Asset, Context, Limits, Observation, StageResult
@@ -85,6 +86,10 @@ def ctx_of(lab: Lab6, llm) -> Context:
 
 class F5Tests(unittest.TestCase):
     def setUp(self) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.lab = Lab6()
 
     def tearDown(self) -> None:
