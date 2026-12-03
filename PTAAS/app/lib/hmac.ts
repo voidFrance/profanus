@@ -146,6 +146,7 @@ export function bodySha256(body: string | Buffer): string {
 }
 
 export type NonceClaim = 'fresh' | 'idempotent' | 'conflict';
+export type DeliveryNonceClaim = NonceClaim | 'in_progress';
 
 /**
  * Records the nonce in `hmac_nonces` inside the caller's transaction (the same one that
@@ -173,6 +174,51 @@ export async function claimNonce(
   `);
   const row = existing.rows[0] as { body_sha256: string } | undefined;
   return row?.body_sha256 === digest ? 'idempotent' : 'conflict';
+}
+
+/**
+ * Nonce com estado para operações que não podem virar "sucesso" sem efeito
+ * (entrega de relatório). `claimNonce` comum trata qualquer linha como replay;
+ * aqui: 200 = concluído (idempotente), 500 = falhou (pode repetir), NULL =
+ * em andamento (só repete depois de 10 min, para recuperar de crash).
+ */
+export async function claimDeliveryNonce(
+  tx: DbTransaction,
+  nonce: string,
+  route: string,
+  body: string | Buffer,
+): Promise<DeliveryNonceClaim> {
+  const digest = bodySha256(body);
+  const inserted = await tx.execute(sql`
+    INSERT INTO hmac_nonces (nonce, route, body_sha256, status)
+    VALUES (${nonce}, ${route}, ${digest}, NULL)
+    ON CONFLICT (nonce) DO NOTHING
+    RETURNING nonce
+  `);
+  if (inserted.rows.length > 0) return 'fresh';
+
+  const existing = await tx.execute(sql`
+    SELECT body_sha256,
+           status,
+           EXTRACT(EPOCH FROM (now() - created_at))::int AS age_sec
+      FROM hmac_nonces
+     WHERE nonce = ${nonce} AND route = ${route}
+     FOR UPDATE
+  `);
+  const row = existing.rows[0] as
+    | { body_sha256: string; status: number | null; age_sec: number }
+    | undefined;
+  if (!row || row.body_sha256 !== digest) return 'conflict';
+  if (row.status === 200) return 'idempotent';
+  if (row.status === null && row.age_sec < 600) return 'in_progress';
+
+  // Falha explícita (500) ou pendência velha (crash): libera nova tentativa.
+  await tx.execute(sql`
+    UPDATE hmac_nonces
+       SET status = NULL, created_at = now()
+     WHERE nonce = ${nonce} AND route = ${route}
+  `);
+  return 'fresh';
 }
 
 export async function markNonceStatus(

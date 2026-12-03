@@ -14,7 +14,7 @@
  */
 import { z } from 'zod';
 import { apiError, conflict, internalError, notFound } from '../api-error.ts';
-import { readSignedBody, type NonceClaim } from '../hmac.ts';
+import { readSignedBody, type DeliveryNonceClaim } from '../hmac.ts';
 import { LIMITS } from '../limits.ts';
 import type { Mailer } from '../mailer.ts';
 import { issuePortalToken, PORTAL_TOKEN_TTL_SEC } from '../portal-token.ts';
@@ -70,8 +70,11 @@ export interface DeliverStore {
 }
 
 export interface DeliverNonce {
-  /** Reivindica o nonce; 'idempotent' = já processado, 'conflict' = corpo diferente. */
-  claim(nonce: string, route: string, rawBody: string): Promise<NonceClaim>;
+  /**
+   * Reivindica o nonce: 'fresh' = processar, 'idempotent' = já concluído,
+   * 'in_progress' = outra tentativa em curso, 'conflict' = corpo diferente.
+   */
+  claim(nonce: string, route: string, rawBody: string): Promise<DeliveryNonceClaim>;
   markStatus?(nonce: string, status: number): Promise<void>;
 }
 
@@ -128,24 +131,31 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
       return conflict(`Run ainda não terminou (estado: ${run.state}); entregar só depois de done/error`);
     }
 
-    // Antes de qualquer efeito: replay do mesmo nonce não reenvia e-mail; nonce
-    // reutilizado com outro corpo é conflito.
-    const claim = await deps.nonce.claim(signed.nonce, NONCE_ROUTE, signed.rawBody);
-    if (claim === 'conflict') {
-      return apiError('conflict', 'Nonce already used with a different body', 409, {
-        code: 'nonce_conflict',
-      });
-    }
-    if (claim === 'idempotent') {
-      return Response.json({ ok: true, idempotent: true }, { status: 200, headers: NO_STORE });
-    }
-
+    // Validação antes do nonce: um 400 de destinatário não pode consumir a tentativa.
     const email = input.email ?? (await deps.store.defaultRecipient(run.orgId));
     if (!email) {
       return validationErrorResponse(
         [{ field: 'email', message: 'Sem destinatário: passe email ou crie um utilizador owner na org' }],
         400,
       );
+    }
+
+    // O nonce distingue concluído (200) de falha/em andamento: um erro depois
+    // daqui não vira "sucesso idempotente" sem entrega.
+    const claim = await deps.nonce.claim(signed.nonce, NONCE_ROUTE, signed.rawBody);
+    if (claim === 'conflict') {
+      return apiError('conflict', 'Nonce already used with a different body', 409, {
+        code: 'nonce_conflict',
+      });
+    }
+    if (claim === 'in_progress') {
+      return Response.json(
+        { code: 'nonce_in_progress', message: 'Entrega em andamento; tente de novo em instantes' },
+        { status: 409, headers: { ...NO_STORE, 'Retry-After': '60' } },
+      );
+    }
+    if (claim === 'idempotent') {
+      return Response.json({ ok: true, idempotent: true }, { status: 200, headers: NO_STORE });
     }
 
     const report = await deps.store.getOrCreateReport(run);
@@ -186,7 +196,7 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
     });
 
     try {
-      await deps.nonce.markStatus?.(signed.nonce, 200);
+      await deps.nonce.markStatus?.(signed.nonce, mail.ok ? 200 : 500);
     } catch {
       // O status é diagnóstico; a entrega e o nonce já estão gravados.
     }
@@ -204,6 +214,11 @@ export async function handleDeliver(request: Request, deps: DeliverDeps): Promis
       { status: 200, headers: NO_STORE },
     );
   } catch (err) {
+    try {
+      await deps.nonce.markStatus?.(signed.nonce, 500);
+    } catch {
+      // melhor esforço: o nonce pendente expira e libera retry em 10 min.
+    }
     if (err instanceof Error && /PORTAL_SECRET/.test(err.message)) {
       return apiError('internal_error', 'Segredo do portal não configurado (PROFANUS_PORTAL_SECRET)', 500);
     }

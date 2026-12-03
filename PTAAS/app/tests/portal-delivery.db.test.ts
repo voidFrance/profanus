@@ -7,15 +7,17 @@ import { eq, sql } from 'drizzle-orm';
 
 register(new URL('./esm-alias-loader.mjs', import.meta.url));
 
-const { db, pool, withTenant } = (await import('../db/client.ts')) as typeof import('../db/client');
-const { assets, deliveries, findings, orgs, reports, runs, users } = (await import(
+const { db, pool, withOperatorLookup, withTenant } = (await import(
+  '../db/client.ts'
+)) as typeof import('../db/client');
+const { apiKeys, assets, deliveries, findings, orgs, reports, runs, users } = (await import(
   '../db/schema.ts'
 )) as typeof import('../db/schema');
 const {
   HMAC_NONCE_HEADER,
   HMAC_SIG_HEADER,
   HMAC_TS_HEADER,
-  claimNonce,
+  claimDeliveryNonce,
   markNonceStatus,
   sign,
 } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
@@ -61,7 +63,8 @@ async function deliver(nonce = NONCE): Promise<Response> {
   return handleDeliver(signed(nonce), {
     store: dbDeliverStore,
     nonce: {
-      claim: (value, route, rawBody) => db.transaction((tx) => claimNonce(tx, value, route, rawBody)),
+      claim: (value, route, rawBody) =>
+        db.transaction((tx) => claimDeliveryNonce(tx, value, route, rawBody)),
       markStatus: (value, status) => db.transaction((tx) => markNonceStatus(tx, value, status)),
     },
     mailer: async () => {
@@ -219,4 +222,36 @@ test('deliver sela, grava entrega, abre o portal da org e replay não duplica', 
   const otherView = await getPortalView(OTHER_ORG, null);
   assert.equal(otherView?.selected, null);
   assert.equal(otherView?.runs.length, 0);
+});
+
+test('withOperatorLookup não ativa policies de login cross-tenant', { skip: !HAS_DB }, async () => {
+  const rows = await withOperatorLookup(async (tx) => ({
+    users: await tx.select().from(users),
+    apiKeys: await tx.select().from(apiKeys),
+    run: await tx.select().from(runs).where(eq(runs.id, RUN)),
+  }));
+  assert.equal(rows.users.length, 0, 'app.org_id sentinela não pode casar users_auth_lookup');
+  assert.equal(rows.apiKeys.length, 0, 'app.org_id sentinela não pode casar api_keys_auth_lookup');
+  assert.equal(rows.run.length, 1, 'o lookup do operador continua enxergando o run');
+});
+
+test('nonce de entrega: falha libera retry e sucesso vira idempotente', { skip: !HAS_DB }, async () => {
+  const nonce = `deliver-state-${randomUUID()}`;
+  const body = '{"run_id":"x"}';
+  try {
+    assert.equal(await db.transaction((tx) => claimDeliveryNonce(tx, nonce, 'test', body)), 'fresh');
+    await db.transaction((tx) => markNonceStatus(tx, nonce, 500));
+    assert.equal(
+      await db.transaction((tx) => claimDeliveryNonce(tx, nonce, 'test', body)),
+      'fresh',
+      'status 500 tem de permitir nova tentativa',
+    );
+    await db.transaction((tx) => markNonceStatus(tx, nonce, 200));
+    assert.equal(
+      await db.transaction((tx) => claimDeliveryNonce(tx, nonce, 'test', body)),
+      'idempotent',
+    );
+  } finally {
+    await pool.query('DELETE FROM hmac_nonces WHERE nonce = $1', [nonce]);
+  }
 });

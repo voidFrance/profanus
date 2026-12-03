@@ -2,7 +2,7 @@
 // Regra central: falhar o e-mail NÃO falha a entrega; grava `failed` e devolve o link.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { NonceClaim } from '../lib/hmac.ts';
+import type { DeliveryNonceClaim } from '../lib/hmac.ts';
 import { handleDeliver, type DeliverRun, type DeliverStore, type StoredReport } from '../lib/operator/deliver.ts';
 import { createResendMailer, RESEND_ENDPOINT, type FetchLike, type Mailer } from '../lib/mailer.ts';
 import { verifyPortalToken } from '../lib/portal-token.ts';
@@ -57,18 +57,24 @@ function memoryStore(): DeliverStore & { deliveries: RecordedDelivery[]; sealed:
 }
 
 function memoryNonce() {
-  const seen = new Map<string, string>();
+  const seen = new Map<string, { body: string; status: number | null; createdAt: number }>();
   return {
-    async claim(nonce: string, route: string, rawBody: string): Promise<NonceClaim> {
-      const key = `${route}:${nonce}`;
-      const prior = seen.get(key);
+    async claim(nonce: string, _route: string, rawBody: string): Promise<DeliveryNonceClaim> {
+      const prior = seen.get(nonce);
       if (prior === undefined) {
-        seen.set(key, rawBody);
+        seen.set(nonce, { body: rawBody, status: null, createdAt: Date.now() });
         return 'fresh';
       }
-      return prior === rawBody ? 'idempotent' : 'conflict';
+      if (prior.body !== rawBody) return 'conflict';
+      if (prior.status === 200) return 'idempotent';
+      if (prior.status === null && Date.now() - prior.createdAt < 600_000) return 'in_progress';
+      seen.set(nonce, { body: rawBody, status: null, createdAt: Date.now() });
+      return 'fresh';
     },
-    async markStatus() {},
+    async markStatus(nonce: string, status: number) {
+      const entry = seen.get(nonce);
+      if (entry) entry.status = status;
+    },
   };
 }
 
@@ -202,6 +208,40 @@ test('replay do mesmo nonce/corpo não reenvia e-mail nem duplica entrega', asyn
   assert.deepEqual(await replay.json(), { ok: true, idempotent: true });
   assert.equal(store.deliveries.length, 1);
   assert.equal(calls.length, 1);
+});
+
+test('falha de e-mail deixa o nonce repetível, sem falso sucesso idempotente', async () => {
+  const store = memoryStore();
+  const nonce = memoryNonce();
+  const ts = Math.floor(Date.now() / 1000);
+  const body = { run_id: RUN_DONE };
+  let fail = true;
+  const mailer: Mailer = async () =>
+    fail ? { ok: false, error: 'Resend fora do ar' } : { ok: true, providerId: 'resend-ok' };
+
+  const first = await handleDeliver(signedRequest(PATH, body, { ts, nonce: 'retry-nonce-1' }), {
+    store,
+    mailer,
+    nonce,
+    baseUrl: BASE,
+    portalSecret: PORTAL_SECRET,
+  });
+  assert.equal(first.status, 200);
+  assert.equal(((await first.json()) as DeliverBody).delivery.state, 'failed');
+
+  fail = false;
+  const retry = await handleDeliver(signedRequest(PATH, body, { ts, nonce: 'retry-nonce-1' }), {
+    store,
+    mailer,
+    nonce,
+    baseUrl: BASE,
+    portalSecret: PORTAL_SECRET,
+  });
+  assert.equal(retry.status, 200);
+  const retryBody = (await retry.json()) as DeliverBody & { idempotent: boolean };
+  assert.equal(retryBody.idempotent, false);
+  assert.equal(retryBody.delivery.state, 'sent');
+  assert.equal(store.deliveries.length, 2);
 });
 
 test('Resend devolve erro → entrega 200 com state failed e o link para copiar', async () => {

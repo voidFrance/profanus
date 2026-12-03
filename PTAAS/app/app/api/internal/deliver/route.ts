@@ -1,5 +1,5 @@
 import { db } from '@/db/client';
-import { claimNonce, markNonceStatus } from '@/lib/hmac';
+import { claimDeliveryNonce, markNonceStatus } from '@/lib/hmac';
 import { createResendMailer } from '@/lib/mailer';
 import { handleDeliver } from '@/lib/operator/deliver';
 import { dbDeliverStore } from '@/lib/operator/store';
@@ -8,7 +8,7 @@ const mailer = createResendMailer();
 
 const nonce = {
   claim: (value: string, route: string, rawBody: string) =>
-    db.transaction((tx) => claimNonce(tx, value, route, rawBody)),
+    db.transaction((tx) => claimDeliveryNonce(tx, value, route, rawBody)),
   markStatus: (value: string, status: number) =>
     db.transaction((tx) => markNonceStatus(tx, value, status)),
 };
