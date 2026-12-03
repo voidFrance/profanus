@@ -315,7 +315,8 @@ test('state_conflict: error final em run done → 409 SEM nenhuma escrita (achad
       headers: {
         'content-type': 'application/json',
         [HMAC_TS_HEADER]: String(ts),
-        [HMAC_SIG_HEADER]: sign(body, ts),
+        'x-prof-nonce': 'credits-state-conflict-nonce',
+        [HMAC_SIG_HEADER]: sign(body, ts, 'credits-state-conflict-nonce'),
       },
       body,
     }),

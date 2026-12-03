@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { salesWhatsappHref } from "@/lib/sales";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
@@ -12,7 +11,6 @@ import {
   DataThead,
   DataTr,
 } from "@/app/(app)/_components/table";
-import { PixelCard } from "@/components/fx/pixel-card";
 import { getSession } from "@/lib/auth";
 import { getCreditSummary } from "@/lib/queries/credits";
 import { formatDetected } from "@/lib/queries/format";
@@ -33,13 +31,6 @@ const KIND_LABEL: Record<string, string> = {
   refund: "Reembolso",
   adjustment: "Ajuste",
 };
-
-function brl(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
 
 /** Crédito entra em verde (output semântico); consumo fica neutro — não é erro. */
 function Delta({ value }: { value: number }) {
@@ -63,7 +54,7 @@ export default async function CreditosPage() {
     <div className="space-y-6">
       <PageHeader
         title="Créditos"
-        description="Carteira da organização: saldo, extrato e pacotes."
+        description="Carteira da organização: saldo e extrato."
       />
 
       <section
@@ -90,46 +81,19 @@ export default async function CreditosPage() {
         </div>
       </section>
 
-      <section aria-labelledby="pacotes-title">
+      <section
+        aria-labelledby="como-title"
+        className="bg-void-900 border border-void-700 p-6"
+      >
         <h2
-          id="pacotes-title"
+          id="como-title"
           className="font-mono text-micro uppercase text-alabaster-400"
         >
-          Pacotes
+          Como adicionar créditos
         </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {data.packages.map((pkg, i) => (
-            <PixelCard key={pkg.code} className="frame" introDelay={i * 90}>
-              <article className="flex h-full flex-col p-4">
-                <p className="font-mono text-micro uppercase text-alabaster-400">
-                  {pkg.name}
-                </p>
-                <p className="mt-2 font-display text-h2 tabular-nums text-alabaster-100">
-                  {brl(pkg.priceCents)}
-                </p>
-                <p className="mt-1.5 text-body tabular-nums text-alabaster-300">
-                  {pkg.credits} créditos
-                  {pkg.bonusCredits > 0 ? (
-                    <span className="ml-1.5 text-ember-hot">
-                      +{pkg.bonusCredits} bônus
-                    </span>
-                  ) : null}
-                </p>
-                <a
-                  href={salesWhatsappHref(
-                    `Olá, quero comprar o pacote ${pkg.name} (${brl(pkg.priceCents)}) para a minha organização.`,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
-                >
-                  Comprar agora
-                  <span className="sr-only"> · {pkg.name}, abre o WhatsApp</span>
-                </a>
-              </article>
-            </PixelCard>
-          ))}
-        </div>
+        <p className="mt-3 max-w-prose text-body leading-relaxed text-alabaster-300">
+          Créditos são adicionados pela equipe Profanus.
+        </p>
       </section>
 
       <section aria-labelledby="extrato-title">

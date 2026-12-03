@@ -1,16 +1,22 @@
 import crypto from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import type { DbTransaction } from '../db/client.ts';
+import { apiError } from './api-error.ts';
+import { bodyErrorResponse, readText } from './limits.ts';
+import { validationErrorResponse } from './validate.ts';
 
 export const HMAC_TS_HEADER = 'x-prof-ts';
+export const HMAC_NONCE_HEADER = 'x-prof-nonce';
 export const HMAC_SIG_HEADER = 'x-prof-sig';
 export const HMAC_WINDOW_SEC = 300;
-const NONCE_TTL_SEC = HMAC_WINDOW_SEC * 2 + 1;
 
 export type HmacFailureReason =
   | 'missing_secret'
+  | 'missing_nonce'
+  | 'invalid_nonce'
   | 'invalid_timestamp'
   | 'expired'
-  | 'invalid_signature'
-  | 'replay';
+  | 'invalid_signature';
 
 export type HmacVerifyResult =
   | { ok: true }
@@ -20,7 +26,6 @@ export interface HmacVerifyOptions {
   secret?: string | undefined;
   nowSec?: number | undefined;
   windowSec?: number | undefined;
-  skipReplayCheck?: boolean | undefined;
 }
 
 function resolveSecret(override?: string): string | null {
@@ -51,18 +56,32 @@ function normalizeHexDigest(sig: string): Buffer | null {
   return Buffer.from(match[1], 'hex');
 }
 
-function computeHmacDigest(body: string | Buffer, tsSec: number, secret: string): Buffer {
+const NONCE_RE = /^[0-9a-zA-Z._:-]{8,128}$/;
+
+function computeHmacDigest(
+  body: string | Buffer,
+  tsSec: number,
+  nonce: string,
+  secret: string,
+): Buffer {
   const mac = crypto.createHmac('sha256', secret);
   mac.update(String(tsSec), 'utf8');
+  mac.update('.', 'utf8');
+  mac.update(nonce, 'utf8');
   mac.update('.', 'utf8');
   mac.update(body);
   return mac.digest();
 }
 
 /**
- * Signs a payload body and Unix-second timestamp with HMAC-SHA256 (hex).
+ * Signs `ts.nonce.body` with HMAC-SHA256 (hex).
  */
-export function sign(body: string | Buffer, ts: number | string, secret?: string): string {
+export function sign(
+  body: string | Buffer,
+  ts: number | string,
+  nonce: string,
+  secret?: string,
+): string {
   const resolved = resolveSecret(secret);
   if (!resolved) {
     throw new Error('PROFANUS_HMAC_SECRET is not configured');
@@ -71,28 +90,21 @@ export function sign(body: string | Buffer, ts: number | string, secret?: string
   if (tsSec === null) {
     throw new RangeError('Invalid HMAC timestamp');
   }
-  return computeHmacDigest(body, tsSec, resolved).toString('hex');
-}
-
-async function loadLimitFn(): Promise<typeof import('./ratelimit').limit> {
-  try {
-    const mod = await import('./ratelimit');
-    return mod.limit;
-  } catch {
-    const mod = (await import(
-      /* webpackIgnore: true */ `${'./ratelimit'}.ts`
-    )) as typeof import('./ratelimit');
-    return mod.limit;
+  if (!NONCE_RE.test(nonce)) {
+    throw new RangeError('Invalid HMAC nonce');
   }
+  return computeHmacDigest(body, tsSec, nonce, resolved).toString('hex');
 }
 
 /**
- * Verifies an HMAC-SHA256 signature with timingSafeEqual, ±300s timestamp window,
- * and replay protection via rate_limits nonce store (rejects repeated ts).
+ * Verifies the signature (timingSafeEqual) and the ±300s timestamp window. Does NOT
+ * touch the database: replay protection is `claimNonce`, run in the same transaction
+ * as the effect of the request.
  */
 export async function verify(
   body: string | Buffer,
   ts: number | string,
+  nonce: string,
   sig: string,
   options: HmacVerifyOptions = {},
 ): Promise<HmacVerifyResult> {
@@ -100,44 +112,114 @@ export async function verify(
   if (!secret) {
     return { ok: false, reason: 'missing_secret' };
   }
-
+  if (nonce.length === 0) {
+    return { ok: false, reason: 'missing_nonce' };
+  }
+  if (!NONCE_RE.test(nonce)) {
+    return { ok: false, reason: 'invalid_nonce' };
+  }
   const tsSec = parseTimestampSec(ts);
   if (tsSec === null) {
     return { ok: false, reason: 'invalid_timestamp' };
   }
-
   const windowSec = options.windowSec ?? HMAC_WINDOW_SEC;
   const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
   if (Math.abs(nowSec - tsSec) > windowSec) {
     return { ok: false, reason: 'expired' };
   }
-
   const providedDigest = normalizeHexDigest(sig);
   if (!providedDigest) {
     return { ok: false, reason: 'invalid_signature' };
   }
-
-  const expectedDigest = computeHmacDigest(body, tsSec, secret);
+  const expectedDigest = computeHmacDigest(body, tsSec, nonce, secret);
   if (
     providedDigest.length !== expectedDigest.length ||
     !crypto.timingSafeEqual(providedDigest, expectedDigest)
   ) {
     return { ok: false, reason: 'invalid_signature' };
   }
-
-  if (!options.skipReplayCheck) {
-    const limitFn = await loadLimitFn();
-    const nonceTtl = Math.max(NONCE_TTL_SEC, windowSec * 2 + 1);
-    const nonceResult = await limitFn(
-      `hmac:ts:${tsSec}`,
-      1,
-      nonceTtl,
-      new Date(nowSec * 1000),
-    );
-    if (!nonceResult.ok) {
-      return { ok: false, reason: 'replay' };
-    }
-  }
-
   return { ok: true };
+}
+
+export function bodySha256(body: string | Buffer): string {
+  return crypto.createHash('sha256').update(body).digest('hex');
+}
+
+export type NonceClaim = 'fresh' | 'idempotent' | 'conflict';
+
+/**
+ * Records the nonce in `hmac_nonces` inside the caller's transaction (the same one that
+ * applies the effect). `fresh`: first time, proceed. `idempotent`: same nonce and same
+ * body already committed, answer 200 without reprocessing. `conflict`: same nonce with
+ * a different body, answer 409. A concurrent claim of the same nonce waits on the
+ * unique index until the first transaction ends, so it resolves to idempotent/conflict.
+ */
+export async function claimNonce(
+  tx: DbTransaction,
+  nonce: string,
+  route: string,
+  body: string | Buffer,
+): Promise<NonceClaim> {
+  const digest = bodySha256(body);
+  const inserted = await tx.execute(sql`
+    INSERT INTO hmac_nonces (nonce, route, body_sha256)
+    VALUES (${nonce}, ${route}, ${digest})
+    ON CONFLICT (nonce) DO NOTHING
+    RETURNING nonce
+  `);
+  if (inserted.rows.length > 0) return 'fresh';
+  const existing = await tx.execute(sql`
+    SELECT body_sha256 FROM hmac_nonces WHERE nonce = ${nonce}
+  `);
+  const row = existing.rows[0] as { body_sha256: string } | undefined;
+  return row?.body_sha256 === digest ? 'idempotent' : 'conflict';
+}
+
+export async function markNonceStatus(
+  tx: DbTransaction,
+  nonce: string,
+  status: number,
+): Promise<void> {
+  await tx.execute(sql`UPDATE hmac_nonces SET status = ${status} WHERE nonce = ${nonce}`);
+}
+
+export type SignedBody =
+  | { ok: true; rawBody: string; nonce: string }
+  | { ok: false; response: Response };
+
+/**
+ * Lê o corpo (com cap) e confere ts/nonce/assinatura de um pedido interno. Sem nonce
+ * => 401 missing_nonce. O nonce só é gravado depois, na transação do efeito (claimNonce).
+ */
+export async function readSignedBody(request: Request, maxBytes: number): Promise<SignedBody> {
+  let rawBody: string;
+  try {
+    rawBody = await readText(request, maxBytes);
+  } catch (err) {
+    const res = bodyErrorResponse(err);
+    if (res) return { ok: false, response: res };
+    return {
+      ok: false,
+      response: validationErrorResponse([{ field: 'body', message: 'Invalid request body' }], 400),
+    };
+  }
+  const ts = request.headers.get(HMAC_TS_HEADER) ?? '';
+  const sig = request.headers.get(HMAC_SIG_HEADER) ?? '';
+  const nonce = request.headers.get(HMAC_NONCE_HEADER) ?? '';
+  if (!ts || !sig) {
+    return { ok: false, response: apiError('unauthorized', 'Missing HMAC headers', 401) };
+  }
+  const result = await verify(rawBody, ts, nonce, sig);
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: apiError(
+        'unauthorized',
+        result.reason === 'missing_nonce' ? 'Missing HMAC nonce' : 'Invalid HMAC signature',
+        401,
+        { reason: result.reason },
+      ),
+    };
+  }
+  return { ok: true, rawBody, nonce };
 }

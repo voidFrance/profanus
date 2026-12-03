@@ -58,6 +58,9 @@ AmbientCapabilities=
 UMask=0077
 # Next escreve cache de ISR/imagens; o resto da árvore fica read-only (ProtectSystem=strict).
 ReadWritePaths=/srv/profanus/app/.next/cache
+# Evidência do worker, só leitura para o app (relatórios/portal).
+ReadOnlyPaths=/var/lib/profanus/evidence
+Environment=PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
 
 # --- estabilidade (o processo não pode engolir a máquina) ---
 MemoryMax=1G

@@ -53,26 +53,26 @@ export async function POST(request: Request): Promise<Response> {
   const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest();
 
   try {
-    const resultado = await db.execute(sql`
-      select id, user_id from password_resets
-      where token_hash = ${tokenHash} and used_at is null and expires_at > now()
-      limit 1
-    `);
-    const linha = (resultado.rows as unknown as Linha[])[0];
-    if (!linha) {
-      return apiError('bad_request', 'Link invalido ou expirado', 400);
-    }
-
     const novoHash = await hashPassword(parsed.data.password);
 
-    await db.transaction(async (tx) => {
+    // O token é consumido por um UPDATE condicional: dois pedidos simultâneos com o
+    // mesmo link não passam os dois (só um recebe a linha de volta).
+    const consumido = await db.transaction(async (tx) => {
+      const claimed = await tx.execute(sql`
+        update password_resets set used_at = now()
+        where token_hash = ${tokenHash} and used_at is null and expires_at > now()
+        returning user_id
+      `);
+      const linha = (claimed.rows as unknown as Linha[])[0];
+      if (!linha) return false;
       await tx.update(users).set({ passwordHash: novoHash }).where(eq(users.id, linha.user_id));
-      await tx.execute(sql`update password_resets set used_at = now() where id = ${linha.id}`);
       await tx.execute(sql`
         update sessions set revoked_at = now()
         where user_id = ${linha.user_id} and revoked_at is null
       `);
+      return true;
     });
+    if (!consumido) return apiError('bad_request', 'Link invalido ou expirado', 400);
 
     return NextResponse.json({ ok: true }, { status: 200, headers: NO_STORE });
   } catch {

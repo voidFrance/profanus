@@ -80,6 +80,11 @@ profanus.com.br, www.profanus.com.br {
 		respond "ok" 200
 	}
 
+	# rotas internas (HMAC worker/operador) nunca saem pelo site público; o worker fala com 127.0.0.1:3100.
+	handle /api/internal/* {
+		respond "not found" 404
+	}
+
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains"
 		X-Content-Type-Options nosniff

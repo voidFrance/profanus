@@ -1,10 +1,12 @@
-// F1 — portão de autorização em POST /api/runs (docs/PLANO-AUTORIZACAO.md).
+// F1 — portão de autorização no fluxo operado (docs/PLANO-AUTORIZACAO.md, contrato A4):
+// POST /api/runs só abre um pedido (202); o portão vale na rota do operador, que cria o run.
 // Corre: node --env-file=.env --test tests/ownership.test.ts   (a partir de app/)
 // Mesmo regime de tests/credits.test.ts: role NOBYPASSRLS, todo toque em tabela de
 // tenant via withTenant; sem DATABASE_URL, skip honesto. Assume 0004 + 0005 +
 // policies + grants aplicados. Autentica por API key (Bearer dispensa CSRF:
 // lib/csrf.ts:151) com chave nova por execução (rate limit é por keyId).
 import { register } from 'node:module';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
@@ -15,6 +17,10 @@ register(new URL('./esm-alias-loader.mjs', import.meta.url));
 const { POST: runsPost } = (await import(
   '../app/api/runs/route.ts'
 )) as typeof import('../app/api/runs/route');
+const { POST: operatorRuns } = (await import(
+  '../app/api/internal/operator/runs/route.ts'
+)) as typeof import('../app/api/internal/operator/runs/route');
+const { sign } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
 const { generateApiKey } = (await import('../lib/auth.ts')) as typeof import('../lib/auth');
 const consent = (await import('../lib/consent.ts')) as typeof import('../lib/consent');
 
@@ -23,6 +29,8 @@ const ORG = '66666666-6666-4666-8666-666666666666';
 const SLUG = 'org-autorizacao';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PREV_FLAG = process.env.PROFANUS_REQUIRE_AUTHORIZATION;
+const PREV_HMAC = process.env.PROFANUS_HMAC;
+const SECRET = 'ownership-hmac-secret-32-bytes-ok!';
 
 let apiToken = '';
 
@@ -126,10 +134,16 @@ async function extraKey(): Promise<string> {
   return key.token;
 }
 
-async function postRun(
-  assetId: string,
-  token = apiToken,
-): Promise<{ status: number; body: Record<string, any> }> {
+async function requestState(requestId: string): Promise<{ state: string; run_id: string | null }> {
+  const rows = await withTenant(ORG, (tx) =>
+    tx.execute(sql`SELECT state, run_id FROM run_requests WHERE id = ${requestId}::uuid`),
+  );
+  return firstRow(rows);
+}
+
+/** Passo do cliente: abre o pedido. Deve dar 202 e nunca gravar run nem reservar créditos. */
+async function requestRun(assetId: string, token = apiToken): Promise<string> {
+  const before = await balanceOf();
   const res = await runsPost(
     new Request('https://app.profanus.test/api/runs', {
       method: 'POST',
@@ -137,7 +151,51 @@ async function postRun(
       body: JSON.stringify({ assetId, profile: 'quick' }),
     }),
   );
+  const body = (await res.json()) as Record<string, any>;
+  assert.equal(res.status, 202, JSON.stringify(body));
+  assert.equal(body.state, 'requested');
+  assert.deepEqual(await runsFor(assetId), [], 'pedido do cliente não cria run');
+  assert.equal(await balanceOf(), before, 'pedido do cliente não reserva créditos');
+  return body.requestId as string;
+}
+
+let seq = 0;
+
+/** Passo do operador: rota interna assinada por HMAC, que aplica o portão e cria o run. */
+async function fulfill(
+  requestId: string,
+): Promise<{ status: number; body: Record<string, any> }> {
+  const body = JSON.stringify({ orgId: ORG, requestId, operator: 'teteu' });
+  const nonce = `own-${process.pid}-${Date.now()}-${++seq}-${randomUUID().slice(0, 8)}`;
+  const ts = Math.floor(Date.now() / 1000);
+  const res = await operatorRuns(
+    new Request('https://app.profanus.test/api/internal/operator/runs', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-prof-ts': String(ts),
+        'x-prof-nonce': nonce,
+        'x-prof-sig': sign(body, ts, nonce),
+      },
+      body,
+    }),
+  );
   return { status: res.status, body: (await res.json()) as Record<string, any> };
+}
+
+/** Recusa do operador: mesmo código, pedido intacto, sem run, sem reserva. */
+async function assertRefused(
+  assetId: string,
+  requestId: string,
+  balanceBefore: number,
+  code: string,
+  res: { status: number; body: Record<string, any> },
+): Promise<void> {
+  assert.equal(res.status, 409, JSON.stringify(res.body));
+  assert.equal(res.body.code, code);
+  assert.deepEqual(await requestState(requestId), { state: 'requested', run_id: null });
+  assert.deepEqual(await runsFor(assetId), [], 'recusa não pode deixar run gravado');
+  assert.equal(await balanceOf(), balanceBefore, 'recusa não pode debitar créditos');
 }
 
 test.before(async () => {
@@ -145,6 +203,7 @@ test.before(async () => {
   // Sem a variável: o portão tem de valer por DEFAULT. Se o padrão voltar a
   // ser "desligado", os três testes abaixo falham — que é exatamente o ponto.
   delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
+  process.env.PROFANUS_HMAC = SECRET;
   // Org global (sem RLS); a cascata limpa assets, runs, authorizations, api_keys, carteira.
   await pool.query(`DELETE FROM orgs WHERE slug = '${SLUG}'`);
   await pool.query(
@@ -167,53 +226,48 @@ test.before(async () => {
 test('rejects_run_without_consent_before_checking_ownership', { skip: !HAS_DB }, async () => {
   // Posse provada e nenhuma autorização legada: sem aceite da org, recusa no primeiro portão.
   const { assetId } = await seedAsset('sem-aceite.autorizacao.example', 'valid', 'none');
+  const requestId = await requestRun(assetId, await extraKey());
   const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId, await extraKey());
+  const res = await fulfill(requestId);
 
-  assert.equal(status, 409);
-  assert.equal(body.code, 'consent_required');
-  assert.equal(body.acceptAt, '/termos');
-  assert.deepEqual(await runsFor(assetId), []);
-  assert.equal(await balanceOf(), before);
+  await assertRefused(assetId, requestId, before, 'consent_required', res);
+  assert.equal(res.body.acceptAt, '/termos');
 });
 
 test('rejects_run_when_ownership_unproven', { skip: !HAS_DB }, async () => {
   const { assetId } = await seedAsset('sem-posse.autorizacao.example', 'none');
+  const requestId = await requestRun(assetId);
   const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId);
-
-  assert.equal(status, 409);
-  assert.equal(body.code, 'ownership_unproven');
-  assert.deepEqual(await runsFor(assetId), [], 'recusa não pode deixar run gravado');
-  assert.equal(await balanceOf(), before, 'recusa não pode debitar créditos');
+  await assertRefused(assetId, requestId, before, 'ownership_unproven', await fulfill(requestId));
 });
 
 test('rejects_run_when_ownership_expired', { skip: !HAS_DB }, async () => {
   const { assetId } = await seedAsset('posse-vencida.autorizacao.example', 'expired');
+  const requestId = await requestRun(assetId);
   const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId);
+  const res = await fulfill(requestId);
 
-  assert.equal(status, 409);
-  assert.equal(body.code, 'ownership_unproven');
-  assert.equal(body.reason, 'expired');
-  assert.deepEqual(await runsFor(assetId), []);
-  assert.equal(await balanceOf(), before);
+  await assertRefused(assetId, requestId, before, 'ownership_unproven', res);
+  assert.equal(res.body.reason, 'expired');
 });
 
 test('creates_run_when_ownership_and_authorization_valid', { skip: !HAS_DB }, async () => {
   const { assetId, authorizationId } = await seedAsset('valido.autorizacao.example', 'valid');
+  const requestId = await requestRun(assetId);
   const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId);
+  const { status, body } = await fulfill(requestId);
 
   assert.equal(status, 201, JSON.stringify(body));
-  assert.match(String(body.run?.id ?? ''), /^[0-9a-f-]{36}$/i);
+  assert.match(String(body.runId ?? ''), /^[0-9a-f-]{36}$/i);
   const rows = await runsFor(assetId);
   assert.equal(rows.length, 1);
+  assert.equal(rows[0]!.id, body.runId);
   assert.equal(rows[0]!.authorization_id, authorizationId, 'run tem de apontar a autorização vigente');
+  assert.deepEqual(await requestState(requestId), { state: 'fulfilled', run_id: body.runId });
   assert.equal(await balanceOf(), before - 5);
 });
 
@@ -222,39 +276,34 @@ test('proven_ownership_alone_is_authorization_missing', { skip: !HAS_DB }, async
   await seedOrgConsent();
   const { assetId, authorizationId } = await seedAsset('sem-contrato.autorizacao.example', 'valid', 'none');
   assert.equal(authorizationId, null, 'fixture não deve ter autorização prévia');
+  const requestId = await requestRun(assetId);
   const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId);
+  const res = await fulfill(requestId);
 
-  assert.equal(status, 409, JSON.stringify(body));
-  assert.equal(body.code, 'authorization_missing');
-  assert.equal(body.declareAt, `/api/assets/${assetId}/authorization`);
-  assert.deepEqual(await runsFor(assetId), []);
-  assert.equal(await balanceOf(), before);
+  await assertRefused(assetId, requestId, before, 'authorization_missing', res);
+  assert.equal(res.body.declareAt, `/api/assets/${assetId}/authorization`);
 });
 
 test('rejects_when_authorization_was_revoked', { skip: !HAS_DB }, async () => {
   // Revogada a autorização, o portão volta a recusar: a prova não a ressuscita.
   await seedOrgConsent();
   const { assetId } = await seedAsset('revogada.autorizacao.example', 'valid', 'revoked');
+  const requestId = await requestRun(assetId);
+  const before = await balanceOf();
 
-  const { status, body } = await postRun(assetId);
-
-  assert.equal(status, 409);
-  assert.equal(body.code, 'authorization_missing');
+  await assertRefused(assetId, requestId, before, 'authorization_missing', await fulfill(requestId));
 });
 
-test('bypass_only_when_explicitly_disabled', { skip: !HAS_DB }, async () => {
+test('operator_gate_ignores_require_authorization_flag', { skip: !HAS_DB }, async () => {
+  // Antes: PROFANUS_REQUIRE_AUTHORIZATION=0 desligava o portão. Na rota do operador
+  // assertRunAuthorized é incondicional; o flag não pode abrir run para ativo sem posse.
   const { assetId } = await seedAsset('sem-posse-bypass.autorizacao.example', 'none');
+  const requestId = await requestRun(assetId);
   const before = await balanceOf();
   process.env.PROFANUS_REQUIRE_AUTHORIZATION = '0';
   try {
-    const { status, body } = await postRun(assetId);
-    assert.equal(status, 201, JSON.stringify(body));
-    const rows = await runsFor(assetId);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0]!.authorization_id, null, 'sem portão o run não aponta autorização');
-    assert.equal(await balanceOf(), before - 5);
+    await assertRefused(assetId, requestId, before, 'ownership_unproven', await fulfill(requestId));
   } finally {
     delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   }
@@ -263,5 +312,7 @@ test('bypass_only_when_explicitly_disabled', { skip: !HAS_DB }, async () => {
 test.after(async () => {
   if (PREV_FLAG === undefined) delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   else process.env.PROFANUS_REQUIRE_AUTHORIZATION = PREV_FLAG;
+  if (PREV_HMAC === undefined) delete process.env.PROFANUS_HMAC;
+  else process.env.PROFANUS_HMAC = PREV_HMAC;
   await pool.end();
 });

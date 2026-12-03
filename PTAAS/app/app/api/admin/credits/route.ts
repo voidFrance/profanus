@@ -4,7 +4,8 @@
  * É a ação que hoje só existe em psql. O saldo continua sendo um UPDATE
  * atômico dentro da transação do tenant (lib/admin.ts): o admin não tem
  * atalho que possa furar o saldo, e o ajuste fica no credit_transactions e
- * no audit_log.
+ * no audit_log. Exige Idempotency-Key (sem ela, 400): mesma chave + mesmo corpo
+ * devolve o resultado original; mesma chave + corpo diferente, 409.
  */
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -23,6 +24,11 @@ import {
   type RequestAuth,
 } from '@/lib/auth';
 import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
+import {
+  IdempotencyConflictError,
+  idempotencyKeyFrom,
+  InvalidIdempotencyKeyError,
+} from '@/lib/idempotency';
 import { LIMITS } from '@/lib/limits';
 import { getClientIp, limitIpAndUser, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { parseBodyLimited } from '@/lib/validate';
@@ -77,18 +83,38 @@ export async function POST(request: Request) {
   });
   if (!rl.ok) return rateLimitExceededResponse(rl.resetAt);
 
+  let idempotencyKey: string | null;
+  try {
+    idempotencyKey = idempotencyKeyFrom(request);
+  } catch (err) {
+    if (err instanceof InvalidIdempotencyKeyError) {
+      return apiError('bad_request', err.message, 400);
+    }
+    throw err;
+  }
+  if (!idempotencyKey) {
+    return apiError('bad_request', 'Idempotency-Key header is required', 400);
+  }
+
   const parsed = await parseBodyLimited(request, Body, LIMITS.default);
   if (!parsed.ok) return parsed.response;
 
   try {
-    const { balance } = await adjustCredits(
+    const { balance, replayed } = await adjustCredits(
       { userId: auth.actorId ?? auth.userId },
-      parsed.data,
+      { ...parsed.data, idempotencyKey },
     );
-    return NextResponse.json({ ok: true, balance }, { status: 201, headers: NO_STORE });
+    // Replay devolve o resultado original (mesmo status e corpo), sem nova linha.
+    return NextResponse.json(
+      { ok: true, balance },
+      { status: 201, headers: replayed ? { ...NO_STORE, 'Idempotent-Replayed': 'true' } : NO_STORE },
+    );
   } catch (err) {
     // Mensagem de erro do banco nunca chega ao cliente: só os dois casos que
     // sabemos descrever viram 409; o resto é internal_error.
+    if (err instanceof IdempotencyConflictError) {
+      return apiError('idempotency_conflict', err.message, 409);
+    }
     if (err instanceof OrgNotFoundError) return apiError('conflict', err.message, 409);
     if (err instanceof InsufficientBalanceError) return apiError('conflict', err.message, 409);
     if (err instanceof CreditRangeError) return apiError('conflict', err.message, 409);

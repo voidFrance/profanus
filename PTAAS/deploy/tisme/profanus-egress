@@ -1,0 +1,245 @@
+#!/bin/sh
+# profanus-egress — cerco de rede por run para as ferramentas do Profanus no tisme.
+#
+#   profanus-egress --run ID --class target  --allow IP:PORT[,IP:PORT...] -- CMD [ARG...]
+#   profanus-egress --run ID --class passive --deny IP[,IP...]            -- CMD [ARG...]
+#   profanus-egress --stop --run ID
+#   profanus-egress --sweep
+#   profanus-egress --render --run ID --class ... [--allow ...|--deny ...]   (so imprime)
+#
+# target : uid prof-scan; so os IP:porta de --allow (porta 80/443) + DNS em 127.0.0.53.
+# passive: uid prof-passive; so tcp/443 para enderecos publicos, menos --deny e menos as
+#          gamas privadas/reservadas; DNS em 127.0.0.53.
+# O resto e dropado. As regras vivem em `table inet profanus`, chaveadas no cgroupv2 do
+# scope do run, e saem no trap. Corre como root via sudo (ver profanus-egress.sudoers).
+#
+# Saidas: 64 argumentos invalidos | 78 o cerco nao armou (sem root/nft/systemd-run/cgroup)
+# | a partir dai, o codigo de saida do comando.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+SETUP_RC=78
+SLICE=profanus.slice
+LOCK=/run/profanus-egress.lock
+RESOLVER=127.0.0.53
+RESERVED4="0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4"
+RESERVED6="::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001:db8::/32, fc00::/7, fe80::/10, ff00::/8"
+
+die() { printf 'profanus-egress: %s\n' "$1" >&2; exit "${2:-64}"; }
+
+# --- validacao estrita ------------------------------------------------------
+valid_port() { case "$1" in 80|443) return 0 ;; *) return 1 ;; esac; }
+
+valid_v4() {
+    case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
+    _vold=$IFS; IFS=.; set -f; set -- $1; IFS=$_vold; set +f
+    [ "$#" -eq 4 ] || return 1
+    for _o in "$@"; do
+        case "$_o" in ''|*[!0-9]*|0?*) return 1 ;; esac
+        [ "${#_o}" -le 3 ] && [ "$_o" -le 255 ] || return 1
+    done
+}
+
+valid_v6() {
+    _s=$1
+    case "$_s" in ''|*[!0-9a-fA-F:]*|*:::*|:[!:]*|*[!:]:) return 1 ;; esac
+    _dbl=0
+    _t=${_s#*::}
+    if [ "$_t" != "$_s" ]; then
+        _dbl=1
+        case "$_t" in *::*) return 1 ;; esac
+    fi
+    _vold=$IFS; IFS=:; set -f; set -- $_s; IFS=$_vold; set +f
+    _n=0
+    for _g in "$@"; do
+        [ -n "$_g" ] || continue
+        [ "${#_g}" -le 4 ] || return 1
+        _n=$((_n + 1))
+    done
+    if [ "$_dbl" -eq 1 ]; then [ "$_n" -le 7 ]; else [ "$_n" -eq 8 ] && [ "$#" -eq 8 ]; fi
+}
+
+valid_ip() { valid_v4 "$1" || valid_v6 "$1"; }
+
+valid_id() {
+    case "$1" in ''|-*|.*|*[!A-Za-z0-9._-]*) return 1 ;; esac
+    [ "${#1}" -le 48 ]
+}
+
+# --- renderizacao (pura: so le as variaveis, so imprime) --------------------
+# ALLOW  = linhas "ip porta" ; DENY4/DENY6 = listas "a, b" ; CLASS ; ID
+chain_name() { printf 'run_%s' "$(printf '%s' "$1" | tr '.-' '__')"; }
+
+render() {
+    _c=$(chain_name "$ID")
+    printf 'add chain inet profanus %s\n' "$_c"
+    printf 'add rule inet profanus %s ip daddr %s udp dport 53 accept\n' "$_c" "$RESOLVER"
+    printf 'add rule inet profanus %s ip daddr %s tcp dport 53 accept\n' "$_c" "$RESOLVER"
+    if [ "$CLASS" = target ]; then
+        printf '%s\n' "$ALLOW" | while read -r _ip _p; do
+            [ -n "$_ip" ] || continue
+            case "$_ip" in
+                *:*) printf 'add rule inet profanus %s ip6 daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
+                *)   printf 'add rule inet profanus %s ip daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
+            esac
+        done
+    else
+        _d4=$RESERVED4; [ -z "$DENY4" ] || _d4="$DENY4, $RESERVED4"
+        _d6=$RESERVED6; [ -z "$DENY6" ] || _d6="$DENY6, $RESERVED6"
+        printf 'add rule inet profanus %s ip daddr { %s } drop\n' "$_c" "$_d4"
+        printf 'add rule inet profanus %s ip6 daddr { %s } drop\n' "$_c" "$_d6"
+        printf 'add rule inet profanus %s tcp dport 443 accept\n' "$_c"
+    fi
+    printf 'add rule inet profanus %s counter drop\n' "$_c"
+    printf 'insert rule inet profanus output socket cgroupv2 level 2 "%s/profanus-%s.scope" jump %s comment "profanus-run-%s"\n' \
+        "$SLICE" "$ID" "$_c" "$ID"
+}
+
+# --- argumentos -------------------------------------------------------------
+MODE=run; ID=; CLASS=; ALLOW_RAW=; DENY_RAW=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --run)    [ "$#" -ge 2 ] || die "--run sem valor"; ID=$2; shift 2 ;;
+        --class)  [ "$#" -ge 2 ] || die "--class sem valor"; CLASS=$2; shift 2 ;;
+        --allow)  [ "$#" -ge 2 ] || die "--allow sem valor"; ALLOW_RAW=$2; shift 2 ;;
+        --deny)   [ "$#" -ge 2 ] || die "--deny sem valor"; DENY_RAW=$2; shift 2 ;;
+        --stop)   MODE=stop; shift ;;
+        --sweep)  MODE=sweep; shift ;;
+        --render) MODE=render; shift ;;
+        --)       shift; break ;;
+        *)        die "argumento desconhecido: $1" ;;
+    esac
+done
+
+if [ "$MODE" != sweep ]; then valid_id "$ID" || die "--run invalido"; fi
+
+ALLOW=; DENY4=; DENY6=
+if [ "$MODE" = run ] || [ "$MODE" = render ]; then
+    case "$CLASS" in target|passive) ;; *) die "--class invalida" ;; esac
+    if [ "$CLASS" = target ]; then
+        [ -n "$ALLOW_RAW" ] && [ -z "$DENY_RAW" ] || die "target exige --allow e nao aceita --deny"
+        _n=0; _old=$IFS; IFS=,; set -f
+        for _it in $ALLOW_RAW; do
+            _n=$((_n + 1)); [ "$_n" -le 64 ] || die "--allow: demasiadas entradas"
+            case "$_it" in
+                \[*\]:*) _ip=${_it#\[}; _ip=${_ip%%\]*}; _p=${_it##*\]:}; valid_v6 "$_ip" || die "--allow: ip6 invalido" ;;
+                *:*:*)   die "--allow: ip6 tem de ir entre []" ;;
+                *:*)     _ip=${_it%:*}; _p=${_it##*:}; valid_v4 "$_ip" || die "--allow: ip4 invalido" ;;
+                *)       die "--allow: esperado IP:PORTA" ;;
+            esac
+            valid_port "$_p" || die "--allow: porta so 80 ou 443"
+            _k="$_ip $_p"
+            case "
+$ALLOW
+" in *"
+$_k
+"*) continue ;; esac
+            ALLOW="${ALLOW:+$ALLOW
+}$_k"
+        done
+        IFS=$_old; set +f
+        [ -n "$ALLOW" ] || die "--allow vazio"
+    else
+        [ -z "$ALLOW_RAW" ] || die "passive nao aceita --allow"
+        _n=0; _old=$IFS; IFS=,; set -f
+        for _ip in $DENY_RAW; do
+            _n=$((_n + 1)); [ "$_n" -le 64 ] || die "--deny: demasiadas entradas"
+            if valid_v4 "$_ip"; then DENY4="${DENY4:+$DENY4, }$_ip"
+            elif valid_v6 "$_ip"; then DENY6="${DENY6:+$DENY6, }$_ip"
+            else die "--deny: ip invalido"; fi
+        done
+        IFS=$_old; set +f
+    fi
+fi
+
+if [ "$MODE" = render ]; then render; exit 0; fi
+
+# --- a partir daqui e root + nft + systemd ----------------------------------
+[ "$(id -u)" -eq 0 ] || die "tem de correr como root (sudo)" "$SETUP_RC"
+for _b in nft systemd-run systemctl flock; do
+    command -v "$_b" >/dev/null 2>&1 || die "falta $_b" "$SETUP_RC"
+done
+[ -f /sys/fs/cgroup/cgroup.controllers ] || die "cgroup v2 indisponivel" "$SETUP_RC"
+
+SCOPE="profanus-$ID.scope"
+CGDIR="/sys/fs/cgroup/$SLICE/$SCOPE"
+
+exec 9>>"$LOCK" || die "sem $LOCK" "$SETUP_RC"
+
+drop_run_rules() {   # $1 = id ; idempotente
+    _chain=$(chain_name "$1")
+    _h=$(nft -a list chain inet profanus output 2>/dev/null \
+        | sed -n "s/.*comment \"profanus-run-$1\" # handle \([0-9][0-9]*\).*/\1/p")
+    for _x in $_h; do nft delete rule inet profanus output handle "$_x" 2>/dev/null || true; done
+    nft flush chain inet profanus "$_chain" 2>/dev/null || true
+    nft delete chain inet profanus "$_chain" 2>/dev/null || true
+}
+
+if [ "$MODE" = stop ]; then
+    systemctl stop "$SCOPE" 2>/dev/null || true
+    exit 0
+fi
+
+if [ "$MODE" = sweep ]; then
+    nft -a list chain inet profanus output 2>/dev/null \
+        | sed -n 's/.*comment "profanus-run-\([A-Za-z0-9._-]*\)".*/\1/p' | while read -r _id; do
+        valid_id "$_id" || continue
+        [ -d "/sys/fs/cgroup/$SLICE/profanus-$_id.scope" ] && continue
+        flock 9; drop_run_rules "$_id"; flock -u 9
+    done
+    exit 0
+fi
+
+[ "$#" -ge 1 ] || die "falta o comando depois de --"
+case "$CLASS" in target) RUNUSER=prof-scan ;; *) RUNUSER=prof-passive ;; esac
+id "$RUNUSER" >/dev/null 2>&1 || die "uid $RUNUSER nao existe" "$SETUP_RC"
+
+GATEDIR=; CHILD=
+cleanup() {
+    trap - EXIT INT TERM HUP
+    [ -z "$CHILD" ] || systemctl stop "$SCOPE" >/dev/null 2>&1 || true
+    flock 9 || true
+    drop_run_rules "$ID"
+    [ -z "$GATEDIR" ] || rm -rf "$GATEDIR"
+}
+trap cleanup EXIT
+trap 'exit 143' INT TERM HUP
+
+# base: tabela, cadeia de saida e o drop por uid no fim (default deny), uma so vez.
+ensure_base() {
+    nft add table inet profanus
+    nft add chain inet profanus output '{ type filter hook output priority 0 ; policy accept ; }'
+    nft list chain inet profanus output | grep -q 'profanus-uid-guard' \
+        || nft add rule inet profanus output meta skuid '{ "prof-scan", "prof-passive" }' counter drop comment '"profanus-uid-guard"'
+}
+flock 9
+ensure_base || die "nft: nao consegui montar a base" "$SETUP_RC"
+flock -u 9
+
+# O scope arranca preso num fifo: as regras chaveiam no cgroup, que so existe depois do
+# scope arrancar. O comando so corre quando as regras ja estao la.
+GATEDIR=$(mktemp -d /run/profanus-egress.XXXXXX) || die "sem /run" "$SETUP_RC"
+chmod 711 "$GATEDIR"
+mkfifo "$GATEDIR/gate"; chown "$RUNUSER" "$GATEDIR/gate"; chmod 600 "$GATEDIR/gate"
+
+systemd-run --scope --quiet --collect --slice="$SLICE" --unit="profanus-$ID" --uid="$RUNUSER" \
+    -- sh -c 'read -r _ < "$0" || exit 70; exec "$@"' "$GATEDIR/gate" "$@" &
+CHILD=$!
+_i=0
+while [ ! -d "$CGDIR" ]; do
+    _i=$((_i + 1)); [ "$_i" -le 100 ] || die "o scope nao arrancou" "$SETUP_RC"
+    kill -0 "$CHILD" 2>/dev/null || die "systemd-run falhou" "$SETUP_RC"
+    sleep 0.1
+done
+
+flock 9
+if ! render | nft -f -; then
+    flock -u 9; die "nft: nao consegui instalar as regras" "$SETUP_RC"
+fi
+flock -u 9
+printf 'go\n' > "$GATEDIR/gate"
+RC=0
+wait "$CHILD" || RC=$?
+CHILD=
+exit "$RC"

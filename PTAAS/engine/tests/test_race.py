@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from profanus import race as race_mod
 from profanus import witness
@@ -33,6 +34,10 @@ def state_of(lab: Lab4, token: str, of: str) -> int:
 
 class RaceTests(unittest.TestCase):
     def setUp(self) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.lab = Lab4()
 
     def tearDown(self) -> None:

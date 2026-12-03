@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { withTenant } from '@/db/client';
 import { runs } from '@/db/schema';
 import { apiError, conflict, internalError, notFound, unauthorized } from '@/lib/api-error';
+import { evidenceRoot } from '@/lib/evidence-dir';
 import {
   ForbiddenError,
   requireRequestAuth,
@@ -20,18 +21,18 @@ import {
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REPORT_FILE = 'report.md';
 const MISSING_REPORT_MESSAGE = 'relatório ainda não gerado';
 
-/**
- * Diretório de evidências do motor. Em produção vem de `PROFANUS_EVIDENCE_DIR`
- * (systemd EnvironmentFile); em dev cai para `<repo>/evidence`, ao lado de `app/`.
- */
-function evidenceRoot(): string {
-  const configured = process.env.PROFANUS_EVIDENCE_DIR?.trim();
-  return path.resolve(
-    configured && configured.length > 0 ? configured : path.join(process.cwd(), '..', 'evidence'),
-  );
+const FORMATS = {
+  md: { file: 'report.md', contentType: 'text/markdown; charset=utf-8' },
+  json: { file: 'report.json', contentType: 'application/json' },
+  sarif: { file: 'report.sarif', contentType: 'application/sarif+json' },
+} as const;
+type ReportFormat = keyof typeof FORMATS;
+
+function parseFormat(raw: string | null): ReportFormat | null {
+  if (raw === null) return 'md';
+  return Object.hasOwn(FORMATS, raw) ? (raw as ReportFormat) : null;
 }
 
 /** Junta segmentos e recusa qualquer resultado que saia da raiz (path traversal). */
@@ -93,6 +94,9 @@ export async function GET(
   const auth = await authenticate(request);
   if (auth instanceof Response) return auth;
 
+  const format = parseFormat(new URL(request.url).searchParams.get('format'));
+  if (!format) return apiError('bad_request', 'format deve ser md, json ou sarif', 400);
+
   const { id } = await context.params;
   // Id inválido (inclui `../`, `%2e%2e%2f`, etc.) não chega ao sistema de ficheiros.
   if (!UUID_RE.test(id)) return notFound('Run not found');
@@ -105,6 +109,7 @@ export async function GET(
       tx
         .select({
           id: runs.id,
+          state: runs.state,
           startedAt: runs.startedAt,
           finishedAt: runs.finishedAt,
         })
@@ -116,40 +121,41 @@ export async function GET(
     // RLS esconde runs de outra org: para quem pergunta, é "não existe".
     if (!run) return notFound('Run not found');
 
-    const root = evidenceRoot();
+    if (run.state !== 'done') return conflict(MISSING_REPORT_MESSAGE);
+
     let rootReal: string;
     try {
-      rootReal = await fs.realpath(root);
+      rootReal = await fs.realpath(evidenceRoot());
     } catch {
-      return conflict(MISSING_REPORT_MESSAGE);
+      return notFound(MISSING_REPORT_MESSAGE);
     }
 
     const runDir = resolveInside(rootReal, run.id);
-    if (!runDir) return conflict(MISSING_REPORT_MESSAGE);
+    if (!runDir) return notFound(MISSING_REPORT_MESSAGE);
 
     const runDirReal = await realPathInside(rootReal, runDir);
-    if (!runDirReal) return conflict(MISSING_REPORT_MESSAGE);
+    if (!runDirReal) return notFound(MISSING_REPORT_MESSAGE);
 
-    const reportReal = await realPathInside(rootReal, path.join(runDirReal, REPORT_FILE));
-    if (!reportReal) return conflict(MISSING_REPORT_MESSAGE);
+    const reportReal = await realPathInside(rootReal, path.join(runDirReal, FORMATS[format].file));
+    if (!reportReal) return notFound(MISSING_REPORT_MESSAGE);
 
-    let markdown: string;
+    let content: string;
     try {
       const stat = await fs.stat(reportReal);
-      if (!stat.isFile()) return conflict(MISSING_REPORT_MESSAGE);
-      markdown = await fs.readFile(reportReal, 'utf-8');
+      if (!stat.isFile()) return notFound(MISSING_REPORT_MESSAGE);
+      content = await fs.readFile(reportReal, 'utf-8');
     } catch {
-      return conflict(MISSING_REPORT_MESSAGE);
+      return notFound(MISSING_REPORT_MESSAGE);
     }
 
     const stamp = (run.finishedAt ?? run.startedAt).toISOString().slice(0, 10);
-    const filename = `profanus-${run.id}-${stamp}.md`;
+    const filename = `profanus-${run.id}-${stamp}.${format}`;
 
-    return new NextResponse(markdown, {
+    return new NextResponse(content, {
       status: 200,
       headers: {
         ...NO_STORE,
-        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Type': FORMATS[format].contentType,
         'Content-Disposition': `attachment; filename="${filename}"`,
         'X-Content-Type-Options': 'nosniff',
       },

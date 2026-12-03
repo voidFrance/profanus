@@ -1,0 +1,15 @@
+#!/usr/sbin/nft -f
+# Base de `table inet profanus` (carregar no arranque: nft -f /etc/nftables.d/profanus.nft).
+# As cadeias por run (run_<id>) e os saltos para elas sao montados e removidos pelo
+# profanus-egress; este ficheiro so garante a tabela, o gancho de saida e o default deny:
+# qualquer trafego dos uids de scan que nenhum salto aceitou e dropado.
+# Os saltos entram com `insert` (antes desta regra): um accept numa cadeia de run termina a
+# cadeia base. Recarregar apaga as cadeias de run em curso (so no arranque).
+add table inet profanus
+flush table inet profanus
+table inet profanus {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        meta skuid { "prof-scan", "prof-passive" } counter drop comment "profanus-uid-guard"
+    }
+}

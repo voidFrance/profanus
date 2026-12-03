@@ -22,7 +22,7 @@ export function WalletChip({
 
   return (
     <Link
-      href="/creditos#pacotes-title"
+      href="/creditos"
       {...(onNavigate ? { onClick: onNavigate } : {})}
       data-empty={empty ? "" : undefined}
       className="wallet-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"

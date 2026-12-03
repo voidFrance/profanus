@@ -41,6 +41,10 @@ ESPERADOS = [
 class FunnelLabTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.lab = Lab()
 
     @classmethod

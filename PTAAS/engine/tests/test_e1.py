@@ -44,7 +44,7 @@ def _host(name: str = "alvo.test", status: int = 200) -> Observation:
 def fake_tisme(katana: str = KATANA, ffuf: str = FFUF, calls: list | None = None,
                katana_raise: bool = False, katana_rc: int = 0,
                hakrawler: str = "") -> object:
-    def _run(cmd: str, timeout: int = 600, sudo: bool = False):
+    def _run(cmd: str, timeout: int = 600, sudo: bool = False, egress: str = "none"):
         if calls is not None:
             calls.append((time.monotonic(), cmd, timeout))
         if cmd.startswith("katana"):

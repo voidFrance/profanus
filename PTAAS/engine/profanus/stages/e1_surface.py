@@ -31,11 +31,10 @@ import shlex
 import subprocess
 import threading
 import time
-from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request
 
-from .. import tisme
+from .. import netguard, tisme
 from ..contract import Context, Coverage, Observation, StageResult, write_evidence
 
 STAGE = "e1"
@@ -79,13 +78,16 @@ def _have(ctx: Context, tool: str) -> bool:
         return False
 
 
-def _tool(bucket: TokenBucket | None, cmd: str, timeout: int) -> tuple[int, str]:
+def _tool(bucket: TokenBucket | None, cmd: str, timeout: int,
+          egress: str = "none") -> tuple[int, str]:
     if bucket is not None:
         bucket.take()
     try:
-        rc, out = tisme.run(cmd, timeout=max(1, int(timeout)))
+        rc, out = tisme.run(cmd, timeout=max(1, int(timeout)), egress=egress)
     except subprocess.TimeoutExpired:
         return 124, ""
+    except tisme.EgressUnavailable:
+        raise                               # sem cerco de rede o motor fecha, não degrada
     except Exception as e:                  # noqa: BLE001 — contenção deliberada
         return 125, "tool error: " + repr(e)[:160]
     return int(rc), out or ""
@@ -185,22 +187,18 @@ class _SameHostRedirect(HTTPRedirectHandler):
 
 
 def _http_get(url: str, timeout: int = 20) -> tuple[int, str]:
+    """GET pelo netguard (IP fixado) e pelo seguidor unico de redirects (<=3 saltos, cada um
+    revalidado). Alvo interno, DNS fora do escopo, salto recusado ou https->http: (0, "")."""
     try:
-        req = Request(url, headers={"User-Agent": UA})
-        opener = build_opener(_SameHostRedirect())
-        with opener.open(req, timeout=timeout) as r:
-            final = (urlsplit(r.geturl()).hostname or "").lower()
-            origin = (urlsplit(url).hostname or "").lower()
-            if final and origin and final != origin:
-                return 0, ""                 # defesa em profundidade
-            return int(r.status), r.read(MAX_BODY).decode("utf-8", "replace")
-    except HTTPError as e:
-        try:
-            return int(e.code), e.read(MAX_BODY).decode("utf-8", "replace")
-        except Exception:
-            return int(e.code), ""
+        status, _hdrs, payload, final = netguard.fetch_following(
+            url, timeout=timeout, headers={"User-Agent": UA}, max_bytes=MAX_BODY)
+    except netguard.SsrfBlocked:
+        return 0, ""
     except Exception:                       # noqa: BLE001 — timeout/DNS/TLS ficam contidos
         return 0, ""
+    if urlsplit(url).scheme == "https" and urlsplit(final).scheme != "https":
+        return 0, ""                        # nunca desce de https para http
+    return int(status), payload[:MAX_BODY].decode("utf-8", "replace")
 
 
 def _get_paced(url: str, timeout: int, bucket: TokenBucket | None,
@@ -269,7 +267,7 @@ def _katana_cmd(ctx: Context, base: str) -> str:
 
 def _from_katana(ctx: Context, base: str, bucket: TokenBucket | None = None,
                  evidence: list[dict] | None = None) -> tuple[list[Observation], list[str], int]:
-    rc, raw = _tool(bucket, _katana_cmd(ctx, base), TIMEOUT_CRAWL)
+    rc, raw = _tool(bucket, _katana_cmd(ctx, base), TIMEOUT_CRAWL, egress="target")
     raw = raw[:MAX_RAW]
     if evidence is not None:
         evidence.append(write_evidence(
@@ -320,7 +318,7 @@ def _hakrawler_cmd(base: str) -> str:
 
 def _from_hakrawler(ctx: Context, base: str, bucket: TokenBucket | None = None,
                     evidence: list[dict] | None = None) -> tuple[list[Observation], list[str], int]:
-    rc, raw = _tool(bucket, _hakrawler_cmd(base), TIMEOUT_CRAWL)
+    rc, raw = _tool(bucket, _hakrawler_cmd(base), TIMEOUT_CRAWL, egress="target")
     raw = raw[:MAX_RAW]
     if evidence is not None:
         evidence.append(write_evidence(
@@ -513,7 +511,7 @@ def _from_ffuf(ctx: Context, base: str, bucket: TokenBucket | None = None,
     if rc != 0:
         return [], len(words), "", f"wordlist rc={rc}"
 
-    rc, raw = _tool(bucket, _ffuf_cmd(ctx, base), TIMEOUT_FFUF)
+    rc, raw = _tool(bucket, _ffuf_cmd(ctx, base), TIMEOUT_FFUF, egress="target")
     raw = raw[:MAX_RAW]
     if evidence is not None:
         evidence.append(write_evidence(
@@ -590,7 +588,7 @@ def _from_gau(ctx: Context, base: str, bucket: TokenBucket | None = None,
     Um site sem um unico `?param` e um site sem superficie de injectcao — e e quase sempre
     mentira: os parametros existem no historico. Gau e o que transforma "0 params" em trabalho.
     """
-    rc, raw = _tool(bucket, _gau_cmd(ctx, base), TIMEOUT_CRAWL)
+    rc, raw = _tool(bucket, _gau_cmd(ctx, base), TIMEOUT_CRAWL, egress="passive")
     raw = raw[:MAX_RAW]
     if evidence is not None:
         evidence.append(write_evidence(

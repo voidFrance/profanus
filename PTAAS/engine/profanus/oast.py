@@ -30,6 +30,7 @@ class Oast:
         self.domain = ""
         self.log = ""
         self.out = ""
+        self.run = ""
         self._hits: list[dict] = []
         self._seen: set[str] = set()
         self.errors: list[str] = []
@@ -47,9 +48,16 @@ class Oast:
         tag = secrets.token_hex(4)
         self.log = "/tmp/profanus-oast-%s.log" % tag
         self.out = "/tmp/profanus-oast-%s.jsonl" % tag
-        cmd = ("rm -f {log} {out}; setsid nohup interactsh-client -json -o {out} -pi {pi} "
-               "> {log} 2>&1 < /dev/null & sleep 9; grep -oE '{re}' {log} | head -1").format(
-                   log=self.log, out=self.out, pi=int(self.poll), re=DOMAIN_RE.pattern)
+        self.run = "oast-" + tag
+        client = "interactsh-client -json -o {out} -pi {pi}".format(out=shlex.quote(self.out),
+                                                                    pi=int(self.poll))
+        # O wrapper fica vivo enquanto o cliente viver (as regras de rede vao com ele);
+        # `stop` pede-lhe que pare o scope. Sem bind/wrapper: EgressUnavailable, sem cliente.
+        cmd = ("rm -f {log} {out}; setsid nohup {wrapped} > {log} 2>&1 < /dev/null & sleep 9; "
+               "grep -oE '{re}' {log} | head -1; tail -n 3 {log}").format(
+                   log=shlex.quote(self.log), out=shlex.quote(self.out),
+                   wrapped=tisme.wrapped(client, "passive", run=self.run),
+                   re=DOMAIN_RE.pattern)
         try:
             rc, raw = tisme.run(cmd, timeout=timeout)
         except Exception as e:                       # noqa: BLE001 — sem OAST o scan continua
@@ -57,6 +65,8 @@ class Oast:
             return ""
         m = DOMAIN_RE.search(raw or "")
         self.domain = m.group(0) if m else ""
+        if not self.domain and tisme._egress_missing(rc, raw or ""):
+            raise tisme.EgressUnavailable("interactsh sem profanus-egress: " + (raw or "")[-160:].strip())
         if not self.domain:
             self.errors.append("start: sem dominio no log (%s)" % ((raw or "")[-160:].strip(),))
         return self.domain
@@ -65,7 +75,7 @@ class Oast:
         if not self.log or tisme.OFFLINE:
             return
         try:
-            tisme.run("pkill -f %s >/dev/null 2>&1; true" % shlex.quote(self.out), timeout=30)
+            tisme.run(tisme.stop_cmd(self.run) + " >/dev/null 2>&1; true", timeout=30)
         except Exception:                            # noqa: BLE001
             pass
 

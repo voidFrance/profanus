@@ -114,3 +114,33 @@ export async function reserveForRun(
 
   return { cost, balance: wallet.balance };
 }
+
+/**
+ * Carteira da org, saldo 0, idempotente. Sem linha em credit_transactions (saldo
+ * 0 não é movimento) e sem crédito inicial: todo crédito entra por ajuste admin.
+ * Deve rodar com `app.org_id` da org já definido na transação (RLS FORCE).
+ */
+export async function ensureWallet(tx: DbTransaction, orgId: string): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO credit_wallets (org_id, balance) VALUES (${orgId}::uuid, 0)
+    ON CONFLICT (org_id) DO NOTHING
+  `);
+}
+
+/**
+ * Créditos consumidos (reservas liquidadas) por UMA org nas últimas 24 h.
+ * Fonte: credit_reservations.state='settled' + amount. A linha de ledger
+ * 'settlement' não serve: credit_close_run grava delta 0 nela
+ * (db/migrations/0004_credits.sql:158), o débito real está na linha
+ * 'reservation' (lib/credits.ts reserveForRun) e o valor na reserva.
+ * Roda dentro de withTenant (RLS FORCE); o filtro por org_id vale também para
+ * role que ignora RLS.
+ */
+export async function settledCredits24h(tx: DbTransaction, orgId: string): Promise<number> {
+  const res = await tx.execute(sql`
+    SELECT COALESCE(sum(amount), 0)::int AS total
+      FROM credit_reservations
+     WHERE org_id = ${orgId}::uuid AND state = 'settled' AND settled_at > now() - interval '24 hours'
+  `);
+  return Number((res.rows[0] as { total: number } | undefined)?.total ?? 0);
+}

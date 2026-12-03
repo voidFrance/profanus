@@ -34,15 +34,11 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    ".next-landing/types/**/*.ts",
-    ".next-prod/types/**/*.ts",
-    ".next/types/**/*.ts",
-    "/tmp/opencode/console-v2/nextdist/types/**/*.ts",
-    "/tmp/opencode/shots-auth-docs/nextdist/types/**/*.ts",
-    "/tmp/opencode/shots-auth-docs/nextdist2/types/**/*.ts",
-    ".next-orbit/types/**/*.ts"
+    ".next/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".next-cut",
+    "tmp"
   ]
 }

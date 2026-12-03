@@ -36,7 +36,7 @@ def ctx(**kw) -> Context:
 def fake_tisme(httpx_out: str = HTTPX, subs: str = SUBS, dns: str = DNSX,
                sans: str = TLSX, calls: list | None = None,
                httpx_rc: int = 0, raise_httpx: bool = False):
-    def _run(cmd: str, timeout: int = 600, sudo: bool = False):
+    def _run(cmd: str, timeout: int = 600, sudo: bool = False, egress: str = "none"):
         if calls is not None:
             calls.append((time.monotonic(), cmd, timeout))
         if cmd.startswith("printf") and "httpx" in cmd:

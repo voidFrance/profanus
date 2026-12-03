@@ -17,6 +17,7 @@ import {
 } from "@/app/(app)/_components/table";
 import { KIND_LABEL } from "../labels";
 import { AssetActions } from "./asset-actions";
+import { AuthorizationPanel } from "./authorization-panel";
 import { getAssetDetail } from "./data";
 
 export const metadata: Metadata = { title: "Alvo" };
@@ -86,6 +87,8 @@ export default async function AssetDetailPage({
         verifyToken={asset.verifyToken}
         verifiedAtLabel={verifiedAtLabel}
       />
+
+      <AuthorizationPanel orgId={session.orgId} assetId={asset.id} />
 
       <section
         aria-labelledby="asset-runs-title"

@@ -154,3 +154,107 @@ test('limite e por e-mail: um vizinho de IP nao nega reset a outro e-mail', { sk
     await apagar(b.orgId);
   }
 });
+
+test('sem enumeracao: conta existente e inexistente recebem a mesma resposta', { skip: !HAS_DB }, async () => {
+  const { orgId, email } = await criarConta();
+  try {
+    const real = await pedir(req({ email }));
+    const falso = await pedir(req({ email: 'fantasma-3c71@qa.profanus.test' }));
+    assert.equal(real.status, falso.status);
+    assert.deepEqual(await real.json(), await falso.json());
+  } finally {
+    await apagar(orgId);
+  }
+});
+
+test('token vai hasheado para o banco e a senha nova usa o hash do registro', { skip: !HAS_DB }, async () => {
+  const { orgId, email } = await criarConta();
+  try {
+    ultimo = null;
+    await pedir(req({ email }));
+    const token = tokenDoEmail();
+    const { db } = await import('../db/client.ts');
+    const { users } = await import('../db/schema.ts');
+    const { eq, sql } = await import('drizzle-orm');
+    const { createHash } = await import('node:crypto');
+    const { verifyPassword } = await import('../lib/auth.ts');
+
+    const linhas = await db.execute(sql`
+      select encode(pr.token_hash, 'hex') as h, pr.expires_at, pr.used_at
+      from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`);
+    const linha = linhas.rows[0] as { h: string; expires_at: Date; used_at: Date | null };
+    assert.equal(linha.h, createHash('sha256').update(token).digest('hex'), 'so o sha256 fica no banco');
+    assert.notEqual(linha.h, token);
+    const ttl = new Date(linha.expires_at).getTime() - Date.now();
+    assert.ok(ttl > 0 && ttl <= 60 * 60 * 1000, 'TTL curto: no maximo 1 hora');
+
+    const senha = 'Nova-Senha-2026-forte';
+    assert.equal((await confirmar(req({ token, password: senha }))).status, 200);
+    const [u] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.email, email));
+    assert.ok(u && u.h !== 'antigo' && (await verifyPassword(u.h, senha)), 'senha gravada com o hash de lib/auth');
+
+    const depois = await db.execute(sql`
+      select used_at from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`);
+    assert.ok((depois.rows[0] as { used_at: Date | null }).used_at, 'token invalidado ao usar');
+  } finally {
+    await apagar(orgId);
+  }
+});
+
+test('token expirado e recusado e a senha nao muda', { skip: !HAS_DB }, async () => {
+  const { orgId, email } = await criarConta();
+  try {
+    ultimo = null;
+    await pedir(req({ email }));
+    const token = tokenDoEmail();
+    const { db } = await import('../db/client.ts');
+    const { users } = await import('../db/schema.ts');
+    const { eq, sql } = await import('drizzle-orm');
+    await db.execute(sql`
+      update password_resets set expires_at = now() - interval '1 minute'
+      where user_id = (select id from users where email = ${email})`);
+
+    const r = await confirmar(req({ token, password: 'Nova-Senha-2026-forte' }));
+    assert.equal(r.status, 400, 'token vencido nao serve');
+    const [u] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.email, email));
+    assert.equal(u?.h, 'antigo');
+  } finally {
+    await apagar(orgId);
+  }
+});
+
+test('novo pedido invalida o link anterior; confirmar revoga as sessoes do usuario', { skip: !HAS_DB }, async () => {
+  const { orgId, email } = await criarConta();
+  try {
+    const { db } = await import('../db/client.ts');
+    const { sessions, users } = await import('../db/schema.ts');
+    const { eq, isNull, and } = await import('drizzle-orm');
+    const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    assert.ok(u);
+    const em1h = new Date(Date.now() + 3_600_000);
+    await db.insert(sessions).values({
+      userId: u.id,
+      tokenHash: Buffer.from(randomUUID().replace(/-/g, ''), 'hex'),
+      expiresAt: em1h,
+      absoluteExpiresAt: em1h,
+    });
+
+    ultimo = null;
+    await pedir(req({ email }));
+    const primeiro = tokenDoEmail();
+    ultimo = null;
+    await pedir(req({ email }));
+    const segundo = tokenDoEmail();
+    assert.notEqual(primeiro, segundo);
+    assert.equal((await confirmar(req({ token: primeiro, password: 'Nova-Senha-2026-forte' }))).status, 400);
+
+    assert.equal((await confirmar(req({ token: segundo, password: 'Nova-Senha-2026-forte' }))).status, 200);
+    const vivas = await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(and(eq(sessions.userId, u.id), isNull(sessions.revokedAt)));
+    assert.equal(vivas.length, 0, 'nenhuma sessao sobrevive a redefinicao');
+  } finally {
+    await apagar(orgId);
+  }
+});

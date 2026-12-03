@@ -5,8 +5,8 @@ import { withTenant } from '@/db/client';
 import { coverage, findings, runs } from '@/db/schema';
 import { apiError } from '@/lib/api-error';
 import { append } from '@/lib/audit';
-import { HMAC_SIG_HEADER, HMAC_TS_HEADER, verify } from '@/lib/hmac';
-import { bodyErrorResponse, LIMITS, readText } from '@/lib/limits';
+import { claimNonce, markNonceStatus, readSignedBody } from '@/lib/hmac';
+import { LIMITS } from '@/lib/limits';
 import { validationErrorResponse } from '@/lib/validate';
 
 const findingInputSchema = z.object({
@@ -39,7 +39,38 @@ const runCallbackSchema = z.object({
   counters: z.record(z.string(), z.number().finite()).optional(),
   findings: z.array(findingInputSchema).default([]),
   coverage: coverageInputSchema.optional(),
+  /** Sequência do callback dentro do run (entra no nonce do worker). */
+  seq: z.number().int().min(0).optional(),
+  engineExitCode: z.number().int().optional(),
+  scopeSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+  evidenceCount: z.number().int().min(0).optional(),
+  phases: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(32),
+        status: z.enum(['ok', 'degraded', 'failed']),
+      }),
+    )
+    .optional(),
 });
+
+type CallbackData = z.infer<typeof runCallbackSchema>;
+
+function isFinalCallback(data: CallbackData): boolean {
+  return data.final ?? (data.state === 'error' || data.stage === 'e5' || data.stage === 'worker');
+}
+
+/** Lançado dentro da transação para a desfazer: nenhum efeito (nem o nonce) persiste. */
+class CallbackAbort extends Error {
+  readonly outcome: 'not_found' | 'state_conflict' | 'evidence_incomplete';
+  constructor(outcome: CallbackAbort['outcome']) {
+    super(outcome);
+    this.outcome = outcome;
+  }
+}
 
 /** Ordinal da fase: e0→0 … e5→5; 'worker' e nomes livres vão para o fim. */
 function phaseOrdinal(stage: string): number {
@@ -75,27 +106,9 @@ function normalizeCallbackAliases(raw: unknown): unknown {
 }
 
 export async function POST(request: Request) {
-  let rawBody: string;
-  try {
-    rawBody = await readText(request, LIMITS.callback);
-  } catch (err) {
-    const res = bodyErrorResponse(err);
-    if (res) return res;
-    return validationErrorResponse([{ field: 'body', message: 'Invalid request body' }], 400);
-  }
-
-  const ts = request.headers.get(HMAC_TS_HEADER) ?? '';
-  const sig = request.headers.get(HMAC_SIG_HEADER) ?? '';
-  if (!ts || !sig) {
-    return apiError('unauthorized', 'Missing HMAC headers', 401);
-  }
-
-  const hmacResult = await verify(rawBody, ts, sig);
-  if (!hmacResult.ok) {
-    return apiError('unauthorized', 'Invalid HMAC signature', 401, {
-      reason: hmacResult.reason,
-    });
-  }
+  const signed = await readSignedBody(request, LIMITS.callback);
+  if (!signed.ok) return signed.response;
+  const { rawBody, nonce } = signed;
 
   let parsedJson: unknown;
   try {
@@ -115,9 +128,72 @@ export async function POST(request: Request) {
 
   const data = validated.data;
 
-  const outcome = await withTenant(data.orgId, async (tx) => {
+  if (
+    isFinalCallback(data) &&
+    (data.state ?? 'done') !== 'error' &&
+    (data.engineExitCode === undefined ||
+      data.scopeSha256 === undefined ||
+      data.evidenceCount === undefined)
+  ) {
+    return validationErrorResponse(
+      [
+        {
+          field: 'body',
+          message: 'engineExitCode, scopeSha256 and evidenceCount are required on a final callback',
+        },
+      ],
+      400,
+    );
+  }
+
+  let outcome: { status: 'idempotent' | 'updated' | 'nonce_conflict' };
+  try {
+    outcome = await runCallbackTx(data, nonce, rawBody);
+  } catch (err) {
+    if (err instanceof CallbackAbort) {
+      if (err.outcome === 'not_found') return apiError('not_found', 'Run not found', 404);
+      if (err.outcome === 'state_conflict') {
+        return apiError('conflict', 'Run already finished as done; final error rejected', 409);
+      }
+      return apiError(
+        'conflict',
+        'Fewer evidence rows than evidenceCount; persist evidence and retry',
+        409,
+        { code: 'evidence_incomplete' },
+      );
+    }
+    throw err;
+  }
+
+  if (outcome.status === 'nonce_conflict') {
+    return apiError('conflict', 'Nonce already used with a different body', 409, {
+      code: 'nonce_conflict',
+    });
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      idempotent: outcome.status === 'idempotent',
+      runId: data.runId,
+      stage: data.stage,
+    },
+    { status: 200 },
+  );
+}
+
+async function runCallbackTx(
+  data: CallbackData,
+  nonce: string,
+  rawBody: string,
+): Promise<{ status: 'idempotent' | 'updated' | 'nonce_conflict' }> {
+  return withTenant(data.orgId, async (tx) => {
+    const claim = await claimNonce(tx, nonce, 'run-callback', rawBody);
+    if (claim === 'idempotent') return { status: 'idempotent' as const };
+    if (claim === 'conflict') return { status: 'nonce_conflict' as const };
+
     const runRes = await tx.execute(sql`
-      SELECT id, state, counters, finished_at
+      SELECT id, state, counters, finished_at, mode, scope_sha256
       FROM runs
       WHERE id = ${data.runId}::uuid
         AND org_id = ${data.orgId}::uuid
@@ -130,17 +206,17 @@ export async function POST(request: Request) {
           state: string;
           counters: Record<string, number> | null;
           finished_at: Date | null;
+          mode: string;
+          scope_sha256: string | null;
         }
       | undefined;
 
     if (!runRow) {
-      return { status: 'not_found' as const };
+      throw new CallbackAbort('not_found');
     }
 
     const requestedState = data.state ?? runRow.state;
-    const isFinal =
-      data.final ??
-      (data.state === 'error' || data.stage === 'e5' || data.stage === 'worker');
+    const isFinal = isFinalCallback(data);
 
     // Guarda (achado 3 do Corvo, decisão do dono): 'error' final só se aceita
     // vindo de pending/running. Fica ANTES de qualquer escrita: a transação do
@@ -148,7 +224,7 @@ export async function POST(request: Request) {
     // inserts gravaria coverage/phases/findings. Retry do 'error' num run 'error'
     // é replay legítimo e segue (200, idempotente).
     if (isFinal && requestedState === 'error' && runRow.state === 'done') {
-      return { status: 'state_conflict' as const };
+      throw new CallbackAbort('state_conflict');
     }
 
     const existingCoverage = await tx
@@ -213,13 +289,31 @@ export async function POST(request: Request) {
     }
 
     // O run só termina no callback final; fases intermédias deixam-no 'running'.
+    // Regra final (A2): error se o pedido é error, alguma fase do run está em error,
+    // o motor saiu != 0 ou o scopeSha256 não é o do run; senão done.
     let nextState: string;
-    if (runRow.state === 'done' || runRow.state === 'error') {
+    if (runRow.state === 'done' || runRow.state === 'error' || runRow.state === 'cancelled') {
       nextState = runRow.state;
     } else if (!isFinal) {
       nextState = 'running';
     } else {
-      nextState = requestedState === 'error' ? 'error' : 'done';
+      const evidenceRows = await tx.execute(sql`
+        SELECT count(*)::int AS n FROM evidence WHERE run_id = ${data.runId}::uuid
+      `);
+      const evidenceN = Number((evidenceRows.rows[0] as { n: number }).n);
+      if (requestedState !== 'error' && (data.evidenceCount ?? 0) > evidenceN) {
+        throw new CallbackAbort('evidence_incomplete');
+      }
+      const failedPhases = await tx.execute(sql`
+        SELECT 1 FROM phases WHERE run_id = ${data.runId}::uuid AND state = 'error' LIMIT 1
+      `);
+      const failed =
+        requestedState === 'error' ||
+        failedPhases.rows.length > 0 ||
+        (data.phases ?? []).some((p) => p.status === 'failed') ||
+        (data.engineExitCode !== undefined && data.engineExitCode !== 0) ||
+        (data.scopeSha256 !== undefined && data.scopeSha256 !== runRow.scope_sha256);
+      nextState = failed ? 'error' : 'done';
     }
 
     const baseCounters =
@@ -246,7 +340,7 @@ export async function POST(request: Request) {
     // Créditos: fechamento único na função SQL (settle em done, refund em error).
     // Idempotente — reserva que já fechou devolve 0. Só corre na transição final.
     let creditClosed: number | null = null;
-    if (nextState === 'done' || nextState === 'error') {
+    if ((nextState === 'done' || nextState === 'error') && runRow.mode !== 'fixture') {
       const closed = await tx.execute(sql`
         SELECT credit_close_run(
           ${data.runId}::uuid,
@@ -285,26 +379,8 @@ export async function POST(request: Request) {
       );
     }
 
-    return {
-      status: 'updated' as const,
-      insertedFindings: data.findings.length,
-    };
+    await markNonceStatus(tx, nonce, 200);
+
+    return { status: 'updated' as const };
   });
-
-  if (outcome.status === 'not_found') {
-    return apiError('not_found', 'Run not found', 404);
-  }
-  if (outcome.status === 'state_conflict') {
-    return apiError('conflict', 'Run already finished as done; final error rejected', 409);
-  }
-
-  return NextResponse.json(
-    {
-      ok: true,
-      idempotent: outcome.status === 'idempotent',
-      runId: data.runId,
-      stage: data.stage,
-    },
-    { status: 200 },
-  );
 }

@@ -30,15 +30,15 @@ const { clearRateLimitMemoryStore, LOGIN_IP_MAX } = (await import(
   '../lib/ratelimit.ts'
 )) as typeof import('../lib/ratelimit');
 
-test('middleware sets per-request nonce CSP without unsafe-eval', () => {
+test('middleware sets per-request nonce CSP without unsafe-eval', async () => {
   resetEdgeLimits();
   const req1 = new NextRequest('https://app.profanus.test/dashboard');
-  const res1 = middleware(req1);
+  const res1 = await middleware(req1);
   const csp1 = res1.headers.get('content-security-policy') ?? '';
   const nonce1 = res1.headers.get('x-nonce') ?? '';
 
   const req2 = new NextRequest('https://app.profanus.test/dashboard');
-  const res2 = middleware(req2);
+  const res2 = await middleware(req2);
   const nonce2 = res2.headers.get('x-nonce') ?? '';
 
   assert.ok(nonce1.length > 0);
@@ -165,7 +165,8 @@ test('POST /api/internal/run-callback rejects missing, expired, and wrong HMAC w
         method: 'POST',
         headers: {
           [HMAC_TS_HEADER]: String(expiredTs),
-          [HMAC_SIG_HEADER]: sign(body, expiredTs),
+          'x-prof-nonce': 'rh-expired-nonce-0001',
+          [HMAC_SIG_HEADER]: sign(body, expiredTs, 'rh-expired-nonce-0001'),
         },
         body,
       }),
@@ -191,6 +192,9 @@ test('POST /api/internal/run-callback rejects missing, expired, and wrong HMAC w
     clearRateLimitMemoryStore();
   }
 });
+
+// hmac_nonces sobrevive entre execuções no mesmo banco: nonce único por execução.
+const RUN_NONCE = crypto.randomUUID().slice(0, 8);
 
 test(
   'POST /api/internal/run-callback persists findings, audit chain, replay 401, and idempotency in Postgres',
@@ -250,7 +254,7 @@ test(
       });
 
       const ts1 = Math.floor(Date.now() / 1000) + 20;
-      const sig1 = sign(payload, ts1);
+      const sig1 = sign(payload, ts1, `rh-callback-nonce-0001-${RUN_NONCE}`);
 
       const resOk = await runCallbackPost(
         new Request('https://app.profanus.test/api/internal/run-callback', {
@@ -258,6 +262,7 @@ test(
           headers: {
             'content-type': 'application/json',
             [HMAC_TS_HEADER]: String(ts1),
+            'x-prof-nonce': `rh-callback-nonce-0001-${RUN_NONCE}`,
             [HMAC_SIG_HEADER]: sig1,
           },
           body: payload,
@@ -271,19 +276,21 @@ test(
         stage: 'E2',
       });
 
-      // Replay with same ts -> 401
+      // Replay with same nonce and same body -> 200 idempotent (hmac_nonces)
       const resReplay = await runCallbackPost(
         new Request('https://app.profanus.test/api/internal/run-callback', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             [HMAC_TS_HEADER]: String(ts1),
+            'x-prof-nonce': `rh-callback-nonce-0001-${RUN_NONCE}`,
             [HMAC_SIG_HEADER]: sig1,
           },
           body: payload,
         }),
       );
-      assert.equal(resReplay.status, 401);
+      assert.equal(resReplay.status, 200);
+      assert.equal(((await resReplay.json()) as { idempotent: boolean }).idempotent, true);
 
       // Fresh ts, same runId + stage -> idempotent 200
       const ts2 = ts1 + 1;
@@ -293,7 +300,8 @@ test(
           headers: {
             'content-type': 'application/json',
             [HMAC_TS_HEADER]: String(ts2),
-            [HMAC_SIG_HEADER]: sign(payload, ts2),
+            'x-prof-nonce': `rh-callback-nonce-0002-${RUN_NONCE}`,
+            [HMAC_SIG_HEADER]: sign(payload, ts2, `rh-callback-nonce-0002-${RUN_NONCE}`),
           },
           body: payload,
         }),

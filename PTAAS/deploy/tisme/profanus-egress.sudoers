@@ -1,0 +1,6 @@
+# /etc/sudoers.d/profanus-egress  (visudo -cf antes de instalar; modo 0440, dono root)
+# O utilizador do ssh do motor so pode correr este binario como root, sem password.
+# Os argumentos sao validados pelo proprio wrapper (IPs literais, portas 80/443, run id).
+# Defaults: sem tty, ambiente limpo para o root.
+Defaults!/usr/local/sbin/profanus-egress !requiretty, env_reset
+tisme ALL=(root) NOPASSWD: /usr/local/sbin/profanus-egress

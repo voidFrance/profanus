@@ -29,6 +29,10 @@ const { GET: letterGet } = (await import(
 const { POST: runsPost } = (await import(
   '../app/api/runs/route.ts'
 )) as typeof import('../app/api/runs/route');
+const { POST: operatorRuns } = (await import(
+  '../app/api/internal/operator/runs/route.ts'
+)) as typeof import('../app/api/internal/operator/runs/route');
+const { sign } = (await import('../lib/hmac.ts')) as typeof import('../lib/hmac');
 const { createSession, generateApiKey, SESSION_COOKIE_NAME } = (await import(
   '../lib/auth.ts'
 )) as typeof import('../lib/auth');
@@ -41,6 +45,8 @@ const RUN = randomUUID().slice(0, 8);
 const CSRF = 'csrf-aceite-teste-0123456789';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PREV_FLAG = process.env.PROFANUS_REQUIRE_AUTHORIZATION;
+const PREV_HMAC = process.env.PROFANUS_HMAC;
+const SECRET = 'consent-hmac-secret-32-bytes-okay!';
 
 let versions = { terms: '', privacy: '' };
 let userId = '';
@@ -153,8 +159,22 @@ async function ownedKey(): Promise<string> {
   return key.token;
 }
 
-async function postRun(assetId: string, token = apiToken) {
-  return json(
+const runsOf = async (assetId: string): Promise<Array<{ id: string }>> =>
+  (
+    await withTenant(ORG, (tx) => tx.execute(sql`SELECT id FROM runs WHERE asset_id = ${assetId}::uuid`))
+  ).rows as Array<{ id: string }>;
+
+async function requestState(requestId: string): Promise<{ state: string; run_id: string | null }> {
+  return firstRow(
+    await withTenant(ORG, (tx) =>
+      tx.execute(sql`SELECT state, run_id FROM run_requests WHERE id = ${requestId}::uuid`),
+    ),
+  );
+}
+
+/** Passo do cliente: POST /api/runs só abre o pedido (202) e nunca grava run. */
+async function requestRun(assetId: string, token = apiToken): Promise<string> {
+  const { status, body } = await json(
     await runsPost(
       new Request('https://app.profanus.test/api/runs', {
         method: 'POST',
@@ -163,11 +183,44 @@ async function postRun(assetId: string, token = apiToken) {
       }),
     ),
   );
+  assert.equal(status, 202, JSON.stringify(body));
+  assert.equal(body.state, 'requested');
+  assert.deepEqual(await runsOf(assetId), [], 'pedido do cliente não cria run');
+  return body.requestId as string;
+}
+
+let opSeq = 0;
+
+/** Passo do operador: rota interna assinada por HMAC que aplica o portão e cria o run. */
+async function fulfill(requestId: string) {
+  // Limite de runs ativos é por org; cada teste parte de uma org sem runs.
+  await withTenant(ORG, async (tx) => {
+    await tx.execute(sql`DELETE FROM run_requests WHERE org_id = ${ORG}::uuid AND run_id IS NOT NULL`);
+    await tx.execute(sql`DELETE FROM runs WHERE org_id = ${ORG}::uuid`);
+  });
+  const body = JSON.stringify({ orgId: ORG, requestId, operator: 'teteu' });
+  const nonce = `cons-${process.pid}-${Date.now()}-${++opSeq}-${randomUUID().slice(0, 8)}`;
+  const ts = Math.floor(Date.now() / 1000);
+  return json(
+    await operatorRuns(
+      new Request('https://app.profanus.test/api/internal/operator/runs', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-prof-ts': String(ts),
+          'x-prof-nonce': nonce,
+          'x-prof-sig': sign(body, ts, nonce),
+        },
+        body,
+      }),
+    ),
+  );
 }
 
 test.before(async () => {
   if (!HAS_DB) return;
   delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
+  process.env.PROFANUS_HMAC = SECRET;
   await pool.query(`DELETE FROM orgs WHERE slug = '${SLUG}' OR name LIKE '${REGISTER_ORG_PREFIX}%'`);
   await pool.query(`INSERT INTO orgs (id, name, slug) VALUES ('${ORG}'::uuid, 'Org Aceite', '${SLUG}')`);
   await pool.query(
@@ -333,17 +386,23 @@ test('grandfathered_run_passes_without_consent', { skip: !HAS_DB }, async () => 
   await freshUser();
   const assetId = await seedAsset(`legado-${RUN}.aceite.example`, { legacyAuth: true });
   assert.equal(await withTenant(ORG, (tx) => consent.consentGrandfathered(tx, assetId)), true);
-  const { status, body } = await postRun(assetId, await ownedKey());
+  const requestId = await requestRun(assetId, await ownedKey());
+  const { status, body } = await fulfill(requestId);
   assert.equal(status, 201, JSON.stringify(body));
+  assert.deepEqual(await requestState(requestId), { state: 'fulfilled', run_id: body.runId });
+  assert.deepEqual(await runsOf(assetId), [{ id: body.runId }]);
 });
 
 test('run_without_consent_or_legacy_authorization_is_consent_required', { skip: !HAS_DB }, async () => {
   await freshUser();
   const assetId = await seedAsset(`sem-aceite-${RUN}.aceite.example`);
   assert.equal(await withTenant(ORG, (tx) => consent.consentGrandfathered(tx, assetId)), false);
-  const { status, body } = await postRun(assetId, await ownedKey());
-  assert.equal(status, 409);
+  const requestId = await requestRun(assetId, await ownedKey());
+  const { status, body } = await fulfill(requestId);
+  assert.equal(status, 409, JSON.stringify(body));
   assert.equal(body.code, 'consent_required');
+  assert.deepEqual(await requestState(requestId), { state: 'requested', run_id: null });
+  assert.deepEqual(await runsOf(assetId), [], 'recusa não pode deixar run gravado');
 });
 
 // --- declaração de autorização (T5) -----------------------------------------
@@ -433,8 +492,10 @@ test('declare_records_acceptance_revokes_previous_and_unlocks_run', { skip: !HAS
 
   // A carência acabou para este ativo; o aceite segura o run.
   assert.equal(await withTenant(ORG, (tx) => consent.consentGrandfathered(tx, assetId)), false);
-  const run = await postRun(assetId);
+  const requestId = await requestRun(assetId);
+  const run = await fulfill(requestId);
   assert.equal(run.status, 201, JSON.stringify(run.body));
+  assert.deepEqual(await requestState(requestId), { state: 'fulfilled', run_id: run.body.runId });
 });
 
 // --- carta (T7) -------------------------------------------------------------
@@ -490,6 +551,8 @@ test('letter_404_without_declared_authorization', { skip: !HAS_DB }, async () =>
 test.after(async () => {
   if (PREV_FLAG === undefined) delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   else process.env.PROFANUS_REQUIRE_AUTHORIZATION = PREV_FLAG;
+  if (PREV_HMAC === undefined) delete process.env.PROFANUS_HMAC;
+  else process.env.PROFANUS_HMAC = PREV_HMAC;
   if (HAS_DB) {
     await pool.query(`DELETE FROM orgs WHERE slug = '${SLUG}' OR name LIKE '${REGISTER_ORG_PREFIX}%'`);
   }

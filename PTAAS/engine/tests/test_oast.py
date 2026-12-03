@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest import mock
 
-from profanus import tisme
+from profanus import netguard, tisme
 from profanus.oast import Oast
 
 DOMAIN = "abc123def456ghi789jkl0.oast.fun"
@@ -22,9 +22,11 @@ class OastTests(unittest.TestCase):
     def setUp(self) -> None:
         self.saved = (tisme.OFFLINE, tisme.run)
         tisme.OFFLINE = False
+        netguard.bind("alvo.test", ["203.0.113.7"], [80, 443])   # passive exige escopo vinculado
 
     def tearDown(self) -> None:
         tisme.OFFLINE, tisme.run = self.saved
+        netguard.unbind()
 
     def test_start_parses_the_domain_and_stop_is_quiet(self) -> None:
         calls: list[str] = []

@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "integ/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: profanus
+          POSTGRES_PASSWORD: profanus_ci
+          POSTGRES_DB: profanus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U profanus -d profanus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://profanus:profanus_ci@127.0.0.1:5432/profanus
+      PROFANUS_CI_EPHEMERAL: "1"
+      PROFANUS_HMAC: ci-only-hmac-not-a-secret-0000000000000000
+      PROFANUS_ENGINE_REMOTE: offline
+      PROFANUS_EVIDENCE_DIR: ${{ github.workspace }}/ev/runs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: PTAAS/app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install app dependencies
+        working-directory: PTAAS/app
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: PTAAS/app
+        run: npx tsc --noEmit
+
+      - name: Migrations
+        working-directory: PTAAS/app
+        run: |
+          mkdir -p "$PROFANUS_EVIDENCE_DIR"
+          node scripts/migrate.mjs
+
+      - name: App tests (offline)
+        working-directory: PTAAS/app
+        run: node --test $(ls tests/*.test.ts | grep -v 'a11y-gates')
+
+      - name: Worker tests
+        working-directory: PTAAS
+        run: node --test worker/*.test.mjs worker/tests/*.test.mjs
+
+      - name: Engine tests
+        working-directory: PTAAS/engine
+        run: python3 -m unittest discover -s tests -t .

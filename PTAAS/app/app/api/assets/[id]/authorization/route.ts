@@ -7,7 +7,7 @@ import { apiError, internalError, notFound, unauthorized } from '@/lib/api-error
 import { append } from '@/lib/audit';
 import { requireRequestAuth, resolveClientIp, UnauthorizedError } from '@/lib/auth';
 import { AuthorizationGateError } from '@/lib/authorization';
-import { loadLetterFields, renderLetterContent } from '@/lib/authorization-letter';
+import { loadLetterFields, renderLetterContent, resolveLetterVersion } from '@/lib/authorization-letter';
 import { currentTerms, hasCurrentConsent, sha256Hex } from '@/lib/consent';
 import { CsrfError, requireCsrf } from '@/lib/csrf';
 import { bodyErrorResponse, LIMITS, readJson } from '@/lib/limits';
@@ -177,6 +177,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           methods: input.methods,
           exclusions: input.exclusions,
           termsVersion: terms.version,
+          letterVersion: await resolveLetterVersion(terms.version),
           acceptedAt: now,
           acceptedIp: ip,
           acceptedUa: ua,

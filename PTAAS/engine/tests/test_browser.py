@@ -11,8 +11,9 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
-from profanus import browser, gates, witness
+from profanus import browser, gates, netguard, tisme, witness
 from profanus.contract import Asset, Context, Limits, Observation, StageResult
 from profanus.stages import e3c_browser, e4_confirm
 
@@ -65,10 +66,78 @@ class AnalysisTests(unittest.TestCase):
         self.assertTrue(p.startswith("<svg/"), p)
 
 
+class BrowserArgvTests(unittest.TestCase):
+    """Sem sandbox nao ha browser; o local so corre isolado. Offline, sem lancar o chromium."""
+
+    def test_flags_nao_desligam_o_sandbox(self) -> None:
+        self.assertNotIn("--no-sandbox", browser.FLAGS)
+        argv = browser._argv("/usr/bin/chromium", "file:///x.html", 1000, "/tmp/p")
+        self.assertFalse([a for a in argv if "no-sandbox" in a or "disable-setuid" in a])
+
+    def test_local_corre_dentro_de_bwrap_sem_rede(self) -> None:
+        with mock.patch("shutil.which", return_value="/usr/bin/bwrap"):
+            argv = browser.local_argv("/usr/bin/chromium", "file:///srv/fx/a.html", 1000,
+                                      "/tmp/profanus-chrome-x")
+        self.assertEqual(argv[0], "/usr/bin/bwrap")
+        self.assertIn("--unshare-net", argv)
+        self.assertLess(argv.index("--unshare-net"), argv.index("/usr/bin/chromium"))
+        self.assertNotIn("--no-sandbox", argv)
+        self.assertEqual(argv[argv.index("--ro-bind") + 1:argv.index("--ro-bind") + 3], ["/", "/"])
+        self.assertEqual(argv[-1], "file:///srv/fx/a.html")
+
+    def test_local_recusa_rede_real_e_escopo(self) -> None:
+        with mock.patch("shutil.which", return_value="/usr/bin/bwrap"):
+            for url in ("https://alvo.test/", "http://203.0.113.7/", "ftp://x/"):
+                with self.assertRaises(browser.BrowserUnavailable, msg=url):
+                    browser.local_argv("/usr/bin/chromium", url, 1000, "/tmp/p")
+            netguard.bind("alvo.test", ["203.0.113.7"], [80, 443])
+            self.addCleanup(netguard.unbind)
+            with self.assertRaises(browser.BrowserUnavailable):   # lab em loopback: so sem escopo
+                browser.local_argv("/usr/bin/chromium", "http://127.0.0.1:8000/", 1000, "/tmp/p")
+
+    def test_sem_bwrap_o_estagio_falha_sem_fallback(self) -> None:
+        with mock.patch("shutil.which", return_value=None):
+            with self.assertRaises(browser.BrowserUnavailable):
+                browser.local_argv("/usr/bin/chromium", "file:///x.html", 1000, "/tmp/p")
+        with mock.patch.object(browser, "where", return_value="local"), \
+                mock.patch.object(browser, "local_bin", return_value="/usr/bin/chromium"), \
+                mock.patch("shutil.which", return_value=None), \
+                mock.patch("subprocess.run") as run:
+            with self.assertRaises(browser.BrowserUnavailable):
+                browser.dom("file:///x.html")
+        self.assertNotIn("chromium", [c.args[0][0] for c in run.call_args_list if c.args])
+
+    def test_remoto_vai_por_egress_target_sem_no_sandbox(self) -> None:
+        seen = {}
+
+        def fake(cmd, timeout=600, sudo=False, egress="none"):
+            seen.update(cmd=cmd, egress=egress)
+            return 0, "<html><body>x</body></html>"
+
+        with mock.patch.object(browser, "where", return_value="tisme"), \
+                mock.patch.object(browser, "remote_bin", return_value="/usr/bin/chromium"), \
+                mock.patch.object(tisme, "run", fake), mock.patch("subprocess.run"):
+            _dom, status, _s, err = browser.dom("https://alvo.test/")
+        self.assertEqual((status, seen["egress"]), (200, "target"), err)
+        self.assertNotIn("no-sandbox", seen["cmd"])
+
+    def test_remoto_sem_cerco_propaga(self) -> None:
+        with mock.patch.object(browser, "where", return_value="tisme"), \
+                mock.patch.object(browser, "remote_bin", return_value="/usr/bin/chromium"), \
+                mock.patch.object(tisme, "run", side_effect=tisme.EgressUnavailable("x")), \
+                mock.patch("subprocess.run"):
+            with self.assertRaises(tisme.EgressUnavailable):
+                browser.dom("https://alvo.test/")
+
+
 @unittest.skipUnless(browser.available(), "sem Chromium nesta maquina")
 class BrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # O lab vive em 127.0.0.1: o netguard (http_full) so o deixa passar com a escotilha.
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
         cls.lab = Lab3()
 
     @classmethod

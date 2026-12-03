@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from profanus import access, access_probes, gates, witness
 from profanus.contract import Asset, Context, Limits
@@ -31,6 +32,10 @@ def ctx_of(spec: dict | None = None) -> Context:
 
 class AccessTests(unittest.TestCase):
     def setUp(self) -> None:
+        # lab em 127.0.0.1: o netguard so o deixa passar com a escotilha
+        patcher = mock.patch.dict(os.environ, {"PROFANUS_ALLOW_PRIVATE": "1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.lab = Lab2()
         self.ctx = ctx_of(self.lab.spec())
         self.accounts, self.surface = access.load(self.lab.spec(), witness.http_full, 10)

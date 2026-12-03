@@ -7,8 +7,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import urllib.request
 from typing import Any, Callable, Iterable
+
+from . import netguard
 
 Probe = Callable[[str], tuple[int, str]]
 
@@ -18,14 +19,18 @@ def _digest(body: str) -> str:
 
 
 def http_probe(timeout: int = 20) -> Probe:
-    """Probe por omissão: GET com User-Agent próprio; devolve (status, corpo)."""
+    """Probe por omissão: GET com User-Agent próprio; devolve (status, corpo).
+
+    Uma só resolução, com o IP fixado (netguard.open_pinned); redirects não são seguidos:
+    um 3xx é a resposta. Alvo interno ou DNS fora do escopo: (0, "").
+    """
     def _p(url: str) -> tuple[int, str]:
-        req = urllib.request.Request(url, headers={"User-Agent": "profanus/0.1"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.status, r.read(200_000).decode("utf-8", "replace")
-        except urllib.error.HTTPError as e:                      # 4xx/5xx são resposta válida
-            return e.code, e.read(200_000).decode("utf-8", "replace")
+            status, _hdrs, payload = netguard.open_pinned(
+                url, timeout=timeout, headers={"User-Agent": "profanus/0.1"})
+        except netguard.SsrfBlocked:
+            return 0, ""
+        return status, payload.decode("utf-8", "replace")
     return _p
 
 

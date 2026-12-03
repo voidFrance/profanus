@@ -18,7 +18,7 @@ Environment=NODE_ENV=production
 # O motor corre no mesmo host; o callback é sempre local (nunca sai para a rede).
 Environment=PROFANUS_CALLBACK_URL=http://127.0.0.1:3100/api/internal/run-callback
 Environment=PROFANUS_ENGINE_DIR=/srv/profanus/engine
-Environment=PROFANUS_EVIDENCE_DIR=/var/lib/profanus-worker/evidence
+Environment=PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
 # PROFANUS_WORKER_CONCURRENCY e PROFANUS_ENGINE_REMOTE vêm do EnvironmentFile
 # (omissões no código: 2 workers, motor offline).
 Environment=PYTHONDONTWRITEBYTECODE=1
@@ -61,10 +61,11 @@ UMask=0077
 
 # --- estado ---
 # StateDirectory cria /var/lib/profanus-worker com o dono correto. É a única
-# árvore escrevível (além de /tmp privado): evidência por run + logs do worker.
+# árvore escrevível de estado do worker (além de /tmp privado). A evidência vive em
+# /var/lib/profanus/evidence (dono/grupo `profanus`, dirs 2750; criar com install -d antes do 1º start).
 StateDirectory=profanus-worker
 StateDirectoryMode=0750
-ReadWritePaths=/var/lib/profanus-worker
+ReadWritePaths=/var/lib/profanus-worker /var/lib/profanus/evidence
 LogsDirectory=profanus
 LogsDirectoryMode=0750
 

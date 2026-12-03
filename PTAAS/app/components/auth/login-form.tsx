@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Field } from "@/components/ui/field";
 import { AuthSubmit } from "./auth-submit";
@@ -97,6 +98,13 @@ export function LoginForm() {
           if (formError) setFormError(null);
         }}
       />
+
+      <Link
+        href={"/redefinir" as Route}
+        className="self-start text-body text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+      >
+        Esqueci minha senha
+      </Link>
 
       <AuthSubmit pending={pending} className="mt-1">
         {pending ? "A entrar" : "Entrar"}

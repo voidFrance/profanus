@@ -32,7 +32,7 @@ export function PublicFooter() {
         <p className="hud-micro normal-case">
           © 2026 Profanus · apenas superfícies com posse comprovada.
         </p>
-        <nav aria-label="Rodapé" className="flex items-center gap-5">
+        <nav aria-label="Rodapé" className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link
             href="/precos"
             className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
@@ -44,6 +44,24 @@ export function PublicFooter() {
             className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
           >
             Documentação
+          </Link>
+          <Link
+            href="/termos"
+            className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+          >
+            Termos
+          </Link>
+          <Link
+            href="/privacidade"
+            className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+          >
+            Privacidade
+          </Link>
+          <Link
+            href="/seguranca"
+            className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+          >
+            Segurança
           </Link>
         </nav>
       </div>

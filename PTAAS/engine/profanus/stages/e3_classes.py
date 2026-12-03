@@ -10,12 +10,11 @@ import hashlib
 import json
 import re
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 
-from .. import plan, probes, tisme
+from .. import netguard, plan, probes, tisme
 from ..ratelimit import TokenBucket
+from ..witness import _cookies_of
 from ..contract import (AttackUnit, Candidate, Context, Coverage, Observation, StageResult,
                         Witness, write_evidence)
 
@@ -36,12 +35,12 @@ def _get(url, origin=None, timeout=20, http=None):
     hdrs = {"User-Agent": UA}
     if origin:
         hdrs["Origin"] = origin
-    req = urllib.request.Request(url, headers=hdrs)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, dict(r.headers), r.read(65536)
-    except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), b""
+        status, resp_headers, payload = netguard.open_pinned(
+            url, timeout=timeout, headers=hdrs, method="GET")
+        return status, {str(k).lower(): str(v) for k, v in resp_headers.items()}, payload[:65536]
+    except netguard.SsrfBlocked:
+        return 0, {}, b""
     except Exception:
         return 0, {}, b""
 
@@ -124,10 +123,7 @@ def _headers_checks(url, status, hdrs, evpath=None):
                          _w(url, "header_absent", {"header": "referrer-policy"},
                             note="Referrer-Policy ausente em 2 amostras")))
 
-    for c in (low.get("set-cookie", "") or "").split(","):
-        c = c.strip()
-        if not c:
-            continue
+    for c in _cookies_of(low):      # um Set-Cookie por entrada: o Expires tem virgula
         name = c.split("=", 1)[0].strip()
         if "secure" not in c.lower():
             out.append(_cand("Cookie sem Secure: " + name, ["CWE-614"], "low", url, c, ev,
