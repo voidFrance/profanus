@@ -101,7 +101,7 @@ test('migrate.mjs: --baseline-through 0010 numa base criada à mão', { skip: SK
 
     const r = migrate(url, '--baseline-through', '0010');
     assert.equal(r.status, 0, r.out);
-    assert.match(r.out, /baseline 10, applied 7/);
+    assert.match(r.out, /baseline 10, applied 8/);
 
     // baseline não repete: com a tabela já preenchida o runner recusa.
     const again = migrate(url, '--baseline-through', '0010');
