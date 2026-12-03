@@ -121,9 +121,6 @@ export function Plans() {
                   <Link
                     href={cta.href}
                     className={ctaClassName}
-                    {...(cta.external
-                      ? { target: "_blank", rel: "noopener noreferrer" }
-                      : {})}
                   >
                     {ctaContent}
                   </Link>

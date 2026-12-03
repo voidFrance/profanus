@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
   title: "Preços",
   description:
-    "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. A partir de R$ 250 por mês.",
+    "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.",
   alternates: { canonical: "/precos" },
   openGraph: {
     title: "Preços · Profanus",
     description:
-      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 250 por mês.",
+      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.",
     url: "/precos",
   },
 };
@@ -108,9 +108,6 @@ export default function PrecosPage() {
 
                   <Link
                     href={planCta(plan).href}
-                    {...(planCta(plan).external
-                      ? { target: "_blank", rel: "noopener noreferrer" }
-                      : {})}
                     className={[
                       "mt-auto inline-flex h-11 items-center justify-center border px-4 font-mono text-micro font-medium uppercase",
                       "transition-[background-color,border-color,color] duration-140 ease-smooth active:translate-y-px",

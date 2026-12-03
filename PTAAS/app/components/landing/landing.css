@@ -16,6 +16,17 @@
   }
 }
 
+/* Faixa sem título visível (carrossel de clientes): metade do respiro. */
+.landing-section.landing-strip {
+  padding-block: 3rem;
+}
+
+@media (min-width: 64rem) {
+  .landing-section.landing-strip {
+    padding-block: 4rem;
+  }
+}
+
 /* Linha nova a entrar na lista da consola. */
 .console-row-in {
   animation: pf-row-in var(--motion-dur-3) var(--ease-smooth) both;
@@ -171,60 +182,7 @@ details[open] .faq-plus {
 }
 
 /* ------------------------------------------------------------------ */
-/* Boot — cortina com contador mono (000→100) que sobe em corte seco.  */
-/* Coreografia toda em CSS (roda até sem JS): cortina sobe em dur-4    */
-/* após --boot-count e o herói entra por baixo, já em movimento.       */
-/* O JS só marca os dígitos (rAF com o tempo da página).               */
-/* aria-hidden: decorativa; reduced-motion: nem entra em cena.         */
-/* ------------------------------------------------------------------ */
-:root {
-  --boot-count: calc(var(--motion-dur-5) * 1.5); /* 900ms */
-}
-.boot-curtain {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: clip;
-  background: var(--color-void-950);
-  animation:
-    boot-lift var(--motion-dur-4) var(--ease-smooth) var(--boot-count) both,
-    boot-hide 0s linear calc(var(--boot-count) + var(--motion-dur-4) + 40ms) forwards;
-}
-@keyframes boot-lift {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateY(-100%);
-  }
-}
-@keyframes boot-hide {
-  to {
-    visibility: hidden;
-  }
-}
-.boot-count {
-  font-size: clamp(72px, 14vw, 180px);
-  line-height: 0.9;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-.boot-bar {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--color-ember);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-/* ------------------------------------------------------------------ */
-/* Herói — entrada em CSS ancorada no boot: a cortina sobe e as linhas */
-/* sobem por trás de máscara (translateY → corte seco), 90ms por linha.*/
+/* Herói — entrada em CSS: os blocos sobem por baixo ao carregar.      */
 /* Bloco: sobe 8px + opacidade 240ms smooth, atraso por --d.           */
 /* Fill backwards, não both: um efeito de opacity retido faz do bloco um  */
 /* backdrop root e o GlassSurface deixa de desfocar as lâminas.         */
@@ -232,7 +190,7 @@ details[open] .faq-plus {
 /* ------------------------------------------------------------------ */
 .hero-enter {
   animation: hero-rise var(--motion-dur-3) var(--ease-smooth) backwards;
-  animation-delay: calc(var(--boot-count) + 80ms + var(--d, 0ms));
+  animation-delay: var(--d, 0ms);
 }
 @keyframes hero-rise {
   from {
@@ -268,10 +226,6 @@ details[open] .faq-plus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Cortina de boot não entra em cena: conteúdo direto. */
-  .boot-curtain {
-    display: none;
-  }
   .hero-enter {
     animation-name: hero-fade;
     animation-duration: 120ms;

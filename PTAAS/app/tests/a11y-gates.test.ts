@@ -66,11 +66,9 @@ async function scan(page: Page, route: string): Promise<Violation[]> {
   await page.goto(`${GATE_URL}${route}`, { waitUntil: 'networkidle' });
 
   // Passe de scroll antes do scan: o estado LEGÍVEL da página é pós-reveal —
-  // o ScrollStatement acende as palavras com o scroll (scroll-reveal.tsx:22,
-  // opacity 0.16 -> 1; reduced-motion/AT leem tudo aceso, :46). O passe termina
-  // no FUNDO da página (sem volta ao topo): com progresso de scroll = 1, todas
-  // as palavras ficam acesas — o estado em que o conteúdo é lido. Sem isso o
-  // gate escanearia conteúdo pré-reveal (falso-positivo).
+  // os blocos [data-reveal] entram ao cruzar a viewport. O passe termina no
+  // FUNDO da página, com tudo já revelado. Sem isso o gate escanearia
+  // conteúdo pré-reveal (falso-positivo).
   await page.evaluate(async () => {
     await new Promise((done) => {
       let y = 0;

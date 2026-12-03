@@ -130,8 +130,7 @@ de achado quebram em até 2 linhas (`line-clamp-2`), não truncam.
 
 - Raio 0 em tudo. O canto é chanfrado (`chamfer`, canto superior direito, 12px;
   8px no botão lg).
-- Exceção: os dois cards de demonstração do hero (`HeroTerminal`, `ConsoleFrame`)
-  usam `GlassSurface` (components/vendor/glass-surface.tsx, React Bits) com raios
+- Exceção (hoje sem uso na landing: o card do hero saiu): `GlassSurface` (components/vendor/glass-surface.tsx, React Bits) com raios
   concêntricos — `rounded-card` 12 → `rounded-inset` 8 → `rounded-chip` 6,
   marcadores `rounded-dot`. Vidro: `backdrop-filter` com refração SVG no Chromium
   (blur 14 + saturate 1.4; fosco puro em Safari/Firefox), tinta void-900 48%,
@@ -223,7 +222,7 @@ descrição + meta + ações. Footer: colunas micro + hazard band com
 
 | rota | trabalho | CTA |
 |---|---|---|
-| / | provar o método com um achado real | Pedir varredura |
+| / | explicar o método em 3 passos e levar ao pedido | Pedir varredura |
 | /precos | planos + tabela comparativa | Falar com vendas / Pedir varredura |
 | /docs | manual indexado (rail + prosa) | copiar comando |
 | /login · /registro | entrar · criar organização | Entrar · Criar conta |
@@ -234,12 +233,10 @@ descrição + meta + ações. Footer: colunas micro + hazard band com
 | /creditos | saldo + livro de créditos | Comprar créditos |
 | 404 pública · 404 console | — | Voltar ao início · Voltar ao painel |
 
-Landing, por ordem: /01 Superfície (hero + ConsoleFrame) · /02 Quem acreditou
-primeiro (grelha estática de logos) · /03 Um achado real (frame-accent tipo
-documento, cabeçalho "· SHA-256") · /04 Como funciona (faixa de 3 células +
-ProofStack3D) · /05 Cobertura (testamos "+" / fica de fora "×") · statement ·
-/06 Planos (3 frames, o do meio accent "RECOMENDADO") · /07 Perguntas ·
-/08 Pedido (banda de 3 células com leituras reais) · footer.
+Landing, por ordem: /01 Superfície (manchete, subtítulo, um CTA, preço; à
+direita #como-funciona com 3 passos: pedido, posse, prova) · /02 Quem acreditou
+primeiro (carrossel de logos) · /03 Planos (#planos) · /04 Perguntas
+(#perguntas) · /05 Pedido (#pedido) · footer.
 
 ## 10 · Copy (pt-BR)
 
