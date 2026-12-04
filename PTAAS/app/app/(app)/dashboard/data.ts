@@ -1,6 +1,11 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
 import { assets, findings, runs } from '@/db/schema';
+import {
+  emptySeverityCounts,
+  normalizeSeverity,
+  type SeverityCounts,
+} from '@/lib/queries/shared';
 
 export type Severity = 'crit' | 'high' | 'med' | 'low';
 
@@ -71,6 +76,8 @@ export interface DashboardData {
   attention: AttentionFinding[];
   assets: DashboardAsset[];
   lastRun: DashboardRun | null;
+  /** Mesma agregação de findings, sem uma segunda consulta para o modo CEO. */
+  severityCounts: SeverityCounts;
 }
 
 /**
@@ -91,19 +98,13 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
       .where(eq(assets.orgId, orgId))
       .orderBy(desc(assets.createdAt));
 
-    const severityTotals = await tx
-      .select({
-        severity: findings.severity,
-        n: sql<number>`count(*)::int`,
-      })
-      .from(findings)
-      .where(eq(findings.orgId, orgId))
-      .groupBy(findings.severity);
-
+    // Uma varredura de findings alimenta as duas leituras: totais da org e
+    // severidade por alvo. Antes eram duas consultas separadas.
     const severityByAsset = await tx
       .select({
         assetId: runs.assetId,
         severity: findings.severity,
+        n: sql<number>`count(*)::int`,
       })
       .from(findings)
       .innerJoin(runs, eq(findings.runId, runs.id))
@@ -112,13 +113,15 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
 
     let openFindings = 0;
     let critFindings = 0;
-    for (const row of severityTotals) {
-      openFindings += Number(row.n);
-      if (toSeverity(row.severity) === 'crit') critFindings += Number(row.n);
-    }
-
+    const severityCounts = emptySeverityCounts();
     const severitiesByAsset = new Map<string, string[]>();
     for (const row of severityByAsset) {
+      const n = Number(row.n);
+      const severity = normalizeSeverity(row.severity);
+      openFindings += n;
+      if (severity === 'crit') critFindings += n;
+      severityCounts[severity] += n;
+      severityCounts.total += n;
       const bucket = severitiesByAsset.get(row.assetId) ?? [];
       bucket.push(row.severity);
       severitiesByAsset.set(row.assetId, bucket);
@@ -132,6 +135,8 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
         state: runs.state,
         startedAt: runs.startedAt,
         finishedAt: runs.finishedAt,
+        findingsCount: sql<number>`(select count(*)::int from findings f where f.run_id = ${runs.id})`,
+        critCount: sql<number>`(select count(*)::int from findings f where f.run_id = ${runs.id} and lower(f.severity) in ('critical', 'crit'))`,
       })
       .from(runs)
       .innerJoin(assets, eq(runs.assetId, assets.id))
@@ -140,33 +145,13 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
       .limit(1);
 
     const lastRow = lastRows[0] ?? null;
-    let lastRun: DashboardRun | null = null;
-
-    if (lastRow) {
-      const counts = await tx
-        .select({
-          severity: findings.severity,
-          n: sql<number>`count(*)::int`,
-        })
-        .from(findings)
-        .where(
-          and(eq(findings.orgId, orgId), eq(findings.runId, lastRow.id)),
-        )
-        .groupBy(findings.severity);
-
-      let total = 0;
-      let crit = 0;
-      for (const row of counts) {
-        total += Number(row.n);
-        if (toSeverity(row.severity) === 'crit') crit += Number(row.n);
-      }
-
-      lastRun = {
-        ...lastRow,
-        findingsCount: total,
-        critCount: crit,
-      };
-    }
+    const lastRun: DashboardRun | null = lastRow
+      ? {
+          ...lastRow,
+          findingsCount: Number(lastRow.findingsCount),
+          critCount: Number(lastRow.critCount),
+        }
+      : null;
 
     const attentionRows = await tx
       .select({
@@ -201,6 +186,7 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
         maxSeverity: maxSeverity(severitiesByAsset.get(asset.id) ?? []),
       })),
       lastRun,
+      severityCounts,
     };
   });
 }

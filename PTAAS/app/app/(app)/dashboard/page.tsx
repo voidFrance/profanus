@@ -7,7 +7,6 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { PrimaryLink } from "@/app/(app)/_components/actions";
 import { ModeOnly, ViewModeSwitch } from "@/components/ui/view-mode";
 import { loadDashboard } from "./data";
-import { getFindingSeverityCounts } from "@/lib/queries/findings";
 import { CeoView } from "./_components/ceo-view";
 import { DevView } from "./_components/dev-view";
 import { Onboarding } from "./_components/onboarding";
@@ -19,10 +18,7 @@ export default async function DashboardPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const [data, counts] = await Promise.all([
-    loadDashboard(session.orgId),
-    getFindingSeverityCounts(session.orgId),
-  ]);
+  const data = await loadDashboard(session.orgId);
   const runningNow =
     data.lastRun && normalizeRunState(data.lastRun.state) === "running" ? 1 : 0;
 
@@ -47,7 +43,7 @@ export default async function DashboardPage() {
             <DevView data={data} runningNow={runningNow} targets={data.assets.slice(0, 8)} />
           </ModeOnly>
           <ModeOnly mode="ceo">
-            <CeoView data={data} counts={counts} />
+            <CeoView data={data} counts={data.severityCounts} />
           </ModeOnly>
           {/* Abaixo de 1880px a calha direita não existe: o feed fecha o painel. */}
           <div className="frame frame-square mt-5 p-4 min-[1880px]:hidden">
