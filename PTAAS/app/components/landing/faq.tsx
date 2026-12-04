@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { SectionShell } from "@/components/landing/section-shell";
 
-const QUESTIONS = [
+/** Também alimenta o FAQPage da home: o JSON-LD repete o texto visível, letra por letra. */
+export const QUESTIONS = [
   {
     question: "O que é testado?",
     answer:

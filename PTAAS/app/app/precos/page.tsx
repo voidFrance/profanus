@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "./_components/site-shell";
-import { publicBaseUrl } from "./_components/base-url";
+import { JsonLd } from "@/components/seo/json-ld";
+import { OG_BASE } from "@/lib/site";
+import { pentestService } from "@/lib/structured-data";
 import { Frame } from "@/components/hud/frame";
 import { PLANS, planCreditCount, planCta, planPriceBrl } from "./plans";
 import { ProposalForm } from "./_components/proposal-form";
 
 export const metadata: Metadata = {
-  metadataBase: publicBaseUrl(),
   title: "Preços",
   description:
     "Quatro regimes de verificação contínua: Essencial, Contínuo, Operado e Enterprise. Alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.",
   alternates: { canonical: "/precos" },
   openGraph: {
+    ...OG_BASE,
     title: "Preços · Profanus",
     description:
       "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.",
@@ -23,6 +25,7 @@ export const metadata: Metadata = {
 export default function PrecosPage() {
   return (
     <SiteShell current="precos">
+      <JsonLd data={pentestService()} />
       <section
         aria-labelledby="precos-title"
         className="border-b border-void-700"

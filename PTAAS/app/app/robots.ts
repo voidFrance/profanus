@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { publicBaseUrl } from '@/lib/site';
 
 /**
  * robots.txt.
@@ -14,11 +15,11 @@ import type { MetadataRoute } from 'next';
  * - Google-Extended e Applebot-Extended nao sao crawlers de indexacao, sao flags de treino:
  *   permitem a landing e negam o resto.
  *
- * O default do host acompanha `PROFANUS_BASE_URL` (docs/OPERACAO.md §3). O sitemap so lista
- * rotas que existem: /, /precos e /docs.
+ * O host vem de `publicBaseUrl()` (lib/site.ts). As institucionais (/seguranca, /privacidade,
+ * /termos) e /llms.txt caem no allow '/'; o sitemap lista as seis paginas publicas.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.com.br';
+  const base = publicBaseUrl().origin;
   const privatePaths = [
     '/api/',
     '/runs/',

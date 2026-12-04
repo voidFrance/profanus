@@ -1,21 +1,24 @@
 import type { MetadataRoute } from 'next';
+import { absoluteUrl } from '@/lib/site';
 
 /**
  * Sitemap — só a superfície pública que existe.
  *
- * A landing, /precos e /docs são as três páginas indexáveis. Tudo o que exige
- * sessão (console, alvos, runs, achados, login, registo) fica de fora: um
- * crawler ali só encontraria redirects ou dados de outra conta.
+ * Landing, /precos, /docs e as três páginas institucionais (/seguranca,
+ * /privacidade, /termos) são as indexáveis. Tudo o que exige sessão (console,
+ * alvos, runs, achados, login, registro) fica de fora: um crawler ali só
+ * encontraria redirects ou dados de outra conta.
  *
- * O default acompanha o domínio servido em produção (docs/OPERACAO.md §3):
- * `PROFANUS_BASE_URL` é a fonte de verdade e deve ser o domínio real.
+ * Sem `lastModified`: a data do build mudaria todas as páginas juntas, e um
+ * lastmod que não acompanha o conteúdo ensina o Google a ignorá-lo.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.PROFANUS_BASE_URL ?? 'https://profanus.com.br';
-  const now = new Date();
   return [
-    { url: base + '/', lastModified: now, changeFrequency: 'weekly', priority: 1 },
-    { url: base + '/precos', lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: base + '/docs', lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
+    { url: absoluteUrl('/'), changeFrequency: 'weekly', priority: 1 },
+    { url: absoluteUrl('/precos'), changeFrequency: 'monthly', priority: 0.8 },
+    { url: absoluteUrl('/docs'), changeFrequency: 'weekly', priority: 0.6 },
+    { url: absoluteUrl('/seguranca'), changeFrequency: 'yearly', priority: 0.3 },
+    { url: absoluteUrl('/privacidade'), changeFrequency: 'yearly', priority: 0.2 },
+    { url: absoluteUrl('/termos'), changeFrequency: 'yearly', priority: 0.2 },
   ];
 }

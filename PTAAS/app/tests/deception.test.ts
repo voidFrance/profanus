@@ -44,7 +44,7 @@ test('o tarpit e curto e nao prende o worker', () => {
 });
 
 test('robots e well-known nao dependem do tier', () => {
-  for (const path of ['/robots.txt', '/sitemap.xml', '/.well-known/security.txt', '/.well-known/anything']) {
+  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/.well-known/security.txt', '/.well-known/anything']) {
     assert.ok(isLimitExempt(path), path);
   }
   assert.equal(isLimitExempt('/api/keys'), false);

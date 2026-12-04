@@ -4,15 +4,17 @@ import Link from "next/link";
 import { CopyButton } from "@/components/docs/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { SiteShell } from "@/app/precos/_components/site-shell";
-import { publicBaseUrl } from "@/app/precos/_components/base-url";
+import { JsonLd } from "@/components/seo/json-ld";
+import { OG_BASE } from "@/lib/site";
+import { faqPage } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
-  metadataBase: publicBaseUrl(),
   title: "Documentação",
   description:
     "Quickstart do Profanus em quatro passos: criar conta, cadastrar alvo, provar posse e pedir varredura. Comandos curl, limites de taxa e perguntas frequentes.",
   alternates: { canonical: "/docs" },
   openGraph: {
+    ...OG_BASE,
     title: "Documentação · Profanus",
     description:
       "Do cadastro à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
@@ -132,6 +134,7 @@ function Step({
 export default function DocsPage() {
   return (
     <SiteShell current="docs">
+      <JsonLd data={faqPage(FAQ.map((item) => ({ question: item.q, answer: item.a })))} />
       <section aria-labelledby="docs-title" className="border-b border-void-700">
         <div className="mx-auto max-w-[1280px] px-4 pb-13 pt-24 md:px-6 lg:px-8 lg:pt-32">
           <h1
