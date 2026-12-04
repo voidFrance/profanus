@@ -31,9 +31,9 @@ test('server_snapshot_inputs_never_yield_webgl', () => {
   assert.equal(classifyTier({ reducedMotion: false, finePointer: false, cores: 0, webgl2: false }), 'static');
 });
 
-test('software_gpu_or_slow_frames_force_static', () => {
+test('software_gpu_forces_static_but_slow_frames_keep_motion', () => {
   assert.equal(classifyTier({ ...base, gpu: 'software' }), 'static');
-  assert.equal(classifyTier({ ...base, slow: true }), 'static');
+  assert.equal(classifyTier({ ...base, slow: true }), 'reduced');
 });
 
 test('integrated_gpu_or_4gb_or_less_downgrades_to_reduced', () => {
