@@ -3,6 +3,7 @@ import { buildCspHeader, CSP_HEADER, generateNonce, NONCE_HEADER } from './lib/c
 import { classOf, clientIp, take, type RlClass } from './lib/edge-limit';
 import { gate, headerBag, markHostile } from './lib/bots';
 import { secLog } from './lib/security-log';
+import { canaryFor, isLimitExempt, tarpitFor, trapFor } from './lib/deception';
 
 /**
  * Erro de primeira linha. Em /api/* segue o contrato `{code,message}`; nas páginas
@@ -22,7 +23,12 @@ function gateError(
   return new NextResponse(message, { status, headers: base });
 }
 
-export function middleware(request: NextRequest) {
+/** O tier e um oraculo: diz ao atacante se ele foi classificado. So expoe a pedido. */
+const EXPOSE_TIER = process.env.PROFANUS_EXPOSE_TIER === '1';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Sanidade do pedido: Host obrigatorio e de tamanho razoavel, URL nao gigante.
@@ -59,10 +65,24 @@ export function middleware(request: NextRequest) {
   // Honeypot: ninguem legitimo la chega. Marca o IP como hostil por 1 h.
   if (decision.action === 'trap') {
     markHostile(ip);
-    secLog({ ev: 'trap', ip, route: pathname, status: 200 });
+    secLog({ ev: 'trap', ip, route: pathname, status: 200, reason: 'canonical' });
     return new NextResponse('ok', {
       status: 200,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Trap': '1' },
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  // Iscos: o caminho que um scanner tenta primeiro devolve uma "fuga" plausivel,
+  // com canario rastreavel, em vez de um 404 que nao marca ninguem. Vem antes do
+  // limite: o atacante marcado continua a ver a isca (e a desperdicar tempo nela).
+  const bait = trapFor(pathname);
+  if (bait) {
+    markHostile(ip);
+    secLog({ ev: 'trap', ip, route: pathname, status: 200, reason: bait.name });
+    await sleep(tarpitFor(pathname, ip));
+    return new NextResponse(bait.body(canaryFor(ip, pathname)), {
+      status: 200,
+      headers: { 'Content-Type': bait.contentType, 'Cache-Control': 'no-store' },
     });
   }
 
@@ -75,7 +95,7 @@ export function middleware(request: NextRequest) {
   }
 
   // O runtime de dev do Next usa /_next/* para HMR: nao passa pelo limite.
-  if (!pathname.startsWith('/_next/')) {
+  if (!pathname.startsWith('/_next/') && !isLimitExempt(pathname)) {
     const base: RlClass = classOf(pathname, request.method);
     const cfg: RlClass = { max: Math.min(base.max, decision.limit.max), windowSec: base.windowSec };
     const tier = decision.classification.verdict + (decision.limit.max === 6 ? '+hostile' : '');
@@ -86,7 +106,7 @@ export function middleware(request: NextRequest) {
         'Retry-After': String(rl.resetIn),
         'X-RateLimit-Limit': String(cfg.max),
         'X-RateLimit-Remaining': '0',
-        'X-RateLimit-Tier': tier,
+        ...(EXPOSE_TIER ? { 'X-RateLimit-Tier': tier } : {}),
       });
     }
     const nonce = generateNonce();
@@ -106,7 +126,7 @@ export function middleware(request: NextRequest) {
     response.headers.set(NONCE_HEADER, nonce);
     response.headers.set('X-RateLimit-Limit', String(cfg.max));
     response.headers.set('X-RateLimit-Remaining', String(rl.remaining));
-    response.headers.set('X-RateLimit-Tier', tier);
+    if (EXPOSE_TIER) response.headers.set('X-RateLimit-Tier', tier);
     return response;
   }
 
