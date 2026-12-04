@@ -126,7 +126,8 @@ export async function assertOrgLimits(tx: DbTransaction, orgId: string): Promise
     WHERE org_id = ${orgId}::uuid
   `);
   const row = res.rows[0] as { active: number; period: number };
-  if (row.active >= maxActive) {
+  // maxActive <= 0 => sem teto de runs ativos por org (PROFANUS_ORG_MAX_ACTIVE=0).
+  if (maxActive > 0 && row.active >= maxActive) {
     throw new FulfillError('limit_active', 'Limite de runs ativos da organização atingido', {
       active: row.active,
       max: maxActive,

@@ -119,7 +119,7 @@ export const PLANS: readonly Plan[] = [
     credits: null,
     priceBrl: null,
     bullets: [
-      "alvos sem teto",
+      "alvos sem limite",
       "cadência definida em contrato",
       "retenção sob medida",
       "canal direto com o operador",
