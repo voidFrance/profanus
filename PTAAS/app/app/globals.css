@@ -1142,3 +1142,30 @@ body::after {
     display: none;
   }
 }
+
+/* React Bits "Gradient Text" (free): varredura contínua branco→ember→branco
+   no título dos primeiros clientes. font-weight fica por conta da utility de
+   texto; aqui só a cor animada. */
+@utility client-gradient {
+  background-image: linear-gradient(
+    to right,
+    var(--color-alabaster-100),
+    var(--color-ember-text),
+    var(--color-alabaster-100)
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: client-gradient-sweep 6s linear infinite;
+}
+@keyframes client-gradient-sweep {
+  to {
+    background-position: 200% center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-gradient {
+    animation: none;
+  }
+}
