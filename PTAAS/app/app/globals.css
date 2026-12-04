@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Symlinks do app apontam para fora da raiz; o Turbopack não pode segui-los
+   ao varrer candidatos do Tailwind. */
+@source not "../deploy";
+@source not "../scripts/harden-host.sh";
+
 @custom-variant hover-fine {
   @media (hover: hover) and (pointer: fine) {
     &:hover {
@@ -933,38 +938,38 @@ code {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tema claro, opcional (`theme-light` no <body>); o padrão é o escuro. */
+/* Tema claro, opcional (`theme-light` no <html>); o padrão é o escuro. */
 /* Remapeia os tokens na raiz para cobrir scrollbar, portais e WebGL  */
 /* (readToken lê de :root). Contraste: texto ≥4.5:1, bordas ≥3:1.     */
 /* ------------------------------------------------------------------ */
-:root:has(.theme-light) {
+:root.theme-light {
   color-scheme: light;
 
-  --color-void-950: #f5f2ee;
-  --color-void-900: #fbfaf7;
-  --color-void-850: #efebe6;
-  --color-void-800: #e6e0da;
-  --color-void-700: #dbd4cd;
-  --color-void-600: #b8afa8;
-  --color-line-ui: #857b76;
+  --color-void-950: #d4cec5;
+  --color-void-900: #ded8ce;
+  --color-void-850: #d8d2c9;
+  --color-void-800: #cbc4bb;
+  --color-void-700: #b7aea3;
+  --color-void-600: #9d9389;
+  --color-line-ui: #6f665f;
 
   --color-alabaster-100: #1b1615;
   --color-alabaster-300: #4d4542;
-  --color-alabaster-400: #675e5a;
+  --color-alabaster-400: #4a423e;
 
   --color-ember: #bf241b;
-  --color-ember-hot: #b3211a;
+  --color-ember-hot: #a31812;
   --color-blood: #8c140f;
-  --color-ember-text: #b11c13;
+  --color-ember-text: #99140f;
   --color-on-ember: #fbfaf7;
   --color-on-blood: #fbfaf7;
-  --color-ember-wash: color-mix(in srgb, #bf241b 8%, #fbfaf7);
+  --color-ember-wash: color-mix(in srgb, #bf241b 8%, #ded8ce);
 
-  --color-ink: #f5f2ee;
-  --color-ink-2: #fbfaf7;
-  --color-ink-3: #efebe6;
-  --color-ink-4: #e6e0da;
-  --color-line: #dbd4cd;
+  --color-ink: #d4cec5;
+  --color-ink-2: #ded8ce;
+  --color-ink-3: #d8d2c9;
+  --color-ink-4: #cbc4bb;
+  --color-line: #b7aea3;
   --color-text: #1b1615;
   --color-text-dim: #4d4542;
   --color-ash: #4d4542;
@@ -977,18 +982,18 @@ code {
   --color-med: #85610a;
   --color-low: #12716b;
 
-  --color-surface-base: #f5f2ee;
-  --color-surface-panel: #fbfaf7;
-  --color-surface-elevated: #fbfaf7;
-  --color-surface-interactive: #e6e0da;
-  --color-surface-subtle: #efebe6;
-  --color-border-hairline: #dbd4cd;
-  --color-border-strong: #b8afa8;
+  --color-surface-base: #d4cec5;
+  --color-surface-panel: #ded8ce;
+  --color-surface-elevated: #d8d2c9;
+  --color-surface-interactive: #cbc4bb;
+  --color-surface-subtle: #d8d2c9;
+  --color-border-hairline: #b7aea3;
+  --color-border-strong: #9d9389;
   --color-border-active: #bf241b;
   --color-text-primary: #1b1615;
   --color-text-secondary: #4d4542;
-  --color-text-meta: #675e5a;
-  --color-text-accent: #b11c13;
+  --color-text-meta: #4a423e;
+  --color-text-accent: #99140f;
 
   --color-sev-critical: #bd1f18;
   --color-sev-high: #ad4a15;
@@ -1006,32 +1011,6 @@ code {
   --color-diff-del: #bd1f18;
 
   --grain-opacity: 0.025;
-}
-
-/* ------------------------------------------------------------------ */
-/* Luz quente opcional (components/fx/warm-light.tsx). Filtro âmbar em */
-/* multiply por cima de tudo; inerte a cliques. Entra e sai por        */
-/* opacidade, 600ms ease-smooth — é uma mudança de ambiente, não UI.   */
-/* ------------------------------------------------------------------ */
-:root {
-  --color-warm-light: #ffb54a;
-  --warm-light-opacity: 0.16;
-}
-
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-  background: var(--color-warm-light);
-  mix-blend-mode: multiply;
-  opacity: 0;
-  transition: opacity var(--motion-dur-5) var(--ease-smooth);
-}
-
-:root[data-warm="on"] body::after {
-  opacity: var(--warm-light-opacity);
 }
 
 /* Onda do rodapé público: deriva lenta, ida e volta, só transform. */

@@ -22,7 +22,7 @@ Densidade: landing `airy` (uma ideia por ecrã); console `dense` (dados primeiro
 
 ## Colors
 
-Dois temas: escuro (`void-*`, padrão do sistema) e claro “Luz quente” (papel/creme, opcional).
+Dois temas: escuro (`void-*`, padrão do sistema) e claro (cinza quente, opcional).
 Campo neutro quente, um acento saturado em <10% da superfície.
 Os valores abaixo espelham `app/globals.css`.
 
@@ -45,26 +45,26 @@ Os valores abaixo espelham `app/globals.css`.
 | `on-ember` | `#0a0909` | texto sobre ember |
 | `ember-wash` | ember 10% sobre `void-950` | seleção, tab ativa |
 
-| Tema claro “Luz quente” · token | hex |
+| Tema claro · token | hex |
 |---|---|
-| `void-950` | `#f5f2ee` |
-| `void-900` | `#fbfaf7` |
-| `void-850` | `#efebe6` |
-| `void-800` | `#e6e0da` |
-| `void-700` | `#dbd4cd` |
-| `void-600` | `#b8afa8` |
-| `line-ui` | `#857b76` |
+| `void-950` | `#d4cec5` |
+| `void-900` | `#ded8ce` |
+| `void-850` | `#d8d2c9` |
+| `void-800` | `#cbc4bb` |
+| `void-700` | `#b7aea3` |
+| `void-600` | `#9d9389` |
+| `line-ui` | `#6f665f` |
 | `alabaster-100` | `#1b1615` |
 | `alabaster-300` | `#4d4542` |
-| `alabaster-400` | `#675e5a` |
+| `alabaster-400` | `#4a423e` |
 | `ember` | `#bf241b` |
-| `ember-hot` | `#b3211a` |
+| `ember-hot` | `#a31812` |
 | `blood` | `#8c140f` |
-| `ember-text` | `#b11c13` |
+| `ember-text` | `#99140f` |
 | `on-ember` / `on-blood` | `#fbfaf7` |
-| `ember-wash` | ember 8% sobre `#fbfaf7` |
+| `ember-wash` | ember 8% sobre `#ded8ce` |
 
-O tema claro (opcional) é aplicado pelo marcador `.theme-light` no `<body>`, que remapeia
+O tema claro (opcional) é aplicado pelo marcador `.theme-light` no `<html>`, que remapeia
 os tokens semânticos na raiz. A família de papel (`.scope-paper` e impressão)
 usa os valores próprios abaixo:
 
@@ -80,9 +80,9 @@ usa os valores próprios abaixo:
 | `paper-danger` | `#b3140f` |
 | `paper-ok` | `#0f6a3f` |
 
-O seletor “Luz quente” (`components/fx/warm-light.tsx`) controla o filtro
-âmbar sobre o tema atual; não troca `.theme-light`. `--color-warm-light` é
-`#ffb54a`, com opacidade `0.16`.
+O seletor de tema (`components/ui/theme.tsx`) alterna `.theme-light` no
+`<html>` e persiste a escolha no cookie `pf-theme`; o layout lê o cookie no
+servidor, sem flash de tema. O padrão é o escuro.
 
 Severidade/estado: crit #FF4D4D · high #FF8A4C · med #F5B83D · low #5CDBD3 ·
 ok #3DDC84 · running #F59E0B. A forma do badge também codifica a severidade

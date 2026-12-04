@@ -15,7 +15,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Wordmark } from "@/components/brand/wordmark";
-import { WarmLightSwitch } from "@/components/fx/warm-light";
+import { ThemeToggle } from "@/components/ui/theme";
 import { useViewMode } from "@/components/ui/view-mode";
 import { ShortcutsHelp } from "./shortcuts-help";
 import { useConsoleShortcuts } from "./use-console-shortcuts";
@@ -215,7 +215,7 @@ function AccountControls({
     <div className="branched-menu__account">
       <WalletChip balance={balance} onNavigate={onNavigate} />
       <div className="branched-menu__warm">
-        <WarmLightSwitch />
+        <ThemeToggle />
       </div>
       <button
         type="button"

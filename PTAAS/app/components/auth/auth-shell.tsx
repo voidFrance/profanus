@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SysClock } from "@/components/hud/sys-clock";
 import { AuthBackdrop } from "@/components/fx/auth-backdrop";
-import { WarmLightSwitch } from "@/components/fx/warm-light";
+import { ThemeToggle } from "@/components/ui/theme";
 import { PublicFooter } from "./public-footer";
 
 interface AuthShellProps {
@@ -29,7 +29,7 @@ export function AuthShell({ children }: AuthShellProps) {
             <SysClock className="hud-micro tabular-nums" />
           </div>
           {children}
-          <WarmLightSwitch className="mt-5 self-end" />
+          <ThemeToggle className="mt-5 self-end" />
         </div>
       </main>
 
