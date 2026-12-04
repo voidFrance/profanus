@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Chakra_Petch, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
-import { WarmLight } from "@/components/fx/warm-light";
+import { ThemeProvider, type Theme } from "@/components/ui/theme";
 import "./globals.css";
 
 /**
@@ -81,22 +81,23 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  colorScheme: "light",
-  themeColor: "#f5f2ee",
+  colorScheme: "dark light",
+  themeColor: "#0a0909",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Forces dynamic rendering so Next.js attaches the per-request CSP nonce from middleware headers
   await headers();
+  const theme: Theme =
+    (await cookies()).get("pf-theme")?.value === "light" ? "light" : "dark";
   return (
     <html
       lang="pt-BR"
-      data-theme="dark"
-      className={`${chakra.variable} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
+      data-theme={theme}
+      className={`${theme === "light" ? "theme-light" : ""} ${chakra.variable} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased">
-        {children}
-        <WarmLight />
+        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
       </body>
     </html>
   );
