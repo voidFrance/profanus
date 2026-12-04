@@ -40,7 +40,9 @@ export function classifyTier({
   memory = 0,
   slow = false,
 }: TierInput): DeviceTier {
-  if (reducedMotion || !webgl2 || gpu === "software" || slow) return "static";
+  if (reducedMotion || !webgl2 || gpu === "software") return "static";
+  // Frame lento não desliga a animação: reduz qualidade e mantém o movimento.
+  if (slow) return "reduced";
   if (!finePointer || cores < 4 || (memory > 0 && memory <= 4) || gpu === "integrated") return "reduced";
   return "full";
 }
@@ -126,8 +128,9 @@ export function probeWebGL2(): boolean {
 /*
  * Orçamento de frame medido: uma amostra de 2s (ou 90 frames) depois do load (a
  * hidratação e o boot já passaram). Mediana acima de 40ms (<25fps) marca a
- * página como lenta e todos os consumidores caem para "static". Guardado na
- * sessão para a próxima navegação já nascer leve.
+ * página como lenta e os consumidores caem para "reduced": a animação
+ * continua com menos qualidade. Guardado na sessão para a próxima navegação
+ * já nascer leve.
  */
 const SLOW_KEY = "pf-slow-frames";
 // 40ms (25 fps): acima dos 33ms de um rAF limitado a 30 fps por economia de
@@ -210,9 +213,9 @@ const memoryClient = (): number =>
 const memoryServer = (): number => 0;
 
 /**
- * full = coreografia completa + WebGL; reduced = toque, poucos núcleos,
- * ≤4GB ou vídeo integrado; static = estado final (movimento reduzido, sem
- * WebGL2, GPU por software ou frames medidos lentos).
+ * full = coreografia completa + WebGL; reduced = animação mantida com menos
+ * qualidade (toque, poucos núcleos, ≤4GB, vídeo integrado ou frames lentos);
+ * static = estado final (movimento reduzido, sem WebGL2 ou GPU por software).
  */
 export function useDeviceTier(): DeviceTier {
   const reducedMotion = useReducedMotionSafe();
