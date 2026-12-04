@@ -5,6 +5,11 @@ const config: NextConfig = {
   distDir: process.env.PROFANUS_DISTDIR || '.next',
   reactStrictMode: true,
   typedRoutes: true,
+  experimental: {
+    // Navegação entre telas já visitadas nos últimos 30 s reutiliza o payload
+    // RSC no cliente; o dado continua sendo revalidado na próxima visita.
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   headers: async () => [
     { source: "/(.*)",
       headers: [
