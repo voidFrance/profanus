@@ -21,4 +21,5 @@ export const CLIENTS: ReadonlyArray<Client> = [
   { name: "Guara Cloud", about: "cloud brasileira para aplicações", url: "https://guaracloud.com/", logo: "/clientes/guara.png", screen: "/clientes/telas/guara.webp" },
   { name: "AbacatePay", about: "gateway de pagamento Pix", url: "https://www.abacatepay.com/", logo: "/clientes/abacatepay.png", screen: "/clientes/telas/abacatepay.webp" },
   { name: "NoctralSpy", about: "receita e downloads de apps", url: "https://noctralspy.com/en", logo: "/clientes/noctralspy.svg", screen: "/clientes/telas/noctralspy.webp" },
+  { name: "Refcat", about: "referências de UI para designers e IA", url: "https://refcat.app/pt-br", logo: "/clientes/refcat.png", screen: "/clientes/telas/refcat.webp" },
 ];
