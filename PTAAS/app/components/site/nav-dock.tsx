@@ -13,7 +13,7 @@ const HIDE_AFTER = 120;
 const DIRECTION_SLOP = 4;
 
 /** Secções que o nav pode marcar como activas. */
-export type NavDockActive = "como-funciona" | "planos";
+export type NavDockActive = "planos";
 
 export interface NavDockProps {
   /** Marca o link correspondente com `aria-current`. */
@@ -22,12 +22,11 @@ export interface NavDockProps {
 }
 
 const LINKS = [
-  { key: "como-funciona", label: "Como funciona", href: "/#como-funciona" },
   { key: "planos", label: "Planos", href: "/#planos" },
 ] as const satisfies ReadonlyArray<{
   key: NavDockActive;
   label: string;
-  href: "/#como-funciona" | "/#planos";
+  href: "/#planos";
 }>;
 
 const CELL = "flex h-full items-center border-l border-void-700 px-5";
