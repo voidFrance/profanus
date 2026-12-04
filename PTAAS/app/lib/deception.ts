@@ -194,7 +194,7 @@ export function tarpitFor(pathname: string, ip: string): number {
 }
 
 /** Caminhos que tem de responder mesmo com o IP marcado como hostil. */
-const EXEMPT = new Set(['/robots.txt', '/sitemap.xml', '/favicon.ico', '/manifest.webmanifest']);
+const EXEMPT = new Set(['/robots.txt', '/sitemap.xml', '/favicon.ico', '/manifest.webmanifest', '/llms.txt']);
 
 export function isLimitExempt(pathname: string): boolean {
   if (EXEMPT.has(pathname)) return true;

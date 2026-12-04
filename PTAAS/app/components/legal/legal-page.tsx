@@ -6,6 +6,16 @@ import { currentTerms, hasCurrentConsent, legalDocument, type LegalKind } from "
 import { ConsentAcceptForm } from "./consent-accept-form";
 import { LegalMarkdown } from "./legal-markdown";
 
+const LEGAL_PATH: Record<LegalKind, string> = {
+  terms: "/termos",
+  privacy: "/privacidade",
+};
+
+const LEGAL_DESCRIPTION: Record<LegalKind, string> = {
+  terms: "Termos de Uso da Profanus: as regras para usar o serviço de verificação de segurança. Cada versão publicada leva número e hash.",
+  privacy: "Política de Privacidade da Profanus: que dados o serviço trata e como. Cada versão publicada leva número e hash.",
+};
+
 export const LEGAL_TITLE: Record<LegalKind, string> = {
   terms: "Termos de Uso",
   privacy: "Política de Privacidade",
@@ -16,6 +26,8 @@ export async function legalMetadata(kind: LegalKind): Promise<Metadata> {
   const current = await currentTerms(kind);
   return {
     title: `${LEGAL_TITLE[kind]} · versão ${current.version}`,
+    description: LEGAL_DESCRIPTION[kind],
+    alternates: { canonical: LEGAL_PATH[kind] },
     robots: { index: true, follow: true },
   };
 }

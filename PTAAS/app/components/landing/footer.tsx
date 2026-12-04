@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/wordmark";
 import { SALES_WHATSAPP } from "@/lib/sales";
-
-const CONTACT_EMAIL = "contato@profanus.com.br";
+import { ORG } from "@/lib/site";
 
 /** 5514997504655 → +55 14 99750-4655 */
 function formatPhone(digits: string) {
@@ -31,11 +30,11 @@ export function Footer() {
             <Wordmark size={112} />
           </Link>
           <p className="font-mono text-micro text-alabaster-400">
-            © 2026 Profanus · CNPJ 70.035.701/0001-41 · verificação apenas com posse comprovada
+            © 2026 {ORG.name} · CNPJ {ORG.cnpj} · verificação apenas com posse comprovada
           </p>
           <address className="flex flex-wrap gap-x-4 font-mono text-micro not-italic text-alabaster-300">
-            <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-11 items-center underline-offset-[6px] hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember">
-              {CONTACT_EMAIL}
+            <a href={`mailto:${ORG.email}`} className="inline-flex min-h-11 items-center underline-offset-[6px] hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember">
+              {ORG.email}
             </a>
             <a href={`https://wa.me/${SALES_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline-offset-[6px] hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember">
               WhatsApp {formatPhone(SALES_WHATSAPP)}

@@ -4,6 +4,9 @@ import { LegalMarkdown } from "@/components/legal/legal-markdown";
 
 export const metadata: Metadata = {
   title: "Segurança",
+  description:
+    "Como reportar uma falha de segurança na Profanus: o contato seguranca@profanus.com.br, o security.txt (RFC 9116) e o que enviar no relato.",
+  alternates: { canonical: "/seguranca" },
   robots: { index: true, follow: true },
 };
 
