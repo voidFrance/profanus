@@ -200,7 +200,7 @@ toggle (trilho quadrado 36×20, polegar 14), tabs indexadas
 status-mark.
 
 Navegação: barra do site em células (64px, divisórias void-700, "+" entre links,
-SIS_HORA ≥1280, "Pedir varredura ↗"); barra do console com abas indexadas;
+SIS_HORA ≥1280); barra do console com abas indexadas;
 barra de estado do console em baixo (28px). Page-header: índice pendurado + h2 +
 descrição + meta + ações. Footer: colunas micro + hazard band com
 "> POSSE PRIMEIRO_".
@@ -209,8 +209,8 @@ descrição + meta + ações. Footer: colunas micro + hazard band com
 
 | rota | trabalho | CTA |
 |---|---|---|
-| / | provar o método com um achado real | Pedir varredura |
-| /precos | planos + tabela comparativa | Falar com vendas / Pedir varredura |
+| / | provar o método com um achado real | Quero meu pentest |
+| /precos | planos + tabela comparativa | Falar com vendas / Quero o plano |
 | /docs | manual indexado (rail + prosa) | copiar comando |
 | /login · /registro | entrar · criar organização | Entrar · Criar conta |
 | /dashboard | estado da superfície + o que pede atenção | Novo alvo |

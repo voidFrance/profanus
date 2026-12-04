@@ -47,8 +47,50 @@ export function faqPage(items: readonly { question: string; answer: string }[]) 
   };
 }
 
-/** Serviço com uma oferta por plano de preço público; Enterprise (contrato) fica de fora. */
+/**
+ * Serviço com uma oferta por plano: preços mensais e anuais; Enterprise entra
+ * como piso comercial (minPrice), nunca como preço fechado.
+ */
 export function pentestService() {
+  const offers = PLANS.flatMap((plan) => {
+    const priceSpecification = [];
+    if (plan.priceBrl !== null) {
+      priceSpecification.push({
+        "@type": "UnitPriceSpecification",
+        priceCurrency: "BRL",
+        unitCode: "MON",
+        price: plan.priceBrl,
+      });
+      if (plan.annualPriceBrl !== null) {
+        priceSpecification.push({
+          "@type": "UnitPriceSpecification",
+          priceCurrency: "BRL",
+          unitCode: "ANN",
+          price: plan.annualPriceBrl,
+        });
+      }
+    } else if (plan.startingPriceBrl !== undefined) {
+      priceSpecification.push({
+        "@type": "UnitPriceSpecification",
+        priceCurrency: "BRL",
+        unitCode: "MON",
+        minPrice: plan.startingPriceBrl,
+      });
+    }
+    if (priceSpecification.length === 0) return [];
+
+    return [
+      {
+        "@type": "Offer",
+        name: plan.name,
+        description: plan.pitch,
+        url: absoluteUrl("/precos"),
+        priceCurrency: "BRL",
+        priceSpecification,
+      },
+    ];
+  });
+
   return {
     "@context": "https://schema.org",
     "@type": "Service",
@@ -58,24 +100,6 @@ export function pentestService() {
     url: absoluteUrl("/precos"),
     areaServed: "BR",
     provider: { "@id": ORG_ID },
-    offers: PLANS.flatMap((plan) =>
-      plan.priceBrl === null
-        ? []
-        : [
-            {
-              "@type": "Offer",
-              name: plan.name,
-              description: plan.pitch,
-              url: absoluteUrl("/precos"),
-              priceCurrency: "BRL",
-              priceSpecification: {
-                "@type": "UnitPriceSpecification",
-                priceCurrency: "BRL",
-                unitCode: "MON",
-                ...(plan.from ? { minPrice: plan.priceBrl } : { price: plan.priceBrl }),
-              },
-            },
-          ],
-    ),
+    offers,
   };
 }

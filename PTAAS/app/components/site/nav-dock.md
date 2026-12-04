@@ -20,6 +20,6 @@ import { NavDock, type NavDockActive } from "@/components/site/nav-dock";
 ## Estrutura fixa
 
 - Barra fixa de 64px, largura total, células com divisórias de 1px `void-700`.
-- Células: marca (quadrado `P` ember + Wordmark), links "Como funciona" / "Planos" separados por "+", SIS_HORA (`SysClock`, ≥1280), "Entrar" (≥640) e "Pedir varredura ↗" (primário).
-- `<1024`: marca + CTA + botão "Menu" (`<details>`) com os links.
+- Células: marca (quadrado `P` ember + Wordmark), link "Planos" e "Entrar" (≥640).
+- `<1024`: marca + botão "Menu" (`<details>`) com os links e "Entrar".
 - Sem cantos arredondados, sem blur, sem sombra. Deixar `padding-top` ≥ 64px no primeiro bloco.

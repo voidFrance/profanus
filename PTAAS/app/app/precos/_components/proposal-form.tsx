@@ -11,7 +11,14 @@ import {
   normalizeCnpj,
 } from "@/lib/cnpj";
 import { salesWhatsappHref } from "@/lib/sales";
-import { PLANS, isPlanCode, planCreditCount, type PlanCode } from "../plans";
+import {
+  PLANS,
+  isBillingPeriod,
+  isPlanCode,
+  planCreditCount,
+  type BillingPeriod,
+  type PlanCode,
+} from "../plans";
 
 interface FieldErrors {
   name?: string;
@@ -25,6 +32,7 @@ const MAX_TARGETS = 10_000;
 
 function composeMessage(
   plan: PlanCode,
+  period: BillingPeriod,
   name: string,
   company: string,
   cnpj: string,
@@ -33,6 +41,7 @@ function composeMessage(
   const chosen = PLANS.find((p) => p.code === plan)!;
   return [
     `Olá, quero uma proposta do plano ${chosen.name}.`,
+    `Período: ${period}`,
     `Nome: ${name}`,
     `Empresa: ${company}`,
     `CNPJ: ${cnpj}`,
@@ -40,19 +49,28 @@ function composeMessage(
   ].join("\n");
 }
 
-/** Lê ?plano= sem tirar o formulário do HTML estático (useSearchParams fica isolado no seu Suspense). */
-function PlanFromUrl({ onPlan }: { onPlan: (plan: PlanCode) => void }) {
-  const requested = useSearchParams().get("plano");
-  // Um CTA de plano nesta mesma página muda só o ?plano=; a escolha acompanha.
+/** Lê ?plano= e ?periodo= sem tirar o formulário do HTML estático. */
+function PlanFromUrl({
+  onPlan,
+  onPeriod,
+}: {
+  onPlan: (plan: PlanCode) => void;
+  onPeriod: (period: BillingPeriod) => void;
+}) {
+  const searchParams = useSearchParams();
+  const requested = searchParams.get("plano");
+  const requestedPeriod = searchParams.get("periodo");
   useEffect(() => {
     if (isPlanCode(requested)) onPlan(requested);
-  }, [requested, onPlan]);
+    if (isBillingPeriod(requestedPeriod)) onPeriod(requestedPeriod);
+  }, [requested, requestedPeriod, onPlan, onPeriod]);
   return null;
 }
 
 /** Pedido de proposta: compõe a mensagem e abre o WhatsApp de vendas. Nada é enviado nem guardado por este site. */
 export function ProposalForm() {
   const [plan, setPlan] = useState<PlanCode>("continuo");
+  const [period, setPeriod] = useState<BillingPeriod>("mensal");
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [cnpj, setCnpj] = useState("");
@@ -95,6 +113,7 @@ export function ProposalForm() {
     const href = salesWhatsappHref(
       composeMessage(
         plan,
+        period,
         name.trim(),
         company.trim(),
         formatCnpj(cnpj),
@@ -110,7 +129,7 @@ export function ProposalForm() {
   return (
     <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
       <Suspense fallback={null}>
-        <PlanFromUrl onPlan={setPlan} />
+        <PlanFromUrl onPlan={setPlan} onPeriod={setPeriod} />
       </Suspense>
       <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="mb-2 text-micro font-medium uppercase text-text-secondary">
@@ -141,9 +160,7 @@ export function ProposalForm() {
                   {p.name}
                 </span>
                 <span className="font-mono text-micro tabular-nums text-alabaster-400">
-                  {credits
-                    ? `${p.from ? "a partir de " : ""}${credits} créditos/mês`
-                    : "sob consulta"}
+                  {credits ? `${credits} créditos/mês` : "sob consulta"}
                 </span>
               </label>
             );

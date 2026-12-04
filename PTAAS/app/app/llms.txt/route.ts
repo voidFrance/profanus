@@ -1,4 +1,4 @@
-import { PLANS, planPriceBrl } from '@/app/precos/plans';
+import { PLANS, planAnnualEquivalentBrl, planPriceLabel } from '@/app/precos/plans';
 import { absoluteUrl, ORG } from '@/lib/site';
 
 /**
@@ -9,9 +9,17 @@ export const dynamic = 'force-static';
 
 export function GET() {
   const plans = PLANS.map((plan) => {
-    const price = planPriceBrl(plan);
-    const label = price === null ? 'preço em contrato' : `${plan.from ? 'a partir de ' : ''}${price}/mês`;
-    return `- ${plan.name}: ${label}. ${plan.pitch}`;
+    const label = planPriceLabel(plan, 'mensal');
+    const monthly =
+      plan.priceBrl === null && plan.startingPriceBrl !== undefined
+        ? `Sob consulta; ${label}`
+        : label;
+    const equivalent = planAnnualEquivalentBrl(plan);
+    const annual =
+      plan.annualPriceBrl === null || equivalent === null
+        ? ''
+        : ` ou ${planPriceLabel(plan, 'anual')} (equivale a ${equivalent})`;
+    return `- ${plan.name}: ${monthly}${annual}. ${plan.pitch}`;
   }).join('\n');
 
   const body = `# ${ORG.name}

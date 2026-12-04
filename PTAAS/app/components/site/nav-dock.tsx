@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { SpecularEdge } from "@/components/fx/specular-edge";
 import { Spark } from "@/components/fx/cta-motion";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
@@ -33,7 +32,7 @@ const CELL = "flex h-full items-center border-l border-void-700 px-5";
 
 /**
  * Barra superior: células de 64px com divisórias de 1px. Marca, links com
- * "+" entre eles, Entrar e o CTA. <1024: marca + menu (details).
+ * "+" entre eles e Entrar. <1024: marca + menu (details).
  */
 export function NavDock({ active, className = "" }: NavDockProps) {
   const headerRef = useRef<HTMLElement | null>(null);
@@ -134,23 +133,6 @@ export function NavDock({ active, className = "" }: NavDockProps) {
           >
             Entrar
           </Link>
-          <Spark className="flex !w-auto">
-          <Link
-            href="/#pedido"
-            className="relative isolate group flex items-center gap-2 border-l border-ember bg-ember px-4 font-mono text-micro font-medium uppercase text-on-ember outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood active:text-alabaster-100 sm:px-5"
-          >
-            <SpecularEdge />
-            <span className="relative z-[2] inline-flex items-center gap-2">
-              Pedir varredura
-              <span
-                aria-hidden="true"
-                className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
-              >
-                ↗
-              </span>
-            </span>
-          </Link>
-          </Spark>
           <details className="group relative lg:hidden">
             <summary
               className={`${CELL} h-16 cursor-pointer list-none font-mono text-micro font-medium uppercase text-alabaster-100 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 [&::-webkit-details-marker]:hidden`}

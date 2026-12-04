@@ -173,7 +173,7 @@ componente tem guarda `matchMedia` própria em `components/ascii-field.tsx`.
 
 | Ecrã | Sequência observada | Resultado |
 |---|---|---|
-| `/` | `PROFANUS` → `Console` → `Alvos` → `Pedir varredura` → `canvas` → CTA | Foco visível 2 px (ember ou text-dim); canvas aceita setas sem perder foco nem fazer scroll. Sem skip link na landing. |
+| `/` | `PROFANUS` → `Console` → `Alvos` → `canvas` → CTA | Foco visível 2 px (ember ou text-dim); canvas aceita setas sem perder foco nem fazer scroll. Sem skip link na landing. |
 | `/login` | `Pular para o conteúdo` → `PROFANUS` → email → password → `Entrar` | 2 px de outline em todos; `Enter` no password submeteu e chegou a `/dashboard`. |
 | `/dashboard` | 1.º Tab = skip link; `Enter` → `#conteudo` (scrollY 56); Tab seguinte = `Ver runs →` | Skip link funciona e salta a nav. O foco fica em `BODY` (main sem `tabindex="-1"`). |
 | `/findings/:id` | 12.º Tab = `Descarregar .md` | `Enter`/download por teclado gerou o `.md`; ciclo continua sem armadilha. |
