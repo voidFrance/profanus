@@ -20,6 +20,8 @@ export function GET() {
 
 ${ORG.name} é uma empresa brasileira (CNPJ ${ORG.cnpj}) de segurança ofensiva. Os testes rodam em modo leitura, com taxa limitada e só depois da posse do domínio confirmada por registro TXT em _profanus.<domínio> ou por arquivo em /.well-known/profanus-verify.txt.
 
+${ORG.disambiguation}
+
 ## Planos
 
 ${plans}
