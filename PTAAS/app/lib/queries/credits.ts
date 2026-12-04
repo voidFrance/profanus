@@ -3,9 +3,9 @@
  * GET /api/credits (app/api/credits/route.ts): balance, últimas 50 transações
  * e pacotes ativos. Leitura pura; mutações vivem em lib/credits.ts.
  */
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant, type DbTransaction } from '@/db/client';
-import { creditPackages, creditTransactions } from '@/db/schema';
+import { creditCosts, creditPackages, creditTransactions } from '@/db/schema';
 
 export interface CreditTransactionRow {
   id: string;
@@ -24,10 +24,17 @@ export interface CreditPackageRow {
   bonusCredits: number;
 }
 
+export interface CreditCostRow {
+  key: string;
+  credits: number;
+}
+
 export interface CreditSummary {
   balance: number;
   transactions: CreditTransactionRow[];
   packages: CreditPackageRow[];
+  /** Custo vivo dos perfis de varredura (config `credit_costs`). */
+  costs: CreditCostRow[];
 }
 
 async function readBalance(tx: DbTransaction, orgId: string): Promise<number> {
@@ -75,6 +82,12 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
     .where(eq(creditPackages.active, true))
     .orderBy(asc(creditPackages.sort));
 
+  // Config viva e global: o preço do perfil não fica hardcoded na UI.
+  const costs = await tx
+    .select({ key: creditCosts.key, credits: creditCosts.credits })
+    .from(creditCosts)
+    .where(inArray(creditCosts.key, ['run.quick', 'run.standard', 'run.deep']));
+
   return {
     balance,
     transactions: transactions.map((tx_) => ({
@@ -86,6 +99,7 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
       createdAt: tx_.createdAt.toISOString(),
     })),
     packages,
+    costs,
   };
   });
 }
