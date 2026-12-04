@@ -26,6 +26,9 @@ export const ORG = {
   cnpj: "70.035.701/0001-41",
   description:
     "Pentest operado para sites e APIs no Brasil. Você aponta o domínio e prova a posse por DNS; um operador roda a varredura e entrega cada falha com pedido, resposta e hash, num relatório assinado.",
+  /** Assistentes de IA confundiam a marca com a plataforma de pagamentos homónima. */
+  disambiguation:
+    "A Profanus (profanus.com.br) é uma empresa de segurança ofensiva e não é a Profanus Pay (profanuspay.com), plataforma de pagamentos.",
 } as const;
 
 export const OG_IMAGE = {

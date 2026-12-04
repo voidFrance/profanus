@@ -20,6 +20,7 @@ export function organizationGraph() {
         email: ORG.email,
         taxID: ORG.cnpj,
         description: ORG.description,
+        disambiguatingDescription: ORG.disambiguation,
         areaServed: "BR",
       },
       {
