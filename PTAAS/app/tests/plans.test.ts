@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  PLANS,
+  isBillingPeriod,
+  planAnnualEquivalentBrl,
+  planCta,
+  planPriceBrl,
+  planPriceLabel,
+  type PlanCode,
+} from "../app/precos/plans.ts";
+
+function plan(code: PlanCode) {
+  const found = PLANS.find((item) => item.code === code);
+  assert.ok(found, `plano ausente: ${code}`);
+  return found;
+}
+
+function plain(value: string | null): string | null {
+  return value === null ? null : value.replace(/\u00a0/g, " ");
+}
+
+test("preços mensais: Essencial 99, Contínuo 199, Operado 899 sem 'a partir de'", () => {
+  assert.equal(plain(planPriceBrl(plan("essencial"))), "R$ 99");
+  assert.equal(plain(planPriceBrl(plan("continuo"))), "R$ 199");
+  assert.equal(plain(planPriceBrl(plan("operado"))), "R$ 899");
+  assert.equal(plain(planPriceLabel(plan("operado"))), "R$ 899/mês");
+  assert.doesNotMatch(plain(planPriceLabel(plan("operado"))) ?? "", /a partir de/);
+});
+
+test("preços anuais e equivalentes mensais usam os valores aprovados", () => {
+  const expected = {
+    essencial: [990, "R$ 82,50/mês"],
+    continuo: [1990, "R$ 165,83/mês"],
+    operado: [8990, "R$ 749,17/mês"],
+  } as const;
+
+  for (const [code, [annual, equivalent]] of Object.entries(expected)) {
+    const current = plan(code as PlanCode);
+    assert.equal(plain(planPriceBrl(current, "anual")), `R$ ${annual.toLocaleString("pt-BR")}`);
+    assert.equal(
+      plain(planPriceLabel(current, "anual")),
+      `R$ ${annual.toLocaleString("pt-BR")}/ano`,
+    );
+    assert.equal(plain(planAnnualEquivalentBrl(current)), equivalent);
+  }
+});
+
+test("Enterprise mantém sob consulta e informa o piso nos dois períodos", () => {
+  const enterprise = plan("enterprise");
+  assert.equal(enterprise.priceBrl, null);
+  assert.equal(enterprise.annualPriceBrl, null);
+  assert.equal(
+    plain(planPriceLabel(enterprise, "mensal")),
+    "a partir de R$ 2.500/mês · escopo e SLA em contrato",
+  );
+  assert.equal(planPriceLabel(enterprise, "anual"), planPriceLabel(enterprise, "mensal"));
+});
+
+test("créditos e limites de alvos permanecem inalterados", () => {
+  assert.deepEqual(
+    PLANS.map((item) => [item.code, item.credits]),
+    [
+      ["essencial", 340],
+      ["continuo", 900],
+      ["operado", 2600],
+      ["enterprise", null],
+    ],
+  );
+  assert.deepEqual(
+    PLANS.map((item) => item.bullets[0]),
+    ["5 alvos", "20 alvos", "100 alvos", "alvos sem limite"],
+  );
+});
+
+test("cadastro mantém o destino; CTA de proposta leva plano e período", () => {
+  assert.equal(planCta(plan("continuo")).label, "Quero o Contínuo");
+  assert.equal(planCta(plan("continuo"), "anual").href, "/registro");
+  assert.equal(planCta(plan("operado"), "mensal").href, "/registro");
+  assert.equal(
+    planCta(plan("enterprise"), "anual").href,
+    "/precos?plano=enterprise&periodo=anual#proposta",
+  );
+});
+
+test("período inválido cai no mensal", () => {
+  assert.equal(isBillingPeriod("mensal"), true);
+  assert.equal(isBillingPeriod("anual"), true);
+  assert.equal(isBillingPeriod("semestral"), false);
+  assert.equal(isBillingPeriod(null), false);
+});

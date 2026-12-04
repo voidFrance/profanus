@@ -135,7 +135,7 @@ Trocar o subtítulo por categoria + promessa + recusa:
 > sela o relatório. O cliente abre por link, sem conta. O que não foi testado está escrito.
 
 Três provas para o herói (números, não adjetivos): `19 achados · 0 falsos positivos · 17/17 classes`.
-CTA duplo, como o nicho valida: **Pedir varredura** + **Ver relatório de exemplo**.
+CTA duplo, como o nicho valida: **Quero meu pentest** + **Ver relatório de exemplo**.
 
 ---
 

@@ -38,7 +38,7 @@ export function FinalCta() {
             >
               <SpecularEdge />
               <span className="relative z-[2] inline-flex items-center gap-2">
-                Pedir varredura
+                Quero meu pentest
                 <span
                   aria-hidden="true"
                   className="inline-block transition-transform duration-140 ease-snap group-hover-fine:translate-x-[2px] group-hover-fine:-translate-y-[2px]"
