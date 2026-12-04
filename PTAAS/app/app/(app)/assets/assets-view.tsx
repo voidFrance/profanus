@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
@@ -213,7 +213,17 @@ export function AssetsView({
       <PageHeader
         title="Alvos"
         description="Superfície autorizada. A posse é provada por registro TXT antes da primeira varredura."
-        action={<Button onClick={() => setDialogOpen(true)}>Novo alvo</Button>}
+        action={
+          <>
+            <Link
+              href={"/assets/creditos" as Route}
+              className={buttonClasses({ variant: "outline", size: "md" })}
+            >
+              Créditos
+            </Link>
+            <Button onClick={() => setDialogOpen(true)}>Novo alvo</Button>
+          </>
+        }
       />
 
       {assets.length === 0 ? (
