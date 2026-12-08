@@ -63,6 +63,39 @@ test('logout encerra todas as sessões do dono do token', { skip: !HAS_DB }, asy
   assert.equal(await alive(), 0, 'não sobra sessão viva');
 });
 
+test('POST /api/auth/logout devolve no-store e expira sessao e csrf com Max-Age=0', { skip: !HAS_DB }, async () => {
+  const { POST: logoutPost } = (await import(
+    '../app/api/auth/logout/route.ts'
+  )) as typeof import('../app/api/auth/logout/route');
+  const { SESSION_COOKIE_NAME } = (await import('../lib/auth.ts')) as typeof import('../lib/auth');
+  const { CSRF_COOKIE_NAME } = (await import('../lib/csrf.ts')) as typeof import('../lib/csrf');
+
+  const sess = await createSession(USER, {});
+  const csrf = 'csrf-logout-test-token-1234567890';
+  const res = await logoutPost(
+    new Request('https://app.profanus.test/api/auth/logout', {
+      method: 'POST',
+      headers: {
+        cookie: `${SESSION_COOKIE_NAME}=${sess.token}; ${CSRF_COOKIE_NAME}=${csrf}`,
+        'x-csrf-token': csrf,
+      },
+    }),
+  );
+
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  const setCookies = res.headers.getSetCookie();
+  assert.ok(
+    setCookies.some((c) => c.startsWith(`${SESSION_COOKIE_NAME}=;`) && /Max-Age=0/i.test(c)),
+    `deve expirar ${SESSION_COOKIE_NAME} com Max-Age=0: ${setCookies.join(' | ')}`,
+  );
+  assert.ok(
+    setCookies.some((c) => c.startsWith(`${CSRF_COOKIE_NAME}=;`) && /Max-Age=0/i.test(c)),
+    `deve expirar ${CSRF_COOKIE_NAME} com Max-Age=0: ${setCookies.join(' | ')}`,
+  );
+  assert.equal(await alive(), 0, 'sessão revogada no banco');
+});
+
 test.after(async () => {
   if (HAS_DB) await pool.query(`DELETE FROM orgs WHERE id = '${ORG}'::uuid`);
   await pool.end();
