@@ -118,6 +118,42 @@ def _aliases_faixa(row: dict) -> set[str]:
     return out
 
 
+_TOKENS_GENERICOS = frozenset(
+    "apache http https server core framework web www inc corp software system systems "
+    "application app service services platform enterprise community edition org "
+    "fedoraproject canonical oracle microsoft vmware cisco ibm netapp redhat".split()
+)
+
+
+def _tokens_produto(*nomes: Any) -> set[str]:
+    """Tokens de família para CPE/pacote com nomes diferentes do produto.
+
+    `Log4j2` e `log4j-core` viram `log4j`; `Spring Framework` e `spring-beans`
+    viram `spring`. Tokens genéricos/de fornecedor não bastam para casar.
+    """
+    out: set[str] = set()
+    for nome in nomes:
+        texto = str(nome or "").replace("\\_", " ").replace("\\-", "-")
+        for token in re.split(r"[^a-z0-9]+", texto.lower()):
+            token = re.sub(r"\d+$", "", token)
+            if len(token) >= 3 and token not in _TOKENS_GENERICOS:
+                out.add(token)
+    return out
+
+
+def _nomes_faixa(row: dict) -> list[str]:
+    nomes: list[str] = []
+    if row.get("cpe"):
+        p = _partes_cpe(row.get("cpe"))
+        if len(p) > 4:
+            nomes.extend([p[3].replace("\\_", " "), p[4].replace("\\_", " "),
+                          p[3].replace("\\_", " ") + " " + p[4].replace("\\_", " ")])
+    pacote = row.get("package") or {}
+    if pacote.get("name"):
+        nomes.append(str(pacote.get("name")))
+    return nomes
+
+
 def version_tuple(versao: str) -> tuple[int, ...]:
     """Mesma régua do E2/E4: números da versão, até seis componentes."""
     return tuple(int(x) for x in re.findall(r"\d+", str(versao or ""))[:6])
@@ -167,10 +203,17 @@ _TEC_MAX = 8
 
 
 def resolve_path() -> str | None:
-    """O graph.json a usar: `PROFANUS_KB` (ficheiro ou pasta), senão os caminhos por omissão."""
-    cands = [os.environ["PROFANUS_KB"]] if os.environ.get("PROFANUS_KB") else []
-    cands += [os.path.expanduser(p) for p in DEFAULT_PATHS]
-    for c in cands:
+    """O graph.json a usar: `PROFANUS_KB` (ficheiro ou pasta), senão os caminhos por omissão.
+
+    Quando `PROFANUS_KB` está definido, ele é o contrato: se o arquivo não existe,
+    devolve None (análise degradada) em vez de cair num grafo de desenvolvimento
+    que por acaso exista na máquina.
+    """
+    env = os.environ.get("PROFANUS_KB")
+    if env:
+        path = os.path.join(env, "graph.json") if os.path.isdir(env) else env
+        return path if os.path.isfile(path) else None
+    for c in [os.path.expanduser(p) for p in DEFAULT_PATHS]:
         path = os.path.join(c, "graph.json") if os.path.isdir(c) else c
         if os.path.isfile(path):
             return path
@@ -421,11 +464,16 @@ class KB:
         wanted = _variantes_nome(nome, *aliases)
         if not wanted:
             return []
+        tokens = _tokens_produto(nome, *aliases)
         out = []
         for row in node.get("ranges") or []:
             aliases_faixa = _aliases_faixa(row)
-            # Faixa sem CPE/pacote só pode ser genérica do próprio nó.
+            # Faixa sem CPE/pacote só pode ser genérica do próprio nó. Se o
+            # nome difere (Log4j2 vs log4j-core), um token de família não
+            # genérico ainda permite ligar o CVE ao componente certo.
             if not aliases_faixa or aliases_faixa & wanted:
+                out.append(row)
+            elif tokens and tokens & _tokens_produto(*_nomes_faixa(row)):
                 out.append(row)
         return out
 

@@ -135,6 +135,16 @@ class E2GrafoTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertFalse(fora)
 
+    def test_grafo_alias_de_familia_log4j(self) -> None:
+        no = _no_com_faixa("CVE-2099-0004", "Log4j2", [
+            {"source": "nvd", "cpe": "cpe:2.3:a:apache:log4j-core:*:*:*:*:*:*:*:*",
+             "introduced": "2.0", "fixed": "2.15"},
+        ])
+        no["vendor"] = "Apache"
+        res = self._run([no], ("Log4j2", "2.14.1"))
+        cand = next(c for c in res.candidates if c.cve == ["CVE-2099-0004"])
+        self.assertEqual(cand.evidence["fixed_version"], "2.15")
+
 
 if __name__ == "__main__":
     unittest.main()
