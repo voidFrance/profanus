@@ -38,6 +38,7 @@ reconhecível — daí a falha silenciosa.
 | ferramentas | `~/go/bin` do user do ssh (`tisme`) | subfinder, httpx, katana, tlsx, dnsx, ffuf, nuclei, … | `go install` (manual) |
 | chave, `config`, `known_hosts` | `$HOME/.ssh` do user do motor (`/srv/profanus/.ssh`) | o ssh do motor para si mesmo, entrando como `tisme` | `instalar.sh` |
 | `o+x` no home das ferramentas | `/home/tisme` | os uids do cerco têm de **executar** o que está lá dentro | `instalar.sh` |
+| resolvers de DNS | `/etc/profanus/egress-resolvers` | `127.0.0.53` + os nameservers do `resolv.conf`: **sem eles o DNS das ferramentas morre e a varredura volta vazia** | `instalar.sh` |
 
 O `PATH_PREFIX` do `engine/profanus/tisme.py` é
 `$HOME/go/bin:$HOME/.local/bin:/usr/local/bin:$PATH` — o `$HOME` resolvido é o do user com

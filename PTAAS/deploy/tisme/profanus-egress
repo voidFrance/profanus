@@ -7,9 +7,9 @@
 #   profanus-egress --sweep
 #   profanus-egress --render --run ID --class ... [--allow ...|--deny ...]   (so imprime)
 #
-# target : uid prof-scan; so os IP:porta de --allow (porta 80/443) + DNS em 127.0.0.53.
+# target : uid prof-scan; so os IP:porta de --allow (porta 80/443) + DNS nos resolvers.
 # passive: uid prof-passive; so tcp/443 para enderecos publicos, menos --deny e menos as
-#          gamas privadas/reservadas; DNS em 127.0.0.53.
+#          gamas privadas/reservadas; DNS nos resolvers do host (127.0.0.53 + resolv.conf).
 # O resto e dropado. As regras vivem em `table inet profanus`, chaveadas no cgroupv2 do
 # scope do run, e saem no trap. Corre como root via sudo (ver profanus-egress.sudoers).
 #
@@ -23,6 +23,18 @@ SETUP_RC=78
 SLICE=profanus.slice
 LOCK=/run/profanus-egress.lock
 RESOLVER=127.0.0.53
+# DNS do cerco: 127.0.0.53 (systemd-resolved) mais os resolvers que o INSTALADOR leu do
+# resolv.conf do host e gravou neste ficheiro. Permitir so 127.0.0.53 num host que usa
+# 1.1.1.1/8.8.8.8 dropa todo o DNS das ferramentas: elas devolvem superficie vazia em
+# milissegundos e o laudo nao acusa erro (aconteceu no tisme em 08/12/2026).
+# A lista vem de ficheiro (e nao do resolv.conf a cada run) para o render ser
+# deterministico; PROFANUS_EGRESS_RESOLVERS existe para o teste apontar outro ficheiro.
+RESOLVERS_FILE=${PROFANUS_EGRESS_RESOLVERS:-/etc/profanus/egress-resolvers}
+resolvers() {
+    { printf '%s\n' "$RESOLVER"
+      [ -r "$RESOLVERS_FILE" ] && cat "$RESOLVERS_FILE"
+    } | awk 'NF && !seen[$0]++'
+}
 RESERVED4="0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4"
 RESERVED6="::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001:db8::/32, fc00::/7, fe80::/10, ff00::/8"
 
@@ -74,8 +86,14 @@ chain_name() { printf 'run_%s' "$(printf '%s' "$1" | tr '.-' '__')"; }
 render() {
     _c=$(chain_name "$ID")
     printf 'add chain inet profanus %s\n' "$_c"
-    printf 'add rule inet profanus %s ip daddr %s udp dport 53 accept\n' "$_c" "$RESOLVER"
-    printf 'add rule inet profanus %s ip daddr %s tcp dport 53 accept\n' "$_c" "$RESOLVER"
+    for _r in $(resolvers); do
+        case "$_r" in
+            *:*) printf 'add rule inet profanus %s ip6 daddr %s udp dport 53 accept\n' "$_c" "$_r"
+                 printf 'add rule inet profanus %s ip6 daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
+            *)   printf 'add rule inet profanus %s ip daddr %s udp dport 53 accept\n' "$_c" "$_r"
+                 printf 'add rule inet profanus %s ip daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
+        esac
+    done
     if [ "$CLASS" = target ]; then
         printf '%s\n' "$ALLOW" | while read -r _ip _p; do
             [ -n "$_ip" ] || continue

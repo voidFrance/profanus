@@ -128,6 +128,22 @@ if [ "$(id -u)" = 0 ] && getent passwd "$ENGINE_USER" >/dev/null 2>&1; then
 fi
 
 # 4. o binario
+# 3d. os resolvers que o cerco deixa usar: os do host + 127.0.0.53 (systemd-resolved).
+# Sem isto o DNS das ferramentas morre e a varredura devolve zero sem erro visivel.
+RESOLVERS_FILE=/etc/profanus/egress-resolvers
+RESOLVERS_WANT=$( { printf '127.0.0.53\n'; awk '$1 == "nameserver" { sub(/%.*/, "", $2); print $2 }' /etc/resolv.conf 2>/dev/null; } | awk 'NF && !seen[$0]++' )
+if [ "$ACTION" = check ]; then
+    if [ -r "$RESOLVERS_FILE" ] && [ -n "$(cat "$RESOLVERS_FILE")" ]; then ok "resolvers do cerco ($(tr '\n' ' ' < "$RESOLVERS_FILE"))"; else bad "resolvers do cerco ($RESOLVERS_FILE)"; fi
+else
+    install -d -m 0755 -o root -g root /etc/profanus
+    printf '%s\n' "$RESOLVERS_WANT" > "$TMPX/resolvers.new"
+    if [ -r "$RESOLVERS_FILE" ] && cmp -s "$TMPX/resolvers.new" "$RESOLVERS_FILE"; then
+        ok "resolvers do cerco (sem mudanca)"
+    else
+        install -m 0644 -o root -g root "$TMPX/resolvers.new" "$RESOLVERS_FILE" && ok "resolvers do cerco: $(tr '\n' ' ' < "$RESOLVERS_FILE")" || bad "escrever $RESOLVERS_FILE"
+    fi
+fi
+
 if [ -x /usr/local/sbin/profanus-egress ]; then ok "binario /usr/local/sbin/profanus-egress"
     if [ -f "$D/profanus-egress" ] && cmp -s "$D/profanus-egress" /usr/local/sbin/profanus-egress 2>/dev/null; then ok "binario igual ao do repo"
     elif [ "$ACTION" = check ]; then bad "binario difere do repo"
@@ -189,7 +205,7 @@ echo "  quem=$(whoami) home=$HOME"
 p=$(command -v subfinder 2>/dev/null || true)
 [ -n "$p" ] && echo "  subfinder na PATH do motor: $p" || echo "  FALTA subfinder na PATH do motor ($HOME/go/bin)"
 sudo -n /usr/local/sbin/profanus-egress --run selftest --class passive --deny 1.2.3.4 \
-     -- env PATH="$PATH" sh -c 'printf "home_cerco=%s tmp_gravavel=%s bin=%s\n" "$HOME" "$([ -w "$TMPDIR" ] && echo sim || echo nao)" "$(command -v subfinder)" && subfinder -version >/dev/null 2>&1'
+     -- env PATH="$PATH" sh -c 'printf "home_cerco=%s tmp_gravavel=%s bin=%s dns=%s\n" "$HOME" "$([ -w "$TMPDIR" ] && echo sim || echo nao)" "$(command -v subfinder)" "$([ -n "$(getent hosts example.com 2>/dev/null)" ] && echo resolve || echo MORTO)" && subfinder -version >/dev/null 2>&1 && [ -n "$(getent hosts example.com 2>/dev/null)" ]'
 echo "  rc_do_cerco=$?"
 # trafego real dentro do cerco: a classe passive so abre 443, logo 80 tem de ficar fechado
 sudo -n /usr/local/sbin/profanus-egress --run selftest2 --class passive --deny 1.2.3.4 \
@@ -203,7 +219,7 @@ chmod 0755 "$D/selftest.sh" 2>/dev/null || true
 if [ "$ACTION" = install ]; then
     echo "  -- teste do cerco, como $ENGINE_USER --"
     sudo -u "$ENGINE_USER" ssh -n -o BatchMode=yes "$HOST" "sh $D/selftest.sh" 2>&1 | sed 's/^/  /'
-    echo "  (rc 0 com o caminho do subfinder = cerco a funcionar; 'sudo: uma senha' = falta o passo 5; 'indisponivel' = falta o passo 4)"
+    echo "  (dns=resolve e rc 0 = cerco a funcionar; dns=MORTO = o cerco nao deixa resolver, ver resolvers() no wrapper; 'sudo: uma senha' = falta o passo 5; 'indisponivel' = falta o passo 4)"
 fi
 
 if [ "$FALTAS" -eq 0 ]; then printf '\n== tudo no lugar ==\n'; else printf '\n== %s peca(s) em falta ==\n' "$FALTAS"; fi

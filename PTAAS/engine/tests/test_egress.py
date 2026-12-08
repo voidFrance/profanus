@@ -192,9 +192,14 @@ class ClassificationTest(unittest.TestCase):
                     mod._tool(None, "httpx", 5, egress="target")
 
 
-def render(*args: str) -> subprocess.CompletedProcess:
+def render(*args: str, resolvers: "str | None" = None) -> subprocess.CompletedProcess:
+    """Rende o ruleset. Por omissao aponta a lista de resolvers para um ficheiro que nao
+    existe: o render fica igual em qualquer host (o golden nao depende do /etc do dia).
+    """
+    env = dict(os.environ)
+    env["PROFANUS_EGRESS_RESOLVERS"] = resolvers or "/nonexistent/egress-resolvers"
     return subprocess.run(["sh", WRAPPER, "--render", *args], capture_output=True, text=True,
-                          timeout=20)
+                          timeout=20, env=env)
 
 
 GOLDEN_TARGET = """\
@@ -253,6 +258,29 @@ class WrapperRenderTest(unittest.TestCase):
             p = render("--run", rid, "--class", cls, *rest)
             self.assertEqual(p.returncode, 64, (rid, cls, rest, p.stdout, p.stderr))
             self.assertEqual(p.stdout, "")
+
+    def test_resolvers_do_host_entram_no_ruleset(self) -> None:
+        """Sem os resolvers do host o DNS das ferramentas morre (tisme, 08/12/2026):
+        o cerco so deixava 127.0.0.53 e o resolv.conf apontava 1.1.1.1/8.8.8.8."""
+        import tempfile
+
+        f = tempfile.NamedTemporaryFile("w", suffix=".resolvers", delete=False)
+        with f:
+            f.write("1.1.1.1\n2606:4700:4700::1111\n1.1.1.1\n")
+            caminho = f.name
+        try:
+            p = render("--run", "r1", "--class", "passive", "--deny", "203.0.113.7",
+                       resolvers=caminho)
+        finally:
+            os.unlink(caminho)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        linhas = p.stdout.splitlines()
+        v4 = [l for l in linhas if " ip daddr 1.1.1.1 udp dport 53 " in l
+              or " ip daddr 1.1.1.1 tcp dport 53 " in l]
+        v6 = [l for l in linhas if " ip6 daddr 2606:4700:4700::1111 " in l]
+        self.assertEqual(len(v4), 2, "1.1.1.1 tem de render udp e tcp, e so uma vez:\n" + p.stdout)
+        self.assertEqual(len(v6), 2, "resolver IPv6 tem de render ip6 udp e tcp:\n" + p.stdout)
+        self.assertTrue(any("127.0.0.53" in l for l in linhas), p.stdout)
 
     def test_exige_root_fora_do_render(self) -> None:
         if os.geteuid() == 0:
