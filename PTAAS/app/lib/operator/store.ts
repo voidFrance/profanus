@@ -59,6 +59,23 @@ export const dbDeliverStore: DeliverStore = {
     return row ?? null;
   },
 
+  async findExistingDelivery(orgId: string, runId: string): Promise<DeliveryRecord | null> {
+    const [row] = await withTenant(orgId, (tx) =>
+      tx
+        .select({
+          id: deliveries.id,
+          state: deliveries.state,
+          email: deliveries.email,
+          sentAt: deliveries.sentAt,
+          error: deliveries.error,
+        })
+        .from(deliveries)
+        .where(and(eq(deliveries.orgId, orgId), eq(deliveries.runId, runId)))
+        .limit(1),
+    );
+    return row ?? null;
+  },
+
   async getOrCreateReport(run: DeliverRun): Promise<StoredReport> {
     const engineMarkdown = await readEngineReport(run.id);
 

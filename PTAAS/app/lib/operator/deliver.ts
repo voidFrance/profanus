@@ -54,6 +54,7 @@ export interface DeliveryRecord {
 export interface DeliverStore {
   /** Lookup sem tenant: o run revela a org. */
   findRun(runId: string): Promise<DeliverRun | null>;
+  findExistingDelivery?(orgId: string, runId: string): Promise<DeliveryRecord | null>;
   getOrCreateReport(run: DeliverRun): Promise<StoredReport>;
   defaultRecipient(orgId: string): Promise<string | null>;
   recordDelivery(input: {
@@ -99,6 +100,95 @@ function publicOrigin(request: Request, configured: string | undefined): string 
   const raw = configured?.trim();
   if (raw) return raw.replace(/\/+$/, '');
   return new URL(request.url).origin;
+}
+
+export interface AutoDeliverResult {
+  ok: true;
+  idempotent: boolean;
+  runId: string;
+  portalUrl?: string;
+  expiresAt?: Date;
+  reportId?: string;
+  delivery?: DeliveryRecord;
+}
+
+/**
+ * Entrega automática ao final de um run `done` (chamada por /api/internal/run-callback).
+ * Idempotente pela entrega já gravada para `(orgId, runId)`: se já existe linha em
+ * `deliveries`, devolve sem reenviar e-mail nem duplicar registro. Falha de e-mail
+ * grava `state = 'failed'` e devolve `portalUrl` sem derrubar o callback.
+ */
+export async function deliverCompletedRun(
+  input: { runId: string; orgId: string; baseUrl?: string | undefined },
+  deps: {
+    store: DeliverStore;
+    mailer: Mailer;
+    portalSecret?: string | undefined;
+    now?: (() => Date) | undefined;
+  },
+): Promise<AutoDeliverResult | null> {
+  const existing = deps.store.findExistingDelivery
+    ? await deps.store.findExistingDelivery(input.orgId, input.runId)
+    : null;
+  if (existing) {
+    return { ok: true, idempotent: true, runId: input.runId, delivery: existing };
+  }
+
+  const run = await deps.store.findRun(input.runId);
+  if (!run || !FINISHED_STATES.has(run.state)) return null;
+
+  const email = await deps.store.defaultRecipient(run.orgId);
+  if (!email) return null;
+
+  const now = deps.now ?? (() => new Date());
+  const report = await deps.store.getOrCreateReport(run);
+
+  const issuedAt = now();
+  const { token, expiresAt } = issuePortalToken(run.orgId, {
+    secret: deps.portalSecret,
+    nowSec: Math.floor(issuedAt.getTime() / 1000),
+    ttlSec: PORTAL_TOKEN_TTL_SEC,
+  });
+  const origin = (input.baseUrl ?? process.env.PROFANUS_BASE_URL ?? 'https://profanus.com.br')
+    .trim()
+    .replace(/\/+$/, '');
+  const portalUrl = `${origin}/p/${token}`;
+
+  let mail: Awaited<ReturnType<Mailer>>;
+  try {
+    mail = await deps.mailer({
+      to: email,
+      portalUrl,
+      runId: run.id,
+      sha256: report.sha256,
+      assetValue: run.assetValue,
+      attachment: { filename: reportFilename(run.id, report.createdAt), content: report.markdown },
+    });
+  } catch {
+    mail = { ok: false, error: 'mailer atirou uma exceção' };
+  }
+
+  const delivery = await deps.store.recordDelivery({
+    orgId: run.orgId,
+    runId: run.id,
+    reportId: report.id,
+    sha256: report.sha256,
+    email,
+    state: mail.ok ? 'sent' : 'failed',
+    error: mail.ok ? null : mail.error,
+    providerId: mail.ok ? mail.providerId : null,
+    sentAt: now(),
+  });
+
+  return {
+    ok: true,
+    idempotent: false,
+    runId: run.id,
+    portalUrl,
+    expiresAt,
+    reportId: report.id,
+    delivery,
+  };
 }
 
 export async function handleDeliver(request: Request, deps: DeliverDeps): Promise<Response> {

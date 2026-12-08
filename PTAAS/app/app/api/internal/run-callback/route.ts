@@ -7,7 +7,12 @@ import { apiError } from '@/lib/api-error';
 import { append } from '@/lib/audit';
 import { claimNonce, markNonceStatus, readSignedBody } from '@/lib/hmac';
 import { LIMITS } from '@/lib/limits';
+import { createResendMailer } from '@/lib/mailer';
+import { deliverCompletedRun, type AutoDeliverResult } from '@/lib/operator/deliver';
+import { dbDeliverStore } from '@/lib/operator/store';
 import { validationErrorResponse } from '@/lib/validate';
+
+const defaultMailer = createResendMailer();
 
 const findingInputSchema = z.object({
   severity: z.enum(['critical', 'high', 'medium', 'low', 'info']),
@@ -146,7 +151,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let outcome: { status: 'idempotent' | 'updated' | 'nonce_conflict' };
+  let outcome: { status: 'idempotent' | 'updated' | 'nonce_conflict'; nextState?: string };
   try {
     outcome = await runCallbackTx(data, nonce, rawBody);
   } catch (err) {
@@ -171,12 +176,41 @@ export async function POST(request: Request) {
     });
   }
 
+  // Entrega automática do laudo quando o run fecha em `done`: fora da transação do
+  // callback para que o envio de e-mail não segure locks nem derrube o callback.
+  let delivery: AutoDeliverResult | null = null;
+  if (outcome.status === 'updated' && outcome.nextState === 'done') {
+    try {
+      delivery = await deliverCompletedRun(
+        {
+          runId: data.runId,
+          orgId: data.orgId,
+          baseUrl: process.env.PROFANUS_BASE_URL ?? new URL(request.url).origin,
+        },
+        {
+          store: dbDeliverStore,
+          mailer: defaultMailer,
+        },
+      );
+    } catch (err) {
+      console.warn(
+        JSON.stringify({
+          ev: 'auto_deliver_failed',
+          runId: data.runId,
+          error: err instanceof Error ? err.message : 'unknown',
+        }),
+      );
+    }
+  }
+
   return NextResponse.json(
     {
       ok: true,
       idempotent: outcome.status === 'idempotent',
       runId: data.runId,
       stage: data.stage,
+      ...(delivery?.portalUrl ? { portalUrl: delivery.portalUrl } : {}),
+      ...(delivery?.delivery ? { delivery: delivery.delivery } : {}),
     },
     { status: 200 },
   );
@@ -186,7 +220,7 @@ async function runCallbackTx(
   data: CallbackData,
   nonce: string,
   rawBody: string,
-): Promise<{ status: 'idempotent' | 'updated' | 'nonce_conflict' }> {
+): Promise<{ status: 'idempotent' | 'updated' | 'nonce_conflict'; nextState?: string }> {
   return withTenant(data.orgId, async (tx) => {
     const claim = await claimNonce(tx, nonce, 'run-callback', rawBody);
     if (claim === 'idempotent') return { status: 'idempotent' as const };
@@ -381,6 +415,6 @@ async function runCallbackTx(
 
     await markNonceStatus(tx, nonce, 200);
 
-    return { status: 'updated' as const };
+    return { status: 'updated' as const, nextState };
   });
 }

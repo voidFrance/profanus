@@ -228,3 +228,88 @@ test('fixture_final_never_settles_or_refunds', { skip: !HAS_DB }, async () => {
   );
   assert.equal(credit[0]!.n, 0);
 });
+
+test('final_done_auto_delivers_report_and_portal_link_idempotently', { skip: !HAS_DB }, async () => {
+  const { GET: portalReportGet } = (await import(
+    '../app/p/[token]/report/route.ts'
+  )) as typeof import('../app/p/[token]/report/route');
+  const { deliverCompletedRun } = (await import(
+    '../lib/operator/deliver.ts'
+  )) as typeof import('../lib/operator/deliver');
+  const { dbDeliverStore } = (await import(
+    '../lib/operator/store.ts'
+  )) as typeof import('../lib/operator/store');
+
+  const prevPortal = process.env.PROFANUS_PORTAL_SECRET;
+  const prevResend = process.env.RESEND_API_KEY;
+  process.env.PROFANUS_PORTAL_SECRET = 'portal-secret-test-t2-0123456789abcdef';
+  delete process.env.RESEND_API_KEY;
+
+  try {
+    // Owner necessário para o destinatário padrão da entrega automática.
+    await withTenant(ORG, (tx) =>
+      tx.execute(sql`
+        INSERT INTO users (org_id, email, password_hash, role)
+        VALUES (${ORG}::uuid, 'owner-cb@example.com.br', 'x', 'owner')
+        ON CONFLICT (email) DO NOTHING
+      `),
+    );
+
+    const runId = await seedRun('live', true);
+    const n1 = nonce();
+    const payload = finalOk(runId);
+
+    // 1. Callback final -> run done + report selado + delivery (failed sem RESEND_API_KEY, sem quebrar 200) + portalUrl.
+    const r1 = await callback(payload, { nonce: n1 });
+    assert.equal(r1.status, 200, JSON.stringify(r1.body));
+    assert.equal(r1.body.idempotent, false);
+    assert.equal((await runRow(runId)).state, 'done');
+    assert.equal(typeof r1.body.portalUrl, 'string');
+    assert.match(r1.body.portalUrl as string, /\/p\/v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    assert.equal((r1.body.delivery as { state: string }).state, 'failed');
+
+    const delCount1 = (await q<{ n: number }>(`SELECT count(*)::int n FROM deliveries WHERE run_id='${runId}'`))[0]!.n;
+    const repCount1 = (await q<{ n: number }>(`SELECT count(*)::int n FROM reports WHERE run_id='${runId}'`))[0]!.n;
+    assert.equal(delCount1, 1);
+    assert.equal(repCount1, 1);
+
+    // Link /p/<token> abre o laudo selado.
+    const token = (r1.body.portalUrl as string).split('/p/')[1]!;
+    const portalRes = await portalReportGet(
+      new Request(`https://app.profanus.test/p/${token}/report?run=${runId}`),
+      { params: Promise.resolve({ token }) },
+    );
+    assert.equal(portalRes.status, 200);
+    const md = await portalRes.text();
+    assert.ok(md.includes(runId), 'laudo do portal deve conter o runId');
+
+    // 2. Segundo callback idêntico (mesmo nonce) não altera contagens.
+    const r2 = await callback(payload, { nonce: n1 });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.body.idempotent, true);
+    const delCount2 = (await q<{ n: number }>(`SELECT count(*)::int n FROM deliveries WHERE run_id='${runId}'`))[0]!.n;
+    const repCount2 = (await q<{ n: number }>(`SELECT count(*)::int n FROM reports WHERE run_id='${runId}'`))[0]!.n;
+    assert.equal(delCount2, 1);
+    assert.equal(repCount2, 1);
+
+    // 3. deliverCompletedRun em run já entregue não tenta e-mail novamente.
+    let mailCalls = 0;
+    const dupDeliver = await deliverCompletedRun(
+      { runId, orgId: ORG, baseUrl: 'https://app.profanus.test' },
+      {
+        store: dbDeliverStore,
+        mailer: async () => {
+          mailCalls += 1;
+          return { ok: true, providerId: 're_test' };
+        },
+      },
+    );
+    assert.equal(dupDeliver?.idempotent, true);
+    assert.equal(mailCalls, 0);
+  } finally {
+    if (prevPortal === undefined) delete process.env.PROFANUS_PORTAL_SECRET;
+    else process.env.PROFANUS_PORTAL_SECRET = prevPortal;
+    if (prevResend === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResend;
+  }
+});
