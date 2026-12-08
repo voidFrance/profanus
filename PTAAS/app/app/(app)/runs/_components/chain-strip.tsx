@@ -57,12 +57,30 @@ export function ChainStrip({ steps, stalled = false }: { steps: ChainStep[]; sta
               <span className="sr-only">{step.stateLabel}: </span>
               <span
                 title={step.label}
-                className={`mt-2 block w-full truncate text-body font-medium ${step.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}
+                className={`mt-2 block w-full truncate text-body font-medium ${
+                  step.state === "running"
+                    ? "text-alabaster-100"
+                    : step.state === "pending"
+                      ? "text-alabaster-400"
+                      : "text-alabaster-100"
+                }`}
               >
                 {step.label}
               </span>
-              <span className={`block w-full font-mono text-micro tabular-nums ${step.state === "running" ? "text-state-running" : "text-alabaster-400"}`}>
-                {step.duration ?? step.stateLabel}
+              <span
+                className={`block w-full font-mono text-micro tabular-nums ${
+                  step.state === "running"
+                    ? stalled
+                      ? "text-state-error"
+                      : "text-state-running"
+                    : step.state === "error"
+                      ? "text-state-error"
+                      : step.state === "done"
+                        ? "text-alabaster-300"
+                        : "text-alabaster-400/70"
+                }`}
+              >
+                {step.duration && step.duration !== "—" ? step.duration : step.stateLabel}
               </span>
             </li>
           );

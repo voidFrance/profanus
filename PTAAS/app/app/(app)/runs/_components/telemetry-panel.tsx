@@ -15,10 +15,17 @@ const LEVEL: Record<TelemetryLevel, { text: string; cls: string }> = {
 type CopyState = "idle" | "ok" | "fail";
 
 /** Telemetria do run em formato de terminal; as linhas chegam já derivadas do servidor. */
-export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
+export function TelemetryPanel({
+  lines,
+  live = false,
+}: {
+  lines: TelemetryLine[];
+  live?: boolean;
+}) {
   const logRef = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
   const [copy, setCopy] = useState<CopyState>("idle");
+  const isEmpty = lines.length === 0;
 
   useEffect(() => {
     if (!follow) return;
@@ -33,6 +40,7 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
   }, [copy]);
 
   async function copyLog() {
+    if (isEmpty) return;
     const text = lines.map((line) => `${line.time} ${LEVEL[line.level].text} ${line.message}`).join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -48,7 +56,13 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
       className="overflow-hidden border border-void-700 bg-surface-base"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-void-700 bg-void-900 px-4 py-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {live ? (
+            <span
+              aria-hidden="true"
+              className="size-1.5 animate-pulse bg-state-running motion-reduce:animate-none"
+            />
+          ) : null}
           <h2 id="telemetry-title" className="text-body font-medium text-alabaster-100">
             Telemetria
           </h2>
@@ -57,10 +71,15 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setFollow((value) => !value)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isEmpty}
+            onClick={() => setFollow((value) => !value)}
+          >
             {follow ? "Pausar" : "Retomar"}
           </Button>
-          <Button variant="outline" size="sm" onClick={copyLog}>
+          <Button variant="outline" size="sm" disabled={isEmpty} onClick={copyLog}>
             <Icon name={copy === "ok" ? "check" : "copy"} className="size-3.5" />
             {copy === "ok" ? "Copiado" : copy === "fail" ? "Falhou" : "Copiar log"}
           </Button>
@@ -72,10 +91,12 @@ export function TelemetryPanel({ lines }: { lines: TelemetryLine[] }) {
         role="log"
         aria-label="Log de telemetria da varredura"
         aria-live="off"
-        className="max-h-80 overflow-y-auto px-4 py-3 font-mono text-micro leading-[1.75] tabular-nums"
+        className="h-[360px] overflow-y-auto px-4 py-3 font-mono text-micro leading-[1.75] tabular-nums"
       >
-        {lines.length === 0 ? (
-          <p className="text-alabaster-400">Sem eventos de fase registrados ainda.</p>
+        {isEmpty ? (
+          <p className="text-alabaster-400">
+            {live ? "Aguardando eventos do motor…" : "Sem eventos de fase registrados."}
+          </p>
         ) : (
           <ol>
             {lines.map((line) => (

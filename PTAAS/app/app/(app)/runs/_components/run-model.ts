@@ -6,6 +6,8 @@ import type { RunPhaseItem } from "@/lib/queries/runs";
  * Não cria fases, métricas nem eventos que não existam na BD.
  */
 
+const PIPELINE_STAGES = ["e0", "e1", "e2", "e3", "e4", "e5"] as const;
+
 const PHASE_LABEL: Record<string, string> = {
   e0: "Coleta",
   e1: "Superfície",
@@ -14,6 +16,24 @@ const PHASE_LABEL: Record<string, string> = {
   e4: "Confirmação",
   e5: "Relatório",
 };
+
+/** Devolve sempre as 6 etapas (e0..e5) em ordem, preenchendo as pendentes. */
+export function fullPipelinePhases(phases: RunPhaseItem[]): RunPhaseItem[] {
+  const byName = new Map(phases.map((phase) => [phase.name.toLowerCase(), phase]));
+  return PIPELINE_STAGES.map((stage, ordinal) => {
+    const existing = byName.get(stage);
+    if (existing) return existing;
+    return {
+      id: `pending-${stage}`,
+      name: stage,
+      ordinal,
+      state: "pending",
+      startedAt: null,
+      finishedAt: null,
+      counters: {},
+    };
+  });
+}
 
 export const PHASE_STATE_LABEL = {
   pending: "pendente",
@@ -113,9 +133,15 @@ export interface TelemetryLine {
   message: string;
 }
 
-/** Uma linha por evento real de fase (início e fim), ordenadas por instante. */
+/** Uma linha por evento real de fase (início, passos de ferramenta e fim), ordenadas por instante. */
 export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLine[] {
-  const events: Array<{ at: number; ordinal: number; line: TelemetryLine }> = [];
+  const events: Array<{
+    at: number;
+    ordinal: number;
+    subOrder: number;
+    seq: number;
+    line: TelemetryLine;
+  }> = [];
 
   for (const phase of phases) {
     const { label } = readablePhase(phase.name, phase.ordinal);
@@ -126,11 +152,43 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
       events.push({
         at: start.getTime(),
         ordinal: phase.ordinal,
+        subOrder: 0,
+        seq: 0,
         line: {
           id: `${phase.id}:start`,
           time: clockUtcMs(start),
           level: "INFO",
           message: `${label} iniciada`,
+        },
+      });
+    }
+
+    let prevStepKey = "";
+    for (const [idx, item] of (phase.steps ?? []).entries()) {
+      const stepName = item.step?.trim();
+      if (!stepName) continue;
+      const stepAt = item.at ? toDate(item.at) : null;
+      if (!stepAt) continue;
+
+      const rawDetail = item.detail?.trim() ?? "";
+      const detail =
+        rawDetail.length > 0 && rawDetail.toLowerCase() !== stepName.toLowerCase()
+          ? rawDetail
+          : "";
+      const dedupeKey = `${stepName}|${detail}`;
+      if (dedupeKey === prevStepKey) continue;
+      prevStepKey = dedupeKey;
+
+      events.push({
+        at: stepAt.getTime(),
+        ordinal: phase.ordinal,
+        subOrder: 1,
+        seq: idx,
+        line: {
+          id: `${phase.id}:step:${idx}`,
+          time: clockUtcMs(stepAt),
+          level: "INFO",
+          message: detail ? `${label} · ${stepName} — ${detail}` : `${label} · ${stepName}`,
         },
       });
     }
@@ -145,6 +203,8 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
       events.push({
         at: finish.getTime(),
         ordinal: phase.ordinal,
+        subOrder: 2,
+        seq: 0,
         line: {
           id: `${phase.id}:finish`,
           time: clockUtcMs(finish),
@@ -155,6 +215,8 @@ export function buildTelemetry(phases: RunPhaseItem[], now: number): TelemetryLi
     }
   }
 
-  events.sort((a, b) => a.at - b.at || a.ordinal - b.ordinal);
+  events.sort(
+    (a, b) => a.at - b.at || a.ordinal - b.ordinal || a.subOrder - b.subOrder || a.seq - b.seq,
+  );
   return events.map((event) => event.line);
 }

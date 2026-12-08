@@ -1,18 +1,4 @@
-"use client";
-
-import { useState } from "react";
-import CountUp from "@/components/vendor/count-up-rb";
-
-/* Contador de execução ao vivo: o primeiro paint é estático; só conta quando
-   o LiveRefresh traz um valor novo (DESIGN.md §6, 240ms). */
+/* Contador de execução ao vivo: inteiro tabular sem interpolação decimal. */
 export function LiveCount({ value }: { value: number }) {
-  const [initial] = useState(value);
-  return (
-    <CountUp
-      from={initial}
-      to={value}
-      duration={0.24}
-      trigger="load"
-    />
-  );
+  return <span className="tabular-nums">{Math.round(value)}</span>;
 }

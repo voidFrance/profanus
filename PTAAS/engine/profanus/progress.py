@@ -12,7 +12,7 @@ import os
 import threading
 import time
 
-MAX_STEPS = 20
+MAX_STEPS = 80
 
 _LOCK = threading.Lock()
 _DIR: "str | None" = None
@@ -85,5 +85,7 @@ def step(name: str, detail: str = "") -> None:
 def finish(state: str = "done", **extra) -> None:
     global _STAGE
     with _LOCK:
-        _write(state, extra)
+        payload = {"finished_at": _iso(time.time())}
+        payload.update(extra)
+        _write(state, payload)
         _STAGE = None

@@ -8,7 +8,6 @@ import {
   phaseDurationMs,
   readablePhase,
 } from "@/app/(app)/runs/_components/run-model";
-import { ScanMeter } from "@/components/hud/readout";
 import { toDate } from "@/lib/queries/format";
 
 const KIND: Record<RunPhaseItem["state"], StatusKind> = {
@@ -25,10 +24,16 @@ const STATE_LABEL: Record<RunPhaseItem["state"], string> = {
   error: "Falhou",
 };
 
+const STATE_COLOR: Record<RunPhaseItem["state"], string> = {
+  pending: "text-alabaster-400",
+  running: "text-state-running",
+  done: "text-state-verified",
+  error: "text-state-error",
+};
+
 /**
  * Fases como trilho vertical: cada fase é um nó com o seu glifo de estado;
  * a linha entre nós enche-se de brasa à medida que as fases terminam.
- * Sem códigos internos (E0…E5) e sem pílulas: o estado é o glifo + palavra.
  */
 export function PhaseTimeline({
   phases,
@@ -45,34 +50,38 @@ export function PhaseTimeline({
     name: readablePhase(phase.name, phase.ordinal).label,
     ms: phaseDurationMs(phase, now),
   }));
-  const longest = Math.max(0, ...rows.map((row) => row.ms ?? 0));
 
   return (
     <ol
       aria-label="Fases da varredura"
-      className="phase-rail frame px-4 pt-5 sm:px-5"
+      className="phase-rail frame px-4 py-4 sm:px-5"
     >
       {rows.map(({ phase, name, ms }, index) => {
         const start = toDate(phase.startedAt);
         const counters = humanCounters(phase);
-        const ratio = ms !== null && longest > 0 ? ms / longest : 0;
         const next = rows[index + 1]?.phase.state;
         const segment =
           phase.state === "done" ? (next === "pending" ? "partial" : "full") : "none";
         const isRunning = phase.state === "running";
+        const isLast = index === rows.length - 1;
+        const detail =
+          phase.stepDetail && phase.stepDetail.trim().toLowerCase() !== (phase.step ?? "").trim().toLowerCase()
+            ? phase.stepDetail.trim()
+            : null;
+
         return (
           <li
             key={phase.id}
-            className="phase-row grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_96px_minmax(120px,200px)]"
+            className="phase-row grid grid-cols-[24px_minmax(0,1fr)_auto] items-start gap-x-3"
             data-state={phase.state}
           >
             {/* nó + segmento do trilho */}
-            <span aria-hidden="true" className="relative flex justify-center pt-[3px]">
+            <span aria-hidden="true" className="relative flex self-stretch justify-center pt-[3px]">
               <span className="phase-node relative z-10 flex size-[18px] items-center justify-center bg-void-900">
                 <StatusGlyph kind={isRunning && stalled ? "stalled" : KIND[phase.state]} />
               </span>
-              {index < rows.length - 1 ? (
-                <span className="absolute bottom-[-6px] top-[26px] w-[2px] bg-void-700">
+              {!isLast ? (
+                <span className="absolute bottom-0 top-[24px] w-[2px] bg-void-700">
                   <span
                     className="phase-fill absolute inset-0 origin-top bg-ember"
                     style={{ transform: `scaleY(${segment === "full" ? 1 : segment === "partial" ? 0.5 : 0})` } as CSSProperties}
@@ -81,17 +90,44 @@ export function PhaseTimeline({
               ) : null}
             </span>
 
-            {/* nome, estado e contadores */}
-            <div className="min-w-0 pb-6">
+            {/* nome, estado, atividade ao vivo ou contadores */}
+            <div className={`min-w-0 ${isLast ? "pb-1" : "pb-5"}`}>
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className={`text-body font-medium ${phase.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}>
+                <span
+                  className={`text-body font-medium ${phase.state === "pending" ? "text-alabaster-400" : "text-alabaster-100"}`}
+                >
                   {name}
                 </span>
-                <span key={phase.state} className={`fx-print text-body ${isRunning ? "text-state-running" : "text-alabaster-400"}`}>
+                <span
+                  key={phase.state}
+                  className={`fx-print font-mono text-micro ${isRunning && stalled ? "text-state-error" : STATE_COLOR[phase.state]}`}
+                >
                   {isRunning && stalled ? "Sem resposta" : STATE_LABEL[phase.state]}
                 </span>
               </p>
-              {counters.length > 0 ? (
+
+              {isRunning && !stalled ? (
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {phase.step ? (
+                      <span className="shrink-0 border border-void-700 bg-void-850 px-1.5 py-0.5 font-mono text-micro text-ember-text">
+                        {phase.step}
+                      </span>
+                    ) : null}
+                    <span className="min-w-0 truncate font-mono text-micro text-alabaster-300">
+                      {detail ?? (phase.step ? "em execução…" : "iniciando etapa…")}
+                    </span>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="relative h-[2px] w-full overflow-hidden bg-void-800"
+                  >
+                    <span className="block h-full w-full animate-pulse bg-gradient-to-r from-ember/15 via-ember to-ember/15 motion-reduce:animate-none" />
+                  </div>
+                </div>
+              ) : null}
+
+              {!isRunning && counters.length > 0 ? (
                 <p className="mt-1 text-micro tabular-nums text-alabaster-400">
                   {counters.map((c, i) => (
                     <span key={c.text} className={c.alert ? "text-sev-critical" : undefined}>
@@ -103,29 +139,23 @@ export function PhaseTimeline({
               ) : null}
             </div>
 
-            {/* início */}
-            <p className="hidden pt-[1px] font-mono text-micro tabular-nums text-alabaster-400 sm:block">
-              {start ? clockUtc(start) : ""}
-            </p>
-
-            {/* duração + barra relativa */}
-            <div className="col-start-2 -mt-4 mb-6 flex items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[3px]">
-              {isRunning && !stalled ? (
-                <span className="flex-1">
-                  <ScanMeter value={ratio} label={isRunning && phase.step ? `${name} · ${phase.step}` : `${name} em curso`} cells={12} />
+            {/* horário de início + duração em coluna dedicada */}
+            <div className="flex shrink-0 items-center gap-3 pt-[2px]">
+              {start ? (
+                <span className="hidden font-mono text-micro tabular-nums text-alabaster-400 sm:inline">
+                  {clockUtc(start)}
                 </span>
-              ) : (
-                <span aria-hidden="true" className="relative h-1 flex-1 overflow-hidden bg-void-800">
-                  {ratio > 0 ? (
-                    <span
-                      className="absolute inset-0 origin-left bg-alabaster-400/50"
-                      style={{ transform: `scaleX(${ratio})` } as CSSProperties}
-                    />
-                  ) : null}
-                </span>
-              )}
-              <span className="min-w-14 whitespace-nowrap text-right font-mono text-micro tabular-nums text-alabaster-300">
-                {ms !== null && ms > 0 ? formatMs(ms) : ""}
+              ) : null}
+              <span
+                className={`min-w-12 whitespace-nowrap text-right font-mono text-micro tabular-nums ${
+                  isRunning && !stalled
+                    ? "text-state-running"
+                    : phase.state === "pending"
+                      ? "text-alabaster-400/60"
+                      : "text-alabaster-300"
+                }`}
+              >
+                {formatMs(ms)}
               </span>
             </div>
           </li>

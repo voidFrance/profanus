@@ -13,7 +13,7 @@ import shlex
 import time
 import urllib.parse
 
-from .. import netguard, plan, probes, scope as scope_mod, tisme
+from .. import netguard, plan, probes, progress as live, scope as scope_mod, tisme
 from ..ratelimit import TokenBucket
 from ..witness import _cookies_of
 from ..contract import (AttackUnit, Candidate, Context, Coverage, Observation, StageResult,
@@ -368,13 +368,13 @@ def run(ctx):
     for h in [x for x in hosts if x][:3] or [ctx.asset.value]:
         # F1: o esquema nao se adivinha. Um http-only atras de https da status 0 e o scan
         # inteiro passa a "sem achados" em silencio (medido em testphp.vulnweb.com).
-        live = ""
+        live_url = ""
         for scheme in ("https", "http"):
             cand = scheme + "://" + h
             if _get(cand, timeout=timeout, http=http)[0]:
-                live = cand
+                live_url = cand
                 break
-        urls.append(live or ("https://" + h))
+        urls.append(live_url or ("https://" + h))
 
     sc = ctx.state.get("scope")
     urls = scope_mod.filter_urls(sc, urls)
@@ -392,6 +392,7 @@ def run(ctx):
     notes: dict[str, str] = {}
 
     # 1) classes que saem do mesmo GET (cabecalhos, CORS, cookies)
+    live.step("headers", f"verificando cabeçalhos, CORS e cookies em {len(urls)} alvo(s)")
     for url in urls:
         st, hdrs, body = _get(url, timeout=timeout, http=http)
         snap = write_evidence(
@@ -426,6 +427,7 @@ def run(ctx):
             if deadline and time.time() > deadline:
                 cut = len(param_units) - idx
                 break
+            live.step(unit.cls, f"{unit.cls} em {unit.param} ({idx + 1}/{len(param_units)})")
             try:
                 if unit.cls == "reflect":
                     r = _exec_reflect(ctx, unit, http, res, executed, timeout)
@@ -465,6 +467,7 @@ def run(ctx):
     ctx.state["e3_witnesses"] = sum(1 for c in res.candidates if c.witness is not None)
 
     try:
+        live.step("nuclei", f"executando templates em {len(urls)} alvo(s)")
         res.candidates.extend(_nuclei(ctx, urls, res.coverage, res.evidence, deadline, sc))
     except Exception as e:
         if isinstance(e, tisme.EgressUnavailable):

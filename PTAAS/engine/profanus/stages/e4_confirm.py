@@ -5,7 +5,7 @@ import json
 import time
 from dataclasses import fields
 
-from .. import gates, witness
+from .. import gates, progress as live, witness
 from ..contract import Candidate, Context, Coverage, Finding, Observation, StageResult, write_evidence
 
 RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
@@ -66,7 +66,9 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tu
     if c.oast_token:
         seq.append(("oast", gates.oast_confirmed(c, ctx.state.get("oast_callbacks"))))
     # F0: a prova reexecutavel. Sem testemunho, o achado vive do que os outros portoes dizem.
-    if getattr(c, "witness", None) is not None:
+    has_witness = getattr(c, "witness", None) is not None
+    if has_witness:
+        live.step("witness", f"reexecutando prova: {c.title[:60]}")
         v = witness.verify(c.witness, ctx.state.get("http_full"),
                            timeout=int(getattr(ctx.limits, "timeout", 20) or 20),
                            oast=ctx.state.get("oast"), driver=ctx.state.get("browser"))
@@ -77,10 +79,83 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tu
         seq.append(("witness", (False, "declara prova por testemunho mas nao traz o pedido")))
     else:
         seq.append(("witness", (True, "sem testemunho: prova por " + (c.proof or "desconhecida"))))
-    if c.endpoint and c.payload and getattr(c, "witness", None) is None:
+    if c.endpoint and c.payload and not has_witness:
         seq.append(("baseline", gates.baseline_diff(c.endpoint, c.payload, probe)))
-    seq.append(("reproduces", gates.reproduces(c, probe)))
+    # Quando o witness ja reexecutou e provou 2/2 o predicado (ex. header ausente/fraco numa
+    # pagina com nonce dinamico), nao se re-faz hash do corpo HTML inteiro via probe —
+    # apenas se confirma que o ficheiro de evidencia existe em disco.
+    seq.append(("reproduces", gates.reproduces(c, None if has_witness else probe)))
     return seq
+
+
+def _candidate_cls(c: Candidate) -> str:
+    """Mapeia um Candidate/Finding para o nome da classe na matriz de cobertura."""
+    if c.stage == "e3c":
+        return "domxss"
+    if c.stage == "e3d":
+        return "race"
+    if c.stage == "e3e":
+        return "logic"
+    w = getattr(c, "witness", None)
+    verifier = (getattr(w, "verifier", "") or "").lower() if w is not None else ""
+    if verifier == "cookie_flag":
+        return "cookies"
+    if verifier == "cors_reflect":
+        return "cors"
+    if verifier in ("header_absent", "max_age_lt", "header_regex", "header_weak", "framing"):
+        return "headers"
+    if verifier == "location_host":
+        return "redirect"
+    title = (c.title or "").lower()
+    if "cookie" in title:
+        return "cookies"
+    if "cors" in title:
+        return "cors"
+    if "open redirect" in title:
+        return "redirect"
+    if "xss" in title:
+        return "xss"
+    if "sqli" in title:
+        return "sqli"
+    if "ssti" in title:
+        return "ssti"
+    if "lfi" in title or "traversal" in title:
+        return "lfi"
+    if "crlf" in title:
+        return "crlf"
+    if "ssrf" in title:
+        return "ssrf"
+    if "comando" in title or "cmdi" in title:
+        return "cmdi"
+    if any(k in title for k in ("hsts", "csp", "x-content-type", "framing",
+                                "referrer-policy", "server revela", "x-powered-by")):
+        return "headers"
+    return ""
+
+
+def _reconcile_coverage_rows(ctx: Context, pool: list[Candidate], findings: list[Finding]) -> None:
+    """Alinha `coverage_rows[].failed` com o que realmente sobreviveu ao E4."""
+    rows = ctx.state.get("coverage_rows")
+    if not rows:
+        return
+    if not findings:
+        for r in rows:
+            if getattr(r, "failed", 0):
+                r.failed = 0
+        return
+    pool_by_cls: dict[str, int] = {}
+    for c in pool:
+        cls = _candidate_cls(c)
+        if cls:
+            pool_by_cls[cls] = pool_by_cls.get(cls, 0) + 1
+    survived_by_cls: dict[str, int] = {}
+    for f in findings:
+        cls = _candidate_cls(f)
+        if cls:
+            survived_by_cls[cls] = survived_by_cls.get(cls, 0) + 1
+    for r in rows:
+        if r.cls in pool_by_cls:
+            r.failed = survived_by_cls.get(r.cls, 0)
 
 
 def run(ctx: Context) -> StageResult:
@@ -91,6 +166,7 @@ def run(ctx: Context) -> StageResult:
         prev = ctx.state.get(name)
         pool.extend(list(getattr(prev, "candidates", None) or []))
 
+    live.step("gates", f"confirmando {len(pool)} candidato(s) nos 7 portões")
     seen: dict[str, str] = {}
     findings: list[Finding] = []
     dropped = 0
@@ -152,6 +228,7 @@ def run(ctx: Context) -> StageResult:
         proofs[f.proof if f.proof in proofs else "outros"] += 1
     ctx.state["e5_findings"] = findings
     ctx.state["proof_counts"] = proofs
+    _reconcile_coverage_rows(ctx, pool, findings)
     res.coverage.append(Coverage(stage="e4", tool="gates", tested=len(pool), skipped=dropped,
                                  note=(str(len(findings)) + " promovidos de " + str(len(pool))
                                        + "; provas: " + str(proofs["witness"]) + " testemunho, "

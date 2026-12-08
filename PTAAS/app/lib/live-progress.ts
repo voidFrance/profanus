@@ -12,6 +12,7 @@ export interface LivePhase {
   name: string;
   state: "running" | "done" | "error";
   startedAt: Date | null;
+  finishedAt: Date | null;
   seconds: number;
   /** Ferramenta a correr agora (a última que o motor registou). */
   step: string | null;
@@ -19,6 +20,12 @@ export interface LivePhase {
 }
 
 const ORDER = ["e0", "e1", "e2", "e3", "e4", "e5"];
+
+function parseDate(value: unknown): Date | null {
+  if (!value) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 function evidenceRoot(): string {
   return process.env.PROFANUS_EVIDENCE_DIR ?? "/var/lib/profanus/evidence";
@@ -48,16 +55,30 @@ export async function readLivePhases(runId: string): Promise<LivePhase[]> {
         stage?: unknown;
         state?: unknown;
         started_at?: unknown;
+        finished_at?: unknown;
+        updated_at?: unknown;
         seconds?: unknown;
         steps?: unknown;
       };
       const steps = Array.isArray(raw.steps) ? (raw.steps as LiveStep[]) : [];
       const state = raw.state === "error" ? "error" : raw.state === "done" ? "done" : "running";
+      const startedAt = parseDate(raw.started_at);
+      const rawSeconds = Number(raw.seconds ?? 0);
+      const seconds = Number.isFinite(rawSeconds) && rawSeconds > 0 ? rawSeconds : 0;
+      const finishedAt =
+        state === "done" || state === "error"
+          ? (parseDate(raw.finished_at) ??
+            parseDate(raw.updated_at) ??
+            (startedAt && seconds > 0
+              ? new Date(startedAt.getTime() + Math.round(seconds * 1000))
+              : null))
+          : null;
       out.push({
         name: String(raw.stage ?? name.replace(".live.json", "")),
         state,
-        startedAt: raw.started_at ? new Date(String(raw.started_at)) : null,
-        seconds: Number(raw.seconds ?? 0),
+        startedAt,
+        finishedAt,
+        seconds,
         step: steps.length > 0 ? String(steps[steps.length - 1]?.step ?? "") || null : null,
         steps,
       });

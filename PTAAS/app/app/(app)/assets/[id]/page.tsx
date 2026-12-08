@@ -104,16 +104,18 @@ export default async function AssetDetailPage({
         </div>
       </dl>
 
-      <div id="asset-verify-section">
-        <AssetActions
-          assetId={asset.id}
-          kind={asset.kind}
-          value={asset.value}
-          verifyToken={asset.verifyToken}
-          verifiedAtLabel={verifiedAtLabel}
-          ownershipStatus={ownershipStatus}
-        />
-      </div>
+      {ownershipStatus !== "verified" ? (
+        <div id="asset-verify-section">
+          <AssetActions
+            assetId={asset.id}
+            kind={asset.kind}
+            value={asset.value}
+            verifyToken={asset.verifyToken}
+            verifiedAtLabel={verifiedAtLabel}
+            ownershipStatus={ownershipStatus}
+          />
+        </div>
+      ) : null}
 
       <AuthorizationPanel orgId={session.orgId} assetId={asset.id} />
 

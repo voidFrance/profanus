@@ -112,17 +112,87 @@ def _egress_missing(rc: int, out: str) -> bool:
 
 
 
+_SHELL_PLUMBING = frozenset({
+    "printf", "echo", "command", "sh", "bash", "env", "timeout",
+    "cat", "head", "tail", "awk", "sed", "grep", "sort", "uniq",
+    "tr", "wc", "true", "false", "{", "(", "export",
+})
+_SEGMENT_SEPS = frozenset({"|", "||", "&&", ";"})
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _tokenize_shell(texto: str) -> list[str]:
+    try:
+        lex = shlex.shlex(texto, posix=True, punctuation_chars=";|&")
+        lex.whitespace_split = True
+        return list(lex)
+    except ValueError:
+        return re.split(r"(\|\||&&|[|;])|\s+", texto)
+
+
+def _extract_tool_name(texto: str) -> str:
+    """Extrai o primeiro executavel real de um comando/pipeline, ignorando plumbing."""
+    if not texto or re.match(r"^\s*command\s+-v\b", texto):
+        return ""
+    tokens = [t for t in _tokenize_shell(texto) if t]
+    segments: list[list[str]] = []
+    cur: list[str] = []
+    for tok in tokens:
+        if tok in _SEGMENT_SEPS:
+            if cur:
+                segments.append(cur)
+                cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        segments.append(cur)
+
+    for seg in segments:
+        i = 0
+        while i < len(seg):
+            tok = seg[i]
+            if tok in ("{", "("):
+                i += 1
+                continue
+            if _ENV_ASSIGN_RE.match(tok):
+                i += 1
+                continue
+            base = tok.rsplit("/", 1)[-1]
+            if base == "env":
+                i += 1
+                while i < len(seg) and (seg[i].startswith("-") or _ENV_ASSIGN_RE.match(seg[i])):
+                    i += 1
+                continue
+            if base == "timeout":
+                i += 1
+                while i < len(seg) and seg[i].startswith("-"):
+                    i += 2 if seg[i] in ("-k", "-s", "--kill-after", "--signal") else 1
+                if i < len(seg):  # duracao do timeout
+                    i += 1
+                continue
+            if base == "sudo":
+                i += 1
+                while i < len(seg) and seg[i].startswith("-"):
+                    i += 1
+                continue
+            if base in _SHELL_PLUMBING:
+                break
+            return base
+    return ""
+
+
 def _note_step(cmd) -> None:
     """Diz ao progresso ao vivo qual ferramenta esta a correr agora."""
     try:
         from . import progress as live
         if isinstance(cmd, (list, tuple)):
-            nome = str(cmd[0]) if cmd else "?"
             texto = " ".join(str(a) for a in cmd)
         else:
             texto = " ".join(str(cmd).split())
-            nome = texto.split()[0] if texto else "?"
-        live.step(nome.rsplit("/", 1)[-1], texto[:120])
+        nome = _extract_tool_name(texto)
+        if not nome:
+            return
+        live.step(nome, texto[:120])
     except Exception:                                # noqa: BLE001 — progresso e extra
         pass
 
@@ -205,22 +275,52 @@ def have(tool: str) -> bool:
     return rc == 0
 
 
+VERSION_FLAGS: dict[str, str] = {
+    "dalfox": "version",
+    "ffuf": "-V",
+    "gau": "--version",
+    "syft": "version",
+    "osv-scanner": "--version",
+    "sqlmap": "--version",
+    "trufflehog": "--version",
+}
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_CLI_ERROR_RE = re.compile(
+    r"^(?:error:|usage:)"
+    r"|unknown (?:shorthand )?flag"
+    r"|flag provided but not defined"
+    r"|unrecognized (?:option|arguments?)"
+    r"|invalid option",
+    re.IGNORECASE,
+)
+
+
 def version(tool: str) -> str:
     """Presença + versão best-effort: a presença manda, a versão é um extra.
 
     Muitas ferramentas (httpx, dnsx, katana, interactsh-client) têm um banner cuja
-    primeira linha é vazia; outras (ffuf, dalfox) não aceitam `-version` e saem != 0.
-    Ler a 1ª linha como sinal de presença desligava estágios inteiros em silêncio.
+    primeira linha é vazia e imprimem códigos ANSI; outras (ffuf, dalfox, gau, syft)
+    usam flags próprias em vez de `-version`. Ler a 1ª linha como sinal de presença
+    desligava estágios inteiros em silêncio.
     """
     if OFFLINE:
         return "fixture" if have(tool) else "missing"
+    flag = VERSION_FLAGS.get(os.path.basename(tool), "-version")
     quoted = shlex.quote(tool)
-    rc, out = run("command -v " + quoted + " >/dev/null && { " + quoted + " -version 2>&1 || true; }",
-                  timeout=60)
+    rc, out = run(
+        "command -v " + quoted + " >/dev/null && { " + quoted + " " + shlex.quote(flag) + " 2>&1 || true; }",
+        timeout=60,
+    )
     if rc != 0:
         return "missing"
-    lines = [ln.strip() for ln in (out or "").splitlines() if ln.strip()]
+    clean = _ANSI_RE.sub("", out or "")
+    raw_lines = [ln.strip() for ln in clean.splitlines() if ln.strip()]
+    had_error = any(_CLI_ERROR_RE.search(ln) for ln in raw_lines)
+    lines = [ln for ln in raw_lines if not _CLI_ERROR_RE.search(ln)]
     for ln in lines:                                  # a linha que diz a versão, se houver
         if "version" in ln.lower() or re.search(r"v?\d+\.\d+", ln):
             return ln[:120]
-    return lines[0][:120] if lines else "present"
+    if had_error or not lines:
+        return "present"
+    return lines[0][:120]

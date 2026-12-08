@@ -135,6 +135,69 @@ class E5Tests(unittest.TestCase):
         self.assertEqual(report["contrato"], "1")
         self.assertEqual(report["findings"][0]["id"], "F-01")
 
+    def test_coverage_table_includes_e5_row(self) -> None:
+        e5_report.run(self.ctx)
+        md = _read(self.tmp)
+        self.assertIn("| e5 | report | 1 | 0 | report.md, report.json, report.sarif |", md)
+        self.assertNotIn("| e5 | - | 0 | 0 | etapa não correu |", md)
+
+        self.ctx.state["e5_findings"] = []
+        e5_report.run(self.ctx)
+        md_empty = _read(self.tmp)
+        self.assertIn("| e5 | report | 0 | 0 | report.md, report.json, report.sarif |", md_empty)
+        self.assertNotIn("| e5 | - | 0 | 0 | etapa não correu |", md_empty)
+
+    def test_modo_cliente_e_o_default_com_guia_acionavel(self) -> None:
+        with mock.patch.dict(os.environ, {"PROFANUS_REPORT_MODE": "cliente"}, clear=False):
+            e5_report.run(self.ctx)
+            md = _read(self.tmp)
+            with open(os.path.join(self.tmp, "report.json"), encoding="utf-8") as fh:
+                report = json.load(fh)
+            with open(os.path.join(self.tmp, "report.sarif"), encoding="utf-8") as fh:
+                sarif = json.load(fh)
+        self.assertEqual(report["modo"], "cliente")
+        self.assertIn("**Por que isso acontece:**", md)
+        self.assertIn("**Impacto para o negócio:**", md)
+        self.assertIn("**Para o desenvolvimento:**", md)
+        self.assertIn("**Como validar a correção:**", md)
+        self.assertIn("<summary>Detalhes técnicos, evidências e reprodução</summary>", md)
+        self.assertEqual(report["findings"][0]["guia"]["causa"],
+                         e5_report.GUIA["xss"]["causa"])
+        self.assertEqual(sarif["runs"][0]["properties"]["modo"], "cliente")
+        self.assertIn("guia", sarif["runs"][0]["results"][0]["properties"])
+
+    def test_modo_dev_mantem_diagnostico_tecnico_sem_detalhes_recolhidos(self) -> None:
+        with mock.patch.dict(os.environ, {"PROFANUS_REPORT_MODE": "dev"}, clear=False):
+            e5_report.run(self.ctx)
+            md = _read(self.tmp)
+            with open(os.path.join(self.tmp, "report.json"), encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["modo"], "dev")
+        self.assertIn("**Diagnóstico técnico:**", md)
+        self.assertIn("```http", md)
+        self.assertNotIn("**Para o desenvolvimento:**", md)
+        self.assertNotIn("<summary>Detalhes técnicos, evidências e reprodução</summary>", md)
+
+    def test_modo_cliente_explicito_vence_node_env_development(self) -> None:
+        with mock.patch.dict(os.environ, {"PROFANUS_REPORT_MODE": "cliente",
+                                          "NODE_ENV": "development"}, clear=False):
+            e5_report.run(self.ctx)
+            with open(os.path.join(self.tmp, "report.json"), encoding="utf-8") as fh:
+                report = json.load(fh)
+        self.assertEqual(report["modo"], "cliente")
+
+    def test_guia_de_header_e_especifico_para_referrer_policy(self) -> None:
+        finding = _finding()
+        finding.title = "Referrer-Policy ausente"
+        finding.cwe = ["CWE-200"]
+        self.ctx.state["e5_findings"] = [finding]
+        with mock.patch.dict(os.environ, {"PROFANUS_REPORT_MODE": "cliente"}, clear=False):
+            e5_report.run(self.ctx)
+            md = _read(self.tmp)
+        self.assertIn("**Por que isso acontece:** A resposta não envia Referrer-Policy", md)
+        self.assertIn("Definir Referrer-Policy: strict-origin-when-cross-origin", md)
+        self.assertNotIn("Remover Server/X-Powered-By", md)
+
 
 if __name__ == "__main__":
     unittest.main()

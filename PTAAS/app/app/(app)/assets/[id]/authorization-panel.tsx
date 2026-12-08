@@ -93,10 +93,16 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
 
   if (!auth) {
     return (
-      <section aria-labelledby="asset-auth-title" className="frame px-4 py-4">
-        <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">Autorização</h2>
-        <p className="mt-2 text-body text-alabaster-300">
-          Nenhuma autorização declarada para este alvo. Sem ela, nenhuma varredura roda.
+      <section aria-labelledby="asset-auth-title" className="frame">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-void-700 px-5 py-3.5">
+          <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">
+            Autorização
+          </h2>
+          <StatusMark kind="queued">Pendente</StatusMark>
+        </header>
+        <p className="px-5 py-3.5 text-body text-alabaster-300">
+          Nenhuma autorização declarada para este alvo. Defina a janela, os métodos e o limite de
+          requisições para habilitar as varreduras.
         </p>
         <AuthorizationDeclare assetId={assetId} />
       </section>

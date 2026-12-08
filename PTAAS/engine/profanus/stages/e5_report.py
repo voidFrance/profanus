@@ -3,6 +3,9 @@
 O `.md` é um contrato com o cliente e com a app (download em
 `GET /api/runs/<id>/report`): formato versionado `report: 1`, determinístico
 (mesma entrada => bytes iguais) e com a prova de cada achado (caminho + SHA-256).
+O modo `cliente` (padrão) abre cada achado com causa, impacto, ação para o
+desenvolvimento e validação; `PROFANUS_REPORT_MODE=dev` mantém a visão técnica
+completa. Os dois modos saem em `.md`, `.json` e `.sarif`.
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import shlex
 import time
 from typing import Any, Iterator
 
+from .. import progress as live
 from ..contract import (Context, Coverage, Finding, StageResult, looks_like_set_cookie,
                         prove_file, redact_data, redact_set_cookie, redact_text, redact_url,
                         sha256_file, to_json)
@@ -37,6 +41,27 @@ REMEDIATION = {
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _PATH_KEYS = ("path", "evidence_path", "response_path", "file")
+_DEV_VALUES = frozenset({"dev", "development", "desenvolvimento"})
+
+
+def _report_mode() -> str:
+    """Modo do laudo: `dev` (técnico) ou `cliente` (direto, acionável).
+
+    `PROFANUS_REPORT_MODE` manda. Sem ele, `PROFANUS_ENV`/`NODE_ENV` com valor
+    de desenvolvimento ligam o modo dev; produção e omissão usam `cliente`.
+    """
+    explicit = os.environ.get("PROFANUS_REPORT_MODE")
+    if explicit is not None and explicit.strip():
+        return "dev" if explicit.strip().lower() in _DEV_VALUES else "cliente"
+    if str(os.environ.get("PROFANUS_DEV") or "").strip().lower() in ("1", "true", "sim", "yes"):
+        return "dev"
+    for key in ("PROFANUS_ENV", "NODE_ENV"):
+        value = str(os.environ.get(key) or "").strip().lower()
+        if value in _DEV_VALUES:
+            return "dev"
+        if value:
+            return "cliente"
+    return "cliente"
 
 
 def _is_cookie_finding(f: Finding) -> bool:
@@ -157,6 +182,11 @@ def _counts(findings: list[Finding]) -> dict[str, int]:
     return {sev: sum(1 for f in findings if f.severity == sev) for sev in SEVERITIES}
 
 
+def _severity_label(sev: str) -> str:
+    return {"critical": "crítica", "high": "alta", "medium": "média",
+            "low": "baixa", "info": "informativa"}.get(sev, sev)
+
+
 def _front_matter(ctx: Context, findings: list[Finding]) -> str:
     tools = ctx.state.get("tools") or {}
     contract = str(ctx.state.get("contract_version", "1"))
@@ -171,6 +201,7 @@ def _front_matter(ctx: Context, findings: list[Finding]) -> str:
         "fim: " + _yaml_scalar(_stamp(ctx, "finished", "finished_at", "fim")),
         "plano: " + _yaml_scalar(str(ctx.state.get("plan", "e0,e1,e2,e3,e4,e5"))),
         "achados: " + str(len(findings)),
+        "modo: " + _report_mode(),
         "ferramentas:",
     ]
     rendered = ["  " + str(k) + ": \"" + str(v) + "\"" for k, v in sorted(tools.items())]
@@ -194,6 +225,7 @@ def _header(ctx: Context) -> str:
         "| Fim | " + _one_line(_stamp(ctx, "finished", "finished_at", "fim")) + " |",
         "| Contrato | " + _one_line(ctx.state.get("contract_version", "1")) + " |",
         "| Formato | report " + str(REPORT_VERSION) + " |",
+        "| Modo | " + ("desenvolvimento (dev)" if _report_mode() == "dev" else "cliente") + " |",
     ]
     return "\n".join(rows)
 
@@ -221,8 +253,26 @@ def _summary(ctx: Context, findings: list[Finding]) -> str:
         "o achado está errado e nós queremos saber.\n\n"
         "Começar por **" + top.id + " — " + redact_text(top.title) + "** (" + top.severity + ", "
         + str(top.cvss) + "): " + (redact_url(top.endpoint) or "sem endpoint")
-        + ". Correção: " + (top.remediation or REMEDIATION.get(
-            top.cwe[0] if top.cwe else "", "ver referência do CWE.")) + "\n"
+        + ". Correção: " + _remediation(top) + "\n"
+    )
+
+
+def _summary_cliente(ctx: Context, findings: list[Finding]) -> str:
+    """Resumo sem jargão: o que decidir e o que pedir ao desenvolvimento."""
+    counts = _counts(findings)
+    if not findings:
+        return (
+            "Nenhum achado confirmado neste run. Isso não é um certificado: "
+            "a seção de cobertura mostra o que foi e o que não foi testado.\n"
+        )
+    top = _sorted(findings)[0]
+    return (
+        str(len(findings)) + " achados confirmados: " + str(counts["critical"]) + " críticos, "
+        + str(counts["high"]) + " altos, " + str(counts["medium"]) + " médios e "
+        + str(counts["low"]) + " baixos.\n"
+        "Prioridade: **" + top.id + " — " + redact_text(top.title) + "** (" + _severity_label(top.severity)
+        + "). Cada achado abaixo explica por que o problema acontece, o impacto e o que o "
+        "desenvolvimento precisa fazer; as evidências e os comandos ficam nos detalhes técnicos.\n"
     )
 
 
@@ -242,10 +292,10 @@ def _coverage_matrix(ctx: Context) -> str:
     return "\n".join(out)
 
 
-def _coverage_table(ctx: Context) -> str:
+def _coverage_table(ctx: Context, e5_result: StageResult | None = None) -> str:
     rows = ["| etapa | ferramenta | testado | saltado | nota |", "|---|---|---|---|---|"]
     for name in ("e0", "e1", "e2", "e3", "e4", "e5"):
-        stage_result = ctx.state.get(name)
+        stage_result = e5_result if (name == "e5" and e5_result is not None) else ctx.state.get(name)
         coverage = list(getattr(stage_result, "coverage", None) or [])
         if not coverage:
             rows.append("| " + name + " | - | 0 | 0 | etapa não correu |")
@@ -346,11 +396,183 @@ def _impact(f: Finding) -> str:
             "dependência, sem prova de execução")
 
 
+# Guia de leitura para quem não é especialista e para o time que vai corrigir.
+# Cada entrada separa causa provável, impacto de negócio, ação e critério de aceite.
+GUIA = {
+    "versao": {
+        "causa": "O componente {componente} {versao} está dentro da faixa afetada por {cve}.",
+        "impacto": "A versão exposta pode conter a vulnerabilidade {cve}; a exploração pode comprometer o serviço e os dados que ele trata.",
+        "desenvolvimento": "Atualizar {componente} para {correcao} ou superior e revisar as notas do fornecedor; se não houver correção, aplicar a mitigação indicada por ele.",
+        "validacao": "Confirmar a versão instalada e reexecutar a varredura; o achado só fecha quando a versão estiver fora da faixa afetada e a evidência for atualizada.",
+    },
+    "csp": {
+        "causa": "A resposta não define Content-Security-Policy, então o navegador não recebe regras sobre quais origens podem fornecer scripts e outros recursos.",
+        "impacto": "Sem essa barreira, uma injeção de script tem mais chance de executar no navegador, podendo ler dados da página ou agir em nome do usuário.",
+        "desenvolvimento": "Definir CSP no proxy/CDN/framework, preferencialmente começando em Report-Only; remover 'unsafe-inline', usar nonces/hashes e cobrir as origens reais da aplicação.",
+        "validacao": "As respostas HTML devem trazer Content-Security-Policy, sem erros de console e sem permitir origens não confiáveis.",
+    },
+    "frame": {
+        "causa": "A resposta não envia X-Frame-Options nem CSP frame-ancestors, então a página pode ser embutida por outro site.",
+        "impacto": "Um site terceiro pode tentar clickjacking, sobrepondo a interface e induzindo cliques em ações autenticadas.",
+        "desenvolvimento": "Configurar `Content-Security-Policy: frame-ancestors 'none'` (ou a origem estritamente necessária) e manter `X-Frame-Options: DENY` para navegadores legados.",
+        "validacao": "A página não deve carregar em iframe de origem não autorizada e os headers anti-framing devem estar presentes.",
+    },
+    "referrer": {
+        "causa": "A resposta não envia Referrer-Policy, então o navegador pode repassar a URL completa ao navegar para outro site.",
+        "impacto": "Endereços e parâmetros internos podem vazar para terceiros; se houver dados sensíveis na query string, o vazamento pode ser maior.",
+        "desenvolvimento": "Configurar `Referrer-Policy: strict-origin-when-cross-origin` (ou `no-referrer`) no proxy/framework e revisar links que carregam dados sensíveis na URL.",
+        "validacao": "A resposta deve conter Referrer-Policy e a navegação externa deve enviar apenas a origem, ou nada, conforme a política.",
+    },
+    "nosniff": {
+        "causa": "A resposta não envia X-Content-Type-Options: nosniff, permitindo que o navegador tente inferir o tipo do conteúdo.",
+        "impacto": "Conteúdo servido com tipo incorreto pode ser interpretado como script ou estilo, aumentando o risco de execução indevida.",
+        "desenvolvimento": "Adicionar `X-Content-Type-Options: nosniff` em todas as respostas e corrigir o Content-Type dos arquivos e endpoints.",
+        "validacao": "O header deve estar presente e os recursos devem manter o Content-Type correto.",
+    },
+    "hsts": {
+        "causa": "A resposta HTTPS não envia Strict-Transport-Security.",
+        "impacto": "Em redes hostis, o navegador pode aceitar uma primeira conexão HTTP e permitir downgrade ou interceptação.",
+        "desenvolvimento": "Ativar HSTS com `max-age >= 15552000; includeSubDomains` depois de confirmar que todos os subdomínios usam HTTPS; avaliar preload.",
+        "validacao": "A resposta HTTPS deve trazer Strict-Transport-Security e HTTP deve redirecionar para HTTPS.",
+    },
+    "cors": {
+        "causa": "A política CORS permite origens, métodos ou cabeçalhos além do necessário, ou reflete a origem do pedido.",
+        "impacto": "Um site terceiro pode tentar ler respostas autenticadas, expondo dados do usuário no navegador.",
+        "desenvolvimento": "Restringir Allow-Origin a origens explícitas, evitar `*` com credenciais e validar métodos e cabeçalhos permitidos.",
+        "validacao": "Origem não confiável deve ser bloqueada e a origem legítima deve continuar funcionando.",
+    },
+    "cookie": {
+        "causa": "Cookies de sessão ou de estado não têm os atributos de proteção esperados.",
+        "impacto": "Cookies podem ser lidos por script, enviados em HTTP ou em contexto cross-site, facilitando roubo ou sequestro de sessão.",
+        "desenvolvimento": "Marcar cookies sensíveis com Secure, HttpOnly e SameSite=Lax/Strict e revisar Domain/Path.",
+        "validacao": "Set-Cookie deve trazer os atributos e o fluxo de login deve continuar íntegro.",
+    },
+    "xss": {
+        "causa": "Entrada do usuário chega à resposta sem codificação ou sanitização adequada ao contexto.",
+        "impacto": "Script pode executar no navegador da vítima, permitindo ações em nome dela e leitura de dados da página.",
+        "desenvolvimento": "Codificar a saída no contexto (HTML/atributo/JS/URL), sanitizar HTML rico com allowlist e eliminar sinks perigosos.",
+        "validacao": "Repetir o payload e variações de contexto; a resposta não pode executar script e deve preservar a funcionalidade.",
+    },
+    "sqli": {
+        "causa": "Entrada é usada na montagem de consulta sem parametrização.",
+        "impacto": "Pode permitir leitura ou alteração indevida de dados, bypass de autenticação e comprometimento do banco.",
+        "desenvolvimento": "Usar consultas parametrizadas/ORM com bind, revisar procedures e remover concatenação de entrada.",
+        "validacao": "Reexecutar o teste e confirmar ausência de erro, atraso ou diferença de resposta; adicionar teste de regressão no endpoint.",
+    },
+    "path": {
+        "causa": "Caminho de arquivo é montado com entrada sem normalização e allowlist.",
+        "impacto": "Pode permitir leitura de arquivos fora do diretório previsto, expondo configuração e segredos.",
+        "desenvolvimento": "Validar identificadores, canonicalizar o caminho e garantir que o resultado permanece no diretório permitido; nunca concatenar entrada.",
+        "validacao": "Testar ../ e variações; qualquer acesso fora do diretório deve ser negado.",
+    },
+    "cmdi": {
+        "causa": "Entrada chega a um comando de sistema sem API segura ou escape adequado.",
+        "impacto": "Pode permitir execução de comandos no servidor, comprometendo aplicação e dados.",
+        "desenvolvimento": "Evitar shell, usar APIs com argumentos separados e allowlist; nunca concatenar entrada em comando.",
+        "validacao": "Reexecutar o payload e confirmar que não há execução nem efeito colateral.",
+    },
+    "ssrf": {
+        "causa": "O servidor busca URL ou destino controlado pelo usuário sem validar esquema, host e IP.",
+        "impacto": "Pode alcançar serviços internos e metadados de nuvem, expondo credenciais e dados privados.",
+        "desenvolvimento": "Aplicar allowlist de destinos, bloquear IPs privados/link-local, revalidar redirects e isolar a saída de rede.",
+        "validacao": "Testar destinos internos e redirects; apenas destinos permitidos devem ser alcançados.",
+    },
+    "redirect": {
+        "causa": "O destino de redirecionamento é aceito sem validação.",
+        "impacto": "Pode facilitar phishing e roubo de tokens em fluxos de autenticação.",
+        "desenvolvimento": "Usar caminhos relativos ou allowlist de destinos; não refletir URL absoluta recebida do usuário.",
+        "validacao": "Testar destinos externos e variações; redirecionamento não autorizado deve ser recusado.",
+    },
+    "csrf": {
+        "causa": "Ação de estado não exige token nem verificação de origem.",
+        "impacto": "Um site terceiro pode disparar ações usando a sessão da vítima.",
+        "desenvolvimento": "Exigir token CSRF por sessão/formulário, validar Origin/Sec-Fetch-Site e usar cookies SameSite.",
+        "validacao": "Requisição cross-site deve falhar e o fluxo legítimo deve continuar funcionando.",
+    },
+    "acesso": {
+        "causa": "A autorização não é verificada no servidor para o recurso ou ação.",
+        "impacto": "Um usuário pode acessar ou alterar dados de outro usuário ou tenant.",
+        "desenvolvimento": "Aplicar checagem de autorização por objeto/ação no servidor, negando por padrão e testando isolamento entre tenants.",
+        "validacao": "Repetir com dois usuários/tenants; acesso cruzado deve retornar 403 ou 404.",
+    },
+    "rate": {
+        "causa": "Endpoint sensível não limita tentativas nem abuso de recursos.",
+        "impacto": "Pode permitir força bruta, enumeração e degradação do serviço.",
+        "desenvolvimento": "Aplicar rate limit por conta/IP com resposta 429 e Retry-After, sem revelar existência de conta.",
+        "validacao": "Exceder o limite deve retornar 429 e o bloqueio deve ser mantido pelo período configurado.",
+    },
+    "generico": {
+        "causa": "A resposta observada não aplica a proteção esperada para esta classe; a causa no código precisa ser confirmada no componente indicado.",
+        "impacto": "A falha pode comprometer a confidencialidade, a integridade ou a disponibilidade do serviço, conforme o contexto do endpoint.",
+        "desenvolvimento": "Usar a evidência e a reprodução para localizar o ponto de entrada/saída, aplicar a correção indicada e cobrir o caso com teste de regressão.",
+        "validacao": "Reexecutar o mesmo teste e confirmar que o comportamento não ocorre mais, mantendo a nova evidência no ticket.",
+    },
+}
+
+
+def _guia_key(f: Finding) -> str:
+    title = (f.title or "").lower()
+    if f.evidence.get("version_status") == "versao_desatualizada" or f.fixed_version:
+        return "versao"
+    if "referrer-policy" in title:
+        return "referrer"
+    if "x-content-type-options" in title or "nosniff" in title:
+        return "nosniff"
+    if "anti-framing" in title or "x-frame" in title or "frame-ancestors" in title:
+        return "frame"
+    if "content-security-policy" in title or "csp" in title:
+        return "csp"
+    if "cors" in title:
+        return "cors"
+    if "hsts" in title or "strict-transport" in title:
+        return "hsts"
+    if "cookie" in title:
+        return "cookie"
+    return {
+        "CWE-79": "xss", "CWE-89": "sqli", "CWE-22": "path", "CWE-78": "cmdi",
+        "CWE-918": "ssrf", "CWE-601": "redirect", "CWE-352": "csrf",
+        "CWE-863": "acesso", "CWE-285": "acesso", "CWE-639": "acesso",
+        "CWE-307": "rate",
+    }.get(f.cwe[0] if f.cwe else "", "generico")
+
+
+def _guia(f: Finding) -> dict[str, str]:
+    """Causa, impacto e ação para o desenvolvimento, sem inventar causa raiz."""
+    key = _guia_key(f)
+    if key != "versao":
+        return dict(GUIA[key])
+    componente = redact_text(str(f.evidence.get("component") or "componente"))
+    versao = redact_text(str(f.evidence.get("version") or "versão detectada"))
+    correcao = redact_text(f.fixed_version or "a versão corrigida indicada pelo fornecedor")
+    cve = ", ".join(f.cve) or "a vulnerabilidade identificada"
+    return {k: v.format(componente=componente, versao=versao, correcao=correcao, cve=cve)
+            for k, v in GUIA[key].items()}
+
+
 def _remediation(f: Finding) -> str:
     cwe = f.cwe[0] if f.cwe else ""
-    kb = KB.get()
-    text = (f.remediation or REMEDIATION.get(cwe, "")
-            or (kb.fix(cwe) if kb and cwe else "") or "Ver a referência do CWE")
+    title = (f.title or "").lower()
+    especifica = ""
+    if "referrer-policy" in title:
+        especifica = "Definir Referrer-Policy: strict-origin-when-cross-origin (ou no-referrer) no proxy/framework."
+    elif "x-content-type-options" in title or "nosniff" in title:
+        especifica = "Enviar X-Content-Type-Options: nosniff em todas as respostas e corrigir o Content-Type."
+    elif "anti-framing" in title or "x-frame" in title or "frame-ancestors" in title:
+        especifica = "Enviar X-Frame-Options: DENY (ou CSP frame-ancestors 'none')."
+    elif "content-security-policy" in title or "csp" in title:
+        especifica = "Definir CSP explícita no proxy/CDN/framework, sem 'unsafe-inline', com nonces/hashes."
+    elif "hsts" in title or "strict-transport" in title:
+        especifica = "Ativar HSTS: max-age >= 15552000; includeSubDomains, após validar HTTPS em todos os subdomínios."
+    elif "cors" in title:
+        especifica = "Restringir CORS a origens explícitas; '*' nunca com credenciais."
+    elif "cookie" in title:
+        especifica = "Cookies sensíveis com Secure, HttpOnly e SameSite=Lax ou Strict."
+    if especifica:
+        text = f.remediation or especifica
+    else:
+        kb = KB.get()
+        text = (f.remediation or REMEDIATION.get(cwe, "")
+                or (kb.fix(cwe) if kb and cwe else "") or "Ver a referência do CWE")
     if f.cwe and f.cwe[0].startswith("CWE-"):
         text += " — https://cwe.mitre.org/data/definitions/" + f.cwe[0].split("-")[1] + ".html"
     return text
@@ -429,6 +651,8 @@ def _finding_md(ctx: Context, f: Finding) -> str:
     out += [
         "",
         "**Descrição:** " + _description(f), "",
+        "**Diagnóstico técnico:** estágio " + (f.stage or "?") + "; " + _proof_line(f)
+        + "; " + _impact(f) + ".", "",
         "**Impacto:** " + _impact(f), "",
         "**Correção:** " + _remediation(f), "",
         *kb_lines, *([""] if kb_lines else []),
@@ -443,6 +667,50 @@ def _finding_md(ctx: Context, f: Finding) -> str:
     if f.references:
         out.append("**Referências:** " + ", ".join(f.references))
         out.append("")
+    return "\n".join(out)
+
+
+def _finding_md_cliente(ctx: Context, f: Finding) -> str:
+    """Leitura direta para o cliente; o detalhe técnico fica recolhido para o dev."""
+    guia = _guia(f)
+    sev = _severity_label(f.severity)
+    kb_lines = _kb_lines(f)
+    out = [
+        "### " + f.id + " — " + redact_text(f.title), "",
+        "- **Severidade:** " + sev + " (CVSS " + str(f.cvss) + ")",
+        "- **Onde:** " + (redact_url(f.endpoint) or "sem endpoint"), "",
+        "**Descrição:** " + _description(f), "",
+        "**Por que isso acontece:** " + guia["causa"], "",
+        "**Impacto para o negócio:** " + guia["impacto"], "",
+        "**Para o desenvolvimento:** " + guia["desenvolvimento"], "",
+        "**Correção:** " + _remediation(f), "",
+        "**Como validar a correção:** " + guia["validacao"], "",
+        "<details>",
+        "<summary>Detalhes técnicos, evidências e reprodução</summary>", "",
+        "- **Confiança:** " + f.confidence,
+        "- **Prova:** " + _proof_line(f),
+        "- **Impacto:** " + _impact(f),
+        "- **CWE:** " + (", ".join(f.cwe) or "-"),
+        "- **CVE:** " + (", ".join(f.cve) or "-"),
+        "- **Endpoint:** " + (redact_url(f.endpoint) or "-"),
+    ]
+    if f.instances and len(f.instances) > 1:
+        out.append("- **Instâncias:** " + str(len(f.instances)) + " ("
+                   + ", ".join(redact_url(i) for i in f.instances[:5]) + ")")
+    if f.fixed_version:
+        out.append("- **Versão corrigida:** " + f.fixed_version)
+    out += ["", *kb_lines, *([""] if kb_lines else []),
+            "**Evidência:**", "",
+            "```http",
+            str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200],
+            "```", "",
+            _evidence_table(ctx, f), "",
+            "**Reproduzir:**", "",
+            "```bash", _repro(f), "```", ""]
+    if f.references:
+        out.append("**Referências:** " + ", ".join(f.references))
+        out.append("")
+    out += ["</details>", ""]
     return "\n".join(out)
 
 
@@ -491,7 +759,7 @@ def _kb_status() -> dict[str, Any]:
     }
 
 
-def _kb_note(status: dict[str, Any] | None = None) -> str:
+def _kb_note(status: dict[str, Any] | None = None, mode: str = "cliente") -> str:
     """A secção que diz com que base o relatório foi cruzado (e com que números)."""
     s = status if status is not None else _kb_status()
     if not s.get("consultado"):
@@ -499,6 +767,12 @@ def _kb_note(status: dict[str, Any] | None = None) -> str:
                 + str(s.get("motivo") or "grafo indisponível")
                 + ". O laudo não inclui lastro, mitigação, detecção nem faixas OSV/NVD "
                   "do grafo.\n")
+    if mode != "dev":
+        return ("\n## Base de conhecimento\n\n**Base de conhecimento:** grafo consultado — "
+                f"{s['nos']:,} nós e {s['arestas']:,} arestas. O **profanus-kb** foi usado para "
+                "checar a faixa de versão, a maturidade da exploração e as referências de correção; "
+                "os detalhes técnicos aparecem dentro de cada achado. Sem o grafo, o laudo declara "
+                "análise degradada.\n")
     return ("\n## Base de conhecimento\n\n**Base de conhecimento:** grafo consultado — "
             f"{s['nos']:,} nós e {s['arestas']:,} arestas "
             f"({s.get('nos_conhecimento') or s['nos']:,} nós de conhecimento, "
@@ -581,30 +855,68 @@ def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage="e5")
     findings: list[Finding] = _sorted(list(ctx.state.get("e5_findings") or []))
+    live.step("report", f"gerando laudo ({len(findings)} achados)")
     os.makedirs(ctx.workdir, exist_ok=True)
 
-    md = [
-        _front_matter(ctx, findings),
-        "# Relatório de verificação — " + ctx.asset.value, "",
-        "## Cabeçalho do run", "",
-        _header(ctx), "",
-        "## Sumário", "",
-        _severity_table(findings), "",
-        _summary(ctx, findings), "",
-        "## Métricas", "",
-        _metrics(ctx, findings), "",
-        "## Achados", "",
-    ]
-    md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])
+    modo = _report_mode()
+    res.coverage.append(Coverage(stage="e5", tool="report", tested=len(findings), skipped=0,
+                                 note="report.md, report.json, report.sarif"))
     kb_status = _kb_status()
-    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD,
-           _kb_note(kb_status)]
+    if modo == "dev":
+        md = [
+            _front_matter(ctx, findings),
+            "# Relatório de verificação — " + ctx.asset.value, "",
+            "## Cabeçalho do run", "",
+            _header(ctx), "",
+            "## Sumário", "",
+            _severity_table(findings), "",
+            _summary(ctx, findings), "",
+            "## Métricas", "",
+            _metrics(ctx, findings), "",
+            "## Achados", "",
+        ]
+        md += ([_finding_md(ctx, f) for f in findings]
+               or ["Nenhum achado confirmado neste run.", ""])
+        md += ["", "## Cobertura", "", _coverage_matrix(ctx), "",
+               _coverage_table(ctx, e5_result=res), "", METHOD, _kb_note(kb_status, "dev")]
+    else:
+        md = [
+            _front_matter(ctx, findings),
+            "# Relatório de verificação — " + ctx.asset.value, "",
+            "## Cabeçalho do run", "",
+            _header(ctx), "",
+            "## Sumário", "",
+            _severity_table(findings), "",
+            _summary_cliente(ctx, findings), "",
+            "## Métricas", "",
+            "<details>",
+            "<summary>Métricas do teste</summary>", "",
+            _metrics(ctx, findings), "",
+            "</details>", "",
+            "## Achados", "",
+        ]
+        md += ([_finding_md_cliente(ctx, f) for f in findings]
+               or ["Nenhum achado confirmado neste run.", ""])
+        md += [
+            "", "## Cobertura", "",
+            "<details>",
+            "<summary>Cobertura detalhada e limitações</summary>", "",
+            _coverage_matrix(ctx), "", _coverage_table(ctx, e5_result=res), "",
+            METHOD, "",
+            "</details>", "",
+            _kb_note(kb_status, "cliente"),
+        ]
     text = "\n".join(md)
 
     ctx.state["metrics"] = _metrics_dict(ctx, findings)
     md_path = os.path.join(ctx.workdir, "report.md")
     with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
+
+    def _finding_com_guia(f: Finding) -> dict[str, Any]:
+        data = _finding_json(f)
+        data["guia"] = _guia(f)
+        return data
 
     json_path = os.path.join(ctx.workdir, "report.json")
     with open(json_path, "w", encoding="utf-8", newline="\n") as fh:
@@ -614,8 +926,9 @@ def run(ctx: Context) -> StageResult:
                 "contrato": str(ctx.state.get("contract_version", "1")),
                 "run": ctx.run_id,
                 "asset": ctx.asset.value,
+                "modo": modo,
                 "base_conhecimento": kb_status,
-                "findings": [_finding_json(f) for f in findings],
+                "findings": [_finding_com_guia(f) for f in findings],
             },
             fh, ensure_ascii=False, indent=1, default=str,
         )
@@ -629,23 +942,24 @@ def run(ctx: Context) -> StageResult:
                           "properties": {"cwe": f.cwe, "cve": f.cve, "security-severity": str(f.cvss)}})
         loc = [{"physicalLocation": {"artifactLocation": {
             "uri": redact_url(f.endpoint) or ctx.asset.value}}}]
+        props = {"confidence": f.confidence, "id": f.id, "repro": _repro(f)}
+        if modo == "cliente":
+            props["guia"] = _guia(f)
         results.append({"ruleId": rule_id, "level": LEVEL.get(f.severity, "note"),
                         "message": {"text": redact_text(f.title) + " (" + f.severity
                                     + ", CVSS " + str(f.cvss) + ")"},
                         "locations": loc,
-                        "properties": {"confidence": f.confidence, "id": f.id,
-                                       "repro": _repro(f)}})
+                        "properties": props})
     sarif = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
              "runs": [{"tool": {"driver": {"name": "Profanus", "version": "0.1.0",
                                                 "informationUri": "https://profanus.dev", "rules": rules}},
-                       "results": results}]}
+                       "results": results,
+                       "properties": {"modo": modo}}]}
     with open(os.path.join(ctx.workdir, "report.sarif"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(sarif, fh, ensure_ascii=False, indent=1)
 
     for path in (md_path, json_path, os.path.join(ctx.workdir, "report.sarif")):
         res.evidence.append(prove_file(path, stage="e5"))
 
-    res.coverage.append(Coverage(stage="e5", tool="report", tested=len(findings), skipped=0,
-                                 note="report.md, report.json, report.sarif"))
     res.seconds = round(time.time() - t0, 3)
     return res

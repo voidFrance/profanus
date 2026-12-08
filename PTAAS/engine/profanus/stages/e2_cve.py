@@ -13,6 +13,7 @@ import os
 import time
 from collections import defaultdict
 
+from .. import progress as live
 from ..contract import Candidate, Context, Coverage, Observation, StageResult, write_evidence
 from ..kb import KB, version_in_range, version_tuple
 
@@ -214,6 +215,7 @@ def run(ctx: Context) -> StageResult:
     # 1) Grafo: faixa OSV/NVD por produto. Três estados, e só o primeiro acusa.
     contagem = {"afetado": 0, "fora_da_faixa": 0, "nao_verificavel": 0}
     if kb is not None:
+        live.step("cve-db", f"consultando grafo de CVEs para {len(comps)} componente(s)")
         for comp in comps:
             key = aliases.get(comp["name"].lower(), comp["name"].lower())
             estados: dict[str, list[str]] = defaultdict(list)
@@ -246,6 +248,7 @@ def run(ctx: Context) -> StageResult:
                                      note="grafo indisponível: faixas OSV/NVD não consultadas"))
 
     # 2) Base local: mantém o modo offline e o complemento curado do motor.
+    live.step("cpe-match", f"correlacionando {len(comps)} componente(s) na base de CVEs")
     matched = 0
     unmatched = 0
     for comp in comps:

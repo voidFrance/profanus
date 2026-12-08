@@ -10,6 +10,7 @@ import { DetailFx } from "@/components/fx/detail-fx";
 import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
 import { LiveCount } from "@/app/(app)/runs/_components/live-count";
 import { FindingsLive } from "@/app/(app)/runs/[id]/findings-live";
+import { RescanButton } from "@/app/(app)/runs/[id]/rescan-button";
 import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
 import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
 import { TelemetryPanel } from "@/app/(app)/runs/_components/telemetry-panel";
@@ -17,6 +18,7 @@ import {
   PHASE_STATE_LABEL,
   buildTelemetry,
   formatMs,
+  fullPipelinePhases,
   phaseDurationMs,
   readablePhase,
 } from "@/app/(app)/runs/_components/run-model";
@@ -41,10 +43,21 @@ export default async function RunDetailPage({
 
   const { run, asset, phases, coverage, findings, findingsCount, critCount } = detail;
   const now = Date.now();
-  const donePhases = phases.filter((phase) => phase.state === "done").length;
+  const pending = run.state === "pending";
   const running = run.state === "running";
   const stalled = isRunUnresponsive(run.state, run.startedAt, now);
-  const activePhase = phases.find((phase) => phase.state === "running");
+  const active = (running || pending) && !stalled;
+  const pipeline = fullPipelinePhases(phases);
+  const donePhases = pipeline.filter((phase) => phase.state === "done").length;
+  const activePhase = pipeline.find((phase) => phase.state === "running");
+  const activePhaseLabel = activePhase
+    ? readablePhase(activePhase.name, activePhase.ordinal).label
+    : null;
+  const activeDetail =
+    activePhase?.stepDetail &&
+    activePhase.stepDetail.trim().toLowerCase() !== (activePhase.step ?? "").trim().toLowerCase()
+      ? activePhase.stepDetail.trim()
+      : null;
 
   const chainSteps: ChainStep[] = [
     {
@@ -54,16 +67,16 @@ export default async function RunDetailPage({
       stateLabel: asset.verifiedAt ? "verificado" : "por verificar",
       duration: null,
     },
-    ...phases.map((phase) => ({
+    ...pipeline.map((phase) => ({
       id: phase.id,
       label: readablePhase(phase.name, phase.ordinal).label,
       state: phase.state,
       stateLabel: stalled && phase.state === "running" ? "sem resposta" : PHASE_STATE_LABEL[phase.state],
-      duration: formatMs(phaseDurationMs(phase, now)),
+      duration: phase.state === "pending" ? null : formatMs(phaseDurationMs(phase, now)),
     })),
   ];
 
-  const telemetry = buildTelemetry(phases, now);
+  const telemetry = buildTelemetry(pipeline, now);
   const reportLinks = runReportLinks({
     runId: run.id,
     orgId: session.orgId,
@@ -109,7 +122,7 @@ export default async function RunDetailPage({
                 <span className="text-sev-critical"> · {critCount} críticos</span>
               ) : null}
             </span>
-            <LiveRefresh running={running && !stalled} />
+            <LiveRefresh running={running && !stalled} pending={pending && !stalled} />
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -119,8 +132,8 @@ export default async function RunDetailPage({
             <CallChip
               status="running"
               name="varredura"
-              argument={activePhase ? readablePhase(activePhase.name, activePhase.ordinal).label : undefined}
-              progress={phases.length ? donePhases / phases.length : 0}
+              argument={activePhaseLabel ?? undefined}
+              progress={pipeline.length ? donePhases / pipeline.length : 0}
               startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
             />
           ) : (
@@ -130,8 +143,8 @@ export default async function RunDetailPage({
         </div>
       </div>
 
-      {reportLinks.downloadUrl ? (
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-start gap-3">
+        {reportLinks.downloadUrl ? (
           <a
             href={reportLinks.downloadUrl}
             download
@@ -139,40 +152,90 @@ export default async function RunDetailPage({
           >
             Baixar laudo
           </a>
-          {reportLinks.portalPath ? (
-            <a
-              href={reportLinks.portalPath}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonClasses({ variant: "outline", size: "md" })}
-            >
-              Link compartilhável do portal
-            </a>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+        {reportLinks.portalPath ? (
+          <a
+            href={reportLinks.portalPath}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses({ variant: "outline", size: "md" })}
+          >
+            Link compartilhável do portal
+          </a>
+        ) : null}
+        <RescanButton
+          assetId={asset.id}
+          profile={run.profile}
+          disabled={active}
+          variant={reportLinks.downloadUrl ? "outline" : "primary"}
+        />
+      </div>
 
       <ChainStrip steps={chainSteps} stalled={stalled} />
 
-      <section aria-labelledby="phases-title" className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="phases-title" className="text-body font-medium text-alabaster-100">
-            Fases
-          </h2>
-          <span className="font-mono text-micro tabular-nums text-alabaster-400">
-            <LiveCount value={donePhases} />/{phases.length}
+      {active ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 border border-void-700 border-l-2 border-l-ember bg-void-900 px-4 py-3"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 animate-pulse bg-state-running motion-reduce:animate-none"
+            />
+            {pending ? (
+              <p className="truncate font-mono text-micro text-alabaster-100">
+                Aguardando o worker iniciar a varredura…
+              </p>
+            ) : activePhaseLabel ? (
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-micro text-alabaster-100">
+                <span>
+                  Executando <span className="font-medium text-alabaster-100">{activePhaseLabel}</span>
+                </span>
+                {activePhase?.step ? (
+                  <>
+                    <span aria-hidden="true" className="text-alabaster-400">·</span>
+                    <span className="border border-void-700 bg-void-850 px-1.5 py-0.5 text-ember-text">
+                      {activePhase.step}
+                    </span>
+                  </>
+                ) : null}
+                {activeDetail ? (
+                  <span className="min-w-0 truncate text-alabaster-300">
+                    — {activeDetail}
+                  </span>
+                ) : null}
+              </p>
+            ) : (
+              <p className="truncate font-mono text-micro text-alabaster-100">
+                Motor em execução — preparando próxima etapa…
+              </p>
+            )}
+          </div>
+          <span className="shrink-0 font-mono text-micro tabular-nums text-alabaster-400">
+            Etapa {Math.min(donePhases + 1, pipeline.length)}/{pipeline.length}
           </span>
         </div>
-        {phases.length === 0 ? (
-          <p className="frame px-5 py-8 text-body text-alabaster-400">
-            O motor ainda não reportou fases para esta varredura.
-          </p>
-        ) : (
-          <PhaseTimeline phases={phases} now={now} stalled={stalled} />
-        )}
-      </section>
+      ) : null}
 
-      <TelemetryPanel lines={telemetry} />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <section aria-labelledby="phases-title" className="space-y-3 lg:col-span-7">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="phases-title" className="text-body font-medium text-alabaster-100">
+              Fases
+            </h2>
+            <span className="font-mono text-micro tabular-nums text-alabaster-400">
+              <LiveCount value={donePhases} />/{pipeline.length}
+            </span>
+          </div>
+          <PhaseTimeline phases={pipeline} now={now} stalled={stalled} />
+        </section>
+
+        <div className="lg:col-span-5">
+          <TelemetryPanel lines={telemetry} live={active} />
+        </div>
+      </div>
 
       <section aria-labelledby="run-findings-title" className="space-y-3">
         <div className="flex items-center justify-between gap-4">
@@ -192,7 +255,9 @@ export default async function RunDetailPage({
 
         {findings.length === 0 ? (
           <p className="frame px-5 py-8 text-body text-alabaster-400">
-            Esta varredura não produziu achados confirmados.
+            {active
+              ? "Monitorando em tempo real — achados confirmados aparecerão aqui conforme forem validados."
+              : "Esta varredura não produziu achados confirmados."}
           </p>
         ) : (
           <FindingsLive findings={findings} />

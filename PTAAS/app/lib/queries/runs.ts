@@ -1,4 +1,4 @@
-import { readLivePhases, type LivePhase } from '@/lib/live-progress';
+import { readLivePhases, type LivePhase, type LiveStep } from '@/lib/live-progress';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
 import { assets, coverage, deliveries, findings, phases, runs } from '@/db/schema';
@@ -41,7 +41,11 @@ export interface RunPhaseItem {
   finishedAt: Date | null;
   counters: Record<string, number>;
   /** Ferramenta a correr agora, quando a etapa ainda nao fechou. */
-  step?: string | null;
+  step?: string | null | undefined;
+  /** Detalhe do passo atual (ex: alvo, contagem ou parametro em teste). */
+  stepDetail?: string | null | undefined;
+  /** Histórico de passos reportados pelo motor durante a etapa. */
+  steps?: LiveStep[] | undefined;
 }
 
 export interface RunCoverageItem {
@@ -67,6 +71,7 @@ export interface RunDetail {
     id: string;
     assetId: string;
     state: RunState;
+    profile: 'quick' | 'standard' | 'deep';
     startedAt: Date;
     finishedAt: Date | null;
     counters: Record<string, number>;
@@ -156,6 +161,7 @@ export async function listRuns(
         assetId: assets.id,
         assetValue: assets.value,
         state: runs.state,
+        profile: runs.profile,
         startedAt: runs.startedAt,
         finishedAt: runs.finishedAt,
         counters: runs.counters,
@@ -240,6 +246,7 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
         assetValue: assets.value,
         assetVerifiedAt: assets.verifiedAt,
         state: runs.state,
+        profile: runs.profile,
         startedAt: runs.startedAt,
         finishedAt: runs.finishedAt,
         counters: runs.counters,
@@ -322,6 +329,8 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
         id: row.id,
         assetId: row.assetId,
         state: normalizeRunState(row.state),
+        profile:
+          row.profile === 'quick' || row.profile === 'deep' ? row.profile : 'standard',
         startedAt: row.startedAt,
         finishedAt: row.finishedAt,
         counters: row.counters,
@@ -371,16 +380,34 @@ function mergeLivePhases(db: RunPhaseItem[], live: LivePhase[]): RunPhaseItem[] 
 
   for (const [indice, fase] of live.entries()) {
     const gravada = porNome.get(fase.name);
-    if (gravada && (gravada.state === 'done' || gravada.state === 'error')) continue;
+    const steps = fase.steps.length > 0 ? fase.steps : undefined;
+    if (gravada && (gravada.state === 'done' || gravada.state === 'error')) {
+      if (steps) {
+        porNome.set(fase.name, { ...gravada, steps });
+      }
+      continue;
+    }
+
+    const isFinished = fase.state === 'done' || fase.state === 'error';
+    const lastStep = fase.steps.length > 0 ? fase.steps[fase.steps.length - 1] : undefined;
+    const stepDetail = lastStep?.detail ? String(lastStep.detail) : null;
+    const counters: Record<string, number> = { ...(gravada?.counters ?? {}) };
+    const secondsKey = `${fase.name}.seconds`;
+    if (fase.seconds > 0 && counters[secondsKey] === undefined) {
+      counters[secondsKey] = fase.seconds;
+    }
+
     const fundida: RunPhaseItem = {
       id: gravada?.id ?? `live-${fase.name}`,
       name: fase.name,
       ordinal: gravada?.ordinal ?? indice,
-      state: gravada?.state === 'running' ? 'running' : fase.state === 'done' ? 'done' : 'running',
+      state: fase.state,
       startedAt: gravada?.startedAt ?? fase.startedAt,
-      finishedAt: fase.state === 'done' ? (gravada?.finishedAt ?? null) : null,
-      counters: gravada?.counters ?? {},
+      finishedAt: isFinished ? (gravada?.finishedAt ?? fase.finishedAt) : null,
+      counters,
       step: fase.state === 'running' ? fase.step : null,
+      stepDetail: fase.state === 'running' ? stepDetail : null,
+      steps,
     };
     porNome.set(fase.name, fundida);
   }
