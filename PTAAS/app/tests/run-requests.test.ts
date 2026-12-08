@@ -232,6 +232,42 @@ test('post_run_requests_retest_creates_request_not_run', { skip: !HAS_DB }, asyn
   assert.deepEqual(rows, [{ kind: 'retest', retest_of: original }]);
 });
 
+test('post_run_requests_prevalidates_ownership_authorization_and_credits', { skip: !HAS_DB }, async () => {
+  // 1. Sem posse -> 409 ownership_unproven e não cria linha em run_requests.
+  const unverifiedId = randomUUID();
+  await withTenant(ORG, async (tx) => {
+    await tx.execute(sql`DELETE FROM run_requests WHERE org_id = ${ORG}::uuid`);
+    await tx.execute(sql`
+      INSERT INTO assets (id, org_id, kind, value, verify_token)
+      VALUES (${unverifiedId}::uuid, ${ORG}::uuid, 'domain', ${`unv-${unverifiedId.slice(0, 8)}.example.com.br`}, 't')`);
+  });
+  const noOwn = await rerunPost(authed('/api/run-requests', { assetId: unverifiedId, profile: 'standard' }));
+  const noOwnBody = (await noOwn.json()) as { code: string };
+  assert.equal(noOwn.status, 409);
+  assert.equal(noOwnBody.code, 'ownership_unproven');
+  const rows1 = await q<{ n: number }>(`SELECT count(*)::int n FROM run_requests WHERE asset_id='${unverifiedId}'`);
+  assert.equal(rows1[0]!.n, 0, 'pedido sem posse não pode criar linha');
+
+  // 2. Autorização expirada -> 409 authorization_expired e não cria linha.
+  const expiredAsset = await seedAsset({ expired: true, balance: 100 });
+  const expRes = await rerunPost(authed('/api/run-requests', { assetId: expiredAsset, profile: 'standard' }));
+  assert.equal(expRes.status, 409);
+  assert.equal(((await expRes.json()) as { code: string }).code, 'authorization_expired');
+  const rows2 = await q<{ n: number }>(`SELECT count(*)::int n FROM run_requests WHERE asset_id='${expiredAsset}'`);
+  assert.equal(rows2[0]!.n, 0);
+
+  // 3. Sem créditos -> 409 insufficient_credits e não cria linha.
+  const brokeAsset = await seedAsset({ balance: 0 });
+  const brokeRes = await rerunPost(authed('/api/run-requests', { assetId: brokeAsset, profile: 'standard' }));
+  const brokeBody = (await brokeRes.json()) as { code: string; required: number; balance: number };
+  assert.equal(brokeRes.status, 409);
+  assert.equal(brokeBody.code, 'insufficient_credits');
+  assert.equal(brokeBody.required, 15);
+  assert.equal(brokeBody.balance, 0);
+  const rows3 = await q<{ n: number }>(`SELECT count(*)::int n FROM run_requests WHERE asset_id='${brokeAsset}'`);
+  assert.equal(rows3[0]!.n, 0);
+});
+
 test('operator_fulfills_request_reserves_credits_and_stores_scope_sha', { skip: !HAS_DB }, async () => {
   const assetId = await seedAsset({ balance: 100 });
   const requestId = await openRequest(assetId);

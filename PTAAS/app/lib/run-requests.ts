@@ -7,7 +7,7 @@ import { append } from './audit.ts';
 import { assertRunAuthorized, AuthorizationGateError } from './authorization.ts';
 import { resolveLetterVersion } from './authorization-letter.ts';
 import { currentTerms } from './consent.ts';
-import { InsufficientCreditsError, reserveForRun } from './credits.ts';
+import { costOf, InsufficientCreditsError, reserveForRun } from './credits.ts';
 import { canonicalScope, scopeSha256, scopeTimestamp, type Scope } from './scope.ts';
 
 export type RunProfile = 'quick' | 'standard' | 'deep';
@@ -68,6 +68,8 @@ export interface CreateRequestInput {
   retestOf?: string | null | undefined;
   note?: string | null | undefined;
   requestedBy: string | null;
+  /** Quando true, valida termos, posse, autorização e saldo antes de gravar o pedido. */
+  prevalidate?: boolean | undefined;
 }
 
 /**
@@ -79,11 +81,31 @@ export async function createRunRequest(
   input: CreateRequestInput,
 ): Promise<{ id: string; state: 'requested' } | null> {
   const [asset] = await tx
-    .select({ id: assets.id })
+    .select({
+      id: assets.id,
+      orgId: assets.orgId,
+      verifiedAt: assets.verifiedAt,
+      verificationExpiresAt: assets.verificationExpiresAt,
+    })
     .from(assets)
     .where(eq(assets.id, input.assetId))
     .limit(1);
   if (!asset) return null;
+
+  if (input.prevalidate) {
+    await assertRunAuthorized(tx, asset, input.requestedBy);
+    const required = await costOf(tx, `run.${input.profile}`);
+    const walletRes = await tx.execute(
+      sql`SELECT balance FROM credit_wallets WHERE org_id = ${input.orgId}::uuid`,
+    );
+    const balance = Number((walletRes.rows[0] as { balance: number } | undefined)?.balance ?? 0);
+    if (balance < required) {
+      throw new FulfillError('insufficient_credits', 'Saldo de créditos insuficiente', {
+        required,
+        balance,
+      });
+    }
+  }
 
   if (input.retestOf) {
     const [origin] = await tx

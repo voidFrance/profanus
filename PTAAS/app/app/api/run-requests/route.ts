@@ -20,7 +20,8 @@ import {
 } from '@/lib/idempotency';
 import { LIMITS } from '@/lib/limits';
 import { getClientIp, limitApiKey, limitIpAndUser, rateLimitExceededResponse } from '@/lib/ratelimit';
-import { createRunRequest, OpenRequestExistsError } from '@/lib/run-requests';
+import { AuthorizationGateError } from '@/lib/authorization';
+import { createRunRequest, FulfillError, OpenRequestExistsError } from '@/lib/run-requests';
 import { parseBodyLimited } from '@/lib/validate';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
         createRunRequest(tx, {
           orgId: auth.orgId,
           requestedBy: auth.actorId,
+          prevalidate: true,
           ...parsed.data,
         }),
     });
@@ -127,6 +129,15 @@ export async function POST(request: Request) {
       headers: NO_STORE,
     });
   } catch (err) {
+    if (err instanceof AuthorizationGateError) {
+      return apiError(err.code, err.message, 409, err.detail);
+    }
+    if (err instanceof FulfillError) {
+      if (err.code === 'insufficient_credits') {
+        return apiError('insufficient_credits', err.message, 409, err.detail);
+      }
+      return apiError('conflict', err.message, 409, { ...err.detail, code: err.code });
+    }
     if (err instanceof OpenRequestExistsError) {
       return apiError('conflict', err.message, 409, { code: 'open_request_exists' });
     }
