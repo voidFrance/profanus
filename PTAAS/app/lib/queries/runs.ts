@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
-import { assets, coverage, findings, phases, runs } from '@/db/schema';
+import { assets, coverage, deliveries, findings, phases, runs } from '@/db/schema';
+import { issuePortalToken, PORTAL_TOKEN_TTL_SEC } from '@/lib/portal-token';
 import { findingSeverityRank } from './findings';
 import {
   normalizeRunState,
@@ -78,6 +79,45 @@ export interface RunDetail {
   findings: RunFindingItem[];
   findingsCount: number;
   critCount: number;
+  hasDelivery: boolean;
+}
+
+export interface RunReportLinks {
+  downloadUrl: string | null;
+  portalPath: string | null;
+}
+
+/**
+ * Links de laudo na página `/runs/:id`: só aparecem quando o run está `done`.
+ * O link partilhável do portal (`/p/<token>`) só é emitido quando existe entrega
+ * registrada para o run.
+ */
+export function runReportLinks(input: {
+  runId: string;
+  orgId: string;
+  state: RunState;
+  hasDelivery: boolean;
+  portalSecret?: string | undefined;
+}): RunReportLinks {
+  if (input.state !== 'done') {
+    return { downloadUrl: null, portalPath: null };
+  }
+  const downloadUrl = `/api/runs/${input.runId}/report`;
+  if (!input.hasDelivery) {
+    return { downloadUrl, portalPath: null };
+  }
+  try {
+    const { token } = issuePortalToken(input.orgId, {
+      secret: input.portalSecret,
+      ttlSec: PORTAL_TOKEN_TTL_SEC,
+    });
+    return {
+      downloadUrl,
+      portalPath: `/p/${token}?run=${encodeURIComponent(input.runId)}`,
+    };
+  } catch {
+    return { downloadUrl, portalPath: null };
+  }
 }
 
 const RUN_LIMIT = 100;
@@ -258,6 +298,12 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       .orderBy(asc(findingSeverityRank), desc(findings.id))
       .limit(100);
 
+    const [deliveryRow] = await tx
+      .select({ id: deliveries.id })
+      .from(deliveries)
+      .where(and(eq(deliveries.orgId, orgId), eq(deliveries.runId, runId)))
+      .limit(1);
+
     let findingsCount = 0;
     let critCount = 0;
     for (const count of countRows) {
@@ -302,6 +348,7 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       })),
       findingsCount,
       critCount,
+      hasDelivery: deliveryRow !== undefined,
     };
   });
 }

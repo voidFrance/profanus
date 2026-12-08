@@ -22,7 +22,8 @@ import {
 } from "@/app/(app)/runs/_components/run-model";
 import { getSession } from "@/lib/auth";
 import { formatDuration, formatUtc, shortId } from "@/lib/queries/format";
-import { getRunDetail } from "@/lib/queries/runs";
+import { getRunDetail, runReportLinks } from "@/lib/queries/runs";
+import { buttonClasses } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Run" };
 
@@ -63,6 +64,12 @@ export default async function RunDetailPage({
   ];
 
   const telemetry = buildTelemetry(phases, now);
+  const reportLinks = runReportLinks({
+    runId: run.id,
+    orgId: session.orgId,
+    state: run.state,
+    hasDelivery: detail.hasDelivery,
+  });
 
   return (
     <div className="fx-stagger space-y-8">
@@ -122,6 +129,28 @@ export default async function RunDetailPage({
           <RefreshButton label="Atualizar detalhe do run" />
         </div>
       </div>
+
+      {reportLinks.downloadUrl ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={reportLinks.downloadUrl}
+            download
+            className={buttonClasses({ variant: "primary", size: "md" })}
+          >
+            Descarregar laudo
+          </a>
+          {reportLinks.portalPath ? (
+            <a
+              href={reportLinks.portalPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses({ variant: "outline", size: "md" })}
+            >
+              Link partilhável do portal
+            </a>
+          ) : null}
+        </div>
+      ) : null}
 
       <ChainStrip steps={chainSteps} stalled={stalled} />
 
