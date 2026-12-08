@@ -148,7 +148,13 @@ export function requireCsrf(req: Request, cookie?: string): void {
  * anexa sozinho), por isso não há superfície CSRF; tudo o resto passa pela verificação normal.
  */
 export function requireCsrfForRequest(req: Request, cookie?: string): void {
-  if (req.headers.get('authorization')?.trim().toLowerCase().startsWith('bearer ')) {
+  const bearer = req.headers.get('authorization')?.trim().toLowerCase().startsWith('bearer ');
+  // Um `Authorization: Bearer` qualquer não desliga o CSRF enquanto a sessão por cookie
+  // viajar no pedido: senão bastava inventar um token para saltar a verificação com a
+  // sessão do browser (E2E-04/E2E-07). Sem cookie ambiental, o Bearer é credencial
+  // explícita e não há superfície CSRF.
+  const hasSessionCookie = (req.headers.get('cookie') ?? '').includes('__Host-sess=');
+  if (bearer && !hasSessionCookie) {
     return;
   }
   requireCsrf(req, cookie);
