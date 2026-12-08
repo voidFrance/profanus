@@ -136,18 +136,19 @@ test.before(async () => {
   process.env.PROFANUS_HMAC = SECRET;
   delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   delete process.env.PROFANUS_ALLOW_FIXTURE_RUNS;
+  delete process.env.PROFANUS_ORG_MAX_ACTIVE;
+  delete process.env.PROFANUS_ORG_MAX_RUNS_30D;
   await reset();
   const key = generateApiKey();
   userId = randomUUID();
-  await pool.query(
-    `INSERT INTO users (id, org_id, email, password_hash) VALUES ($1, $2, $3, 'x')`,
-    [userId, ORG, `rr-${userId.slice(0, 8)}@example.com.br`],
-  );
-  await withTenant(ORG, (tx) =>
-    tx.execute(sql`
+  await withTenant(ORG, async (tx) => {
+    await tx.execute(sql`
+      INSERT INTO users (id, org_id, email, password_hash)
+      VALUES (${userId}::uuid, ${ORG}::uuid, ${`rr-${userId.slice(0, 8)}@example.com.br`}, 'x')`);
+    await tx.execute(sql`
       INSERT INTO api_keys (org_id, user_id, name, prefix, key_hash, scopes)
-      VALUES (${ORG}::uuid, ${userId}::uuid, 'rr', ${key.prefix}, ${key.hash}, ARRAY['read','write'])`),
-  );
+      VALUES (${ORG}::uuid, ${userId}::uuid, 'rr', ${key.prefix}, ${key.hash}, ARRAY['read','write'])`);
+  });
   token = key.token;
 });
 
