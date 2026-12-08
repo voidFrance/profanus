@@ -159,6 +159,9 @@ NODE_ENV=production
 #   install -d -m 2750 -o profanus -g profanus /var/lib/profanus/evidence
 PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
 # Motor remoto: em produção é `tisme` (ferramentas correm no host remoto com egress controlado).
+# ATENÇÃO: o tisme tem de ter o cerco de egress instalado (nftables, uids prof-scan/prof-passive,
+# /usr/local/sbin/profanus-egress, sudoers, ssh do motor para si mesmo). Sem isso as etapas
+# saem como "Não testado" sem erro visível. Ver docs/INSTALAR-TISME.md e deploy/tisme/instalar.sh.
 PROFANUS_ENGINE_REMOTE=tisme
 # Runs de fixture/offline: NÃO definir em produção.
 # PROFANUS_ALLOW_FIXTURE_RUNS=1
