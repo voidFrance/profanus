@@ -692,6 +692,8 @@ function startEngine({ config, args, rlog }) {
     SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK ?? '',
   };
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
+  // Grafo de segurança (profanus-kb): sem repassar na whitelist, o motor degrada em silêncio.
+  if (process.env.PROFANUS_KB) childEnv.PROFANUS_KB = process.env.PROFANUS_KB;
   // O motor recusa offline sem esta flag (cli.py); o worker já a exigiu para o run fixture.
   if (config.allowFixtureRuns) childEnv.PROFANUS_ALLOW_FIXTURE_RUNS = '1';
 

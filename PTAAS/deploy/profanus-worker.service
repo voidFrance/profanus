@@ -21,8 +21,8 @@ InaccessiblePaths=/etc/profanus/profanus.env
 Environment=PROFANUS_CALLBACK_URL=http://127.0.0.1:3100/api/internal/run-callback
 Environment=PROFANUS_ENGINE_DIR=/srv/profanus/engine
 Environment=PROFANUS_EVIDENCE_DIR=/var/lib/profanus/evidence
-# PROFANUS_WORKER_CONCURRENCY e PROFANUS_ENGINE_REMOTE vêm do EnvironmentFile
-# (omissões no código: 2 workers, motor offline).
+# PROFANUS_WORKER_CONCURRENCY, PROFANUS_ENGINE_REMOTE e PROFANUS_KB vêm do EnvironmentFile
+# (omissões no código: 2 workers, motor offline, grafo opcional em /srv/profanus/kb/graph.json).
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/node /srv/profanus/worker/index.mjs
 Restart=on-failure
