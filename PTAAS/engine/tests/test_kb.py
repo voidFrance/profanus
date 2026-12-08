@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import types
@@ -67,6 +68,13 @@ class KBTests(unittest.TestCase):
         self.assertEqual(c["maturity"], "attacked")
         self.assertTrue(self.kb.product("Apache", "Log4j2"))
 
+    def test_cve_traz_faixas_com_procedencia(self) -> None:
+        c = self.kb.cve("CVE-2021-23017")
+        self.assertTrue(c and c["ranges"])
+        self.assertIn(c["version_source"], ("nvd", "osv", "nvd+osv"))
+        self.assertTrue(c["version_checked_at"])
+        self.assertTrue(any(r.get("cpe") and r.get("fixed") for r in c["ranges"]))
+
     def test_report_carries_the_kb(self) -> None:
         tmp = tempfile.mkdtemp()
         e5_report.run(_ctx(tmp))
@@ -76,6 +84,20 @@ class KBTests(unittest.TestCase):
         self.assertIn("## Base de conhecimento", md)
         self.assertIn("profanus-kb", md)
 
+    def test_report_declara_grafo_consultado(self) -> None:
+        tmp = tempfile.mkdtemp()
+        e5_report.run(_ctx(tmp))
+        md = _read(tmp)
+        self.assertIn("grafo consultado", md)
+        with open(os.path.join(tmp, "report.json"), encoding="utf-8") as fh:
+            report = json.load(fh)
+        kb = report["base_conhecimento"]
+        self.assertTrue(kb["consultado"])
+        self.assertFalse(kb["degradado"])
+        self.assertEqual(kb["nos"], self.kb.summary()["nodes"])
+        self.assertEqual(kb["arestas"], self.kb.edges)
+        self.assertGreater(kb["nos"], 10_000)
+
     def test_report_is_deterministic_with_kb(self) -> None:
         a, b = tempfile.mkdtemp(), tempfile.mkdtemp()
         e5_report.run(_ctx(a))
@@ -84,7 +106,7 @@ class KBTests(unittest.TestCase):
 
 
 class NoKBTests(unittest.TestCase):
-    """Sem grafo no disco, o relatório tem de sair como antes (a KB é opcional)."""
+    """Sem grafo no disco, o relatório continua a sair e declara análise degradada."""
 
     def test_report_without_graph(self) -> None:
         with mock.patch.object(kbmod, "resolve_path", return_value=None):
@@ -92,8 +114,16 @@ class NoKBTests(unittest.TestCase):
             tmp = tempfile.mkdtemp()
             e5_report.run(_ctx(tmp))
             md = _read(tmp)
-        self.assertNotIn("## Base de conhecimento", md)
+        self.assertIn("## Base de conhecimento", md)
+        self.assertIn("análise degradada", md)
+        self.assertIn("graph.json não encontrado", md)
         self.assertNotIn("**Detecção (blue team):**", md)
         self.assertIn("**Correção:**", md)
         self.assertIn("Codificar a saída", md)  # o texto curado do motor continua a valer
+        with open(os.path.join(tmp, "report.json"), encoding="utf-8") as fh:
+            report = json.load(fh)
+        self.assertFalse(report["base_conhecimento"]["consultado"])
+        self.assertTrue(report["base_conhecimento"]["degradado"])
+        self.assertEqual(report["base_conhecimento"]["nos"], 0)
+        self.assertEqual(report["base_conhecimento"]["arestas"], 0)
         kbmod.KB.reset()

@@ -70,7 +70,10 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         run_minutes: int = 15, accounts: dict | None = None,
         resume: bool = False, scope: dict | None = None, scope_sha256: str = "") -> Run:
     import os
+    from . import progress as live
+
     os.makedirs(out, exist_ok=True)
+    live.set_dir(out)
     # Um run anterior pode ter caido antes do finally: nunca herdar o scope dele.
     scopemod.set_active(None)
 
@@ -136,6 +139,7 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
         for s in [x.strip() for x in stages.split(",") if x.strip()]:
             _window()
             t0 = time.time()
+            live.begin(s)
             # O E5 escreve o .md durante a própria etapa; "fim" é o fim da recolha.
             if s == "e5":
                 ctx.state.setdefault("finished", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -158,6 +162,9 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
                 res.status = classify_stage(res, raised)
                 res.seconds = round(time.time() - t0, 2)
                 _store(out, s, res, ctx)
+                live.finish('done' if res.status != 'failed' else 'error',
+                            seconds=res.seconds, status=res.status,
+                            errors=len(getattr(res, 'errors', []) or []))
             r.stages[s] = res
             ctx.state[s] = res
             dump(f"{out}/stage-{s}.json", res)

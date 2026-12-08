@@ -1,3 +1,4 @@
+import { readLivePhases, type LivePhase } from '@/lib/live-progress';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
 import { assets, coverage, deliveries, findings, phases, runs } from '@/db/schema';
@@ -39,6 +40,8 @@ export interface RunPhaseItem {
   startedAt: Date | null;
   finishedAt: Date | null;
   counters: Record<string, number>;
+  /** Ferramenta a correr agora, quando a etapa ainda nao fechou. */
+  step?: string | null;
 }
 
 export interface RunCoverageItem {
@@ -298,6 +301,8 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       .orderBy(asc(findingSeverityRank), desc(findings.id))
       .limit(100);
 
+    const livePhases = await readLivePhases(runId);
+
     const [deliveryRow] = await tx
       .select({ id: deliveries.id })
       .from(deliveries)
@@ -327,7 +332,7 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
         value: row.assetValue,
         verifiedAt: row.assetVerifiedAt,
       },
-      phases: phaseRows.map((phase) => ({
+      phases: mergeLivePhases(phaseRows.map((phase) => ({
         id: phase.id,
         name: phase.name,
         ordinal: phase.ordinal,
@@ -335,7 +340,7 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
         startedAt: phase.startedAt,
         finishedAt: phase.finishedAt,
         counters: phase.counters,
-      })),
+      })), livePhases),
       coverage: coverageRows,
       findings: findingRows.map((finding) => ({
         id: finding.id,
@@ -351,4 +356,34 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       hasDelivery: deliveryRow !== undefined,
     };
   });
+}
+
+/**
+ * Funde as fases gravadas na BD com o progresso ao vivo do motor.
+ *
+ * A BD só ganha linhas de fase quando o worker fecha o run; enquanto o motor varre, a
+ * única prova do que está a acontecer está nos ficheiros `.live.json`. A BD manda sempre
+ * que a fase já tenha fechado (done/error) — o vivo nunca reescreve um veredicto.
+ */
+function mergeLivePhases(db: RunPhaseItem[], live: LivePhase[]): RunPhaseItem[] {
+  if (live.length === 0) return db;
+  const porNome = new Map(db.map((fase) => [fase.name, fase]));
+
+  for (const [indice, fase] of live.entries()) {
+    const gravada = porNome.get(fase.name);
+    if (gravada && (gravada.state === 'done' || gravada.state === 'error')) continue;
+    const fundida: RunPhaseItem = {
+      id: gravada?.id ?? `live-${fase.name}`,
+      name: fase.name,
+      ordinal: gravada?.ordinal ?? indice,
+      state: gravada?.state === 'running' ? 'running' : fase.state === 'done' ? 'done' : 'running',
+      startedAt: gravada?.startedAt ?? fase.startedAt,
+      finishedAt: fase.state === 'done' ? (gravada?.finishedAt ?? null) : null,
+      counters: gravada?.counters ?? {},
+      step: fase.state === 'running' ? fase.step : null,
+    };
+    porNome.set(fase.name, fundida);
+  }
+
+  return [...porNome.values()].sort((a, b) => a.ordinal - b.ordinal);
 }

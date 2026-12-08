@@ -47,6 +47,118 @@ def _sentence(text: str, limit: int) -> str:
     return t if len(t) <= limit else t[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
+def _canon_componente(valor: Any) -> str:
+    """Nome de produto comparável: minúsculas, só letras/dígitos.
+
+    `HTTP Server`, `http_server` e `http-server` viram `httpserver`. A comparação
+    é exata; não se usa substring para não casar `nginx` com todo pacote que
+    contém "nginx" no nome.
+    """
+    return re.sub(r"[^a-z0-9]+", "", str(valor or "").lower())
+
+
+def _variantes_nome(*nomes: Any) -> set[str]:
+    out: set[str] = set()
+    for nome in nomes:
+        texto = str(nome or "").replace("\\_", " ").strip()
+        if not texto:
+            continue
+        cheio = _canon_componente(texto)
+        if cheio:
+            out.add(cheio)
+        # Pacotes Maven/npm/Go: o nome útil costuma ser o último segmento.
+        base = re.split(r"[:/]", texto)[-1]
+        curto = _canon_componente(base)
+        if curto:
+            out.add(curto)
+    return out
+
+
+def _partes_cpe(criteria: Any) -> list[str]:
+    return re.split(r"(?<!\\):", str(criteria or ""))
+
+
+def _variantes_cpe(criteria: Any) -> set[str]:
+    p = _partes_cpe(criteria)
+    if len(p) < 5 or p[0] != "cpe" or p[1] != "2.3":
+        return set()
+    vendor, produto = p[3].replace("\\_", " "), p[4].replace("\\_", " ")
+    out = _variantes_nome(produto)
+    if vendor and produto:
+        out |= _variantes_nome(vendor + " " + produto)
+    return out
+
+
+def _aliases_cve(node: dict) -> set[str]:
+    """Nomes pelos quais um componente detectado pode se referir a este CVE."""
+    vendor, produto = node.get("vendor"), node.get("product")
+    out = _variantes_nome(produto)
+    if vendor and produto:
+        out |= _variantes_nome(str(vendor) + " " + str(produto))
+    elif vendor:
+        out |= _variantes_nome(vendor)
+    for cpe in node.get("cpe") or []:
+        out |= _variantes_cpe(cpe)
+    for row in node.get("ranges") or []:
+        if row.get("cpe"):
+            out |= _variantes_cpe(row.get("cpe"))
+        pacote = row.get("package") or {}
+        if pacote.get("name"):
+            out |= _variantes_nome(pacote.get("name"))
+    return out
+
+
+def _aliases_faixa(row: dict) -> set[str]:
+    out: set[str] = set()
+    if row.get("cpe"):
+        out |= _variantes_cpe(row.get("cpe"))
+    pacote = row.get("package") or {}
+    if pacote.get("name"):
+        out |= _variantes_nome(pacote.get("name"))
+    return out
+
+
+def version_tuple(versao: str) -> tuple[int, ...]:
+    """Mesma régua do E2/E4: números da versão, até seis componentes."""
+    return tuple(int(x) for x in re.findall(r"\d+", str(versao or ""))[:6])
+
+
+def range_verificavel(row: dict) -> bool:
+    """Faixas GIT ou com `limit` não provam versão de release; não se acusa com elas."""
+    tipo = str(row.get("range_type") or "").upper()
+    if tipo not in ("", "ECOSYSTEM", "SEMVER"):
+        return False
+    return not row.get("limit")
+
+
+def version_in_range(versao: str, row: dict) -> bool:
+    """A versão está dentro da faixa? Aceita o formato do fixture e o do grafo.
+
+    NVD usa `versionStartIncluding`/`versionEndExcluding`; o grafo unificado usa
+    `introduced`/`fixed`/`last_affected` e `exact`. Sem versão detectada não há
+    comparação possível: devolve False, e o chamador deve rotular como não
+    verificável antes de chamar.
+    """
+    v = version_tuple(versao)
+    if not v or not range_verificavel(row):
+        return False
+    if row.get("exact") and v != version_tuple(str(row["exact"])):
+        return False
+    for key, op in (
+        ("versionStartIncluding", lambda limite: v >= limite),
+        ("versionStartExcluding", lambda limite: v > limite),
+        ("versionEndIncluding", lambda limite: v <= limite),
+        ("versionEndExcluding", lambda limite: v < limite),
+        ("introduced", lambda limite: v >= limite),
+        ("introduced_exclusive", lambda limite: v > limite),
+        ("fixed", lambda limite: v < limite),
+        ("last_affected", lambda limite: v <= limite),
+    ):
+        if row.get(key) and not op(version_tuple(str(row[key]))):
+            return False
+    return True
+
+
 _SIGMA_MAX = 5
 _DET_MAX = 3
 _LOG_MAX = 5
@@ -100,6 +212,7 @@ class KB:
     """O grafo em memória. Construído uma vez por processo (`KB.get()`)."""
 
     _me: "KB | None" = None
+    _erro: str = ""
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -123,6 +236,14 @@ class KB:
                 for w in _tokens(str(x.get("label") or ""), str(x.get("path") or "")):
                     df[w] += 1
         self._df = df
+        # Índice produto/alias -> CVEs, para o E2 não varrer 198 mil nós por componente.
+        componentes: dict[str, set[str]] = defaultdict(set)
+        for nid, node in self.n.items():
+            if node.get("type") != "cve":
+                continue
+            for alias in _aliases_cve(node):
+                componentes[alias].add(nid)
+        self._componentes = {k: sorted(v) for k, v in componentes.items()}
 
     @classmethod
     def get(cls) -> "KB | None":
@@ -130,12 +251,22 @@ class KB:
             path = resolve_path()
             if not path:
                 return None
-            cls._me = cls(path)
+            try:
+                cls._me = cls(path)
+                cls._erro = ""
+            except (OSError, ValueError) as exc:
+                cls._erro = "grafo ilegível: " + str(exc)
+                return None
         return cls._me
 
     @classmethod
     def reset(cls) -> None:
         cls._me = None
+        cls._erro = ""
+
+    @classmethod
+    def erro(cls) -> str:
+        return cls._erro
 
     # -- travessia -------------------------------------------------------
 
@@ -266,7 +397,56 @@ class KB:
             "epss": n.get("epss"), "epss_pct": n.get("epss_pct"), "cvss": n.get("cvss"),
             "maturity": n.get("exploit_maturity", ""), "cwe": self.pairs(self.o(cve_id, "HasWeakness")),
             "tools": self.pairs(tools, 8), "nuclei": bool(n.get("nuclei")),
+            "cpe": list(n.get("cpe") or []), "ranges": list(n.get("ranges") or []),
+            "version_source": n.get("version_source", ""),
+            "version_checked_at": n.get("version_checked_at", ""),
         }
+
+    def cves_for_component(self, nome: str, aliases: tuple[str, ...] | list[str] = ()) -> list[str]:
+        """CVEs cujo produto/CPE/pacote casa exatamente com o componente (ou alias)."""
+        wanted = _variantes_nome(nome, *aliases)
+        if not wanted:
+            return []
+        hit: set[str] = set()
+        for alias in wanted:
+            hit.update(self._componentes.get(alias, []))
+        return sorted(hit)
+
+    def ranges_for_component(self, cve_id: str, nome: str,
+                             aliases: tuple[str, ...] | list[str] = ()) -> list[dict]:
+        """Só as faixas que falam do componente; não mistura CPE de outro produto."""
+        node = self.n.get(cve_id) or {}
+        if node.get("type") != "cve":
+            return []
+        wanted = _variantes_nome(nome, *aliases)
+        if not wanted:
+            return []
+        out = []
+        for row in node.get("ranges") or []:
+            aliases_faixa = _aliases_faixa(row)
+            # Faixa sem CPE/pacote só pode ser genérica do próprio nó.
+            if not aliases_faixa or aliases_faixa & wanted:
+                out.append(row)
+        return out
+
+    def version_state(self, cve_id: str, nome: str, versao: str,
+                      aliases: tuple[str, ...] | list[str] = ()) -> tuple[str, list[dict]]:
+        """Estado do CVE para a versão observada, sem acusar por ausência de dados.
+
+        `afetado` (dentro de ao menos uma faixa aplicável), `fora_da_faixa`
+        (há faixas aplicáveis e nenhuma contém a versão) ou `nao_verificavel`
+        (sem faixa aplicável, sem versão ou só faixa não comparável).
+        """
+        ranges = self.ranges_for_component(cve_id, nome, aliases)
+        if not ranges or not version_tuple(versao):
+            return "nao_verificavel", ranges
+        uteis = [r for r in ranges if range_verificavel(r)]
+        if not uteis:
+            return "nao_verificavel", ranges
+        dentro = [r for r in uteis if version_in_range(versao, r)]
+        if dentro:
+            return "afetado", dentro
+        return "fora_da_faixa", ranges
 
     def product(self, vendor: str, product: str) -> list[str]:
         """CVEs do KEV cujo vendor/product batem (igual ou por substring, sem distinguir maiúsculas)."""

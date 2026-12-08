@@ -112,7 +112,7 @@ export function PhaseTimeline({
             <div className="col-start-2 -mt-4 mb-6 flex items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[3px]">
               {isRunning && !stalled ? (
                 <span className="flex-1">
-                  <ScanMeter value={ratio} label={`${name} em curso`} cells={12} />
+                  <ScanMeter value={ratio} label={isRunning && phase.step ? `${name} · ${phase.step}` : `${name} em curso`} cells={12} />
                 </span>
               ) : (
                 <span aria-hidden="true" className="relative h-1 flex-1 overflow-hidden bg-void-800">

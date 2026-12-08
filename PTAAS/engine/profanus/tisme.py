@@ -110,6 +110,22 @@ def _egress_missing(rc: int, out: str) -> bool:
     return rc == 127 and ("profanus-egress" in low or "sudo" in low)
 
 
+
+
+def _note_step(cmd) -> None:
+    """Diz ao progresso ao vivo qual ferramenta esta a correr agora."""
+    try:
+        from . import progress as live
+        if isinstance(cmd, (list, tuple)):
+            nome = str(cmd[0]) if cmd else "?"
+            texto = " ".join(str(a) for a in cmd)
+        else:
+            texto = " ".join(str(cmd).split())
+            nome = texto.split()[0] if texto else "?"
+        live.step(nome.rsplit("/", 1)[-1], texto[:120])
+    except Exception:                                # noqa: BLE001 — progresso e extra
+        pass
+
 def enable_offline(path: str | None = None) -> None:
     global OFFLINE, _FIXTURES
     OFFLINE = True
@@ -169,6 +185,8 @@ def run(cmd: "str | list[str]", timeout: int = 600, sudo: bool = False,
     full = wrap(cmd, egress)
     if sudo:
         full = PATH_PREFIX + " sudo -n " + wrapped(cmd, "none")
+    if egress in ("target", "passive"):
+        _note_step(cmd)
     p = subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, full],
                        capture_output=True, text=True, timeout=timeout)
     out = (p.stdout or "") + (p.stderr or "")

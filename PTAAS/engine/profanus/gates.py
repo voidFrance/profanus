@@ -10,6 +10,7 @@ import re
 from typing import Any, Callable, Iterable
 
 from . import netguard
+from .kb import version_in_range
 
 Probe = Callable[[str], tuple[int, str]]
 
@@ -77,16 +78,7 @@ def _vtuple(v: str) -> tuple[int, ...]:
 
 
 def _in_row(version: str, row: dict) -> bool:
-    v = _vtuple(version)
-    if not v:
-        return False
-    if row.get("exact") and _vtuple(str(row["exact"])) != v:
-        return False
-    for key, ok in (("versionStartIncluding", lambda c: v >= c), ("versionStartExcluding", lambda c: v > c),
-                    ("versionEndIncluding", lambda c: v <= c), ("versionEndExcluding", lambda c: v < c)):
-        if row.get(key) and not ok(_vtuple(str(row[key]))):
-            return False
-    return True
+    return version_in_range(version, row)
 
 
 def cpe_range_ok(component: Any, cve: str, rows: Iterable[dict] | None) -> tuple[bool, str]:

@@ -468,14 +468,43 @@ têm template público; o que não tem prova sai como "por versão" e está marc
 """
 
 
-def _kb_note() -> str:
-    """A secção que diz com que base o relatório foi cruzado (e com que números)."""
+def _kb_status() -> dict[str, Any]:
+    """Estado operacional do grafo para o laudo: consultado ou degradado, com motivo."""
     kb = KB.get()
     if kb is None:
-        return ""
+        return {
+            "consultado": False,
+            "degradado": True,
+            "motivo": KB.erro() or "graph.json não encontrado em PROFANUS_KB nem nos caminhos padrão",
+            "nos": 0,
+            "arestas": 0,
+        }
     s = kb.summary()
-    return ("\n## Base de conhecimento\n\nCada achado é cruzado com o grafo **profanus-kb** ("
-            f"{s.get('conhecimento') or s['nodes']:,} nós de conhecimento, {s['edges']:,} arestas, "
+    return {
+        "consultado": True,
+        "degradado": False,
+        "caminho": s["path"],
+        "nos": s["nodes"],
+        "arestas": s["edges"],
+        "nos_conhecimento": s.get("conhecimento") or s["nodes"],
+        "trechos": s.get("trechos") or 0,
+    }
+
+
+def _kb_note(status: dict[str, Any] | None = None) -> str:
+    """A secção que diz com que base o relatório foi cruzado (e com que números)."""
+    s = status if status is not None else _kb_status()
+    if not s.get("consultado"):
+        return ("\n## Base de conhecimento\n\n**Base de conhecimento:** análise degradada — "
+                + str(s.get("motivo") or "grafo indisponível")
+                + ". O laudo não inclui lastro, mitigação, detecção nem faixas OSV/NVD "
+                  "do grafo.\n")
+    return ("\n## Base de conhecimento\n\n**Base de conhecimento:** grafo consultado — "
+            f"{s['nos']:,} nós e {s['arestas']:,} arestas "
+            f"({s.get('nos_conhecimento') or s['nos']:,} nós de conhecimento, "
+            f"{s.get('trechos') or 0:,} trechos citados).\n\n"
+            "Cada achado é cruzado com o grafo **profanus-kb** ("
+            f"{s.get('nos_conhecimento') or s['nos']:,} nós de conhecimento, {s['arestas']:,} arestas, "
             f"{s.get('trechos') or 0:,} trechos citados): cada afirmação sobre uma classe leva ao "
             "trecho que a atesta e à fonte original (MITRE, NVD, HackerOne, fórum), e não a uma "
             "lista de siglas. Cada achado traz ainda mitigação do CWE, regras Sigma e estratégia "
@@ -487,7 +516,7 @@ def _kb_note() -> str:
             "exploração comprovada no mundo real (KEV) sobe — vale mais que um degrau de "
             "severidade e menos que dois. O lastro de cada achado está declarado acima. "
             "As pontes inferidas (GTFOBins, D3FEND, CWE→T1190) estão marcadas como tal no grafo; "
-            "sem o grafo no disco o relatório sai exatamente como antes.\n")
+            "sem o grafo no disco o laudo declara análise degradada.\n")
 
 
 def _metrics_dict(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
@@ -567,7 +596,9 @@ def run(ctx: Context) -> StageResult:
         "## Achados", "",
     ]
     md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])
-    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD, _kb_note()]
+    kb_status = _kb_status()
+    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD,
+           _kb_note(kb_status)]
     text = "\n".join(md)
 
     ctx.state["metrics"] = _metrics_dict(ctx, findings)
@@ -583,6 +614,7 @@ def run(ctx: Context) -> StageResult:
                 "contrato": str(ctx.state.get("contract_version", "1")),
                 "run": ctx.run_id,
                 "asset": ctx.asset.value,
+                "base_conhecimento": kb_status,
                 "findings": [_finding_json(f) for f in findings],
             },
             fh, ensure_ascii=False, indent=1, default=str,
