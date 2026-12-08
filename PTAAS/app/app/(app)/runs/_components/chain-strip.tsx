@@ -44,13 +44,21 @@ export function ChainStrip({ steps, stalled = false }: { steps: ChainStep[]; sta
               {previous ? (
                 <span
                   aria-hidden="true"
-                  className={`absolute left-0 right-[calc(50%+14px)] top-2 h-px ${previous.state === "done" ? "bg-ember" : "bg-void-700"}`}
+                  className={`absolute left-0 right-[calc(50%+14px)] top-2 h-px ${
+                    previous.state === "done"
+                      ? step.state === "running"
+                        ? "bg-state-running/55"
+                        : "bg-state-verified/45"
+                      : "bg-void-700"
+                  }`}
                 />
               ) : null}
               {isLast ? null : (
                 <span
                   aria-hidden="true"
-                  className={`absolute left-[calc(50%+14px)] right-0 top-2 h-px ${step.state === "done" ? "bg-ember" : "bg-void-700"}`}
+                  className={`absolute left-[calc(50%+14px)] right-0 top-2 h-px ${
+                    step.state === "done" ? "bg-state-verified/45" : "bg-void-700"
+                  }`}
                 />
               )}
               <Marker state={step.state} stalled={stalled} />

@@ -81,9 +81,11 @@ export function PhaseTimeline({
                 <StatusGlyph kind={isRunning && stalled ? "stalled" : KIND[phase.state]} />
               </span>
               {!isLast ? (
-                <span className="absolute bottom-0 top-[24px] w-[2px] bg-void-700">
+                <span className="absolute bottom-0 top-[24px] w-px bg-void-700">
                   <span
-                    className="phase-fill absolute inset-0 origin-top bg-ember"
+                    className={`phase-fill absolute inset-0 origin-top ${
+                      next === "running" ? "bg-state-running/55" : "bg-state-verified/45"
+                    }`}
                     style={{ transform: `scaleY(${segment === "full" ? 1 : segment === "partial" ? 0.5 : 0})` } as CSSProperties}
                   />
                 </span>

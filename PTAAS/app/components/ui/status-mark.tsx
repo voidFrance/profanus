@@ -30,48 +30,107 @@ const STATUS_COLOR: Record<StatusKind, string> = {
 
 export function StatusGlyph({ kind, className = "" }: { kind: StatusKind; className?: string }) {
   const color = STATUS_COLOR[kind];
-  const base = `status-glyph size-3.5 shrink-0 ${color} ${className}`;
+  const base = `status-glyph size-4 shrink-0 ${color} ${className}`;
   if (kind === "queued") {
     return (
-      <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2.2 2.1" />
+      <svg aria-hidden="true" viewBox="0 0 16 16" className={base}>
+        <circle
+          cx="8"
+          cy="8"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          strokeOpacity="0.55"
+          strokeDasharray="2.3 2.3"
+        />
+        <circle cx="8" cy="8" r="1.4" fill="currentColor" fillOpacity="0.45" />
       </svg>
     );
   }
   if (kind === "running" || kind === "stalled" || kind === "pending") {
     return (
-      <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" strokeOpacity=".28" strokeWidth="1.4" />
+      <svg aria-hidden="true" viewBox="0 0 16 16" className={base}>
+        <circle
+          cx="8"
+          cy="8"
+          r="6"
+          fill="currentColor"
+          fillOpacity="0.08"
+          stroke="currentColor"
+          strokeOpacity="0.25"
+          strokeWidth="1.25"
+        />
         {kind === "running" || kind === "stalled" ? (
-          <path
-            className={kind === "running" ? "status-trace" : "status-trace-slow"}
-            pathLength={100}
-            d="M7 1.5h5.5v11h-11v-11z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinejoin="miter"
-          />
+          <>
+            <circle
+              className={kind === "running" ? "status-trace" : "status-trace-slow"}
+              cx="8"
+              cy="8"
+              r="6"
+              pathLength={100}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <circle cx="8" cy="8" r="2" fill="currentColor" />
+          </>
         ) : (
-          // pendente: meio círculo cheio (à espera de uma ação)
-          <path d="M7 3.5h3.5v7H7z" fill="currentColor" />
+          <path d="M8 4a4 4 0 0 1 0 8z" fill="currentColor" fillOpacity="0.8" />
         )}
       </svg>
     );
   }
   if (kind === "error") {
     return (
-      <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-        <rect className="status-stamp" x="0.8" y="0.8" width="12.4" height="12.4" fill="currentColor" />
-        <path className="status-draw" pathLength={1} d="M4.9 4.9l4.2 4.2M9.1 4.9l-4.2 4.2" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.5" strokeLinecap="square" />
+      <svg aria-hidden="true" viewBox="0 0 16 16" className={base}>
+        <circle
+          className="status-stamp"
+          cx="8"
+          cy="8"
+          r="6.25"
+          fill="currentColor"
+          fillOpacity="0.14"
+          stroke="currentColor"
+          strokeOpacity="0.75"
+          strokeWidth="1.25"
+        />
+        <path
+          className="status-draw"
+          pathLength={1}
+          d="M5.75 5.75 10.25 10.25M10.25 5.75 5.75 10.25"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.55"
+          strokeLinecap="round"
+        />
       </svg>
     );
   }
   // done / verified
   return (
-    <svg aria-hidden="true" viewBox="0 0 14 14" className={base}>
-      <rect x="0.8" y="0.8" width="12.4" height="12.4" fill="currentColor" />
-      <path className="status-draw" pathLength={1} d="M4.3 7.2l1.9 1.9 3.6-3.9" fill="none" stroke="var(--color-surface-base)" strokeWidth="1.6" strokeLinecap="square" strokeLinejoin="miter" />
+    <svg aria-hidden="true" viewBox="0 0 16 16" className={base}>
+      <circle
+        cx="8"
+        cy="8"
+        r="6.25"
+        fill="currentColor"
+        fillOpacity="0.14"
+        stroke="currentColor"
+        strokeOpacity="0.72"
+        strokeWidth="1.25"
+      />
+      <path
+        className="status-draw"
+        pathLength={1}
+        d="M5.25 8.2 7.1 10.05 10.85 6.1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
