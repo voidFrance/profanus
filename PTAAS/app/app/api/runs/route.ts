@@ -19,7 +19,14 @@ import {
 } from '@/lib/ratelimit';
 import { parseBodyLimited } from '@/lib/validate';
 import { LIMITS } from '@/lib/limits';
-import { createRunRequest, OpenRequestExistsError } from '@/lib/run-requests';
+import { AuthorizationGateError } from '@/lib/authorization';
+import {
+  createDirectRun,
+  createRunRequest,
+  FulfillError,
+  OpenRequestExistsError,
+  runApprovalMode,
+} from '@/lib/run-requests';
 import {
   IdempotencyConflictError,
   InvalidIdempotencyKeyError,
@@ -142,8 +149,43 @@ export async function POST(request: Request) {
 
   const { orgId, actorId } = auth;
 
-  // Contrato A4: POST /api/runs nunca cria run nem reserva créditos; só abre um pedido
-  // que o operador aceita (ou recusa) fora da banda.
+  if (runApprovalMode() === 'operator') {
+    // Modo operador (PROFANUS_RUN_APPROVAL=operator): abre um pedido para aprovação fora da banda.
+    try {
+      const result = await withIdempotency({
+        orgId,
+        route: 'runs.create',
+        key: idempotencyKey,
+        requestHash: requestHashOf(parsed.data),
+        run: (tx) =>
+          createRunRequest(tx, {
+            orgId,
+            assetId: parsed.data.assetId,
+            profile: parsed.data.profile,
+            kind: 'scan',
+            requestedBy: actorId,
+          }),
+      });
+
+      if (result.value === null) return notFound('Asset not found');
+
+      return NextResponse.json(
+        { requestId: result.value.id, state: result.value.state },
+        { status: 202, headers: { ...NO_STORE, Deprecation: 'true' } },
+      );
+    } catch (err) {
+      if (err instanceof OpenRequestExistsError) {
+        return apiError('conflict', err.message, 409, { code: 'open_request_exists' }, { Deprecation: 'true' });
+      }
+      if (err instanceof IdempotencyConflictError) {
+        return apiError('idempotency_conflict', err.message, 409);
+      }
+      return internalError();
+    }
+  }
+
+  // Modo auto (default): cria o run diretamente quando o portão (termos, posse,
+  // autorização, limites e créditos) estiver satisfeito, na mesma transação.
   try {
     const result = await withIdempotency({
       orgId,
@@ -151,24 +193,37 @@ export async function POST(request: Request) {
       key: idempotencyKey,
       requestHash: requestHashOf(parsed.data),
       run: (tx) =>
-        createRunRequest(tx, {
+        createDirectRun(tx, {
           orgId,
           assetId: parsed.data.assetId,
           profile: parsed.data.profile,
-          kind: 'scan',
-          requestedBy: actorId,
+          actorId,
         }),
     });
 
     if (result.value === null) return notFound('Asset not found');
 
     return NextResponse.json(
-      { requestId: result.value.id, state: result.value.state },
-      { status: 202, headers: { ...NO_STORE, Deprecation: 'true' } },
+      {
+        runId: result.value.runId,
+        state: 'queued',
+        scopeSha256: result.value.scopeSha256,
+      },
+      { status: result.replayed ? 200 : 201, headers: NO_STORE },
     );
   } catch (err) {
-    if (err instanceof OpenRequestExistsError) {
-      return apiError('conflict', err.message, 409, { code: 'open_request_exists' }, { Deprecation: 'true' });
+    if (err instanceof AuthorizationGateError) {
+      return apiError(err.code, err.message, 409, err.detail);
+    }
+    if (err instanceof FulfillError) {
+      if (err.code === 'insufficient_credits') {
+        return apiError('insufficient_credits', err.message, 409, err.detail);
+      }
+      const status = err.code === 'fixture_disabled' ? 403 : 409;
+      return apiError(status === 403 ? 'forbidden' : 'conflict', err.message, status, {
+        ...err.detail,
+        code: err.code,
+      });
     }
     if (err instanceof IdempotencyConflictError) {
       return apiError('idempotency_conflict', err.message, 409);

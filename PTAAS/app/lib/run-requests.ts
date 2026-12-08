@@ -51,6 +51,15 @@ export function fixtureRunsAllowed(): boolean {
   return process.env.PROFANUS_ALLOW_FIXTURE_RUNS === '1';
 }
 
+export type RunApprovalMode = 'auto' | 'operator';
+
+/** Modo de disparo de POST /api/runs: auto (default) cria o run direto; operator abre pedido. */
+export function runApprovalMode(): RunApprovalMode {
+  return (process.env.PROFANUS_RUN_APPROVAL ?? '').trim().toLowerCase() === 'operator'
+    ? 'operator'
+    : 'auto';
+}
+
 export interface CreateRequestInput {
   orgId: string;
   assetId: string;
@@ -156,6 +165,163 @@ export interface FulfillResult {
   scopeSha256: string;
 }
 
+export interface DirectRunInput {
+  orgId: string;
+  assetId: string;
+  profile: RunProfile;
+  actorId: string | null;
+  mode?: RunMode;
+  now?: Date;
+}
+
+async function createRunRowAndReserve(
+  tx: DbTransaction,
+  input: {
+    orgId: string;
+    asset: {
+      id: string;
+      orgId: string;
+      kind: string;
+      value: string;
+      verifiedAt: Date | null;
+      verificationExpiresAt: Date | null;
+      verifiedIp: string | null;
+    };
+    profile: RunProfile;
+    actorId: string | null;
+    mode: RunMode;
+    now: Date;
+  },
+): Promise<FulfillResult> {
+  const { orgId, asset, profile, actorId, mode, now } = input;
+  const authorizationId = await assertRunAuthorized(tx, asset, actorId, now);
+  await assertOrgLimits(tx, orgId);
+
+  const runId = randomUUID();
+
+  const [auth] = await tx
+    .select()
+    .from(authorizations)
+    .where(eq(authorizations.id, authorizationId))
+    .limit(1);
+  if (!auth) throw new FulfillError('authorization_missing', 'Autorização vigente não encontrada');
+
+  const termsVersion = auth.termsVersion ?? (await currentTerms('terms', tx)).version;
+  const letterVersion = await resolveLetterVersion(termsVersion, auth.letterVersion);
+  const assetKind = asset.kind === 'ip' ? 'ip' : 'domain';
+  const host =
+    assetKind === 'ip'
+      ? asset.value.trim()
+      : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
+  if (!host) throw new FulfillError('asset_not_found', 'Ativo com host inválido');
+
+  const scope: Scope = {
+    v: 1,
+    run_id: runId,
+    org_id: orgId,
+    asset_id: asset.id,
+    authorization_id: authorizationId,
+    mode,
+    profile,
+    asset_kind: assetKind,
+    host,
+    verified_ips: asset.verifiedIp ? [asset.verifiedIp] : [],
+    ports: [80, 443],
+    methods:
+      auth.methods.length > 0
+        ? [...new Set(auth.methods.map(normalizeMethod).filter(Boolean))].sort()
+        : DEFAULT_METHODS,
+    exclusions: [...auth.exclusions],
+    max_rps: auth.maxRps,
+    window_from: scopeTimestamp(auth.windowFrom),
+    window_to: scopeTimestamp(auth.windowTo),
+    issued_at: scopeTimestamp(now),
+    terms_version: termsVersion,
+    letter_version: letterVersion,
+  };
+  const canonical = canonicalScope(scope);
+  const sha = scopeSha256(scope);
+
+  await tx.insert(runs).values({
+    id: runId,
+    orgId,
+    assetId: asset.id,
+    state: 'pending',
+    profile,
+    mode,
+    counters: {},
+    authorizationId,
+    scopeSha256: sha,
+    scopeCanonical: canonical,
+  });
+
+  // credit_reservations.run_id tem FK imediata para runs: a reserva vem logo após o
+  // insert, na mesma transação (falha de saldo desfaz o run). Fixture não reserva nada.
+  if (mode === 'live') {
+    await reserveForRunChecked(tx, orgId, runId, profile);
+  }
+
+  return { runId, scopeSha256: sha };
+}
+
+/**
+ * Cria o run diretamente na transação do chamador (modo auto de POST /api/runs):
+ * valida portão (termos → posse → autorização), limites da org, grava o run com
+ * scope canônico e reserva os créditos atomicamente. Devolve null se o ativo
+ * não existe na org.
+ */
+export async function createDirectRun(
+  tx: DbTransaction,
+  input: DirectRunInput,
+): Promise<FulfillResult | null> {
+  const mode = input.mode ?? 'live';
+  const now = input.now ?? new Date();
+  if (mode === 'fixture' && !fixtureRunsAllowed()) {
+    throw new FulfillError('fixture_disabled', 'Runs de fixture exigem PROFANUS_ALLOW_FIXTURE_RUNS=1');
+  }
+
+  const [asset] = await tx
+    .select({
+      id: assets.id,
+      orgId: assets.orgId,
+      kind: assets.kind,
+      value: assets.value,
+      verifiedAt: assets.verifiedAt,
+      verificationExpiresAt: assets.verificationExpiresAt,
+      verifiedIp: assets.verifiedIp,
+    })
+    .from(assets)
+    .where(eq(assets.id, input.assetId))
+    .limit(1);
+  if (!asset) return null;
+
+  const created = await createRunRowAndReserve(tx, {
+    orgId: input.orgId,
+    asset,
+    profile: input.profile,
+    actorId: input.actorId,
+    mode,
+    now,
+  });
+
+  await append(
+    {
+      orgId: input.orgId,
+      actorId: input.actorId,
+      action: 'run.create',
+      payload: {
+        runId: created.runId,
+        assetId: asset.id,
+        profile: input.profile,
+        mode,
+        scopeSha256: created.scopeSha256,
+      },
+    },
+    tx,
+  );
+  return created;
+}
+
 /**
  * Operador aceita um pedido: UMA transação, na ordem do contrato A4. Qualquer lançamento
  * (FulfillError, AuthorizationGateError, InsufficientCreditsError) desfaz tudo e o
@@ -200,68 +366,14 @@ export async function fulfillRunRequest(
     .limit(1);
   if (!asset) throw new FulfillError('asset_not_found', 'Ativo não encontrado');
 
-  const authorizationId = await assertRunAuthorized(tx, asset, request.requested_by, now);
-  await assertOrgLimits(tx, orgId);
-
-  const runId = randomUUID();
-
-  const [auth] = await tx
-    .select()
-    .from(authorizations)
-    .where(eq(authorizations.id, authorizationId))
-    .limit(1);
-  if (!auth) throw new FulfillError('authorization_missing', 'Autorização vigente não encontrada');
-
-  const termsVersion = auth.termsVersion ?? (await currentTerms('terms', tx)).version;
-  const letterVersion = await resolveLetterVersion(termsVersion, auth.letterVersion);
-  const assetKind = asset.kind === 'ip' ? 'ip' : 'domain';
-  const host = assetKind === 'ip' ? asset.value.trim() : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
-  if (!host) throw new FulfillError('asset_not_found', 'Ativo com host inválido');
-
-  const scope: Scope = {
-    v: 1,
-    run_id: runId,
-    org_id: orgId,
-    asset_id: asset.id,
-    authorization_id: authorizationId,
-    mode,
-    profile: request.profile,
-    asset_kind: assetKind,
-    host,
-    verified_ips: asset.verifiedIp ? [asset.verifiedIp] : [],
-    ports: [80, 443],
-    methods: auth.methods.length > 0
-      ? [...new Set(auth.methods.map(normalizeMethod).filter(Boolean))].sort()
-      : DEFAULT_METHODS,
-    exclusions: [...auth.exclusions],
-    max_rps: auth.maxRps,
-    window_from: scopeTimestamp(auth.windowFrom),
-    window_to: scopeTimestamp(auth.windowTo),
-    issued_at: scopeTimestamp(now),
-    terms_version: termsVersion,
-    letter_version: letterVersion,
-  };
-  const canonical = canonicalScope(scope);
-  const sha = scopeSha256(scope);
-
-  await tx.insert(runs).values({
-    id: runId,
+  const { runId, scopeSha256: sha } = await createRunRowAndReserve(tx, {
     orgId,
-    assetId: asset.id,
-    state: 'pending',
+    asset,
     profile: request.profile,
+    actorId: request.requested_by,
     mode,
-    counters: {},
-    authorizationId,
-    scopeSha256: sha,
-    scopeCanonical: canonical,
+    now,
   });
-
-  // credit_reservations.run_id tem FK imediata para runs: a reserva vem logo após o
-  // insert, na mesma transação (falha de saldo desfaz o run). Fixture não reserva nada.
-  if (mode === 'live') {
-    await reserveForRunChecked(tx, orgId, runId, request.profile);
-  }
 
   await tx
     .update(runRequests)

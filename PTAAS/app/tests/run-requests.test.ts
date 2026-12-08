@@ -164,21 +164,54 @@ const authed = (url: string, body: unknown, headers: Record<string, string> = {}
     body: JSON.stringify(body),
   });
 
-test('post_api_runs_returns_202_and_creates_no_run', { skip: !HAS_DB }, async () => {
-  const assetId = await seedAsset();
+test('post_api_runs_auto_creates_run_and_reserves_credits', { skip: !HAS_DB }, async () => {
+  delete process.env.PROFANUS_RUN_APPROVAL;
+  const assetId = await seedAsset({ balance: 15 });
   const before = await runCount();
-  const res = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
-  const body = (await res.json()) as { requestId: string; state: string };
-  assert.equal(res.status, 202);
-  assert.equal(res.headers.get('deprecation'), 'true');
-  assert.equal(body.state, 'requested');
-  assert.equal(await runCount(), before, 'POST /api/runs must not insert a runs row');
-  assert.equal((await requestState(body.requestId)).state, 'requested');
-  assert.equal(await balance(), 100, 'no credits reserved at request time');
 
-  const dup = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
-  assert.equal(dup.status, 409);
-  assert.equal(((await dup.json()) as { code: string }).code, 'open_request_exists');
+  const res = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
+  const body = (await res.json()) as { runId: string; state: string; scopeSha256: string };
+  assert.equal(res.status, 201);
+  assert.equal(body.state, 'queued');
+  assert.ok(body.runId);
+  assert.equal(await runCount(), before + 1);
+  assert.equal(await balance(), 0, 'credits reserved in the same transaction');
+
+  // Marca o primeiro run como concluído para testar saldo insuficiente sem bater em limit_active.
+  await withTenant(ORG, (tx) =>
+    tx.execute(sql`UPDATE runs SET state = 'done', finished_at = now() WHERE id = ${body.runId}::uuid`),
+  );
+
+  // Segundo POST sem créditos: 409 insufficient_credits sem criar run.
+  const noCred = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
+  const noCredBody = (await noCred.json()) as { code: string; required: number; balance: number };
+  assert.equal(noCred.status, 409);
+  assert.equal(noCredBody.code, 'insufficient_credits');
+  assert.equal(noCredBody.required, 15);
+  assert.equal(noCredBody.balance, 0);
+  assert.equal(await runCount(), before + 1, 'failed run must not leave a row');
+});
+
+test('post_api_runs_returns_202_in_operator_mode', { skip: !HAS_DB }, async () => {
+  process.env.PROFANUS_RUN_APPROVAL = 'operator';
+  try {
+    const assetId = await seedAsset();
+    const before = await runCount();
+    const res = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
+    const body = (await res.json()) as { requestId: string; state: string };
+    assert.equal(res.status, 202);
+    assert.equal(res.headers.get('deprecation'), 'true');
+    assert.equal(body.state, 'requested');
+    assert.equal(await runCount(), before, 'POST /api/runs must not insert a runs row');
+    assert.equal((await requestState(body.requestId)).state, 'requested');
+    assert.equal(await balance(), 100, 'no credits reserved at request time');
+
+    const dup = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
+    assert.equal(dup.status, 409);
+    assert.equal(((await dup.json()) as { code: string }).code, 'open_request_exists');
+  } finally {
+    delete process.env.PROFANUS_RUN_APPROVAL;
+  }
 });
 
 test('post_run_requests_retest_creates_request_not_run', { skip: !HAS_DB }, async () => {

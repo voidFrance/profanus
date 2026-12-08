@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type { Route } from "next";
 import { getSession } from "@/lib/auth";
+import { getCreditSummary } from "@/lib/queries/credits";
 import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { ArrowLink } from "@/app/(app)/_components/actions";
@@ -17,7 +18,9 @@ import {
 } from "@/app/(app)/_components/table";
 import { KIND_LABEL } from "../labels";
 import { AssetActions } from "./asset-actions";
+import { AssetDelete } from "./asset-delete";
 import { AuthorizationPanel } from "./authorization-panel";
+import { PainelRunStart } from "./painel-run-start";
 import { getAssetDetail } from "./data";
 
 export const metadata: Metadata = { title: "Alvo" };
@@ -31,8 +34,23 @@ export default async function AssetDetailPage({
   if (!session) redirect("/login");
 
   const { id } = await params;
-  const detail = await getAssetDetail(session.orgId, id);
+  const [detail, creditSummary] = await Promise.all([
+    getAssetDetail(session.orgId, id),
+    getCreditSummary(session.orgId).catch(() => ({
+      balance: 0,
+      transactions: [],
+      packages: [],
+      costs: [],
+    })),
+  ]);
   if (!detail) notFound();
+
+  const costMap = new Map(creditSummary.costs.map((c) => [c.key, c.credits]));
+  const profileCosts = {
+    quick: costMap.get("run.quick") ?? 5,
+    standard: costMap.get("run.standard") ?? 15,
+    deep: costMap.get("run.deep") ?? 40,
+  };
 
   const { asset, runs, findingsCount, critCount } = detail;
   const verifiedAtLabel = asset.verifiedAt ? formatDetected(asset.verifiedAt) : null;
@@ -80,15 +98,23 @@ export default async function AssetDetailPage({
         </div>
       </dl>
 
-      <AssetActions
-        assetId={asset.id}
-        kind={asset.kind}
-        value={asset.value}
-        verifyToken={asset.verifyToken}
-        verifiedAtLabel={verifiedAtLabel}
-      />
+      <div id="asset-verify-section">
+        <AssetActions
+          assetId={asset.id}
+          kind={asset.kind}
+          value={asset.value}
+          verifyToken={asset.verifyToken}
+          verifiedAtLabel={verifiedAtLabel}
+        />
+      </div>
 
       <AuthorizationPanel orgId={session.orgId} assetId={asset.id} />
+
+      <PainelRunStart
+        assetId={asset.id}
+        costs={profileCosts}
+        balance={creditSummary.balance}
+      />
 
       <section
         aria-labelledby="asset-runs-title"
@@ -149,6 +175,17 @@ export default async function AssetDetailPage({
             </DataTbody>
           </DataTable>
         )}
+      </section>
+
+      <section aria-labelledby="asset-danger-title" className="frame px-4 py-4">
+        <h2 id="asset-danger-title" className="text-body font-medium text-alabaster-100">
+          Remover alvo
+        </h2>
+        <p className="mt-1 text-body text-alabaster-300">
+          Apaga o domínio e tudo o que depende dele neste espaço: prova de posse, autorizações,
+          varreduras, achados e laudos.
+        </p>
+        <AssetDelete assetId={asset.id} value={asset.value} />
       </section>
 
       <DetailFx />

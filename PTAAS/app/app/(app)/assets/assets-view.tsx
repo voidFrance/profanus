@@ -120,6 +120,27 @@ export function AssetsView({
     }
   };
 
+  const handleDelete = async (asset: AssetRow) => {
+    const ok = window.confirm(
+      `Apagar ${asset.value}? A prova de posse, as autorizações, as varreduras e os laudos deste alvo desaparecem.`,
+    );
+    if (!ok) return;
+    try {
+      const response = await fetch(`/api/assets/${asset.id}`, {
+        method: "DELETE",
+        headers: { ...csrfHeaders() },
+      });
+      if (response.ok) {
+        setAssets((current) => current.filter((row) => row.id !== asset.id));
+        return;
+      }
+      const body = (await response.json().catch(() => null)) as { message?: string } | null;
+      window.alert(body?.message ?? "Não foi possível apagar agora.");
+    } catch {
+      window.alert("Falha de rede. Tente outra vez.");
+    }
+  };
+
   const handleCopyToken = async (asset: AssetRow) => {
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
 
@@ -296,11 +317,21 @@ export function AssetsView({
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-right align-middle">
-                        <Icon
-                          name="arrow-right"
-                          aria-hidden="true"
-                          className="ml-auto size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
-                        />
+                        <span className="ml-auto flex items-center justify-end gap-3">
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(asset)}
+                            aria-label={`Apagar ${asset.value}`}
+                            className="relative z-10 font-mono text-micro uppercase text-alabaster-400 transition-colors duration-140 hover:text-crit"
+                          >
+                            Apagar
+                          </button>
+                          <Icon
+                            name="arrow-right"
+                            aria-hidden="true"
+                            className="size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
+                          />
+                        </span>
                       </td>
                     </tr>
 
