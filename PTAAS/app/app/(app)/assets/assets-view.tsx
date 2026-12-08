@@ -237,7 +237,7 @@ export function AssetsView({
         action={
           <>
             <Link
-              href={"/assets/creditos" as Route}
+              href={"/creditos" as Route}
               className={buttonClasses({ variant: "outline", size: "md" })}
             >
               Créditos
