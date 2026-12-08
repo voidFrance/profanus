@@ -468,7 +468,7 @@ export const creditPayments = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => orgs.id, { onDelete: 'cascade' }),
-    /** mercadopago | stripe */
+    /** abacatepay | mercadopago | stripe */
     gateway: text('gateway').notNull(),
     gatewayPaymentId: text('gateway_payment_id').notNull(),
     packageCode: text('package_code').references(() => creditPackages.code),

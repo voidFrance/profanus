@@ -1,0 +1,357 @@
+/**
+ * Cliente HTTP e verificação de webhook da AbacatePay (API v2 — Pix transparente).
+ *
+ * Sem SDK externo: usa fetch nativo + node:crypto para manter a superfície mínima
+ * e auditável.
+ *
+ * Variáveis de ambiente:
+ *   - ABACATEPAY_API_KEY         — Bearer token da API (obrigatório para criar/consultar Pix)
+ *   - ABACATEPAY_WEBHOOK_SECRET  — segredo na query string ?webhookSecret=...
+ *   - ABACATEPAY_PUBLIC_KEY      — chave pública usada no HMAC-SHA256 de X-Webhook-Signature
+ *   - ABACATEPAY_API_URL         — opcional (default: https://api.abacatepay.com)
+ */
+import crypto from 'node:crypto';
+
+export const ABACATEPAY_GATEWAY = 'abacatepay';
+const DEFAULT_API_URL = 'https://api.abacatepay.com';
+const CREATE_TIMEOUT_MS = 15_000;
+const CHECK_TIMEOUT_MS = 10_000;
+
+export class AbacatePayNotConfiguredError extends Error {
+  constructor(message = 'Gateway de pagamento não configurado') {
+    super(message);
+    this.name = 'AbacatePayNotConfiguredError';
+  }
+}
+
+export class AbacatePayApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status = 502) {
+    super(message);
+    this.name = 'AbacatePayApiError';
+    this.status = status;
+  }
+}
+
+export interface CreatePixChargeInput {
+  amountCents: number;
+  description: string;
+  expiresInSeconds?: number;
+  externalId: string;
+  metadata?: Record<string, string>;
+}
+
+export interface PixChargeResult {
+  id: string;
+  amount: number;
+  status: string;
+  brCode: string;
+  brCodeBase64: string;
+  expiresAt: string | null;
+  raw: Record<string, unknown>;
+}
+
+export interface PixCheckResult {
+  status: string;
+  expiresAt: string | null;
+  amountCents: number | null;
+  raw: Record<string, unknown>;
+}
+
+export interface AbacateWebhookEvent {
+  eventId: string | null;
+  event: string;
+  gatewayPaymentId: string | null;
+  status: string | null;
+  amountCents: number | null;
+  devMode: boolean;
+  raw: Record<string, unknown>;
+}
+
+export interface WebhookVerifyInput {
+  secretParam: string | null;
+  signatureHeader: string | null;
+  rawBody: Buffer | string;
+  env?: {
+    webhookSecret?: string;
+    publicKey?: string;
+    nodeEnv?: string;
+  };
+}
+
+export type WebhookVerifyResult =
+  | { ok: true }
+  | { ok: false; status: 401 | 503; reason: string };
+
+function apiBaseUrl(): string {
+  const configured = process.env.ABACATEPAY_API_URL?.trim();
+  return (configured || DEFAULT_API_URL).replace(/\/+$/, '');
+}
+
+function apiKey(): string {
+  const key = process.env.ABACATEPAY_API_KEY?.trim();
+  if (!key) throw new AbacatePayNotConfiguredError();
+  return key;
+}
+
+export function isAbacatePayConfigured(env?: {
+  apiKey?: string;
+  webhookSecret?: string;
+  publicKey?: string;
+  nodeEnv?: string;
+}): boolean {
+  const key = (env?.apiKey ?? process.env.ABACATEPAY_API_KEY)?.trim();
+  if (!key) return false;
+
+  const nodeEnv = env?.nodeEnv ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
+    const webhookSecret = (env?.webhookSecret ?? process.env.ABACATEPAY_WEBHOOK_SECRET)?.trim();
+    const publicKey = (env?.publicKey ?? process.env.ABACATEPAY_PUBLIC_KEY)?.trim();
+    return Boolean(webhookSecret) && Boolean(publicKey);
+  }
+
+  return true;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function nonEmptyString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function positiveInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function timingSafeEqualString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * A API v2 da AbacatePay rejeita caracteres especiais na `description` (ex.: `$`, `—`).
+ * Normaliza travessões para `-` e remove caracteres fora do conjunto seguro.
+ */
+export function sanitizePixDescription(raw: string): string {
+  return raw
+    .replace(/[—–]/g, '-')
+    .replace(/[^\p{L}\p{N}\s.,()/-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+}
+
+/**
+ * Cria cobrança Pix transparente via POST /v2/transparents/create.
+ */
+export async function createPixCharge(
+  input: CreatePixChargeInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PixChargeResult> {
+  const key = apiKey();
+  const url = `${apiBaseUrl()}/v2/transparents/create`;
+
+  const payload = {
+    method: 'PIX',
+    data: {
+      amount: input.amountCents,
+      description: sanitizePixDescription(input.description),
+      expiresIn: input.expiresInSeconds ?? 1800,
+      externalId: input.externalId,
+      ...(input.metadata ? { metadata: input.metadata } : {}),
+    },
+  };
+
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AbacatePayApiError('Falha de comunicação com o gateway de pagamento', 502);
+  }
+
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new AbacatePayApiError('Resposta inválida do gateway de pagamento', 502);
+  }
+
+  if (!res.ok || !isRecord(body)) {
+    throw new AbacatePayApiError('O gateway recusou a criação da cobrança Pix', 502);
+  }
+
+  const data = isRecord(body.data) ? body.data : null;
+  if (!data) {
+    throw new AbacatePayApiError('Resposta incompleta do gateway de pagamento', 502);
+  }
+
+  const id = nonEmptyString(data.id);
+  const brCode = nonEmptyString(data.brCode);
+  const brCodeBase64 = nonEmptyString(data.brCodeBase64);
+  const status = nonEmptyString(data.status) ?? 'PENDING';
+  const amount = typeof data.amount === 'number' ? data.amount : input.amountCents;
+  const expiresAt = nonEmptyString(data.expiresAt);
+
+  if (!id || !brCode || !brCodeBase64) {
+    throw new AbacatePayApiError('Gateway não retornou QR Code Pix válido', 502);
+  }
+
+  return {
+    id,
+    amount,
+    status,
+    brCode,
+    brCodeBase64,
+    expiresAt,
+    raw: body,
+  };
+}
+
+/**
+ * Consulta o status atual de uma cobrança Pix via GET /v2/transparents/check?id=...
+ */
+export async function checkPixCharge(
+  gatewayPaymentId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PixCheckResult> {
+  const key = apiKey();
+  const url = `${apiBaseUrl()}/v2/transparents/check?id=${encodeURIComponent(gatewayPaymentId)}`;
+
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AbacatePayApiError('Falha ao consultar status do Pix no gateway', 502);
+  }
+
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new AbacatePayApiError('Resposta inválida ao consultar status do Pix', 502);
+  }
+
+  if (!res.ok || !isRecord(body) || !isRecord(body.data)) {
+    throw new AbacatePayApiError('Não foi possível consultar o status do Pix', 502);
+  }
+
+  const status = nonEmptyString(body.data.status) ?? 'PENDING';
+  const expiresAt = nonEmptyString(body.data.expiresAt);
+  const amountCents = positiveInteger(body.data.amount);
+
+  return { status, expiresAt, amountCents, raw: body };
+}
+
+/**
+ * Valida a dupla camada de autenticação de webhook da AbacatePay:
+ *   1. ?webhookSecret=... na URL (obrigatório)
+ *   2. Header X-Webhook-Signature = base64(HMAC-SHA256(rawBody, ABACATEPAY_PUBLIC_KEY))
+ *      (obrigatório em produção ou sempre que ABACATEPAY_PUBLIC_KEY estiver definida)
+ */
+export function verifyAbacateWebhook(input: WebhookVerifyInput): WebhookVerifyResult {
+  const expectedSecret = (input.env?.webhookSecret ?? process.env.ABACATEPAY_WEBHOOK_SECRET)?.trim();
+  const publicKey = (input.env?.publicKey ?? process.env.ABACATEPAY_PUBLIC_KEY)?.trim();
+  const nodeEnv = input.env?.nodeEnv ?? process.env.NODE_ENV;
+
+  if (!expectedSecret) {
+    return { ok: false, status: 503, reason: 'webhook_secret_unconfigured' };
+  }
+
+  if (!input.secretParam || !timingSafeEqualString(input.secretParam, expectedSecret)) {
+    return { ok: false, status: 401, reason: 'invalid_webhook_secret' };
+  }
+
+  if (nodeEnv === 'production' && !publicKey) {
+    return { ok: false, status: 503, reason: 'webhook_public_key_unconfigured' };
+  }
+
+  if (publicKey) {
+    const provided = input.signatureHeader?.trim();
+    if (!provided) {
+      return { ok: false, status: 401, reason: 'missing_signature' };
+    }
+    const rawBuffer = Buffer.isBuffer(input.rawBody)
+      ? input.rawBody
+      : Buffer.from(input.rawBody, 'utf8');
+    const expectedSignature = crypto
+      .createHmac('sha256', publicKey)
+      .update(rawBuffer)
+      .digest('base64');
+
+    if (!timingSafeEqualString(provided, expectedSignature)) {
+      return { ok: false, status: 401, reason: 'invalid_signature' };
+    }
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Extrai os campos essenciais do payload do webhook (suporta formato v2
+ * `data.transparent.id` e formatos v1 `data.pixQrCode.id` / `data.billing.id` / `data.id`).
+ */
+export function parseAbacateWebhookEvent(rawBody: string): AbacateWebhookEvent | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return null;
+  }
+
+  if (!isRecord(parsed)) return null;
+  const event = nonEmptyString(parsed.event);
+  if (!event) return null;
+
+  const eventId = nonEmptyString(parsed.id);
+  const devMode = parsed.devMode === true;
+  const data = isRecord(parsed.data) ? parsed.data : null;
+
+  let gatewayPaymentId: string | null = null;
+  let status: string | null = null;
+  let amountCents: number | null = null;
+
+  if (data) {
+    const nested =
+      (isRecord(data.transparent) && data.transparent) ||
+      (isRecord(data.pixQrCode) && data.pixQrCode) ||
+      (isRecord(data.billing) && data.billing) ||
+      data;
+
+    gatewayPaymentId = nonEmptyString(nested.id) ?? nonEmptyString(data.id);
+    status = nonEmptyString(nested.status) ?? nonEmptyString(data.status);
+    amountCents = positiveInteger(nested.amount) ?? positiveInteger(data.amount);
+  }
+
+  return {
+    eventId,
+    event,
+    gatewayPaymentId,
+    status,
+    amountCents,
+    devMode,
+    raw: parsed,
+  };
+}

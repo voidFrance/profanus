@@ -1,21 +1,13 @@
 import type { Metadata } from "next";
-import { salesWhatsappHref } from "@/lib/sales";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
+import { CreditTransactionsTable } from "@/app/(app)/_components/credit-ui";
+import { PixCheckout } from "@/app/(app)/creditos/_components/pix-checkout";
 import { AnimatedCircularProgressBar } from "@/components/vendor/animated-circular-progress-bar";
-import {
-  DataTable,
-  DataTbody,
-  DataTd,
-  DataTh,
-  DataThead,
-  DataTr,
-} from "@/app/(app)/_components/table";
-import { PixelCard } from "@/components/fx/pixel-card";
+import { isAbacatePayConfigured } from "@/lib/abacatepay";
 import { getSession } from "@/lib/auth";
 import { getCreditSummary } from "@/lib/queries/credits";
-import { formatDetected } from "@/lib/queries/format";
 
 export const metadata: Metadata = { title: "Créditos" };
 
@@ -24,29 +16,6 @@ export const metadata: Metadata = { title: "Créditos" };
  * GET /api/credits (app/api/credits/route.ts). `kind`:
  * purchase | bonus | reservation | settlement | refund | adjustment.
  */
-
-const KIND_LABEL: Record<string, string> = {
-  purchase: "Compra",
-  bonus: "Bônus",
-  reservation: "Reserva",
-  settlement: "Liquidação",
-  refund: "Reembolso",
-  adjustment: "Ajuste",
-};
-
-function brl(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
-
-/** Crédito entra em verde (output semântico); consumo fica neutro — não é erro. */
-function Delta({ value }: { value: number }) {
-  if (value > 0) return <span className="text-state-verified">+{value}</span>;
-  if (value < 0) return <span>-{Math.abs(value)}</span>;
-  return <span className="text-alabaster-400">0</span>;
-}
 
 export default async function CreditosPage() {
   const session = await getSession();
@@ -63,7 +32,7 @@ export default async function CreditosPage() {
     <div className="space-y-6">
       <PageHeader
         title="Créditos"
-        description="Carteira da organização: saldo, extrato e pacotes."
+        description="Carteira da organização: saldo e extrato."
       />
 
       <section
@@ -90,46 +59,24 @@ export default async function CreditosPage() {
         </div>
       </section>
 
-      <section aria-labelledby="pacotes-title">
+      <section
+        aria-labelledby="como-title"
+        className="bg-void-900 border border-void-700 p-6"
+      >
         <h2
-          id="pacotes-title"
+          id="como-title"
           className="font-mono text-micro uppercase text-alabaster-400"
         >
-          Pacotes
+          Comprar créditos via Pix
         </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {data.packages.map((pkg, i) => (
-            <PixelCard key={pkg.code} className="frame" introDelay={i * 90}>
-              <article className="flex h-full flex-col p-4">
-                <p className="font-mono text-micro uppercase text-alabaster-400">
-                  {pkg.name}
-                </p>
-                <p className="mt-2 font-display text-h2 tabular-nums text-alabaster-100">
-                  {brl(pkg.priceCents)}
-                </p>
-                <p className="mt-1.5 text-body tabular-nums text-alabaster-300">
-                  {pkg.credits} créditos
-                  {pkg.bonusCredits > 0 ? (
-                    <span className="ml-1.5 text-ember-hot">
-                      +{pkg.bonusCredits} bônus
-                    </span>
-                  ) : null}
-                </p>
-                <a
-                  href={salesWhatsappHref(
-                    `Olá, quero comprar o pacote ${pkg.name} (${brl(pkg.priceCents)}) para a minha organização.`,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex h-9 items-center justify-center border border-ember bg-ember px-3 font-mono text-body text-on-ember transition-colors duration-140 ease-smooth hover-fine:bg-ember-hot active:bg-blood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
-                >
-                  Comprar agora
-                  <span className="sr-only"> · {pkg.name}, abre o WhatsApp</span>
-                </a>
-              </article>
-            </PixelCard>
-          ))}
-        </div>
+        <p className="mt-2 max-w-prose text-body leading-relaxed text-alabaster-300">
+          Escolha o pacote e gere o QR Code Pix na hora. Os créditos entram na
+          carteira assim que o pagamento é confirmado.
+        </p>
+        <PixCheckout
+          packages={data.packages}
+          gatewayEnabled={isAbacatePayConfigured()}
+        />
       </section>
 
       <section aria-labelledby="extrato-title">
@@ -147,47 +94,10 @@ export default async function CreditosPage() {
               prompt="aguardando primeira transação"
             />
           ) : (
-            <DataTable aria-label="Extrato de créditos" minWidth={640}>
-              <DataThead>
-                <DataTr>
-                  <DataTh>Quando</DataTh>
-                  <DataTh>Tipo</DataTh>
-                  <DataTh>Movimento</DataTh>
-                  <DataTh>Saldo após</DataTh>
-                  <DataTh>Referência</DataTh>
-                </DataTr>
-              </DataThead>
-              <DataTbody>
-                {data.transactions.map((tx) => (
-                  <DataTr key={tx.id}>
-                    <DataTd className="whitespace-nowrap py-2.5 text-micro text-alabaster-300 tabular-nums">
-                      {formatDetected(tx.createdAt)}
-                    </DataTd>
-                    <DataTd className="py-2.5 text-body text-alabaster-100">
-                      {KIND_LABEL[tx.kind] ?? tx.kind}
-                    </DataTd>
-                    <DataTd className="py-2.5 font-mono text-body tabular-nums">
-                      <Delta value={tx.delta} />
-                    </DataTd>
-                    <DataTd className="py-2.5 font-mono text-body tabular-nums text-alabaster-300">
-                      {tx.balanceAfter}
-                    </DataTd>
-                    <DataTd className="max-w-56 py-2.5">
-                      {tx.reference ? (
-                        <span
-                          className="block truncate font-mono text-micro text-alabaster-400"
-                          title={tx.reference}
-                        >
-                          {tx.reference}
-                        </span>
-                      ) : (
-                        <span className="text-micro text-alabaster-400">—</span>
-                      )}
-                    </DataTd>
-                  </DataTr>
-                ))}
-              </DataTbody>
-            </DataTable>
+            <CreditTransactionsTable
+              transactions={data.transactions}
+              ariaLabel="Extrato de créditos"
+            />
           )}
         </div>
       </section>

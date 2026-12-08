@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   budgetFor, classify, gate, hostileCount, isApiClient, isHostile, markHostile, TRAP_PATH,
 } from '../lib/bots.ts';
+import { classOf } from '../lib/edge-limit.ts';
 
 const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 const BROWSER_HEADERS = {
@@ -128,4 +129,23 @@ test('gate: IP hostil leva 6/min mesmo sendo humano', () => {
   const d = gate({ pathname: '/dashboard', method: 'GET', ip, ua: BROWSER_UA, headers: BROWSER_HEADERS });
   assert.equal(d.action, 'pass');
   if (d.action === 'pass') assert.equal(d.limit.max, 6);
+});
+
+test('gate: /api/webhooks/ e isento do teto de bot (30/min)', () => {
+  const d = gate({
+    pathname: '/api/webhooks/abacatepay',
+    method: 'POST',
+    ip: '198.51.100.9',
+    ua: 'curl/8.5.0',
+    headers: {},
+  });
+  assert.equal(d.action, 'pass');
+  if (d.action === 'pass') {
+    assert.equal(d.limit.max, Number.MAX_SAFE_INTEGER);
+    assert.notEqual(d.limit.max, 30);
+  }
+});
+
+test('classOf: /api/webhooks/ cai na classe hmac (120/min)', () => {
+  assert.deepEqual(classOf('/api/webhooks/abacatepay', 'POST'), { max: 120, windowSec: 60 });
 });
