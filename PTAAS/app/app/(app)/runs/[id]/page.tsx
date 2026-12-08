@@ -137,7 +137,7 @@ export default async function RunDetailPage({
             download
             className={buttonClasses({ variant: "primary", size: "md" })}
           >
-            Descarregar laudo
+            Baixar laudo
           </a>
           {reportLinks.portalPath ? (
             <a
@@ -146,7 +146,7 @@ export default async function RunDetailPage({
               rel="noopener noreferrer"
               className={buttonClasses({ variant: "outline", size: "md" })}
             >
-              Link partilhável do portal
+              Link compartilhável do portal
             </a>
           ) : null}
         </div>
