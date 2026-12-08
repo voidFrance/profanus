@@ -21,6 +21,8 @@ export type ApiErrorCode =
   | 'ownership_unproven'
   | 'authorization_missing'
   | 'authorization_expired'
+  | 'service_unavailable'
+  | 'bad_gateway'
   | 'internal_error';
 
 export const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;

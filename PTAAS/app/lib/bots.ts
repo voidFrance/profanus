@@ -212,7 +212,7 @@ export function gate(input: GateInput): GateDecision {
     }
   }
 
-  if (input.pathname.startsWith('/api/internal/')) {
+  if (input.pathname.startsWith('/api/internal/') || input.pathname.startsWith('/api/webhooks/')) {
     return { action: 'pass', limit: { max: Number.MAX_SAFE_INTEGER, windowSec: 60 }, classification };
   }
   const limit = budgetFor(classification.verdict, hostile, isApiClient(classification, input.headers));

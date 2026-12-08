@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { CreditTransactionsTable } from "@/app/(app)/_components/credit-ui";
+import { PixCheckout } from "@/app/(app)/creditos/_components/pix-checkout";
 import { AnimatedCircularProgressBar } from "@/components/vendor/animated-circular-progress-bar";
+import { isAbacatePayConfigured } from "@/lib/abacatepay";
 import { getSession } from "@/lib/auth";
 import { getCreditSummary } from "@/lib/queries/credits";
 
@@ -65,11 +67,16 @@ export default async function CreditosPage() {
           id="como-title"
           className="font-mono text-micro uppercase text-alabaster-400"
         >
-          Como adicionar créditos
+          Comprar créditos via Pix
         </h2>
-        <p className="mt-3 max-w-prose text-body leading-relaxed text-alabaster-300">
-          Créditos são adicionados pela equipe Profanus.
+        <p className="mt-2 max-w-prose text-body leading-relaxed text-alabaster-300">
+          Escolha o pacote e gere o QR Code Pix na hora. Os créditos entram na
+          carteira assim que o pagamento é confirmado.
         </p>
+        <PixCheckout
+          packages={data.packages}
+          gatewayEnabled={isAbacatePayConfigured()}
+        />
       </section>
 
       <section aria-labelledby="extrato-title">

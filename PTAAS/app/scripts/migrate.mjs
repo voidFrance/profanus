@@ -31,6 +31,7 @@ const SENTINELS = {
   '0006': `SELECT to_regclass('public.password_resets') IS NOT NULL`,
   '0010': `SELECT EXISTS (SELECT 1 FROM terms_versions WHERE version = '2026-12-03' AND kind = 'terms')`,
   '0018': `SELECT to_regclass('public.pending_registrations') IS NOT NULL`,
+  '0019': `SELECT to_regprocedure('public.credit_refund_payment(text,text,jsonb)') IS NOT NULL`,
 };
 
 function usage(msg) {

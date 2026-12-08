@@ -18,7 +18,7 @@ const buckets = new Map<string, number[]>();
 
 export function classOf(path: string, method: string): RlClass {
   if (path.startsWith('/api/auth/login') || path.startsWith('/api/auth/register')) return CLASSES.login!;
-  if (path.startsWith('/api/internal/')) return CLASSES.hmac!;
+  if (path.startsWith('/api/internal/') || path.startsWith('/api/webhooks/')) return CLASSES.hmac!;
   if (path.startsWith('/api/')) return method === 'GET' || method === 'HEAD' ? CLASSES.api! : CLASSES.write!;
   return CLASSES.page!;
 }
