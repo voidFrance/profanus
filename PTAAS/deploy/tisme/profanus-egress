@@ -194,17 +194,38 @@ fi
 [ "$#" -ge 1 ] || die "falta o comando depois de --"
 case "$CLASS" in target) RUNUSER=prof-scan ;; *) RUNUSER=prof-passive ;; esac
 id "$RUNUSER" >/dev/null 2>&1 || die "uid $RUNUSER nao existe" "$SETUP_RC"
+RUNHOME=$(getent passwd "$RUNUSER" 2>/dev/null | cut -d: -f6)
+[ -n "${RUNHOME:-}" ] || RUNHOME="/home/$RUNUSER"
+[ -d "$RUNHOME" ] || die "home $RUNHOME de $RUNUSER nao existe" "$SETUP_RC"
 
-GATEDIR=; CHILD=
+GATEDIR=; RUNTMP=; CHILD=
 cleanup() {
     trap - EXIT INT TERM HUP
     [ -z "$CHILD" ] || systemctl stop "$SCOPE" >/dev/null 2>&1 || true
     flock 9 || true
     drop_run_rules "$ID"
     [ -z "$GATEDIR" ] || rm -rf "$GATEDIR"
+    [ -z "$RUNTMP" ] || rm -rf "$RUNTMP"
 }
 trap cleanup EXIT
 trap 'exit 143' INT TERM HUP
+
+# Garante subdiretorios gravaveis pelo uid do cerco (subfinder/tlsx/katana/ffuf escrevem em HOME e TMPDIR).
+install -d -m 0700 -o "$RUNUSER" -g "$RUNUSER" \
+    "$RUNHOME/tmp" \
+    "$RUNHOME/.config" \
+    "$RUNHOME/.config/subfinder" \
+    "$RUNHOME/.config/tlsx" \
+    "$RUNHOME/.config/katana" \
+    "$RUNHOME/.config/ffuf" \
+    "$RUNHOME/.config/httpx" \
+    "$RUNHOME/.config/nuclei" \
+    "$RUNHOME/.config/dnsx" \
+    "$RUNHOME/.cache" \
+    "$RUNHOME/.gau" || die "sem permissao para preparar $RUNHOME" "$SETUP_RC"
+RUNTMP=$(mktemp -d "$RUNHOME/tmp/run.XXXXXX") || die "sem tmp em $RUNHOME/tmp" "$SETUP_RC"
+chown "$RUNUSER:$RUNUSER" "$RUNTMP"
+chmod 0700 "$RUNTMP"
 
 # base: tabela, cadeia de saida e o drop por uid no fim (default deny), uma so vez.
 ensure_base() {
@@ -224,6 +245,10 @@ chmod 711 "$GATEDIR"
 mkfifo "$GATEDIR/gate"; chown "$RUNUSER" "$GATEDIR/gate"; chmod 600 "$GATEDIR/gate"
 
 systemd-run --scope --quiet --collect --slice="$SLICE" --unit="profanus-$ID" --uid="$RUNUSER" \
+    --setenv="HOME=$RUNHOME" \
+    --setenv="TMPDIR=$RUNTMP" \
+    --setenv="XDG_CONFIG_HOME=$RUNHOME/.config" \
+    --setenv="XDG_CACHE_HOME=$RUNHOME/.cache" \
     -- sh -c 'read -r _ < "$0" || exit 70; exec "$@"' "$GATEDIR/gate" "$@" &
 CHILD=$!
 _i=0

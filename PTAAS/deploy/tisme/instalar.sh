@@ -53,7 +53,30 @@ fi
 for u in prof-scan prof-passive; do
     if getent passwd "$u" >/dev/null 2>&1; then ok "user $u"
     elif [ "$ACTION" = check ]; then bad "user $u"
-    else useradd --system --no-create-home --shell /usr/sbin/nologin "$u" >/dev/null 2>&1 && ok "user $u criado" || bad "user $u"; fi
+    else useradd --system --home-dir "/home/$u" --no-create-home --shell /usr/sbin/nologin "$u" >/dev/null 2>&1 && ok "user $u criado" || bad "user $u"; fi
+done
+
+# 2b. casa (HOME 0700) e subdiretorios gravaveis para os uids do cerco
+for u in prof-scan prof-passive; do
+    UH="/home/$u"
+    if [ "$ACTION" = check ]; then
+        if [ -d "$UH" ] && sudo -u "$u" test -w "$UH" 2>/dev/null \
+           && sudo -u "$u" test -w "$UH/.config" 2>/dev/null \
+           && sudo -u "$u" test -w "$UH/tmp" 2>/dev/null; then
+            ok "home $UH gravavel por $u"
+        else
+            bad "home $UH ausente ou nao gravavel por $u"
+        fi
+    else
+        install -d -m 0700 -o "$u" -g "$u" \
+            "$UH" "$UH/tmp" "$UH/.config" \
+            "$UH/.config/subfinder" "$UH/.config/tlsx" "$UH/.config/katana" \
+            "$UH/.config/ffuf" "$UH/.config/httpx" "$UH/.config/nuclei" \
+            "$UH/.config/dnsx" "$UH/.cache" "$UH/.gau" \
+            && sudo -u "$u" test -w "$UH" 2>/dev/null \
+            && ok "home $UH (0700) e subdirs preparados para $u" \
+            || bad "home $UH nao ficou gravavel por $u"
+    fi
 done
 
 # 3. o worker corre como este user
@@ -166,7 +189,7 @@ echo "  quem=$(whoami) home=$HOME"
 p=$(command -v subfinder 2>/dev/null || true)
 [ -n "$p" ] && echo "  subfinder na PATH do motor: $p" || echo "  FALTA subfinder na PATH do motor ($HOME/go/bin)"
 sudo -n /usr/local/sbin/profanus-egress --run selftest --class passive --deny 1.2.3.4 \
-     -- env PATH="$PATH" sh -c 'command -v subfinder'
+     -- env PATH="$PATH" sh -c 'printf "home_cerco=%s tmp_gravavel=%s bin=%s\n" "$HOME" "$([ -w "$TMPDIR" ] && echo sim || echo nao)" "$(command -v subfinder)" && subfinder -version >/dev/null 2>&1'
 echo "  rc_do_cerco=$?"
 # trafego real dentro do cerco: a classe passive so abre 443, logo 80 tem de ficar fechado
 sudo -n /usr/local/sbin/profanus-egress --run selftest2 --class passive --deny 1.2.3.4 \
