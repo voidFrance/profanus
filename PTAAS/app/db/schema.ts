@@ -154,6 +154,7 @@ export const authorizations = pgTable(
     termsVersion: text('terms_version'),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     acceptedIp: inet('accepted_ip'),
+    acceptedIpSource: text('accepted_ip_source').notNull().default('missing'),
     acceptedUa: text('accepted_ua'),
     declaredPowers: boolean('declared_powers').notNull().default(false),
     notifiedProvider: boolean('notified_provider').notNull().default(false),
@@ -164,6 +165,10 @@ export const authorizations = pgTable(
     index('authorizations_org_id_idx').on(table.orgId),
     check('authorizations_window_check', sql`${table.windowTo} > ${table.windowFrom}`),
     check('authorizations_max_rps_check', sql`${table.maxRps} > 0`),
+    check(
+      'authorizations_accepted_ip_source_check',
+      sql`${table.acceptedIpSource} in ('missing', 'header', 'socket')`,
+    ),
   ],
 );
 

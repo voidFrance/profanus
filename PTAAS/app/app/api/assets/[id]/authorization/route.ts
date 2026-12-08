@@ -5,7 +5,8 @@ import { withTenant } from '@/db/client';
 import { assets, authorizations, users } from '@/db/schema';
 import { apiError, internalError, notFound, unauthorized } from '@/lib/api-error';
 import { append } from '@/lib/audit';
-import { requireRequestAuth, resolveClientIp, UnauthorizedError } from '@/lib/auth';
+import { requireRequestAuth, UnauthorizedError } from '@/lib/auth';
+import { resolveClientIpWithSource } from '@/lib/client-ip';
 import { AuthorizationGateError } from '@/lib/authorization';
 import { loadLetterFields, renderLetterContent, resolveLetterVersion } from '@/lib/authorization-letter';
 import { currentTerms, hasCurrentConsent, sha256Hex } from '@/lib/consent';
@@ -62,7 +63,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     throw err;
   }
 
-  const ip = resolveClientIp(request);
+  const resolvedIp = resolveClientIpWithSource(request);
+  const ip = resolvedIp.ip ?? 'unknown';
   const rl = await limitIpAndUser({
     scope: 'assets:authorization',
     ip,
@@ -179,7 +181,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           termsVersion: terms.version,
           letterVersion: await resolveLetterVersion(terms.version),
           acceptedAt: now,
-          acceptedIp: ip,
+          acceptedIp: resolvedIp.ip,
+          acceptedIpSource: resolvedIp.source,
           acceptedUa: ua,
           declaredPowers: true,
           notifiedProvider: input.notifiedProvider,
@@ -207,6 +210,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             authorizationId: row.id,
             termsVersion: terms.version,
             letterSha256: contentSha256,
+            acceptedIp: resolvedIp.ip,
+            acceptedIpSource: resolvedIp.source,
             revoked: revoked.map((r) => r.id),
           },
         },
@@ -228,6 +233,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           maxRps: result.fields.maxRps,
           exclusions: result.fields.exclusions,
           notifiedProvider: result.fields.notifiedProvider,
+          acceptedIp: resolvedIp.ip,
+          acceptedIpSource: resolvedIp.source,
           letterSha256: result.contentSha256,
         },
         revoked: result.revoked,

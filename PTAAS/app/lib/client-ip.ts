@@ -21,9 +21,37 @@ export function lastForwardedHop(forwardedFor: string | null | undefined): strin
   return hops[hops.length - 1] ?? null;
 }
 
+import { isIP } from 'node:net';
+
+export type ClientIpSource = 'header' | 'socket' | 'missing';
+
 /** IP do cliente com a política de proxy acima; `'unknown'` se nada houver. */
 export function resolveClientIpFromHeaders(headers: IpHeaderBag): string {
   const real = headers.get('x-real-ip')?.trim();
   if (real) return real;
   return lastForwardedHop(headers.get('x-forwarded-for')) ?? 'unknown';
+}
+
+/**
+ * Resolve IP válido (IPv4/IPv6) junto com sua origem (`header` | `socket` | `missing`).
+ * Nunca devolve string inválida para colunas Postgres `inet`.
+ */
+export function resolveClientIpWithSource(request: Request): {
+  ip: string | null;
+  source: ClientIpSource;
+} {
+  const real = request.headers.get('x-real-ip')?.trim();
+  if (real && isIP(real) !== 0) {
+    return { ip: real, source: 'header' };
+  }
+  const forwarded = lastForwardedHop(request.headers.get('x-forwarded-for'));
+  if (forwarded && isIP(forwarded) !== 0) {
+    return { ip: forwarded, source: 'header' };
+  }
+  const maybeSocketIp = (request as unknown as { ip?: unknown }).ip;
+  const socketIp = typeof maybeSocketIp === 'string' ? maybeSocketIp.trim() : '';
+  if (socketIp && isIP(socketIp) !== 0) {
+    return { ip: socketIp, source: 'socket' };
+  }
+  return { ip: null, source: 'missing' };
 }
