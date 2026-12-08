@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { withTenant } from "@/db/client";
 import { authorizations } from "@/db/schema";
 import { StatusMark, type StatusKind } from "@/components/ui/status-mark";
+import { AuthorizationDeclare } from "./authorization-declare";
 import { formatDetected } from "@/lib/queries/format";
 
 type AuthState = "active" | "scheduled" | "expired" | "revoked";
@@ -96,6 +97,7 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
         <p className="mt-2 text-body text-alabaster-300">
           Nenhuma autorização declarada para este alvo. Sem ela, nenhuma varredura roda.
         </p>
+        <AuthorizationDeclare assetId={assetId} />
       </section>
     );
   }
