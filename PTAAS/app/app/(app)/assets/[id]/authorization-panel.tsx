@@ -4,6 +4,7 @@ import { withTenant } from "@/db/client";
 import { authorizations } from "@/db/schema";
 import { StatusMark, type StatusKind } from "@/components/ui/status-mark";
 import { AuthorizationDeclare } from "./authorization-declare";
+import { AuthorizationRevoke } from "./authorization-revoke";
 import { formatDetected } from "@/lib/queries/format";
 
 type AuthState = "active" | "scheduled" | "expired" | "revoked";
@@ -146,6 +147,11 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
           <span className="text-alabaster-400">Autorização anterior ao aceite dos Termos: sem carta.</span>
         )}
       </footer>
+
+      {state === "active" ? <AuthorizationRevoke assetId={assetId} /> : null}
+      {state === "expired" || state === "revoked" ? (
+        <AuthorizationDeclare assetId={assetId} />
+      ) : null}
     </section>
   );
 }

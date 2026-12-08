@@ -243,3 +243,78 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return internalError();
   }
 }
+
+/**
+ * Revoga a autorização vigente do ativo. O histórico fica (os runs que apontam
+ * para uma autorização antiga continuam explicáveis); o que cessa é o direito de
+ * disparar a partir de agora. Sem este handler a rota respondia 405 e o cliente
+ * não tinha como retirar a autorização que deu (E2E-03).
+ */
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    requireCsrf(request);
+  } catch (err) {
+    if (err instanceof CsrfError) return apiError('forbidden', err.message, 403);
+    throw err;
+  }
+
+  const params = await parseParams(context.params, paramsSchema);
+  if (!params.ok) return params.response;
+  const assetId = params.data.id;
+
+  let userId: string;
+  let orgId: string;
+  try {
+    const auth = await requireRequestAuth(request);
+    if (auth.via !== 'session') {
+      return apiError('forbidden', 'Revogar autorização exige sessão de usuário', 403);
+    }
+    userId = auth.userId;
+    orgId = auth.orgId;
+  } catch (err) {
+    if (err instanceof UnauthorizedError) return unauthorized();
+    throw err;
+  }
+
+  try {
+    const revoked = await withTenant(orgId, async (tx) => {
+      const [asset] = await tx
+        .select({ id: assets.id })
+        .from(assets)
+        .where(and(eq(assets.id, assetId), eq(assets.orgId, orgId)))
+        .limit(1);
+      if (!asset) throw new NotFound();
+
+      const rows = await tx
+        .update(authorizations)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(authorizations.assetId, assetId),
+            eq(authorizations.orgId, orgId),
+            isNull(authorizations.revokedAt),
+          ),
+        )
+        .returning({ id: authorizations.id });
+
+      await append(
+        {
+          orgId,
+          actorId: userId,
+          action: 'authorization.revoked',
+          payload: { assetId, revoked: rows.length },
+        },
+        tx,
+      );
+      return rows.length;
+    });
+
+    return NextResponse.json(
+      { ok: true, revoked },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (err) {
+    if (err instanceof NotFound) return notFound('Asset not found');
+    return internalError();
+  }
+}

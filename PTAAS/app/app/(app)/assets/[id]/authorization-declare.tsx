@@ -64,14 +64,15 @@ export function AuthorizationDeclare({ assetId }: { assetId: string }) {
         router.refresh();
         return;
       }
+      // apiError espalha o extra no topo do corpo ({code, message, ...extra}), não em `detail`.
       const body = (await response.json().catch(() => null)) as
-        | { code?: string; message?: string; detail?: { acceptAt?: string; field?: string } }
+        | { code?: string; message?: string; acceptAt?: string; field?: string }
         | null;
       setFailure({
         code: body?.code ?? "error",
         message: body?.message ?? "Não foi possível declarar a autorização.",
-        acceptAt: body?.detail?.acceptAt,
-        field: body?.detail?.field,
+        acceptAt: body?.acceptAt,
+        field: body?.field,
       });
     } catch {
       setFailure({ code: "network", message: "Falha de rede. Tente outra vez." });
