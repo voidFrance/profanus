@@ -94,6 +94,13 @@ Um motor que não se mede não sabe se melhorou. O F4 dá-lhe um alvo com rótul
 - **No relatório** — `report.md` tem a secção `## Métricas` e o `run.json` o campo `metrics`
   (`Run.metrics`): achados por severidade, testemunhos OK/total, classes cobertas, achados
   com evidência e o que ficou **n/d** (n/d ≠ 0).
+- **Modos do laudo** — o padrão é `cliente`: cada achado abre com causa provável, impacto de
+  negócio, ação para o desenvolvimento e critério de validação; métricas, metodologia e
+  evidências ficam recolhidas em `<details>`. `PROFANUS_REPORT_MODE=dev` (ou
+  `PROFANUS_ENV=development`/`NODE_ENV=development`) volta ao formato técnico completo,
+  com diagnóstico, ATT&CK/Sigma/NIST, requisição e reprodução à vista. O modo explícito
+  `PROFANUS_REPORT_MODE=cliente` vence o `NODE_ENV`; `report.json`/`report.sarif` levam
+  `modo` e o guia por achado.
 
 ## O que mudou no F5 (o explorador)
 
