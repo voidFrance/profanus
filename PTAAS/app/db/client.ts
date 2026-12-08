@@ -45,3 +45,21 @@ export async function withTenant<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Lookup máquina-a-máquina (rotas /api/internal/* já autenticadas por HMAC): abre uma
+ * transação com `app.operator = 'on'`, que as policies `*_operator_lookup` aceitam para
+ * SELECT em assets/runs. Serve só para descobrir a org de um id; o resto passa por
+ * withTenant(orgId).
+ */
+export async function withOperatorLookup<T>(fn: (tx: DbTransaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    // app.org_id sentinela: sem isto, app_org_id() IS NULL ativaria as policies
+    // users_auth_lookup/api_keys_auth_lookup e este contexto leria todas as orgs.
+    await tx.execute(
+      sql`SELECT set_config('app.org_id', '00000000-0000-0000-0000-000000000000', true)`,
+    );
+    await tx.execute(sql`SELECT set_config('app.operator', 'on', true)`);
+    return fn(tx);
+  });
+}

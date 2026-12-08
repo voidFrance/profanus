@@ -515,7 +515,7 @@ export const creditPayments = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => orgs.id, { onDelete: 'cascade' }),
-    /** abacatepay | mercadopago | stripe */
+    /** mercadopago | stripe */
     gateway: text('gateway').notNull(),
     gatewayPaymentId: text('gateway_payment_id').notNull(),
     packageCode: text('package_code').references(() => creditPackages.code),
@@ -571,7 +571,7 @@ export const deliveries = pgTable(
     email: text('email').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }).defaultNow().notNull(),
     /** sent | failed */
-    state: text('state').notNull(),
+    state: text('state').$type<'sent' | 'failed'>().notNull(),
     error: text('error'),
     providerId: text('provider_id'),
   },
