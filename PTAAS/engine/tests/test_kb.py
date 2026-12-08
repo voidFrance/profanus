@@ -127,3 +127,13 @@ class NoKBTests(unittest.TestCase):
         self.assertEqual(report["base_conhecimento"]["nos"], 0)
         self.assertEqual(report["base_conhecimento"]["arestas"], 0)
         kbmod.KB.reset()
+
+    def test_profanus_kb_ausente_nao_usa_grafo_de_desenvolvimento(self) -> None:
+        with mock.patch.dict(os.environ, {"PROFANUS_KB": "/tmp/profanus-kb-ausente/graph.json"}):
+            kbmod.KB.reset()
+            self.assertIsNone(kbmod.KB.get())
+            tmp = tempfile.mkdtemp()
+            e5_report.run(_ctx(tmp))
+            md = _read(tmp)
+        self.assertIn("análise degradada", md)
+        kbmod.KB.reset()
