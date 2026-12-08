@@ -174,21 +174,28 @@ async function requestState(requestId: string): Promise<{ state: string; run_id:
   );
 }
 
-/** Passo do cliente: POST /api/runs só abre o pedido (202) e nunca grava run. */
+/** Passo do cliente: em modo operator, POST /api/runs só abre o pedido (202) e nunca grava run. */
 async function requestRun(assetId: string, token = apiToken): Promise<string> {
-  const { status, body } = await json(
-    await runsPost(
-      new Request('https://app.profanus.test/api/runs', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ assetId, profile: 'quick' }),
-      }),
-    ),
-  );
-  assert.equal(status, 202, JSON.stringify(body));
-  assert.equal(body.state, 'requested');
-  assert.deepEqual(await runsOf(assetId), [], 'pedido do cliente não cria run');
-  return body.requestId as string;
+  const prevApproval = process.env.PROFANUS_RUN_APPROVAL;
+  process.env.PROFANUS_RUN_APPROVAL = 'operator';
+  try {
+    const { status, body } = await json(
+      await runsPost(
+        new Request('https://app.profanus.test/api/runs', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ assetId, profile: 'quick' }),
+        }),
+      ),
+    );
+    assert.equal(status, 202, JSON.stringify(body));
+    assert.equal(body.state, 'requested');
+    assert.deepEqual(await runsOf(assetId), [], 'pedido do cliente não cria run');
+    return body.requestId as string;
+  } finally {
+    if (prevApproval === undefined) delete process.env.PROFANUS_RUN_APPROVAL;
+    else process.env.PROFANUS_RUN_APPROVAL = prevApproval;
+  }
 }
 
 let opSeq = 0;

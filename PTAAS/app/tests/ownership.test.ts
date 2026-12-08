@@ -30,6 +30,7 @@ const SLUG = 'org-autorizacao';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PREV_FLAG = process.env.PROFANUS_REQUIRE_AUTHORIZATION;
 const PREV_HMAC = process.env.PROFANUS_HMAC;
+const PREV_APPROVAL = process.env.PROFANUS_RUN_APPROVAL;
 const SECRET = 'ownership-hmac-secret-32-bytes-ok!';
 
 let apiToken = '';
@@ -204,6 +205,7 @@ test.before(async () => {
   // ser "desligado", os três testes abaixo falham — que é exatamente o ponto.
   delete process.env.PROFANUS_REQUIRE_AUTHORIZATION;
   process.env.PROFANUS_HMAC = SECRET;
+  process.env.PROFANUS_RUN_APPROVAL = 'operator';
   // Org global (sem RLS); a cascata limpa assets, runs, authorizations, api_keys, carteira.
   await pool.query(`DELETE FROM orgs WHERE slug = '${SLUG}'`);
   await pool.query(
@@ -314,5 +316,7 @@ test.after(async () => {
   else process.env.PROFANUS_REQUIRE_AUTHORIZATION = PREV_FLAG;
   if (PREV_HMAC === undefined) delete process.env.PROFANUS_HMAC;
   else process.env.PROFANUS_HMAC = PREV_HMAC;
+  if (PREV_APPROVAL === undefined) delete process.env.PROFANUS_RUN_APPROVAL;
+  else process.env.PROFANUS_RUN_APPROVAL = PREV_APPROVAL;
   await pool.end();
 });
