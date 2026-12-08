@@ -122,16 +122,21 @@ export function AssetActions({
   value,
   verifyToken,
   verifiedAtLabel,
+  ownershipStatus,
 }: {
   assetId: string;
   kind: string;
   value: string;
   verifyToken: string;
   verifiedAtLabel: string | null;
+  ownershipStatus?: "verified" | "expired" | "pending";
 }) {
   const router = useRouter();
   const isDomain = kind === "domain";
-  const [verified, setVerified] = useState(verifiedAtLabel !== null);
+  const isExpired = ownershipStatus === "expired";
+  const [verified, setVerified] = useState(
+    ownershipStatus ? ownershipStatus === "verified" : verifiedAtLabel !== null,
+  );
   const [method, setMethod] = useState<Method>(isDomain ? "dns" : "file");
   const [provider, setProvider] = useState(PROVIDERS[0]?.id ?? "outro");
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
@@ -232,7 +237,9 @@ export function AssetActions({
     <Step n={3} title="Clique em Verificar">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Button onClick={() => void handleVerify()} loading={verifyState === "sending"} size="lg">
-          {verifyState === "pending" || verifyState === "error" ? "Verificar de novo" : "Verificar"}
+          {isExpired || verifyState === "pending" || verifyState === "error"
+            ? "Verificar de novo"
+            : "Verificar"}
         </Button>
         {verifyState === "sending" ? (
           <span className="text-micro text-alabaster-400">Procurando…</span>
@@ -255,6 +262,11 @@ export function AssetActions({
 
   return (
     <section aria-labelledby="ownership-title" className="frame p-5">
+      {isExpired ? (
+        <p role="alert" className="mb-4 border-l-2 border-crit pl-3 text-body text-crit">
+          Prova de posse vencida{verifiedAtLabel ? ` (verificada em ${verifiedAtLabel})` : ""}. Confirme o registro abaixo e clique em Verificar de novo para renovar por 7 dias.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl">
           <h2 id="ownership-title" className="text-h3 font-semibold text-alabaster-100">

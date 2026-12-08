@@ -16,6 +16,20 @@ export interface AssetRunItem {
   critCount: number;
 }
 
+export type OwnershipStatus = 'verified' | 'expired' | 'pending';
+
+/** Distingue posse vigente de prova vencida (TTL de 7 dias) ou ainda pendente. */
+export function ownershipStatusOf(
+  asset: { verifiedAt: Date | null; verificationExpiresAt: Date | null },
+  now: number = Date.now(),
+): OwnershipStatus {
+  if (asset.verifiedAt === null) return 'pending';
+  if (asset.verificationExpiresAt === null || asset.verificationExpiresAt.getTime() <= now) {
+    return 'expired';
+  }
+  return 'verified';
+}
+
 export interface AssetDetail {
   asset: {
     id: string;
@@ -23,6 +37,7 @@ export interface AssetDetail {
     value: string;
     verifyToken: string;
     verifiedAt: Date | null;
+    verificationExpiresAt: Date | null;
     createdAt: Date;
   };
   runs: AssetRunItem[];
@@ -55,6 +70,7 @@ export async function getAssetDetail(
         value: assets.value,
         verifyToken: assets.verifyToken,
         verifiedAt: assets.verifiedAt,
+        verificationExpiresAt: assets.verificationExpiresAt,
         createdAt: assets.createdAt,
       })
       .from(assets)

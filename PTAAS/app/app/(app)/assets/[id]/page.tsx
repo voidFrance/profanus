@@ -7,6 +7,7 @@ import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { PageHeader } from "@/app/(app)/_components/page-header";
 import { ArrowLink } from "@/app/(app)/_components/actions";
 import { OwnershipBadge, RunStatus } from "@/app/(app)/_components/status";
+import { StatusMark } from "@/components/ui/status-mark";
 import { DetailFx } from "@/components/fx/detail-fx";
 import {
   DataTable,
@@ -21,7 +22,7 @@ import { AssetActions } from "./asset-actions";
 import { AssetDelete } from "./asset-delete";
 import { AuthorizationPanel } from "./authorization-panel";
 import { PainelRunStart } from "./painel-run-start";
-import { getAssetDetail } from "./data";
+import { getAssetDetail, ownershipStatusOf } from "./data";
 
 export const metadata: Metadata = { title: "Alvo" };
 
@@ -53,6 +54,7 @@ export default async function AssetDetailPage({
   };
 
   const { asset, runs, findingsCount, critCount } = detail;
+  const ownershipStatus = ownershipStatusOf(asset);
   const verifiedAtLabel = asset.verifiedAt ? formatDetected(asset.verifiedAt) : null;
   const kindLabel = KIND_LABEL[asset.kind] ?? asset.kind;
 
@@ -75,7 +77,11 @@ export default async function AssetDetailPage({
         <div className="bg-void-900 px-4 py-3.5">
           <dt className="font-mono text-micro uppercase text-alabaster-400">Posse</dt>
           <dd className="mt-1.5">
-            <OwnershipBadge verified={asset.verifiedAt !== null} />
+            {ownershipStatus === "expired" ? (
+              <StatusMark kind="error">Prova de posse vencida</StatusMark>
+            ) : (
+              <OwnershipBadge verified={ownershipStatus === "verified"} />
+            )}
           </dd>
         </div>
         <div className="bg-void-900 px-4 py-3.5">
@@ -105,6 +111,7 @@ export default async function AssetDetailPage({
           value={asset.value}
           verifyToken={asset.verifyToken}
           verifiedAtLabel={verifiedAtLabel}
+          ownershipStatus={ownershipStatus}
         />
       </div>
 
