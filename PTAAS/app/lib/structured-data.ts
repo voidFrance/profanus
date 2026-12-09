@@ -86,6 +86,10 @@ export function pentestService() {
         description: plan.pitch,
         url: absoluteUrl("/precos"),
         priceCurrency: "BRL",
+        availability: "https://schema.org/InStock",
+        // `price` direto (mensal) para o rich result de Product; Enterprise fica
+        // só com minPrice na priceSpecification, nunca como preço fechado.
+        ...(plan.priceBrl !== null ? { price: plan.priceBrl } : {}),
         priceSpecification,
       },
     ];
