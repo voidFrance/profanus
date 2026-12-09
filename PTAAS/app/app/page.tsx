@@ -12,23 +12,27 @@ import { Footer } from "@/components/landing/footer";
 import { ScrollProgress } from "@/components/landing/scroll-reveal";
 import { JsonLd } from "@/components/seo/json-ld";
 import { QUESTIONS } from "@/components/landing/faq";
-import { OG_BASE } from "@/lib/site";
+import { OG_BASE, twitterFrom } from "@/lib/site";
 import { faqPage, organizationGraph } from "@/lib/structured-data";
+
+const HOME_TITLE = "Profanus — pentest operado, cada achado com prova";
+const HOME_OG_DESCRIPTION =
+  "Pentest operado, com prova: aponte o domínio, prove a posse e receba cada falha com pedido, resposta e hash.";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Profanus — pentest operado, cada achado com prova",
+    absolute: HOME_TITLE,
   },
   description:
     "Você aponta o domínio e prova a posse por DNS. Um operador roda a varredura e entrega cada falha com pedido, resposta e hash, num relatório assinado. A partir de R$ 99/mês.",
   alternates: { canonical: "/" },
   openGraph: {
     ...OG_BASE,
-    title: "Profanus — pentest operado, cada achado com prova",
-    description:
-      "Pentest operado, com prova: aponte o domínio, prove a posse e receba cada falha com pedido, resposta e hash.",
+    title: HOME_TITLE,
+    description: HOME_OG_DESCRIPTION,
     url: "/",
   },
+  twitter: twitterFrom(HOME_TITLE, HOME_OG_DESCRIPTION),
 };
 
 export default function Home() {

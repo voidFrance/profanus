@@ -48,3 +48,17 @@ export const OG_BASE = {
   siteName: ORG.name,
   images: [OG_IMAGE],
 };
+
+/**
+ * Bloco twitter:* espelhando o Open Graph. O Next não herda twitter de openGraph:
+ * sem isto, uma página com og:* próprio continua a anunciar no X o texto genérico
+ * do layout em vez do título e da descrição da própria página.
+ */
+export function twitterFrom(title: string, description: string) {
+  return {
+    card: "summary_large_image" as const,
+    title,
+    description,
+    images: [OG_IMAGE],
+  };
+}

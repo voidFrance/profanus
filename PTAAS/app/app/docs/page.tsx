@@ -5,8 +5,12 @@ import { CopyButton } from "@/components/docs/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { SiteShell } from "@/app/precos/_components/site-shell";
 import { JsonLd } from "@/components/seo/json-ld";
-import { OG_BASE } from "@/lib/site";
+import { OG_BASE, twitterFrom } from "@/lib/site";
 import { faqPage } from "@/lib/structured-data";
+
+const OG_TITLE = "Documentação · Profanus";
+const OG_DESCRIPTION =
+  "Do cadastro à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.";
 
 export const metadata: Metadata = {
   title: "Documentação",
@@ -15,11 +19,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/docs" },
   openGraph: {
     ...OG_BASE,
-    title: "Documentação · Profanus",
-    description:
-      "Do cadastro à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
+    title: OG_TITLE,
+    description: OG_DESCRIPTION,
     url: "/docs",
   },
+  twitter: twitterFrom(OG_TITLE, OG_DESCRIPTION),
 };
 
 const LIMITS = [

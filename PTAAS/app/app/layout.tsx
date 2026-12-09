@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Chakra_Petch, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider, type Theme } from "@/components/ui/theme";
-import { OG_BASE, publicBaseUrl } from "@/lib/site";
+import { OG_BASE, publicBaseUrl, twitterFrom } from "@/lib/site";
 import "./globals.css";
 
 /**
@@ -29,7 +29,7 @@ const plex = IBM_Plex_Sans({
   display: "swap",
 });
 
-const TITLE = "Profanus — verificação contínua de superfície, com prova";
+const TITLE = "Profanus — pentest operado, cada achado com prova";
 const DESCRIPTION =
   "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefato .md pronto para IA.";
 
@@ -55,12 +55,7 @@ export const metadata: Metadata = {
   creator: "Profanus",
   // Sem canonical nem og:url aqui: herdados, apontariam toda página sem os seus para "/".
   openGraph: { ...OG_BASE, title: TITLE, description: DESCRIPTION },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: ["/og.png?v=2"],
-  },
+  twitter: twitterFrom(TITLE, DESCRIPTION),
   robots: { index: true, follow: true },
 };
 
