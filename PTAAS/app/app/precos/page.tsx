@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteShell } from "./_components/site-shell";
 import { JsonLd } from "@/components/seo/json-ld";
-import { OG_BASE } from "@/lib/site";
+import { OG_BASE, twitterFrom } from "@/lib/site";
 import { pentestService } from "@/lib/structured-data";
 import { Frame } from "@/components/hud/frame";
 import { PLANS, planCreditCount, planCta } from "./plans";
@@ -13,6 +13,10 @@ import {
 } from "./billing";
 import { ProposalForm } from "./_components/proposal-form";
 
+const OG_TITLE = "Preços · Profanus";
+const OG_DESCRIPTION =
+  "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.";
+
 export const metadata: Metadata = {
   title: "Preços",
   description:
@@ -20,11 +24,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/precos" },
   openGraph: {
     ...OG_BASE,
-    title: "Preços · Profanus",
-    description:
-      "Essencial, Contínuo, Operado e Enterprise: alvos, cadência e retenção de evidência. A partir de R$ 99 por mês.",
+    title: OG_TITLE,
+    description: OG_DESCRIPTION,
     url: "/precos",
   },
+  twitter: twitterFrom(OG_TITLE, OG_DESCRIPTION),
 };
 
 export default function PrecosPage() {
