@@ -37,7 +37,7 @@ export function Footer() {
               {ORG.email}
             </a>
             <a href={`https://wa.me/${SALES_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline-offset-[6px] hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember">
-              WhatsApp {formatPhone(SALES_WHATSAPP)}
+              Falar no WhatsApp · {formatPhone(SALES_WHATSAPP)}
             </a>
           </address>
         </div>

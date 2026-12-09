@@ -62,6 +62,13 @@ export function Hero() {
               faria e entrega cada falha com prova, pronta para colar no ticket.
             </p>
 
+            <p
+              {...enter(290)}
+              className="hero-enter mt-4 max-w-[34rem] font-mono text-micro font-medium uppercase tracking-[0.04em] text-alabaster-400"
+            >
+              modo leitura · taxa limitada · escopo por posse comprovada · sem achado, cobertura com hash
+            </p>
+
             <div
               {...enter(320)}
               className="hero-enter mt-7"
@@ -85,12 +92,13 @@ export function Hero() {
               </MagnetSpark>
             </div>
 
-            <p
+            <Link
+              href="/#planos"
               {...enter(380)}
-              className="hero-enter mt-6 font-mono text-micro font-medium tabular-nums uppercase text-alabaster-400"
+              className="hero-enter mt-6 inline-flex font-mono text-micro font-medium uppercase tabular-nums text-alabaster-400 underline-offset-[6px] hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember"
             >
-              a partir de R$ 99/mês · 5 alvos · varredura semanal · relatório assinado
-            </p>
+              a partir de R$ 99/mês · anual com 2 meses grátis · enterprise sob consulta ↗
+            </Link>
           </div>
 
           <div
