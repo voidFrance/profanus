@@ -11,7 +11,7 @@ title = "Profanus"
 useDefault = true
 
 [allowlist]
-description = "Fixtures deliberados: tokens de mock, JWT alg:none, senha de teste do engine, placeholder do exemplo e a password QA antiga (hoje vem de PROFANUS_QA_PASSWORD)."
+description = "Fixtures deliberados: tokens de mock, JWT alg:none, senha de teste do engine e placeholder do exemplo."
 paths = [
   # Tokens de demonstração da UI (profanus-verify=...), não abrem nada.
   '''PTAAS/app/app/\(app\)/mock\.ts''',
@@ -23,8 +23,9 @@ paths = [
   '''PTAAS/app/\.env\.example''',
   # SECRET_HARD é o caso de teste do laboratório do engine.
   '''PTAAS/engine/tests/lab2\.py''',
-  # A password QA vivia aqui; o histórico ainda a tem. HEAD já não.
-  '''PTAAS/app/scripts/smoke-credits\.ts''',
+  # Senhas de teste em ficheiros de teste: não abrem serviço nenhum.
+  '''PTAAS/app/tests/[^/]+\.test\.ts''',
+  '''PTAAS/worker/tests/[^/]+\.test\.mjs''',
   # Artefactos de build e temporários (gitignored): a chave que o Next inlina
   # no manifesto é do build local, não um segredo versionado.
   '''PTAAS/app/\.next[^/]*/''',

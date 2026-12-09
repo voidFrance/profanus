@@ -14,6 +14,8 @@ out/
 PTAAS/app/tmp/
 PTAAS/app/.opencode/
 .codegraph/
+# Pesquisa local (prints e notas): não versionar
+research/
 
 # Python
 __pycache__/
