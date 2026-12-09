@@ -35,6 +35,11 @@
 profanus.com.br, www.profanus.com.br {
 	encode zstd gzip
 
+	# www -> apex: 301 permanente, preservando caminho e query. O apex é o
+	# canônico; sem isto, www serve 200 idêntico (conteúdo duplicado).
+	@www host www.profanus.com.br
+	redir @www https://profanus.com.br{uri} permanent
+
 	# Tokens em query/path nunca podem ir para o access log.
 	@token_paths path /redefinir /api/auth/verify-email /p/* /i/*
 	log_skip @token_paths
