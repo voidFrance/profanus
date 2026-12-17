@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { Frame } from "@/components/hud/frame";
-import { BrandLockup } from "@/components/auth/brand-lockup";
 import { RegisterForm } from "@/components/auth/register-form";
 import { currentTerms } from "@/lib/consent";
 
@@ -19,17 +17,14 @@ export default async function RegisterPage() {
   const [terms, privacy] = await Promise.all([currentTerms("terms"), currentTerms("privacy")]);
   return (
     <AuthShell>
-      <Frame className="w-full">
-      <section aria-labelledby="register-title" className="p-5 md:p-8">
-        <BrandLockup />
-
+      <section aria-labelledby="register-title">
         <h1
           id="register-title"
-          className="mt-6 font-display text-h2 uppercase text-alabaster-100"
+          className="text-balance text-[40px] font-semibold leading-[44px] tracking-[-0.03em] text-alabaster-100"
         >
           Criar organização
         </h1>
-        <p className="mt-2 text-body text-alabaster-300">
+        <p className="mt-3 text-base leading-6 text-alabaster-300">
           Uma conta por organização. Quem cria fica como proprietário da conta.
         </p>
 
@@ -39,13 +34,12 @@ export default async function RegisterPage() {
           Já tem conta?{" "}
           <Link
             href="/login"
-            className="text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+            className="inline-flex min-h-11 items-center text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
           >
             Entrar
           </Link>
         </p>
       </section>
-      </Frame>
     </AuthShell>
   );
 }

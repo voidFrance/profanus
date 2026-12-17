@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import ClickSpark from "@/components/vendor/click-spark-rb";
-import Magnet from "@/components/vendor/magnet-rb";
 import { readToken } from "@/components/webgl/webgl-gate";
 
 function useEmberSparks(): string[] {
@@ -34,18 +33,5 @@ export function Spark({ children, className = "inline-flex !h-auto !w-fit" }: { 
     >
       {children}
     </ClickSpark>
-  );
-}
-
-/**
- * CTA principal: faísca + atração de no máximo 4px ao ponteiro fino.
- * Exceção ao §12 (Magnetic descartado) só para os dois CTAs de conversão.
- * Toque e movimento reduzido: o vendor não move.
- */
-export function MagnetSpark({ children }: { children: ReactNode }) {
-  return (
-    <Magnet padding={40} magnetStrength={6} maxOffset={4} spring={{ stiffness: 260, damping: 22, mass: 1 }}>
-      <Spark>{children}</Spark>
-    </Magnet>
   );
 }

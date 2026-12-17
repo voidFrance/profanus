@@ -23,7 +23,15 @@ const config: NextConfig = {
           key: "Permissions-Policy",
           value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
         }
-      ] }
+      ] },
+    {
+      source: "/og.png",
+      headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+    },
+    {
+      source: "/icon.svg",
+      headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+    },
   ]
 };
 

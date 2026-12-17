@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { currentTerms, hasCurrentConsent, legalDocument, type LegalKind } from "@/lib/consent";
 import { ConsentAcceptForm } from "./consent-accept-form";
 import { LegalMarkdown } from "./legal-markdown";
+import { OG_BASE, OG_IMAGE } from "@/lib/site";
 
 const LEGAL_PATH: Record<LegalKind, string> = {
   terms: "/termos",
@@ -24,10 +25,25 @@ export const LEGAL_TITLE: Record<LegalKind, string> = {
 /** O <title> carrega a versão servida: quem imprime a página leva a versão junto. */
 export async function legalMetadata(kind: LegalKind): Promise<Metadata> {
   const current = await currentTerms(kind);
+  const title = `${LEGAL_TITLE[kind]} · versão ${current.version}`;
+  const description = LEGAL_DESCRIPTION[kind];
+  const path = LEGAL_PATH[kind];
   return {
-    title: `${LEGAL_TITLE[kind]} · versão ${current.version}`,
-    description: LEGAL_DESCRIPTION[kind],
-    alternates: { canonical: LEGAL_PATH[kind] },
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      ...OG_BASE,
+      title: `${title} · Profanus`,
+      description,
+      url: path,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} · Profanus`,
+      description,
+      images: [OG_IMAGE.url],
+    },
     robots: { index: true, follow: true },
   };
 }
@@ -52,7 +68,7 @@ export async function LegalPage({ kind }: { kind: LegalKind }) {
     <SiteShell>
       <article
         aria-label={LEGAL_TITLE[kind]}
-        className="mx-auto flex w-full max-w-[720px] flex-col gap-5 px-4 pb-13 pt-24 md:px-6 lg:pt-32"
+        className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-5 py-13 lg:px-8 lg:py-[104px]"
       >
         <LegalMarkdown source={doc.body} />
 
@@ -61,7 +77,7 @@ export async function LegalPage({ kind }: { kind: LegalKind }) {
             aria-labelledby="accept-title"
             className="mt-8 flex flex-col gap-5 border border-void-700 bg-void-900 p-5 md:p-8"
           >
-            <h2 id="accept-title" className="font-display text-h3 uppercase text-alabaster-100">
+            <h2 id="accept-title" className="text-2xl font-semibold tracking-[-0.02em] text-alabaster-100">
               Aceite pendente
             </h2>
             <p className="text-body text-alabaster-300">

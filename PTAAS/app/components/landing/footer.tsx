@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wordmark } from "@/components/brand/wordmark";
+import { BrandLockup } from "@/components/auth/brand-lockup";
 import { SALES_WHATSAPP } from "@/lib/sales";
 import { ORG } from "@/lib/site";
 
@@ -26,9 +26,7 @@ export function Footer() {
     <footer className="border-t border-void-700 px-4 py-8 md:px-5 lg:px-8">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
-          <Link href="/" aria-label="Profanus — início" className="inline-flex w-fit items-center">
-            <Wordmark size={112} />
-          </Link>
+          <BrandLockup className="w-fit min-h-11" />
           <p className="font-mono text-micro text-alabaster-400">
             © 2026 {ORG.name} · CNPJ {ORG.cnpj} · verificação apenas com posse comprovada
           </p>

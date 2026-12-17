@@ -4,24 +4,24 @@ import { SectionShell } from "@/components/landing/section-shell";
 /** Também alimenta o FAQPage da home: o JSON-LD repete o texto visível, letra por letra. */
 export const QUESTIONS = [
   {
-    question: "O que é testado?",
+    question: "O que vem no relatório de pentest?",
     answer:
-      "Superfície HTTP e APIs, autenticação e sessão, injeção e parsing, lógica de negócio e dependências expostas. Tudo em modo leitura, com taxa limitada: se um teste exigir escrever no seu sistema, ele não roda. Sem varredura destrutiva, sem credential stuffing, sem post-exploitation fora do escopo autorizado.",
+      "O relatório mostra o que foi verificado e reúne as evidências de cada falha por gravidade. Mesmo quando nenhuma falha aparece, você recebe o registro da cobertura e do horário da verificação.",
   },
   {
-    question: "Como a posse é confirmada?",
+    question: "Qual plano atende à minha equipe?",
     answer:
-      "Com um registro TXT em _profanus.<domínio> ou um arquivo em /.well-known/profanus-verify.txt. Sem posse confirmada, nenhum pedido é enviado.",
+      "O Essencial cobre até 5 alvos, com verificação semanal e histórico de 90 dias. O Contínuo cobre até 20 alvos, com verificação diária e histórico de 180 dias.",
   },
   {
-    question: "E se não houver achados?",
+    question: "Posso contar com alguém para acompanhar as correções?",
     answer:
-      "A varredura entrega cobertura, horário e hash mesmo sem achado. Ausência de achado é um resultado, não um silêncio.",
+      "No plano Operado, um especialista dedicado revisa as falhas críticas e acompanha as correções com sua equipe. O plano cobre até 100 alvos, com verificações a cada 6 horas.",
   },
   {
-    question: "Quem vê a evidência?",
+    question: "O teste começa assim que eu crio a conta?",
     answer:
-      "Só a sua organização. O prazo de retenção depende do plano; o .md é determinístico e pode ser reproduzido.",
+      "Não. Depois do cadastro, você confirma que controla o domínio. Só então pode solicitar a verificação.",
   },
 ] as const;
 
@@ -35,8 +35,7 @@ export function Faq() {
         style={{ "--d": 1 } as CSSProperties}
         className="font-display text-h2 font-bold uppercase text-alabaster-100"
       >
-        Perguntas.
-        <span className="block text-ember-text">Respostas curtas.</span>
+        Perguntas frequentes
       </h2>
 
       <div className="faq-list mt-8 max-w-3xl border-t border-void-700">

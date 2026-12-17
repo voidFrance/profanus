@@ -6,6 +6,7 @@ import {
   normalizeSeverity,
   type SeverityCounts,
 } from '@/lib/queries/shared';
+import { listRuns, type RunListItem } from '@/lib/queries/runs';
 
 export type Severity = 'crit' | 'high' | 'med' | 'low';
 
@@ -78,6 +79,8 @@ export interface DashboardData {
   lastRun: DashboardRun | null;
   /** Mesma agregação de findings, sem uma segunda consulta para o modo CEO. */
   severityCounts: SeverityCounts;
+  /** Ultimas varreduras com veredito, para o painel do cliente. */
+  recentRuns: RunListItem[];
 }
 
 /**
@@ -86,7 +89,7 @@ export interface DashboardData {
  * As contagens de achados não têm estado no schema: abertos = todos os registados.
  */
 export async function loadDashboard(orgId: string): Promise<DashboardData> {
-  return withTenant(orgId, async (tx) => {
+  const base = await withTenant(orgId, async (tx) => {
     const assetRows = await tx
       .select({
         id: assets.id,
@@ -189,4 +192,10 @@ export async function loadDashboard(orgId: string): Promise<DashboardData> {
       severityCounts,
     };
   });
+
+  // Uma ida a mais ao banco, mas a lista de varreduras vem da MESMA consulta da pagina
+  // /runs: o painel nao pode ter uma segunda definicao de achado ou veredito.
+  const recentRuns = await listRuns(orgId, { limit: 6 });
+
+  return { ...base, recentRuns };
 }

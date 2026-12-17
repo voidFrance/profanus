@@ -7,6 +7,7 @@ import { OwnershipBadge, RunStatus, SeverityBadge, StalledRunStatus } from "@/ap
 import { CallChip } from "@/components/ui/call-chip";
 import { SeverityGlyph, StatusGlyph } from "@/components/ui/status-mark";
 import { RerunButton } from "./rerun-button";
+import { RunsTable } from "@/app/(app)/runs/_components/runs-table";
 import { KIND_LABEL } from "@/app/(app)/assets/labels";
 import type { DashboardAsset, DashboardData, DashboardRun } from "../data";
 
@@ -44,58 +45,52 @@ function FailedRunAlert({ run }: { run: DashboardRun }) {
   );
 }
 
-function LastRunPanel({ run }: { run: DashboardRun | null }) {
-  const state = run ? normalizeRunState(run.state) : null;
+function LastRunPanel({ run }: { run: DashboardRun }) {
+  const state = normalizeRunState(run.state);
   return (
     <section aria-labelledby="last-run-title" className="frame frame-square">
       <header className="flex items-center justify-between gap-4 border-b border-void-700 px-4 py-3">
         <h2 id="last-run-title" className="text-h3 font-semibold text-alabaster-100">
           Última varredura
         </h2>
-        {run ? <ArrowLink href={`/runs/${run.id}` as Route}>Abrir varredura</ArrowLink> : null}
+        <ArrowLink href={`/runs/${run.id}` as Route}>Abrir varredura</ArrowLink>
       </header>
 
-      {run ? (
-        <div className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {state && isRunUnresponsive(state, run.startedAt, Date.now()) ? (
-              <StalledRunStatus startedAt={run.startedAt} />
-            ) : state === "running" ? (
-              <CallChip
-                status="running"
-                name="varredura"
-                startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
-              />
-            ) : (
-              <RunStatus state={state ?? "pending"} />
-            )}
-            <span className="min-w-0 truncate font-mono text-body text-alabaster-100" title={run.assetValue}>
-              {run.assetValue}
-            </span>
-          </div>
-          <dl className="flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
-            <div>
-              <dt className="font-mono text-micro uppercase text-alabaster-400">Início</dt>
-              <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">{formatDetected(run.startedAt)}</dd>
-            </div>
-            <div>
-              <dt className="font-mono text-micro uppercase text-alabaster-400">Duração</dt>
-              <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">{formatDuration(run.startedAt, run.finishedAt)}</dd>
-            </div>
-            <div>
-              <dt className="font-mono text-micro uppercase text-alabaster-400">Achados</dt>
-              <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">
-                {run.findingsCount}
-                {run.critCount > 0 ? <span className="text-sev-critical"> · {run.critCount} crit.</span> : null}
-              </dd>
-            </div>
-          </dl>
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {state && isRunUnresponsive(state, run.startedAt, Date.now()) ? (
+            <StalledRunStatus startedAt={run.startedAt} />
+          ) : state === "running" ? (
+            <CallChip
+              status="running"
+              name="varredura"
+              startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
+            />
+          ) : (
+            <RunStatus state={state ?? "pending"} />
+          )}
+          <span className="min-w-0 truncate font-mono text-body text-alabaster-100" title={run.assetValue}>
+            {run.assetValue}
+          </span>
         </div>
-      ) : (
-        <p className="p-4 text-body text-alabaster-400">
-          Ainda sem varreduras. A primeira começa depois de você confirmar a posse de um alvo.
-        </p>
-      )}
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
+          <div>
+            <dt className="font-mono text-micro uppercase text-alabaster-400">Início</dt>
+            <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">{formatDetected(run.startedAt)}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-micro uppercase text-alabaster-400">Duração</dt>
+            <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">{formatDuration(run.startedAt, run.finishedAt)}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-micro uppercase text-alabaster-400">Achados</dt>
+            <dd className="mt-1 whitespace-nowrap font-mono text-body text-alabaster-100">
+              {run.findingsCount}
+              {run.critCount > 0 ? <span className="text-sev-critical"> · {run.critCount} crit.</span> : null}
+            </dd>
+          </div>
+        </dl>
+      </div>
     </section>
   );
 }
@@ -152,10 +147,10 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="pf-dashboard space-y-5">
       {lastRunFailed && data.lastRun ? <FailedRunAlert run={data.lastRun} /> : null}
 
-      <ul aria-label="Resumo da superfície" className="frame frame-square grid grid-cols-2 sm:grid-cols-4">
+      <ul aria-label="Resumo da superfície" className="frame frame-square grid grid-cols-2 overflow-hidden sm:grid-cols-4">
         {hud.map((item, index) => (
           <li
             key={item.label}
@@ -169,11 +164,11 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
           >
             <Link
               href={item.href}
-              className="flex h-full flex-col items-center justify-start gap-2 px-4 py-4 text-center transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
+              className="flex h-full flex-col items-start justify-start gap-3 p-4 text-left sm:p-5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 active:bg-void-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
             >
               {/* Ordem de leitura de um indicador: o quê, quanto, o que significa. Mesmas três linhas em todos. */}
-              <span className={`hud-micro ${item.alert ? "text-sev-critical" : ""}`}>{item.label}</span>
-              <span className={`my-1 font-display text-h2 font-bold leading-none tabular-nums [text-box:trim-both_cap_alphabetic] ${item.tone}`}>
+              <span className={`font-mono text-micro tracking-normal ${item.alert ? "text-sev-critical" : "text-alabaster-300"}`}>{item.label}</span>
+              <span className={`my-1 max-w-full wrap-anywhere font-text text-h2 font-semibold leading-none tabular-nums [text-box:trim-both_cap_alphabetic] ${item.tone}`}>
                 {item.value}
               </span>
               <span className={`text-micro tracking-normal tabular-nums ${item.alert ? "text-sev-critical/80" : "text-alabaster-400"}`}>
@@ -184,56 +179,68 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
         ))}
       </ul>
 
-      <section
-        aria-labelledby="queue-title"
-        className={`frame ${data.attention.length > 0 ? "" : "frame-square"}`}
-      >
-        <header className="flex items-center justify-between gap-4 border-b border-void-700 px-4 py-3">
-          <h2 id="queue-title" className="text-h3 font-semibold text-alabaster-100">
-            Fila de ação
-          </h2>
-          <ArrowLink href={"/findings?severidade=crit" as Route}>Ver críticos</ArrowLink>
-        </header>
+      <div className="pf-dashboard-priority">
+        <section
+          aria-labelledby="queue-title"
+          className={`frame ${data.attention.length > 0 ? "" : "frame-square"}`}
+        >
+          <header className="flex items-center justify-between gap-4 border-b border-void-700 px-4 py-3">
+            <h2 id="queue-title" className="text-h3 font-semibold text-alabaster-100">
+              Fila de ação
+            </h2>
+            {data.critFindings > 0 ? (
+              <ArrowLink href={"/findings?severidade=crit" as Route}>Ver críticos</ArrowLink>
+            ) : (
+              <ArrowLink href="/findings">Ver achados</ArrowLink>
+            )}
+          </header>
 
-        {data.attention.length > 0 ? (
-          <ul className="divide-y divide-void-700">
-            {data.attention.map((finding) => (
-              <li key={finding.id}>
-                <Link
-                  href={`/findings/${finding.id}` as Route}
-                  className="group flex items-center gap-3 px-4 py-3 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 active:bg-void-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
-                >
-                  <SeverityGlyph kind="crit" />
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-pretty text-body font-medium text-alabaster-100">
-                      {finding.title}
+          {data.attention.length > 0 ? (
+            <ul className="divide-y divide-void-700">
+              {data.attention.map((finding) => (
+                <li key={finding.id}>
+                  <Link
+                    href={`/findings/${finding.id}` as Route}
+                    className="group flex items-center gap-3 px-4 py-3 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 active:bg-void-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
+                  >
+                    <SeverityGlyph kind="crit" />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 wrap-anywhere text-pretty text-body font-medium text-alabaster-100">
+                        {finding.title}
+                      </span>
+                      <span
+                        title={finding.assetValue}
+                        className="mt-2 block truncate font-mono text-micro tracking-normal text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-smooth group-hover-fine:text-alabaster-100 group-focus-visible:text-alabaster-100"
+                      >
+                        {finding.assetValue}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono text-micro tracking-normal tabular-nums text-alabaster-400">
+                      <time dateTime={new Date(finding.detectedAt).toISOString()}>{formatAge(finding.detectedAt, now)}</time>
                     </span>
                     <span
-                      title={finding.assetValue}
-                      className="mt-2 block truncate font-mono text-micro tracking-normal text-alabaster-300 transition-colors duration-(--motion-dur-2) ease-smooth group-hover-fine:text-alabaster-100 group-focus-visible:text-alabaster-100"
+                      aria-hidden="true"
+                      className="text-alabaster-400 transition-[translate,color] duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-1 group-hover-fine:text-alabaster-100 group-focus-visible:translate-x-1 group-focus-visible:text-alabaster-100 motion-reduce:transition-colors motion-reduce:group-hover-fine:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
                     >
-                      {finding.assetValue}
+                      →
                     </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-micro tracking-normal tabular-nums text-alabaster-400">
-                    <time dateTime={new Date(finding.detectedAt).toISOString()}>{formatAge(finding.detectedAt, now)}</time>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="text-alabaster-400 transition-[translate,color] duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-1 group-hover-fine:text-alabaster-100 group-focus-visible:translate-x-1 group-focus-visible:text-alabaster-100 motion-reduce:transition-colors motion-reduce:group-hover-fine:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
-                  >
-                    →
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-4 py-5 text-body text-alabaster-400">Nenhum achado crítico aberto.</p>
-        )}
-      </section>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-5 text-body text-alabaster-400">
+              {!data.lastRun && !data.openFindings
+                ? data.verifiedCount > 0
+                  ? "A posse foi confirmada. A equipe agendará a primeira varredura."
+                  : "Confirme a posse de um alvo para que a equipe possa agendar a primeira varredura."
+                : "Nenhum achado crítico aberto."}
+            </p>
+          )}
+        </section>
 
-      {lastRunFailed ? null : <LastRunPanel run={data.lastRun} />}
+        {!lastRunFailed && data.lastRun ? <LastRunPanel run={data.lastRun} /> : null}
+      </div>
 
       <section
         aria-labelledby="targets-title"
@@ -252,9 +259,9 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
               <li key={asset.id}>
                 <Link
                   href={`/assets/${asset.id}` as Route}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:bg-void-850 active:bg-void-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot"
                 >
-                  <span className="min-w-0 flex-1 truncate font-mono text-body text-alabaster-100" title={asset.value}>
+                  <span className="min-w-0 basis-full truncate font-mono text-body sm:flex-1 text-alabaster-100" title={asset.value}>
                     {asset.value}
                   </span>
                   <span className="hidden font-mono text-micro uppercase text-alabaster-400 sm:inline">
@@ -272,6 +279,20 @@ export function DevView({ data, runningNow, targets }: DevViewProps) {
           })}
         </ul>
       </section>
+
+      {data.recentRuns.length > 0 ? (
+        <section aria-labelledby="dev-runs-title" className="space-y-4">
+          <header className="flex items-center justify-between gap-4">
+            <h2 id="dev-runs-title" className="text-h3 font-semibold text-alabaster-100">
+              Últimas varreduras
+            </h2>
+            <ArrowLink href="/runs">Ver todas</ArrowLink>
+          </header>
+          <div className="mt-3">
+            <RunsTable runs={data.recentRuns} now={now} variant="compact" />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

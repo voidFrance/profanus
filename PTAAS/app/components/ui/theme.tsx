@@ -79,14 +79,14 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     <div className={`inline-flex items-center gap-2 ${className}`}>
       <span
         id={labelId}
-        className="font-mono text-micro font-medium uppercase text-alabaster-400"
+        className="font-mono text-micro font-medium uppercase text-alabaster-400 max-[359px]:sr-only"
       >
         Tema
       </span>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="inline-flex h-8 items-center border border-void-700 bg-void-900 p-0.5"
+        className="inline-flex min-h-11 items-center border border-void-700 bg-void-900 p-0.5"
       >
         {options.map((value, index) => {
           const active = value === theme;
@@ -103,7 +103,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
               onClick={() => select(value)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={[
-                "h-7 px-2 font-mono text-micro font-medium uppercase transition-colors duration-(--motion-dur-2) ease-smooth focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember",
+                "min-h-11 px-3 font-mono text-micro font-medium uppercase transition-colors duration-(--motion-dur-2) ease-smooth focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember",
                 active
                   ? "bg-ember-wash text-text-primary"
                   : "text-text-meta hover-fine:text-text-primary",
@@ -115,5 +115,17 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         })}
       </div>
     </div>
+  );
+}
+export function ThemeSwitch() {
+  const theme = use(ThemeContext);
+  const select = use(ThemeActions);
+  const dark = theme === "dark";
+  return (
+    <button type="button" className="pf-theme-switch" aria-label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={() => select(dark ? "light" : "dark")}>
+      <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" aria-hidden="true">
+        {dark ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></> : <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>}
+      </svg>
+    </button>
   );
 }

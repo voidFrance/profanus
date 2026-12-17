@@ -5,21 +5,10 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
 import { PrimaryLink } from "@/app/(app)/_components/actions";
-import { RunStatus, StalledRunStatus } from "@/app/(app)/_components/status";
-import {
-  DataTable,
-  DataTbody,
-  DataTd,
-  DataTh,
-  DataThead,
-  DataTr,
-} from "@/app/(app)/_components/table";
-import { ExitChip, runExitCode } from "@/components/fx/exit-chip";
-import { CallChip } from "@/components/ui/call-chip";
+import { RunsTable } from "@/app/(app)/runs/_components/runs-table";
 import { getSession } from "@/lib/auth";
-import { formatDetected, formatDuration } from "@/lib/queries/format";
 import { listRuns } from "@/lib/queries/runs";
-import { RUN_STATES, isRunUnresponsive, type RunState } from "@/lib/queries/shared";
+import { RUN_STATES, type RunState } from "@/lib/queries/shared";
 
 export const metadata: Metadata = { title: "Varreduras" };
 
@@ -61,7 +50,12 @@ export default async function RunsPage({
       <PageHeader
         title="Varreduras"
         description="Execuções por alvo, com estado, duração e achados confirmados."
-        action={<RefreshButton label="Atualizar lista de varreduras" />}
+        action={
+          <span className="flex items-center gap-2">
+            <PrimaryLink href="/assets">Nova varredura</PrimaryLink>
+            <RefreshButton label="Atualizar lista de varreduras" />
+          </span>
+        }
       />
 
       <nav
@@ -92,9 +86,7 @@ export default async function RunsPage({
       {runs.length === 0 ? (
         <EmptyState
           title={
-            stateFilter
-              ? "Nenhuma varredura neste estado"
-              : "Sem varreduras registradas"
+            stateFilter ? "Nenhuma varredura neste estado" : "Sem varreduras registradas"
           }
           description={
             stateFilter
@@ -111,72 +103,7 @@ export default async function RunsPage({
           }
         />
       ) : (
-        <DataTable aria-label="Lista de varreduras" minWidth={760}>
-          <DataThead>
-            <DataTr>
-              <DataTh>Estado</DataTh>
-              <DataTh>Alvo</DataTh>
-              <DataTh>Início</DataTh>
-              <DataTh>Duração</DataTh>
-              <DataTh>Achados</DataTh>
-            </DataTr>
-          </DataThead>
-          <DataTbody>
-            {runs.map((run) => {
-              const exitCode = runExitCode(run.counters);
-              const stalled = isRunUnresponsive(run.state, run.startedAt, now);
-              return (
-                <DataTr
-                  key={run.id}
-                  className="relative h-12 active:bg-void-800 has-[:focus-visible]:bg-void-850"
-                >
-                  <DataTd className="py-0">
-                    <span className="flex items-center gap-2.5">
-                    {stalled ? (
-                      <StalledRunStatus startedAt={run.startedAt} />
-                    ) : run.state === "running" ? (
-                      <CallChip
-                        status="running"
-                        name="varredura"
-                        startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
-                      />
-                    ) : (
-                      <RunStatus state={run.state} />
-                    )}
-                    {exitCode === null ? null : <ExitChip code={exitCode} />}
-                    </span>
-                  </DataTd>
-                  <DataTd className="max-w-64 py-0">
-                    <Link
-                      href={`/runs/${run.id}` as Route}
-                      title={run.assetValue}
-                      className="block truncate text-body font-medium text-alabaster-100 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ember"
-                    >
-                      {run.assetValue}
-                    </Link>
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-0 text-micro text-alabaster-300 tabular-nums">
-                    {formatDetected(run.startedAt)}
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-0 font-mono text-micro text-alabaster-300 tabular-nums">
-                    {formatDuration(run.startedAt, run.finishedAt)}
-                  </DataTd>
-                  <DataTd className="whitespace-nowrap py-0 text-micro tabular-nums">
-                    <span className="text-alabaster-100">
-                      {run.findingsCount}
-                    </span>
-                    {run.critCount > 0 ? (
-                      <span className="ml-2 text-sev-critical">
-                        {run.critCount}{" "}
-                        {run.critCount === 1 ? "crítico" : "críticos"}
-                      </span>
-                    ) : null}
-                  </DataTd>
-                </DataTr>
-              );
-            })}
-          </DataTbody>
-        </DataTable>
+        <RunsTable runs={runs} now={now} />
       )}
     </div>
   );

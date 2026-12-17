@@ -22,6 +22,8 @@ export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [failures, setFailures] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+  const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
   // O campo fica desativado durante o pedido; o foco só pode voltar depois.
@@ -34,12 +36,17 @@ export function LoginForm() {
     if (pending) return;
 
     const trimmedEmail = email.trim();
-    const nextEmailError = EMAIL_RE.test(trimmedEmail) ? null : "Indique um email válido.";
+    const nextEmailError = EMAIL_RE.test(trimmedEmail) ? null : "Informe um email válido.";
     const nextPasswordError = password.length > 0 ? null : "Informe a senha.";
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setFormError(null);
-    if (nextEmailError || nextPasswordError) return;
+    if (nextEmailError || nextPasswordError) {
+      (nextEmailError ? emailRef : passwordRef).current?.focus();
+      return;
+    }
+
+    setShowPassword(false);
 
     setPending(true);
     try {
@@ -64,6 +71,7 @@ export function LoginForm() {
       {formError ? <FormAlert>{formError}</FormAlert> : null}
 
       <Field
+        ref={emailRef}
         label="Email"
         name="email"
         type="email"
@@ -86,7 +94,9 @@ export function LoginForm() {
         ref={passwordRef}
         label="Senha"
         name="password"
-        type="password"
+        type={showPassword ? "text" : "password"}
+        autoCapitalize="none"
+        spellCheck={false}
         autoComplete="current-password"
         required
         disabled={pending}
@@ -99,15 +109,27 @@ export function LoginForm() {
         }}
       />
 
-      <Link
-        href={"/redefinir" as Route}
-        className="self-start text-body text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
-      >
-        Esqueci minha senha
-      </Link>
+      <div className="-my-2 flex flex-wrap items-center justify-between gap-x-3 text-body">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-alabaster-300">
+          <input
+            className="size-4 shrink-0 accent-ember disabled:cursor-not-allowed"
+            type="checkbox"
+            disabled={pending}
+            checked={showPassword}
+            onChange={(event) => setShowPassword(event.target.checked)}
+          />
+          Mostrar senha
+        </label>
+        <Link
+          href={"/redefinir" as Route}
+          className="inline-flex min-h-11 items-center text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+        >
+          Esqueci minha senha
+        </Link>
+      </div>
 
       <AuthSubmit pending={pending} className="mt-1">
-        {pending ? "A entrar" : "Entrar"}
+        {pending ? "Entrando…" : "Entrar"}
       </AuthSubmit>
     </form>
   );

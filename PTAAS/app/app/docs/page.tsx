@@ -5,20 +5,28 @@ import { CopyButton } from "@/components/docs/copy-button";
 import { Icon } from "@/components/ui/icon";
 import { SiteShell } from "@/app/precos/_components/site-shell";
 import { JsonLd } from "@/components/seo/json-ld";
-import { OG_BASE } from "@/lib/site";
-import { faqPage } from "@/lib/structured-data";
+import { OG_BASE, OG_IMAGE } from "@/lib/site";
+import { breadcrumbList, faqPage } from "@/lib/structured-data";
+
+const TITLE = "Documentação da API de Pentest e Quickstart";
+const DESCRIPTION =
+  "Quickstart da API de pentest da Profanus em quatro passos: criar conta, cadastrar alvo, provar posse por DNS e pedir varredura com curl.";
 
 export const metadata: Metadata = {
-  title: "Documentação",
-  description:
-    "Quickstart do Profanus em quatro passos: criar conta, cadastrar alvo, provar posse e pedir varredura. Comandos curl, limites de taxa e perguntas frequentes.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/docs" },
   openGraph: {
     ...OG_BASE,
-    title: "Documentação · Profanus",
-    description:
-      "Do cadastro à primeira prova: conta, alvo, posse e varredura, com os comandos reais da API.",
+    title: `${TITLE} · Profanus`,
+    description: DESCRIPTION,
     url: "/docs",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${TITLE} · Profanus`,
+    description: DESCRIPTION,
+    images: [OG_IMAGE.url],
   },
 };
 
@@ -84,7 +92,7 @@ function Code({ label, children }: { label: string; children: string }) {
       </figcaption>
       <pre
         tabIndex={0}
-        className="overflow-x-auto p-3 font-mono text-micro normal-case tracking-normal leading-6 text-alabaster-300"
+        className="overflow-x-auto p-5 font-mono text-micro normal-case tracking-normal leading-6 text-alabaster-300"
       >
         <code>{children}</code>
       </pre>
@@ -115,16 +123,16 @@ function Step({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="scroll-mt-20 border-t border-void-700 py-8 first:border-t-0 first:pt-0"
+      className="scroll-mt-26 border-t border-void-700 py-8 first:border-t-0 first:pt-0"
     >
       <h2
         id={`${id}-title`}
-        className="flex items-baseline gap-3 font-display text-h2 uppercase text-alabaster-100"
+        className="flex items-baseline gap-3 text-2xl font-semibold leading-[30px] tracking-[-0.02em] text-alabaster-100"
       >
-        <span className="hud-micro tabular-nums">/{n}</span>
+        <span className="font-mono text-xs text-ember-text tabular-nums">{n}</span>
         {title}
       </h2>
-      <div className="mt-5 flex flex-col gap-4 text-body text-alabaster-300">
+      <div className="mt-5 flex flex-col gap-5 text-base leading-7 text-alabaster-300">
         {children}
       </div>
     </section>
@@ -135,32 +143,37 @@ export default function DocsPage() {
   return (
     <SiteShell current="docs">
       <JsonLd data={faqPage(FAQ.map((item) => ({ question: item.q, answer: item.a })))} />
+      <JsonLd
+        data={breadcrumbList([
+          { name: "Início", path: "/" },
+          { name: "Documentação", path: "/docs" },
+        ])}
+      />
       <section aria-labelledby="docs-title" className="border-b border-void-700">
-        <div className="mx-auto max-w-[1280px] px-4 pb-13 pt-24 md:px-6 lg:px-8 lg:pt-32">
+        <div className="mx-auto max-w-[1280px] px-5 py-8 lg:px-8 lg:py-13">
           <h1
             id="docs-title"
-            className="max-w-3xl text-balance font-display text-display uppercase text-alabaster-100"
+            className="max-w-3xl text-balance text-[40px] font-semibold leading-[44px] tracking-[-0.03em] text-alabaster-100"
           >
-            Documentação.
-            <span className="mt-1 block text-alabaster-300">Do cadastro à prova.</span>
+            Documentação
           </h1>
-          <p className="mt-5 max-w-[65ch] text-body text-alabaster-300">
+          <p className="mt-3 max-w-[65ch] text-base leading-6 text-alabaster-300">
             Crie a conta, cadastre o alvo, prove a posse e peça a varredura. Os
             comandos abaixo são os mesmos que o console usa.
           </p>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1280px] gap-8 px-4 py-13 md:px-6 lg:grid-cols-12 lg:gap-6 lg:px-8 lg:py-24">
+      <div className="mx-auto grid max-w-[1280px] gap-8 px-5 py-8 lg:grid-cols-12 lg:gap-6 lg:px-8 lg:py-13">
         <nav aria-label="Índice" className="lg:col-span-3">
-          <ol className="flex flex-wrap gap-x-5 gap-y-2 lg:sticky lg:top-20 lg:flex-col lg:gap-0 lg:border-l lg:border-void-700">
+          <ol className="flex flex-wrap gap-x-5 gap-y-2 lg:sticky lg:top-26 lg:flex-col lg:gap-0 lg:border-l lg:border-void-700">
             {INDEX.map((item, i) => (
               <li key={item.id}>
                 <a
                   href={`#${item.id}`}
-                  className="hud-micro block py-1 transition-colors duration-140 ease-smooth hover:text-alabaster-100 lg:border-l-2 lg:border-transparent lg:py-2 lg:pl-3 lg:hover:border-ember"
+                  className="flex min-h-11 items-center py-1 text-base text-alabaster-300 transition-colors duration-140 ease-smooth hover:text-alabaster-100 lg:border-l-2 lg:border-transparent lg:py-2 lg:pl-3 lg:hover:border-ember"
                 >
-                  <span className="tabular-nums">/{String(i + 1).padStart(2, "0")}</span>{" "}
+                  <span className="mr-2 font-mono text-xs text-alabaster-400 tabular-nums">{String(i + 1).padStart(2, "0")}</span>{" "}
                   {item.label}
                 </a>
               </li>
@@ -254,11 +267,11 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
           <section
             id="limites"
             aria-labelledby="limites-title"
-            className="scroll-mt-20 border-t border-void-700 pt-8"
+            className="scroll-mt-26 border-t border-void-700 pt-8"
           >
             <h2
               id="limites-title"
-              className="font-display text-h2 uppercase text-alabaster-100"
+              className="text-2xl font-semibold leading-[30px] tracking-[-0.02em] text-alabaster-100"
             >
               Limites
             </h2>
@@ -316,11 +329,11 @@ curl -sS -b cookies.txt -OJ "$BASE/api/runs/<runId>/report"`}</Code>
           <section
             id="faq"
             aria-labelledby="faq-title"
-            className="mt-8 scroll-mt-20 border-t border-void-700 pt-8"
+            className="mt-8 scroll-mt-26 border-t border-void-700 pt-8"
           >
             <h2
               id="faq-title"
-              className="font-display text-h2 uppercase text-alabaster-100"
+              className="text-2xl font-semibold leading-[30px] tracking-[-0.02em] text-alabaster-100"
             >
               Perguntas
             </h2>

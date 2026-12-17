@@ -1,3 +1,5 @@
+import "../../(app)/workspace.css";
+import { buttonClasses } from "@/components/ui/button";
 import type { Metadata } from "next";
 import { SeverityBadge, RunStatus } from "@/app/(app)/_components/status";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
@@ -35,8 +37,8 @@ function first(value: string | string[] | undefined): string | null {
 
 function InvalidLink() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-6 py-16">
-      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-text-dim">Profanus · portal</p>
+    <main className="pf-report mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 px-5 py-12">
+      <p className="pf-report-brand">Profanus · Portal do cliente</p>
       <h1 className="text-2xl font-semibold text-text">Link inválido, expirado ou revogado.</h1>
       <p className="text-sm text-text-dim">
         Peça um novo link a quem enviou o relatório. Os links valem 30 dias.
@@ -66,9 +68,9 @@ export default async function PortalPage({
   const sel = view.selected;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-10 px-6 py-12">
-      <header className="space-y-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-text-dim">
+    <main className="pf-report mx-auto max-w-5xl space-y-8 px-5 py-8 md:px-8 md:py-[52px]">
+      <header className="space-y-3">
+        <p className="pf-report-brand">
           Profanus · relatório para {view.orgName}
         </p>
         {sel ? (
@@ -76,21 +78,21 @@ export default async function PortalPage({
         ) : (
           <h1 className="text-3xl font-semibold text-text">Ainda não há relatórios entregues.</h1>
         )}
-        <p className="font-mono text-[11px] text-text-dim tabular-nums">
-          link válido até {formatUtc(new Date(auth.exp * 1000))}
+        <p className="text-sm text-text-dim tabular-nums">
+          Link válido até {formatUtc(new Date(auth.exp * 1000))}
         </p>
       </header>
 
       {sel ? (
         <>
-          <section aria-labelledby="resumo" className="surface-forged rounded-sm border border-line p-6">
+          <section aria-labelledby="resumo" className="border border-void-700 bg-void-900 p-5 md:p-8">
             <h2 id="resumo" className="sr-only">
               Resumo
             </h2>
-            <dl className="grid grid-cols-2 gap-6 font-mono text-xs tabular-nums sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-5 text-sm tabular-nums sm:grid-cols-4">
               <div>
                 <dt className="text-text-dim">Score de risco</dt>
-                <dd className="mt-1 text-3xl text-text">
+                <dd className="mt-2 text-3xl font-semibold tracking-tight text-text">
                   {sel.score}
                   <span className="text-sm text-text-dim">/100</span>
                 </dd>
@@ -103,7 +105,7 @@ export default async function PortalPage({
               </div>
               <div>
                 <dt className="text-text-dim">Achados</dt>
-                <dd className="mt-1 text-3xl text-text">{sel.findings.length}</dd>
+                <dd className="mt-2 text-3xl font-semibold tracking-tight text-text">{sel.findings.length}</dd>
               </div>
               <div>
                 <dt className="text-text-dim">Entrega</dt>
@@ -116,7 +118,7 @@ export default async function PortalPage({
                 </dd>
               </div>
             </dl>
-            <ul className="mt-6 flex flex-wrap gap-4 font-mono text-xs tabular-nums text-text-dim">
+            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-void-700 pt-5 text-sm tabular-nums text-text-dim">
               {SEVERITY_ORDER.map((sev) => (
                 <li key={sev}>
                   {SEVERITY_LABEL[sev]}: <span className="text-text">{sel.counts[sev]}</span>
@@ -125,7 +127,7 @@ export default async function PortalPage({
             </ul>
             {sel.state === "error" ? (
               <p className="mt-4 text-sm text-text-dim">
-                Run interrompido antes do fim: o relatório é parcial e traz a tabela de cobertura.
+                A varredura foi interrompida. O relatório parcial inclui a tabela de cobertura.
               </p>
             ) : null}
           </section>
@@ -164,9 +166,9 @@ export default async function PortalPage({
             )}
           </section>
 
-          <section aria-labelledby="relatorio" className="space-y-3">
+          <section aria-labelledby="relatorio" className="space-y-4 rounded-card border border-void-700 bg-void-900 p-5 md:p-8">
             <h2 id="relatorio" className="text-lg font-semibold text-text">
-              Relatório .md
+              Relatório em Markdown
             </h2>
             <p className="font-mono text-xs text-text-dim tabular-nums">
               run {sel.runId} · selado em {formatUtc(sel.report.createdAt)} · {sel.report.bytes} bytes
@@ -175,13 +177,13 @@ export default async function PortalPage({
             <a
               href={`${base}/report?run=${sel.runId}`}
               rel="noreferrer"
-              className="inline-flex items-center rounded-sm border border-line bg-ink-2 px-3 py-2 font-mono text-xs text-text transition-colors hover:border-ember hover:text-ember-hot focus-visible:outline-2 focus-visible:outline-ember"
+              className={buttonClasses({ variant: "primary", size: "md" })}
             >
-              Baixar .md
+              Baixar relatório (.md)
             </a>
             <p className="text-xs text-text-dim">
-              Verificar a integridade: <code className="font-mono">tail -n +10 arquivo.md | sha256sum</code> tem de
-              dar o hash acima.
+              Para verificar a integridade, compare o hash acima com o resultado de{" "}
+              <code className="font-mono">tail -n +10 arquivo.md | sha256sum</code>.
             </p>
           </section>
 

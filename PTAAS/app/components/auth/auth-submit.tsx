@@ -23,7 +23,7 @@ export function AuthSubmit({
       aria-busy={pending || undefined}
       className={[
         "inline-flex h-11 w-full items-center justify-center gap-2 border border-ember",
-        "bg-ember font-mono text-micro font-medium uppercase text-on-ember",
+        "bg-ember font-text text-base font-semibold text-on-ember",
         "transition-[background-color,color,border-color] duration-140 ease-smooth",
         "hover:bg-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100",
         "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-alabaster-400 disabled:hover:bg-void-850 disabled:active:translate-y-0",

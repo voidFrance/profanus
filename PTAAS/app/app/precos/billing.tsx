@@ -71,7 +71,7 @@ export function BillingPeriodToggle() {
     <div
       role="radiogroup"
       aria-label="Período de cobrança"
-      className="inline-flex h-10 items-center border border-line-ui bg-void-900 p-0.5"
+      className="inline-flex max-w-full items-center rounded-md border border-void-700 bg-void-900 p-1"
     >
       {PERIODS.map((value, index) => {
         const active = value === period;
@@ -88,7 +88,7 @@ export function BillingPeriodToggle() {
             onClick={() => setPeriod(value)}
             onKeyDown={(event) => onButtonKeyDown(event, index)}
             className={[
-              "inline-flex h-8 items-center gap-2 px-3 font-mono text-micro font-medium uppercase",
+              "inline-flex min-h-11 items-center gap-2 rounded-sm px-3 font-text text-sm font-medium",
               "transition-colors duration-(--motion-dur-2) ease-smooth",
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember",
               active
@@ -98,7 +98,7 @@ export function BillingPeriodToggle() {
           >
             {PERIOD_LABEL[value]}
             {value === "anual" ? (
-              <span className="border border-current px-1.5 py-0.5 text-[10px] leading-3 tracking-normal normal-case">
+              <span className="text-xs leading-4">
                 2 meses grátis
               </span>
             ) : null}

@@ -39,13 +39,17 @@ export async function middleware(request: NextRequest) {
     return gateError(pathname, 400, 'bad_request', 'Bad Host');
   }
   // Allowlist de Host: sem proxy, o Host e escolhido pelo cliente (Host header injection).
+  const hostname = (host.split(':')[0] ?? '').toLowerCase();
   const allowedHosts = (process.env.PROFANUS_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-  if (allowedHosts.length > 0) {
-    const hostname = (host.split(':')[0] ?? '').toLowerCase();
-    if (!allowedHosts.includes(hostname)) {
-      secLog({ ev: 'misdirected_host', ip: clientIp(request), status: 421, reason: hostname });
-      return gateError(pathname, 421, 'bad_request', 'Misdirected Request');
-    }
+  if (allowedHosts.length > 0 && !allowedHosts.includes(hostname)) {
+    secLog({ ev: 'misdirected_host', ip: clientIp(request), status: 421, reason: hostname });
+    return gateError(pathname, 421, 'bad_request', 'Misdirected Request');
+  }
+
+  // Canonicalizacao de host (SEO): www.profanus.com.br redireciona 301 para o apex.
+  if (hostname === 'www.profanus.com.br') {
+    const target = new URL(`https://profanus.com.br${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(target, 301);
   }
 
   if (request.nextUrl.href.length > 8192) {

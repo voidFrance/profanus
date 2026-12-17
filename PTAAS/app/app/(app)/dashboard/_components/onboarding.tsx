@@ -3,8 +3,8 @@ import { PrimaryLink } from "@/app/(app)/_components/actions";
 
 const STEPS = [
   {
-    title: "Novo alvo",
-    body: "Indique um domínio ou endereço IP sob sua responsabilidade.",
+    title: "Cadastrar alvo",
+    body: "Informe o endereço e confira o escopo da avaliação.",
   },
   {
     title: "Provar posse",
@@ -21,34 +21,34 @@ export function Onboarding() {
   return (
     <section
       aria-labelledby="onboarding-title"
-      className="border border-dashed border-line-ui bg-void-900 px-5 py-8 sm:px-8"
+      className="frame frame-square px-5 py-6 sm:p-8"
     >
-      <h2 id="onboarding-title" className="text-h3 font-semibold text-alabaster-100">
-        A superfície está vazia
+      <h2 id="onboarding-title" className="max-w-prose text-balance text-h2 font-semibold text-alabaster-100">
+        Cadastre seu primeiro alvo
       </h2>
       <p className="mt-1.5 max-w-prose text-body leading-relaxed text-alabaster-400">
-        Três etapas até a primeira varredura. A equipe agenda após comprovar a posse.
+        Comece com um domínio ou endereço IP que você controla.
       </p>
 
-      <ol className="mt-6 grid gap-3 md:grid-cols-3">
+      <ol className="my-6 grid divide-y divide-void-700 border-y border-void-700 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         {STEPS.map((step, index) => (
           <li
             key={step.title}
-            className="flex gap-3 border border-void-700 bg-void-850 p-4"
+            className="flex gap-4 py-5 lg:flex-col lg:px-5 lg:first:pl-0 lg:last:pr-0"
           >
-            <span className="font-mono text-micro tabular-nums text-ember">
+            <span className="font-mono text-micro tabular-nums text-ember-text">
               0{index + 1}
             </span>
             <span className="min-w-0">
               <span className="block text-body font-medium text-alabaster-100">{step.title}</span>
-              <span className="mt-1 block text-micro leading-relaxed text-alabaster-400">{step.body}</span>
+              <span className="mt-1 block text-body leading-relaxed text-alabaster-400">{step.body}</span>
             </span>
           </li>
         ))}
       </ol>
 
-      <div className="mt-6">
-        <PrimaryLink href={"/assets?novo=1" as Route}>Novo alvo</PrimaryLink>
+      <div className="grid sm:block">
+        <PrimaryLink href={"/assets?novo=1" as Route}>Cadastrar primeiro alvo</PrimaryLink>
       </div>
     </section>
   );

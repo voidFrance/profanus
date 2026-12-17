@@ -1,21 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { Chakra_Petch, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider, type Theme } from "@/components/ui/theme";
 import { OG_BASE, publicBaseUrl } from "@/lib/site";
 import "./globals.css";
-
-/**
- * Tipografia: Chakra Petch 600/700 em caixa alta só para display;
- * JetBrains Mono para dado (hosts, datas, números, HUD), com zero cortado
- * e números tabulares; IBM Plex Sans para prosa e títulos do console.
- */
-const chakra = Chakra_Petch({
-  subsets: ["latin", "latin-ext"],
-  weight: ["600", "700"],
-  variable: "--font-chakra",
-  display: "swap",
-});
 
 const jetbrains = JetBrains_Mono({
   subsets: ["latin", "latin-ext"],
@@ -29,9 +17,9 @@ const plex = IBM_Plex_Sans({
   display: "swap",
 });
 
-const TITLE = "Profanus — verificação contínua de superfície, com prova";
+const TITLE = "Pentest para Sites e APIs com Prova de Cada Falha · Profanus";
 const DESCRIPTION =
-  "PTaaS em fases E0–E5. Superfície de ataque verificada, cada achado com evidência, hash e um artefato .md pronto para IA.";
+  "Teste de intrusão (pentest) e análise de vulnerabilidades para sites e APIs no Brasil. Relatório de pentest com evidência e hash. A partir de R$ 99/mês.";
 
 export const metadata: Metadata = {
   metadataBase: publicBaseUrl(),
@@ -42,15 +30,6 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: "Profanus",
   category: "technology",
-  keywords: [
-    "PTaaS",
-    "segurança ofensiva",
-    "superfície de ataque",
-    "verificação contínua",
-    "achados",
-    "evidência",
-    "pentest",
-  ],
   authors: [{ name: "Profanus" }],
   creator: "Profanus",
   // Sem canonical nem og:url aqui: herdados, apontariam toda página sem os seus para "/".
@@ -80,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme={theme}
-      className={`${theme === "light" ? "theme-light" : ""} ${chakra.variable} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${theme === "light" ? "theme-light" : ""} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased">
         <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>

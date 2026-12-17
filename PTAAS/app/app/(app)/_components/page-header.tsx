@@ -26,7 +26,7 @@ export function PageHeader({
   return (
     <header
       className={[
-        "flex flex-col gap-4 border-b border-void-700 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
+        "pf-page-header flex flex-col gap-4 pb-1 md:flex-row md:items-end md:justify-between md:gap-5",
         className,
       ].join(" ")}
     >
@@ -34,7 +34,7 @@ export function PageHeader({
         {back ? (
           <Link
             href={back.href}
-            className="mb-3 inline-flex items-center gap-1.5 font-mono text-micro font-medium uppercase text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
+            className="mb-3 inline-flex items-center gap-1.5 font-text text-sm font-medium text-alabaster-400 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:text-alabaster-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot"
           >
             <svg
               aria-hidden="true"
@@ -43,14 +43,14 @@ export function PageHeader({
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
-              strokeLinecap="square"
+              strokeLinecap="round"
             >
               <path d="M14 8H2M7 3L2 8l5 5" />
             </svg>
             {back.label}
           </Link>
         ) : null}
-        <h1 className="text-balance font-display text-h2 font-bold uppercase text-alabaster-100">
+        <h1 className="text-balance font-text text-h2 font-semibold text-alabaster-100">
           {title}
         </h1>
         {description ? (
@@ -59,14 +59,14 @@ export function PageHeader({
           </p>
         ) : null}
         {meta ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-micro font-medium uppercase text-alabaster-400 tabular-nums">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-text text-sm font-medium text-alabaster-400 tabular-nums">
             {meta}
           </div>
         ) : null}
       </div>
 
       {action ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>
+        <div className="flex max-w-full flex-wrap items-center gap-2">{action}</div>
       ) : null}
     </header>
   );

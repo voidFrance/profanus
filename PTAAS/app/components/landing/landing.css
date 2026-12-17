@@ -10,6 +10,12 @@
   scroll-margin-top: 4rem;
 }
 
+@media (max-width: 639px) {
+  .landing-section {
+    padding-block: 4rem;
+  }
+}
+
 @media (min-width: 64rem) {
   .landing-section {
     padding-block: 8rem;

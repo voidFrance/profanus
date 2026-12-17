@@ -32,7 +32,11 @@
 	}
 }
 
-profanus.com.br, www.profanus.com.br {
+www.profanus.com.br {
+	redir https://profanus.com.br{uri} permanent
+}
+
+profanus.com.br {
 	encode zstd gzip
 
 	# Tokens em query/path nunca podem ir para o access log.

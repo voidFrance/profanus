@@ -1,24 +1,17 @@
-import type { CSSProperties } from "react";
-import { ClientsCarousel } from "@/components/landing/clients-carousel";
-import { SectionShell } from "@/components/landing/section-shell";
+import Image from "next/image";
+import { CLIENTS } from "./clients";
 
-/**
- * Faixa de clientes: título "nossos primeiros clientes" em varredura
- * branco→ember (React Bits Gradient Text) sobre o carrossel arrastável
- * (3 cartões ≥1024, 2 ≥768, 1 e um pedaço do próximo abaixo).
- */
 export function ClientsMarquee() {
   return (
-    <SectionShell titleId="clients-title" className="landing-strip border-t border-void-700">
-      <h2
-        id="clients-title"
-        data-reveal
-        style={{ "--d": 1 } as CSSProperties}
-        className="font-display text-h2 font-bold uppercase tracking-[-0.01em]"
-      >
-        <span className="client-gradient">Nossos primeiros clientes</span>
-      </h2>
-      <ClientsCarousel />
-    </SectionShell>
+    <section className="pf-clients" aria-labelledby="clients-title">
+      <h2 id="clients-title">Empresas que confiam no Profanus</h2>
+      <ul>
+        {CLIENTS.map(({ name, url, about, logo }) => (
+          <li key={name}><a href={url} title={about} target="_blank" rel="noopener noreferrer">
+            <Image unoptimized src={logo} alt="" width={32} height={32} />{name}
+          </a></li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -14,7 +14,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Primário: preenchimento ember, tinta on-ember; hover ember-hot, clique blood.
  * Clique: escala .97 em 90ms (só opacidade com movimento reduzido).
  * Alturas: sm 32 · md 36 · lg 44 — vizinhos usam sempre o mesmo tamanho.
- * O lg primário leva chanfro; nele o foco desenha para dentro (o clip cortaria).
  */
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
@@ -34,17 +33,11 @@ const SIZE: Record<ButtonSize, string> = {
 };
 
 const BASE =
-  "group relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-none font-mono text-micro font-semibold uppercase " +
+  "group relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-inset font-text text-sm font-medium " +
   "cursor-pointer transition-[border-color,background-color,color,text-decoration-color,scale,opacity] duration-(--motion-dur-1) ease-snap " +
   "active:not-disabled:scale-[0.97] motion-reduce:active:not-disabled:scale-100 motion-reduce:active:not-disabled:opacity-80 " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember " +
   "disabled:cursor-not-allowed disabled:border-void-700 disabled:bg-void-850 disabled:text-text-meta disabled:no-underline";
-
-function shape(variant: ButtonVariant, size: ButtonSize) {
-  return variant === "primary" && size === "lg"
-    ? "chamfer focus-visible:-outline-offset-2!"
-    : "";
-}
 
 /** Classes de botão para usar em <Link> e <a>. */
 export function buttonClasses({
@@ -52,7 +45,7 @@ export function buttonClasses({
   size = "md",
   className = "",
 }: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
-  return [BASE, VARIANT[variant], SIZE[size], shape(variant, size), className].join(" ");
+  return [BASE, VARIANT[variant], SIZE[size], className].join(" ");
 }
 
 export type BtnIconName = "arrow-right" | "arrow-up-right" | "download" | "refresh" | "plus" | "copy";
@@ -135,7 +128,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           BASE,
           VARIANT[variant],
           SIZE[size],
-          shape(variant, size),
           className,
         ].join(" ")}
         {...props}

@@ -23,22 +23,21 @@ export function AsciiLab() {
   const [small, setSmall] = useState<Record<string, { ms: number; cols: number; rows: number }>>({});
 
   return (
-    <main className="min-h-dvh bg-void-950 px-5 py-12 text-alabaster-100 sm:px-6">
+    <main className="min-h-dvh bg-void-950 px-5 py-13 font-text text-alabaster-100 lg:px-8">
       <div className="mx-auto max-w-[1180px]">
-        <p className="font-mono text-micro uppercase tracking-[0.18em] text-ember">laboratório</p>
-        <h1 className="type-display mt-3 text-h2">
-          ASCII vetorial.{" "}
-          <span className="type-whisper text-ember-hot">Forma em fórmula, imagem em glifo.</span>
+        <p className="font-mono text-xs text-ember-text">Laboratório</p>
+        <h1 className="mt-3 text-[40px] font-semibold leading-[44px] tracking-[-0.03em]">
+          ASCII vetorial
         </h1>
-        <p className="mt-4 max-w-2xl text-pretty text-alabaster-300">
+        <p className="mt-5 max-w-2xl text-pretty text-alabaster-300">
           Cada forma é uma função de distância em 3D, iluminada e convertida em caracteres em
           tempo real. A grade acompanha o tamanho do contêiner; se o aparelho não aguenta, as
           células crescem sozinhas. Mova o ponteiro: a luz e a rotação seguem-no.
         </p>
 
-        <section className="mt-10 overflow-hidden rounded-xl border border-void-700 bg-void-900">
-          <div className="flex items-center justify-between border-b border-void-700 px-4 py-2.5">
-            <span className="font-mono text-micro uppercase tracking-[0.16em] text-alabaster-400">
+        <section className="mt-8 overflow-hidden border border-void-700 bg-void-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-void-700 px-5 py-3">
+            <span className="font-mono text-xs text-alabaster-300">
               morph · orbe → órbita → selo
             </span>
             <Meter {...hero} />
@@ -53,9 +52,9 @@ export function AsciiLab() {
           />
         </section>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-5 grid gap-5 md:grid-cols-3">
           {SCENES.map((s) => (
-            <section key={s.name} className="overflow-hidden rounded-xl border border-void-700 bg-void-900">
+            <section key={s.name} className="overflow-hidden border border-void-700 bg-void-900">
               <AsciiStage
                 scene={s.name}
                 label={`${s.title}: ${s.note}`}

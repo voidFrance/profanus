@@ -1,28 +1,12 @@
 import Link from "next/link";
-import { Wordmark } from "@/components/brand/wordmark";
 
-/**
- * Marca v2 para os ecrãs públicos: símbolo ember + wordmark.
- * O símbolo repete o desenho do nav dock; o wordmark já traz o tracking .22em.
- */
-export function BrandLockup({ className = "" }: { className?: string }) {
+export function BrandLockup({ className = "", href = "/", onClick }: { className?: string; href?: "/" | "/dashboard"; onClick?: () => void }) {
   return (
-    <Link
-      href="/"
-      aria-label="PROFANUS — início"
-      className={[
-        "inline-flex items-center gap-2",
-        "transition-opacity duration-140 ease-smooth hover:opacity-85",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      <span
-        aria-hidden="true"
-        className="grid size-7 place-items-center bg-ember font-display text-body font-bold leading-none text-on-ember after:content-['P']"
-      />
-      <Wordmark size={112} />
+    <Link href={href} aria-label={href === "/" ? "Profanus — início" : "Profanus — painel"} {...(onClick ? { onClick } : {})} className={`pf-brand min-h-11 ${className}`}>
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+        <path d="M2 2h22l6 6v8l-6 6H12l5-6h4l2-2v-4l-2-2H2zM2 11h7v14l-7 6z" />
+      </svg>
+      <span>Profanus</span>
     </Link>
   );
 }

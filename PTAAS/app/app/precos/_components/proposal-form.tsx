@@ -132,7 +132,7 @@ export function ProposalForm() {
         <PlanFromUrl onPlan={setPlan} onPeriod={setPeriod} />
       </Suspense>
       <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-2 text-micro font-medium uppercase text-text-secondary">
+        <legend className="mb-2 text-sm font-medium text-text-secondary">
           Plano
         </legend>
         <div className="grid grid-cols-2 gap-px border border-void-700 bg-void-700">
@@ -156,7 +156,7 @@ export function ProposalForm() {
                   onChange={() => setPlan(p.code)}
                   className="sr-only"
                 />
-                <span className="font-mono text-micro font-medium uppercase text-alabaster-100">
+                <span className="text-base font-medium text-alabaster-100">
                   {p.name}
                 </span>
                 <span className="font-mono text-micro tabular-nums text-alabaster-400">
@@ -245,7 +245,7 @@ export function ProposalForm() {
       <div className="flex flex-col gap-3 border-t border-void-700 pt-5">
         <button
           type="submit"
-          className="inline-flex h-11 items-center justify-center gap-2 border border-ember bg-ember px-5 font-mono text-micro font-medium uppercase text-on-ember transition-[background-color,color] duration-140 ease-smooth hover:bg-ember-hot focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100 sm:w-fit"
+          className="inline-flex h-11 items-center justify-center gap-2 border border-ember bg-ember rounded-lg px-5 text-base font-semibold text-on-ember transition-[background-color,color] duration-140 ease-smooth hover:bg-ember-hot focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot active:translate-y-px active:bg-blood active:text-alabaster-100 sm:w-fit"
         >
           Enviar pedido pelo WhatsApp
           <span aria-hidden="true">↗</span>

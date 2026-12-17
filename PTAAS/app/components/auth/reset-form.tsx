@@ -11,7 +11,7 @@ import { authErrorMessage, postJson } from "./auth-api";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
 const LINK_CLASS =
-  "text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100";
+  "inline-flex min-h-11 items-center text-ember-text underline decoration-ember underline-offset-4 transition-colors duration-140 ease-smooth hover:text-alabaster-100";
 
 const NETWORK_ERROR = "Sem conexão com o servidor. Verifique a rede e tente de novo.";
 

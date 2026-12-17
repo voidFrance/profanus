@@ -210,7 +210,7 @@ export function AdminConsole() {
     <div className="space-y-6">
       <PageHeader
         back={{ href: "/dashboard", label: "Voltar ao console" }}
-        title="PAINEL DE OPERAÇÃO"
+        title="Painel de operação"
         description="Leitura do sistema e ajuste auditado de créditos."
         meta={headerMeta}
         action={

@@ -14,9 +14,7 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Conceito: EXPOSED LEDGER — nenhuma leitura falsa.                   */
-/* Grelha exposta, cantos retos, chanfro só no canto superior direito, */
-/* acento ember < 10% da superfície. Profundidade: grão, nunca sombra. */
+/* Gravura orbital · superfícies planas e filetes de separação. */
 /* Aliases de migração mantêm os nomes antigos a funcionar.            */
 /* ------------------------------------------------------------------ */
 
@@ -130,10 +128,8 @@
   --spacing-24: 96px;
   --spacing-32: 128px;
 
-  /* Tipo — Chakra Petch (display, caps) + JetBrains Mono (dado) + IBM Plex Sans
-     (prosa do console, via font-text no layout do console) */
-  --font-display: var(--font-chakra), var(--font-jetbrains), ui-monospace, monospace;
-  --font-sans: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
   --font-serif: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
   --font-text: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
@@ -183,18 +179,16 @@
   --text-h1--line-height: 0.95;
   --text-h1--letter-spacing: -0.02em;
 
-  /* Cantos retos. O único ângulo é o chanfro superior direito. */
+  /* Controles de 8px, painéis de 12px e indicadores circulares. */
   --radius-none: 0px;
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-full: 0px;
-  /* Exceção: cards de demonstração do hero (GlassSurface). Raios concêntricos:
-     card 12 → painel interno 8 → chip 6; marcador redondo. */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-full: 9999px;
   --radius-card: 12px;
   --radius-inset: 8px;
   --radius-chip: 6px;
@@ -837,7 +831,7 @@ figcaption {
 /* Título: expandido e pesado. Contraponto: condensado e leve.         */
 /* Fase 3 (DESIGN.md §2.4): display mono. JetBrains Mono variável, peso 700. */
 .type-display {
-  font-family: var(--font-chakra);
+  font-family: var(--font-display);
   font-weight: 700;
   font-variation-settings: normal;
   text-transform: uppercase;
@@ -975,12 +969,12 @@ code {
   --color-ash: #4d4542;
   --color-volt: #bf241b;
 
-  --color-ok: #127548;
-  --color-warn: #925600;
-  --color-crit: #bd1f18;
-  --color-high: #ad4a15;
-  --color-med: #85610a;
-  --color-low: #12716b;
+  --color-ok: #0b5d38;
+  --color-warn: #7a4500;
+  --color-crit: #a3130d;
+  --color-high: #8f3508;
+  --color-med: #6b4a00;
+  --color-low: #0b5954;
 
   --color-surface-base: #d4cec5;
   --color-surface-panel: #ded8ce;
@@ -995,20 +989,20 @@ code {
   --color-text-meta: #4a423e;
   --color-text-accent: #99140f;
 
-  --color-sev-critical: #bd1f18;
-  --color-sev-high: #ad4a15;
-  --color-sev-medium: #85610a;
-  --color-sev-low: #12716b;
+  --color-sev-critical: #a3130d;
+  --color-sev-high: #8f3508;
+  --color-sev-medium: #6b4a00;
+  --color-sev-low: #0b5954;
   --color-sev-info: #675e5a;
 
-  --color-state-verified: #127548;
-  --color-state-running: #925600;
+  --color-state-verified: #0b5d38;
+  --color-state-running: #7a4500;
   --color-state-queued: #675e5a;
-  --color-state-fixed: #127548;
-  --color-state-error: #bd1f18;
+  --color-state-fixed: #0b5d38;
+  --color-state-error: #a3130d;
 
-  --color-diff-add: #127548;
-  --color-diff-del: #bd1f18;
+  --color-diff-add: #0b5d38;
+  --color-diff-del: #a3130d;
 
   --grain-opacity: 0.025;
 }
@@ -1122,29 +1116,24 @@ code {
   }
 }
 
-/* React Bits "Gradient Text" (free): varredura contínua branco→ember→branco
-   no título dos primeiros clientes. font-weight fica por conta da utility de
-   texto; aqui só a cor animada. */
-@utility client-gradient {
-  background-image: linear-gradient(
-    to right,
-    var(--color-alabaster-100),
-    var(--color-ember-text),
-    var(--color-alabaster-100)
-  );
-  background-size: 200% auto;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: client-gradient-sweep 6s linear infinite;
+.pf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 24px/1.2 var(--font-text);
+  letter-spacing: -.05em;
 }
-@keyframes client-gradient-sweep {
-  to {
-    background-position: 200% center;
-  }
+.pf-brand svg { color: var(--color-ember-text) }
+@media (max-width: 570px) { .pf-brand { font-size: 21px } }
+:where(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) {
+  border-radius: 8px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .client-gradient {
-    animation: none;
+:where(main,section[id]) { scroll-margin-top: 84px }
+@keyframes pf-in { from { opacity: 0; transform: translateY(6px) } }
+@media (prefers-reduced-motion: no-preference) {
+  :where(a,button,input,textarea,select,summary) {
+    transition: color 160ms var(--ease-smooth), background-color 160ms var(--ease-smooth),
+      border-color 160ms var(--ease-smooth);
   }
+  :where(details[open] > :not(summary)) { animation: pf-in 200ms var(--ease-smooth) }
 }

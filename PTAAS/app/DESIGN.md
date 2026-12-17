@@ -93,20 +93,22 @@ acima e são proibidos em código novo.
 
 ## Typography
 
-Três faces, três papéis:
-- Chakra Petch 600/700 (`font-display`): display e números de destaque, só caixa alta.
-- JetBrains Mono (`font-mono`): dado. Hosts, datas, durações, contagens, ids, rótulos HUD.
-- IBM Plex Sans 400/500/600 (`font-text`): prosa e títulos do console. É o
-  padrão herdado dentro de `app/(app)/layout.tsx`; o marketing segue em mono.
+Duas faces, três papéis:
+- IBM Plex Sans 600/700 (`font-display`): display, números de destaque e
+  títulos de marketing. Caixa alta só quando o componente pede.
+- IBM Plex Sans 400/500/600 (`font-text`): prosa, títulos do console e texto
+  corrido.
+- JetBrains Mono (`font-mono`): dado. Hosts, datas, durações, contagens, ids,
+  rótulos HUD e código.
 
 Regra: se o texto é lido como frase, é sans; se é copiado, comparado ou
 medido, leva `font-mono` explícito.
 
 | passo | fonte | tamanho / entrelinha | notas |
 |---|---|---|---|
-| display | Chakra 700 caps | clamp(44px, 6vw + 8px, 96px) / 0.95 | -0.02em |
-| h2 | Chakra 700 caps | clamp(24px, 1.6vw + 14px, 32px) / 1 | -0.01em; também números de KPI |
-| h3 | sans 500 | 18 / 24 | frase-resumo, títulos de seção grandes |
+| display | Plex 700 | clamp(44px, 6vw + 8px, 96px) / 0.95 | -0.02em |
+| h2 | Plex 700 | clamp(24px, 1.6vw + 14px, 32px) / 1 | -0.01em; também números de KPI |
+| h3 | sans 500–600 | 18 / 24 | frase-resumo, títulos de seção grandes |
 | body | sans 400–500 · mono 400 para dado | 14 / 22 | valores de dado ficam em body, não em micro |
 | micro | mono 500 caps | 12 / 16 | +0.08em só em caixa alta; minúsculas usam `tracking-normal` |
 
@@ -128,8 +130,11 @@ de achado quebram em até 2 linhas (`line-clamp-2`), não truncam.
 
 ## 5 · Forma e profundidade
 
-- Raio 0 em tudo. O canto é chanfrado (`chamfer`, canto superior direito, 12px;
-  8px no botão lg).
+- Raios: controles 4/6px, campos e painéis compactos 8px, cards 12px,
+  indicadores circulares (`full`).
+- Frames do console mantêm o chanfro superior direito (`chamfer`, 12px;
+  8px no botão lg); `frame-square` remove o chanfro e `frame-alert` o usa
+  como sinal de alerta.
 - Exceção (hoje sem uso na landing: o card do hero saiu): `GlassSurface` (components/vendor/glass-surface.tsx, React Bits) com raios
   concêntricos — `rounded-card` 12 → `rounded-inset` 8 → `rounded-chip` 6,
   marcadores `rounded-dot`. Vidro: `backdrop-filter` com refração SVG no Chromium

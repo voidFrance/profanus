@@ -14,7 +14,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/auth/logout-button";
-import { Wordmark } from "@/components/brand/wordmark";
+import { BrandLockup } from "@/components/auth/brand-lockup";
 import { ThemeToggle } from "@/components/ui/theme";
 import { useViewMode } from "@/components/ui/view-mode";
 import { ShortcutsHelp } from "./shortcuts-help";
@@ -71,22 +71,6 @@ function pathLength(index: number, radius: number): number {
   );
 }
 
-function Brand({ compact = false }: { compact?: boolean }) {
-  return (
-    <Link
-      href="/dashboard"
-      aria-label="PROFANUS — painel"
-      className="branched-menu__brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
-    >
-      <span
-        aria-hidden="true"
-        className="grid size-6 shrink-0 place-items-center bg-ember font-display text-micro font-bold leading-none text-on-ember after:content-['P']"
-      />
-      <Wordmark size={compact ? 92 : 104} className="min-w-0" />
-    </Link>
-  );
-}
-
 function BranchedNavigation({
   currentPath,
   openSections,
@@ -117,7 +101,7 @@ function BranchedNavigation({
               type="button"
               aria-expanded={open}
               onClick={() => onToggle(sectionIndex)}
-              className="branched-menu__head font-mono text-micro uppercase text-alabaster-400"
+              className="branched-menu__head font-text text-xs font-semibold text-alabaster-400"
             >
               {section.label}
             </button>
@@ -179,7 +163,7 @@ function BranchedNavigation({
                             return;
                           onNavigate(item.href);
                         }}
-                        className="branched-menu__item font-mono text-micro uppercase text-alabaster-300"
+                        className="branched-menu__item font-text text-sm font-medium text-alabaster-300"
                       >
                         <span className="branched-menu__icon" aria-hidden="true">
                           <HugeiconsIcon
@@ -412,9 +396,9 @@ export function BranchedMenu({
   return (
     <>
       <aside className="branched-menu__desktop" aria-label="Menu do console">
-        <Brand />
+        <BrandLockup href="/dashboard" className="branched-menu__brand" />
         <span
-          className="branched-menu__desktop-org font-mono text-micro uppercase text-alabaster-400"
+          className="branched-menu__desktop-org font-text text-sm text-alabaster-400"
           title={orgName}
         >
           {orgName}
@@ -429,7 +413,7 @@ export function BranchedMenu({
       </aside>
 
       <header className="branched-menu__mobile-bar">
-        <Brand compact />
+        <BrandLockup href="/dashboard" className="branched-menu__brand" />
         <button
           ref={toggleRef}
           type="button"
@@ -466,7 +450,7 @@ export function BranchedMenu({
           className="branched-menu__mobile-sheet"
         >
           <span
-            className="branched-menu__desktop-org font-mono text-micro uppercase text-alabaster-400"
+            className="branched-menu__desktop-org font-text text-sm text-alabaster-400"
             title={orgName}
           >
             {orgName}

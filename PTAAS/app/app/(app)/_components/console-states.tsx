@@ -57,9 +57,13 @@ export function EmptyState({ title, description, action, prompt }: EmptyStatePro
     <section className="flex flex-col items-center justify-center border border-void-700 bg-void-900 px-6 py-14 text-center">
       <span
         aria-hidden="true"
-        className="mb-4 grid size-9 place-items-center border border-void-700 bg-void-850"
+        className="mb-4 grid size-[52px] place-items-center rounded-dot bg-ember-wash text-ember-hot"
       >
-        <span className="size-1.5 bg-ember" />
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <ellipse cx="16" cy="16" rx="14" ry="6" transform="rotate(-35 16 16)" />
+          <ellipse cx="16" cy="16" rx="14" ry="6" transform="rotate(35 16 16)" />
+          <circle cx="16" cy="16" r="1.5" fill="currentColor" />
+        </svg>
       </span>
       <h2 className="text-h3 text-alabaster-100">{title}</h2>
       <p className="mt-2 max-w-md text-body text-alabaster-400">{description}</p>

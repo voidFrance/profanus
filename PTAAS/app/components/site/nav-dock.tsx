@@ -1,163 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { Spark } from "@/components/fx/cta-motion";
-import { useEffect, useRef, useState } from "react";
-import { Wordmark } from "@/components/brand/wordmark";
+import { useRef, useState } from "react";
+import { BrandLockup } from "@/components/auth/brand-lockup";
+import { ThemeSwitch, ThemeToggle } from "@/components/ui/theme";
 import "./nav-dock.css";
 
-const SCROLLED_AT = 24;
-const HIDE_AFTER = 120;
-/** Movimento mínimo (px) antes de decidir a direção; evita piscar em trackpad. */
-const DIRECTION_SLOP = 4;
-
-/** Secções que o nav pode marcar como activas. */
 export type NavDockActive = "planos";
-
 export interface NavDockProps {
-  /** Marca o link correspondente com `aria-current`. */
   active?: NavDockActive | undefined;
   className?: string | undefined;
 }
 
-const LINKS = [
-  { key: "planos", label: "Planos", href: "/#planos" },
-] as const satisfies ReadonlyArray<{
-  key: NavDockActive;
-  label: string;
-  href: "/#planos";
-}>;
-
-const CELL = "flex h-full items-center border-l border-void-700 px-5";
-
-/**
- * Barra superior: células de 64px com divisórias de 1px. Marca, links com
- * "+" entre eles e Entrar. <1024: marca + menu (details).
- */
 export function NavDock({ active, className = "" }: NavDockProps) {
-  const headerRef = useRef<HTMLElement | null>(null);
-  const [scrolled, setScrolled] = useState(false);
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-
-    let anchor = window.scrollY;
-    let frame = 0;
-
-    const update = (): void => {
-      frame = 0;
-      const y = window.scrollY;
-      setScrolled(y > SCROLLED_AT);
-
-      // Foco ou menu aberto dentro do header: nunca esconder.
-      const pinned = header.contains(document.activeElement) || header.querySelector("details[open]") !== null;
-      if (pinned || y < HIDE_AFTER) {
-        setHidden(false);
-        anchor = y;
-        return;
-      }
-
-      const delta = y - anchor;
-      if (Math.abs(delta) <= DIRECTION_SLOP) return;
-      setHidden(delta > 0);
-      anchor = y;
-    };
-
-    const schedule = (): void => {
-      if (frame === 0) frame = requestAnimationFrame(update);
-    };
-
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  const state = [scrolled ? "is-scrolled" : "", hidden ? "is-hidden" : ""];
-
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   return (
-    <header
-      ref={headerRef}
-      className={["nav-dock fixed inset-x-0 top-0 z-40 border-b border-void-700 bg-void-950", ...state, className].filter(Boolean).join(" ")}
-    >
-      <div className="flex h-16 items-stretch">
-        <Link
-          href="/"
-          aria-label="PROFANUS — início"
-          className="flex shrink-0 items-center gap-3 px-4 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 sm:px-8"
-        >
-          <span
-            aria-hidden="true"
-            className="grid size-7 place-items-center bg-ember font-display text-body font-bold leading-none text-on-ember after:content-['P']"
-          />
-          <Wordmark size={104} className="hidden min-[480px]:block" />
-        </Link>
-
-        <nav aria-label="Principal" className="hidden items-stretch lg:flex">
-          {LINKS.map((link, i) => {
-            const isActive = link.key === active;
-            return (
-              <div key={link.key} className="flex items-stretch">
-                {i > 0 ? (
-                  <span aria-hidden="true" className="flex items-center px-1 font-mono text-micro text-void-600">
-                    +
-                  </span>
-                ) : null}
-                <Spark className="flex !w-auto">
-                <Link
-                  href={link.href}
-                  aria-current={isActive ? "location" : undefined}
-                  className={[
-                    "flex items-center border-b-2 px-4 font-mono text-micro font-medium uppercase outline-offset-[-2px] transition-colors duration-140 ease-smooth",
-                    isActive
-                      ? "border-ember bg-ember-wash text-ember-text"
-                      : "border-transparent text-alabaster-300 hover-fine:bg-void-850 hover-fine:text-alabaster-100",
-                  ].join(" ")}
-                >
-                  {link.label}
-                </Link>
-                </Spark>
-              </div>
-            );
-          })}
+    <header className={`pf-nav ${className}`} onKeyDown={event => {
+      if (event.key === "Escape" && open) {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <a href="#conteudo" className="sr-only focus:not-sr-only">Pular para o conteúdo</a>
+      <div className="pf-nav-row">
+        <BrandLockup onClick={() => setOpen(false)} />
+        <button ref={toggle} type="button" className="pf-menu" aria-expanded={open} aria-controls="pf-links" aria-label={open ? "Fechar menu" : "Abrir menu"} onClick={() => setOpen(!open)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d={open ? "M5 5l14 14M5 19 19 5" : "M3 8h18M3 16h18"}/></svg>
+        </button>
+        <nav id="pf-links" data-open={open} aria-label="Principal" onClick={event => {
+          if ((event.target as Element).closest("a")) setOpen(false);
+        }}>
+          <Link href="/#como-funciona">Como funciona</Link>
+          <Link href="/precos" aria-current={active ? "page" : undefined}>Planos</Link>
+          <Link href="/docs">Documentação</Link>
+          <Link href="/#perguntas">FAQ</Link>
+          <ThemeToggle className="pf-mobile-theme" />
         </nav>
-
-        <div className="ml-auto flex items-stretch">
-          <Link
-            href="/login"
-            className={`${CELL} hidden font-mono text-micro font-medium uppercase text-alabaster-300 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 hover-fine:text-alabaster-100 sm:flex`}
-          >
-            Entrar
-          </Link>
-          <details className="group relative lg:hidden">
-            <summary
-              className={`${CELL} h-16 cursor-pointer list-none font-mono text-micro font-medium uppercase text-alabaster-100 outline-offset-[-2px] transition-colors duration-140 ease-smooth hover-fine:bg-void-850 [&::-webkit-details-marker]:hidden`}
-            >
-              Menu
-            </summary>
-            <div className="absolute right-0 top-16 w-56 border border-void-700 bg-void-900">
-              {LINKS.map((link) => (
-                <Link
-                  key={link.key}
-                  href={link.href}
-                  aria-current={link.key === active ? "location" : undefined}
-                  className="flex h-11 items-center border-b border-void-700 px-4 font-mono text-micro font-medium uppercase text-alabaster-300 transition-colors duration-140 ease-smooth hover-fine:bg-void-850 hover-fine:text-alabaster-100 aria-[current=location]:text-ember-text"
-                >
-                  {link.label}
-                </Link>
-              ))}
-              <Link
-                href="/login"
-                className="flex h-11 items-center px-4 font-mono text-micro font-medium uppercase text-alabaster-300 transition-colors duration-140 ease-smooth hover-fine:bg-void-850 hover-fine:text-alabaster-100"
-              >
-                Entrar
-              </Link>
-            </div>
-          </details>
+        <div className="pf-account">
+          <ThemeSwitch />
+          <Link href="/login">Entrar</Link>
+          <Link href="/registro">Criar conta <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
     </header>

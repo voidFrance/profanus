@@ -16,12 +16,26 @@ export function organizationGraph() {
         "@id": ORG_ID,
         name: ORG.name,
         url: absoluteUrl("/"),
-        logo: absoluteUrl("/icon.svg"),
+        logo: {
+          "@type": "ImageObject",
+          url: absoluteUrl("/og.png?v=2"),
+          width: 1200,
+          height: 630,
+        },
         email: ORG.email,
         taxID: ORG.cnpj,
         description: ORG.description,
         disambiguatingDescription: ORG.disambiguation,
-        areaServed: "BR",
+        areaServed: { "@type": "Country", name: "Brasil" },
+        contactPoint: [
+          {
+            "@type": "ContactPoint",
+            contactType: "customer support",
+            email: ORG.email,
+            availableLanguage: ["pt-BR"],
+            areaServed: "BR",
+          },
+        ],
       },
       {
         "@type": "WebSite",
@@ -32,6 +46,21 @@ export function organizationGraph() {
         publisher: { "@id": ORG_ID },
       },
     ],
+  };
+}
+
+export function breadcrumbList(
+  items: readonly { name: string; path: string }[],
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: item.name,
+      item: absoluteUrl(item.path),
+    })),
   };
 }
 
@@ -98,7 +127,7 @@ export function pentestService() {
     serviceType: "Teste de intrusão (pentest)",
     description: ORG.description,
     url: absoluteUrl("/precos"),
-    areaServed: "BR",
+    areaServed: { "@type": "Country", name: "Brasil" },
     provider: { "@id": ORG_ID },
     offers,
   };

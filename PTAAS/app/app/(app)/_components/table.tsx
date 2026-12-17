@@ -12,7 +12,7 @@ export interface DataTableProps extends TableHTMLAttributes<HTMLTableElement> {
 }
 
 /**
- * Tabela do console v2: hairline, cabeçalho em caixa alta mono, linhas de 40px
+ * Tabela do console com cabeçalho compacto, linhas de 52px
  * com trilho de brasa no hover/foco. O scroll horizontal fica no cartão.
  */
 export function DataTable({
@@ -23,7 +23,7 @@ export function DataTable({
   ...props
 }: DataTableProps) {
   return (
-    <div className="relative w-full border border-void-700 bg-void-900">
+    <div className="relative w-full overflow-hidden rounded-card border border-void-700 bg-void-900">
       <div className="relative overflow-x-auto">
         <table
           className={[
@@ -63,7 +63,7 @@ export function DataTr({
   className = "",
   ...props
 }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("h-10 transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot", className)} {...props} />;
+  return <tr className={cn("h-[52px] transition-colors duration-(--motion-dur-2) ease-smooth hover-fine:bg-void-850 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember-hot", className)} {...props} />;
 }
 
 export function DataTh({
@@ -76,7 +76,7 @@ export function DataTh({
       scope={scope}
       className={[
         "whitespace-nowrap border-b border-void-700 px-4 h-9",
-        "font-mono text-micro font-medium uppercase text-alabaster-400",
+        "font-text text-sm font-medium text-alabaster-400",
         className,
       ].join(" ")}
       {...props}

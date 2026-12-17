@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /**
  * Liga o reveal da landing: marca `reveal-ready` no <html> (sem JS a classe
@@ -8,7 +11,7 @@ import { useEffect } from "react";
  * única vez, ao entrar na viewport. `data-instant` revela no mount; `data-inview` só recebe `data-in`, sem estilo de reveal.
  */
 export function RevealRoot() {
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add("reveal-ready");
 

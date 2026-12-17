@@ -4,6 +4,7 @@ import { withTenant } from '@/db/client';
 import { assets, coverage, deliveries, findings, phases, runs } from '@/db/schema';
 import { issuePortalToken, PORTAL_TOKEN_TTL_SEC } from '@/lib/portal-token';
 import { findingSeverityRank } from './findings';
+import { addSeverityCount, emptySeverityCounts, type SeverityCounts } from '@/lib/verdict';
 import {
   normalizeRunState,
   normalizeSeverity,
@@ -21,7 +22,12 @@ export interface RunListItem {
   finishedAt: Date | null;
   counters: Record<string, number>;
   findingsCount: number;
-  critCount: number;
+  /** Achados por severidade, contados na tabela findings. */
+  sev: SeverityCounts;
+  /** Etapas que pularam trabalho sem testar nada: cobertura parcial. */
+  coverageGaps: number;
+  /** Perfil de acesso do motor: black | grey | white. */
+  mode: string | null;
 }
 
 export interface RunStateCounts {
@@ -132,13 +138,13 @@ const RUN_LIMIT = 100;
 
 function countsFor(
   rows: Array<{ runId: string; rank: number; count: number }>,
-): Map<string, { total: number; crit: number }> {
-  const map = new Map<string, { total: number; crit: number }>();
+): Map<string, { total: number; sev: SeverityCounts }> {
+  const map = new Map<string, { total: number; sev: SeverityCounts }>();
   for (const row of rows) {
     const count = Number(row.count);
-    const current = map.get(row.runId) ?? { total: 0, crit: 0 };
+    const current = map.get(row.runId) ?? { total: 0, sev: emptySeverityCounts() };
     current.total += count;
-    if (severityFromRank(Number(row.rank)) === 'crit') current.crit += count;
+    addSeverityCount(current.sev, severityFromRank(Number(row.rank)), count);
     map.set(row.runId, current);
   }
   return map;
@@ -165,6 +171,7 @@ export async function listRuns(
         startedAt: runs.startedAt,
         finishedAt: runs.finishedAt,
         counters: runs.counters,
+        mode: runs.mode,
       })
       .from(runs)
       .innerJoin(assets, eq(runs.assetId, assets.id))
@@ -193,8 +200,17 @@ export async function listRuns(
       })),
     );
 
+    const gapRows = ids.length
+      ? await tx
+          .select({ runId: coverage.runId, count: sql<number>`count(*)::int` })
+          .from(coverage)
+          .where(and(inArray(coverage.runId, ids), eq(coverage.tested, 0), sql`${coverage.skipped} > 0`))
+          .groupBy(coverage.runId)
+      : [];
+    const gapMap = new Map(gapRows.map((row) => [row.runId, Number(row.count)]));
+
     return rows.map((row) => {
-      const count = countMap.get(row.id) ?? { total: 0, crit: 0 };
+      const count = countMap.get(row.id) ?? { total: 0, sev: emptySeverityCounts() };
       return {
         id: row.id,
         assetId: row.assetId,
@@ -204,7 +220,9 @@ export async function listRuns(
         finishedAt: row.finishedAt,
         counters: row.counters,
         findingsCount: count.total,
-        critCount: count.crit,
+        sev: count.sev,
+        coverageGaps: gapMap.get(row.id) ?? 0,
+        mode: row.mode,
       };
     });
   });

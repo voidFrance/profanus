@@ -1,31 +1,110 @@
-/* Header: esconde ao descer (>120px), volta ao subir. Sai por cima, sem fade de cor. */
-
-.nav-dock {
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s 0s,
-    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+.pf-nav {
+  --nav-gutter: clamp(16px, 5vw, 80px);
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-sticky, 40);
+  background: var(--color-ink);
+  border-bottom: 1px solid var(--color-void-700);
+  color: var(--color-text);
+  font: 500 14px/22px var(--font-text);
 }
-
-.nav-dock.is-scrolled {
-  background-color: var(--color-void-900);
+.pf-nav-row, .pf-nav nav, .pf-account, .pf-nav nav a, .pf-account a {
+  display: flex;
+  align-items: center;
 }
-
-.nav-dock.is-hidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(calc(-100% - 32px));
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s 0.3s,
-    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+.pf-nav-row {
+  width: min(1280px, 100% - 2 * var(--nav-gutter));
+  min-height: 75px;
+  margin-inline: auto;
+  justify-content: space-between;
 }
+.pf-nav .pf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.pf-nav .pf-brand svg { color: var(--color-ember) }
+.pf-nav nav {
+  gap: clamp(20px, 2.5vw, 32px);
+  color: var(--color-text-dim);
+}
+.pf-nav nav a, .pf-account a { min-height: 44px; min-width: 44px; justify-content: center; }
+.pf-account { gap: 20px }
+.pf-theme-switch, .pf-menu {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.pf-theme-switch { color: var(--color-text-dim) }
+.pf-nav nav a:hover, .pf-theme-switch:hover { color: var(--color-text) }
+.pf-nav nav a[aria-current], .pf-nav nav a:active, .pf-account a:first-of-type:hover,
+.pf-menu:is(:hover, [aria-expanded=true]) { color: var(--color-ember-text) }
+.pf-nav :is(a, button):focus-visible {
+  outline: 2px solid var(--color-ember-hot);
+  outline-offset: 4px;
+}
+.pf-account a:last-child {
+  gap: 12px;
+  padding-inline: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--color-ember);
+  color: var(--color-on-ember);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.pf-account a:last-child:hover { background: var(--color-ember-hot) }
+.pf-account a:last-child:active {
+  background: var(--color-blood);
+  color: var(--color-on-blood);
+}
+.pf-nav .pf-mobile-theme, .pf-menu { display: none }
 
-@media (prefers-reduced-motion: reduce) {
-  .nav-dock.is-hidden {
-    transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .pf-nav :is(a, .pf-theme-switch, .pf-menu) {
+    transition: color var(--motion-dur-2) var(--ease-smooth),
+                background-color var(--motion-dur-2) var(--ease-smooth);
   }
+  .pf-account a span { transition: transform var(--motion-dur-2) var(--ease-snap) }
+  .pf-account a:is(:hover, :focus-visible) span { transform: translate(2px, -2px) }
+  .pf-account a:last-child:active { transform: translateY(1px) }
+}
+
+@media (max-width: 1023px) {
+  .pf-theme-switch { display: none }
+  .pf-menu { display: grid; order: 3; margin-right: -8px }
+  .pf-account { margin-left: auto; margin-right: 12px }
+  .pf-nav nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    background: var(--color-ink);
+    padding: 12px var(--nav-gutter);
+    border-block: 1px solid var(--color-void-700);
+  }
+  .pf-nav nav[data-open=true] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .pf-nav nav a { border-bottom: 1px solid var(--color-void-700) }
+  .pf-nav .pf-mobile-theme { display: flex; margin-block: 12px }
+}
+
+@media (max-width: 570px) {
+  .pf-nav .pf-brand svg { width: 24px; height: 24px }
+  .pf-account { gap: 12px; margin-right: 4px }
+  .pf-account a:last-child { padding-inline: 12px }
+  .pf-account a span { display: none }
+}
+@media (max-width: 359px) {
+  .pf-nav .pf-brand span { display: none }
+  .pf-nav .pf-brand { width: 44px }
 }

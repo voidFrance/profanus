@@ -26,15 +26,20 @@ export default function robots(): MetadataRoute.Robots {
     '/findings/',
     '/assets',
     '/dashboard',
+    '/creditos',
+    '/admin',
+    '/lab/',
+    '/p/',
     '/login',
     '/registro',
+    '/redefinir',
     '/.well-known/',
   ];
   return {
     rules: [
       {
         userAgent: ['Googlebot', 'Bingbot', 'DuckDuckBot', 'YandexBot'],
-        allow: ['/', '/precos', '/docs'],
+        allow: '/',
         disallow: privatePaths,
       },
       {

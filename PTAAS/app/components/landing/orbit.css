@@ -1,0 +1,10 @@
+.pf-orbit {
+  width: 100%;
+  display: block;
+  color: var(--color-ember-text);
+  background: radial-gradient(closest-side, transparent 16%, color-mix(in srgb,currentColor 9%, transparent) 62%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pf-ribbon { transform-origin: 320px 320px; animation: orbit-turn 16s cubic-bezier(.45,0,.55,1) infinite alternate; }
+}
+@keyframes orbit-turn { from { transform: rotate(-9deg) } to { transform: rotate(12deg) } }

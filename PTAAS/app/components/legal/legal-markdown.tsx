@@ -47,13 +47,13 @@ export function LegalMarkdown({ source }: { source: string }) {
         switch (block.type) {
           case "h1":
             return (
-              <h1 key={key} className="text-balance font-display text-h2 uppercase text-alabaster-100">
+              <h1 key={key} className="text-balance text-[40px] font-semibold leading-[44px] tracking-[-0.03em] text-alabaster-100">
                 {inline(block.text, key)}
               </h1>
             );
           case "h2":
             return (
-              <h2 key={key} className="mt-12 font-display text-prose-h font-semibold uppercase text-alabaster-100">
+              <h2 key={key} className="mt-8 border-t border-void-700 pt-8 text-2xl font-semibold leading-[30px] tracking-[-0.02em] text-alabaster-100">
                 {inline(block.text, key)}
               </h2>
             );
@@ -69,7 +69,7 @@ export function LegalMarkdown({ source }: { source: string }) {
             );
           case "ul":
             return (
-              <ul key={key} className="flex list-disc flex-col gap-3 pl-5 font-text text-prose text-alabaster-300 marker:text-ember">
+              <ul key={key} className="flex list-disc flex-col gap-3 pl-5 font-text text-base leading-7 text-alabaster-300 marker:text-ember">
                 {block.items.map((item, j) => (
                   <li key={`${key}-${j}`}>{inline(item, `${key}-${j}`)}</li>
                 ))}
@@ -77,7 +77,7 @@ export function LegalMarkdown({ source }: { source: string }) {
             );
           default:
             return (
-              <p key={key} className="text-pretty font-text text-prose text-alabaster-300">
+              <p key={key} className="text-pretty font-text text-base leading-7 text-alabaster-300">
                 {inline(block.text, key)}
               </p>
             );
