@@ -2,7 +2,7 @@
  * POST /api/webhooks/abacatepay — receptor de webhooks da AbacatePay.
  *
  * Autenticação em dupla camada (docs.abacatepay.com):
- *   1. Query string `?webhookSecret=<ABACATEPAY_WEBHOOK_SECRET>`
+ *   1. Header `X-Webhook-Secret` ou query string `?webhookSecret=<ABACATEPAY_WEBHOOK_SECRET>`
  *   2. Header `X-Webhook-Signature` = base64(HMAC-SHA256(rawBody, ABACATEPAY_PUBLIC_KEY))
  *
  * Idempotência: `credit_confirm_payment` bloqueia a linha de `credit_payments`
@@ -10,6 +10,7 @@
  */
 import { NextResponse } from 'next/server';
 import {
+  isLikelyClientPublicKey,
   parseAbacateWebhookEvent,
   verifyAbacateWebhook,
 } from '@/lib/abacatepay';
@@ -39,7 +40,24 @@ const FAILED_EVENTS = new Set([
 const REFUNDED_EVENTS = new Set([
   'transparent.refunded',
   'billing.refunded',
+  'checkout.refunded',
 ]);
+
+function logWebhook(level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown>) {
+  const line = JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    event,
+    ...fields,
+  });
+  if (level === 'error') {
+    console.error(line);
+  } else if (level === 'warn') {
+    console.warn(line);
+  } else {
+    console.info(line);
+  }
+}
 
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get('content-length') ?? '0');
@@ -59,13 +77,26 @@ export async function POST(request: Request) {
   }
 
   const url = new URL(request.url);
+  const secretParam = url.searchParams.get('webhookSecret');
+  const secretHeader = request.headers.get('x-webhook-secret');
+  const signatureHeader = request.headers.get('x-webhook-signature');
+
   const verification = verifyAbacateWebhook({
-    secretParam: url.searchParams.get('webhookSecret'),
-    signatureHeader: request.headers.get('x-webhook-signature'),
+    secretParam,
+    secretHeader,
+    signatureHeader,
     rawBody: rawBuffer,
   });
 
   if (!verification.ok) {
+    logWebhook('warn', 'abacatepay.webhook.rejected', {
+      status: verification.status,
+      reason: verification.reason,
+      hasQuerySecret: Boolean(secretParam?.trim()),
+      hasHeaderSecret: Boolean(secretHeader?.trim()),
+      hasSignature: Boolean(signatureHeader?.trim()),
+      publicKeyLooksLikeClientPk: isLikelyClientPublicKey(process.env.ABACATEPAY_PUBLIC_KEY),
+    });
     return apiError(
       verification.status === 503 ? 'service_unavailable' : 'unauthorized',
       verification.status === 503 ? 'Webhook não configurado' : 'Assinatura inválida',
@@ -75,15 +106,29 @@ export async function POST(request: Request) {
 
   const event = parseAbacateWebhookEvent(rawBuffer.toString('utf8'));
   if (!event) {
+    logWebhook('warn', 'abacatepay.webhook.invalid_payload', {
+      bytes: rawBuffer.byteLength,
+    });
     return apiError('bad_request', 'Payload de webhook inválido', 400);
   }
 
   // Em produção, ignora eventos simulados de devMode sem creditar a carteira.
   if (process.env.NODE_ENV === 'production' && event.devMode) {
+    logWebhook('info', 'abacatepay.webhook.ignored', {
+      reason: 'dev_mode',
+      webhookEvent: event.event,
+      eventId: event.eventId,
+      gatewayPaymentId: event.gatewayPaymentId,
+    });
     return NextResponse.json({ ok: true, ignored: 'dev_mode' }, { status: 200, headers: NO_STORE });
   }
 
   if (!event.gatewayPaymentId) {
+    logWebhook('warn', 'abacatepay.webhook.ignored', {
+      reason: 'missing_payment_id',
+      webhookEvent: event.event,
+      eventId: event.eventId,
+    });
     return NextResponse.json({ ok: true, ignored: 'missing_payment_id' }, { status: 200, headers: NO_STORE });
   }
 
@@ -95,12 +140,25 @@ export async function POST(request: Request) {
         event.amountCents,
       );
       if (result.outcome === 'amount_mismatch') {
+        logWebhook('warn', 'abacatepay.webhook.amount_mismatch', {
+          webhookEvent: event.event,
+          eventId: event.eventId,
+          gatewayPaymentId: event.gatewayPaymentId,
+          expectedAmountCents: result.expectedAmountCents,
+          receivedAmountCents: result.receivedAmountCents,
+        });
         return apiError(
           'validation_failed',
           'Valor pago diverge da cobrança registrada',
           422,
         );
       }
+      logWebhook('info', 'abacatepay.webhook.processed', {
+        webhookEvent: event.event,
+        eventId: event.eventId,
+        gatewayPaymentId: event.gatewayPaymentId,
+        outcome: result.outcome,
+      });
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
         { status: 200, headers: NO_STORE },
@@ -110,6 +168,12 @@ export async function POST(request: Request) {
     if (FAILED_EVENTS.has(event.event)) {
       const result = await failAbacatePayment(event.gatewayPaymentId, 'failed', {
         webhook: event.raw,
+      });
+      logWebhook('info', 'abacatepay.webhook.processed', {
+        webhookEvent: event.event,
+        eventId: event.eventId,
+        gatewayPaymentId: event.gatewayPaymentId,
+        outcome: result.outcome,
       });
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
@@ -121,17 +185,35 @@ export async function POST(request: Request) {
       const result = await refundAbacatePayment(event.gatewayPaymentId, {
         webhook: event.raw,
       });
+      logWebhook('info', 'abacatepay.webhook.processed', {
+        webhookEvent: event.event,
+        eventId: event.eventId,
+        gatewayPaymentId: event.gatewayPaymentId,
+        outcome: result.outcome,
+      });
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
         { status: 200, headers: NO_STORE },
       );
     }
 
+    logWebhook('info', 'abacatepay.webhook.ignored', {
+      reason: 'unhandled_event',
+      webhookEvent: event.event,
+      eventId: event.eventId,
+      gatewayPaymentId: event.gatewayPaymentId,
+    });
     return NextResponse.json(
       { ok: true, ignored: event.event },
       { status: 200, headers: NO_STORE },
     );
-  } catch {
+  } catch (err) {
+    logWebhook('error', 'abacatepay.webhook.error', {
+      webhookEvent: event.event,
+      eventId: event.eventId,
+      gatewayPaymentId: event.gatewayPaymentId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return internalError();
   }
 }

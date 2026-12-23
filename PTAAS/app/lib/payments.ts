@@ -9,7 +9,7 @@
  *   quanto no polling de status.
  */
 import crypto from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { pool, withTenant } from '../db/client.ts';
 import { creditPackages, creditPayments } from '../db/schema.ts';
 import {
@@ -388,4 +388,214 @@ export async function getPixPaymentStatus(
       balance,
     };
   });
+}
+
+export interface PendingPaymentRow {
+  id: string;
+  orgId: string;
+  gatewayPaymentId: string;
+  amountCents: number;
+  creditsGranted: number;
+  createdAt: Date;
+}
+
+export interface ReconcilePaymentsOptions {
+  limit?: number | undefined;
+  maxAgeHours?: number | undefined;
+  orgId?: string | undefined;
+  checkCharge?: typeof checkPixCharge | undefined;
+  listPending?:
+    | ((limit: number, maxAgeHours: number, orgId?: string) => Promise<PendingPaymentRow[]>)
+    | undefined;
+  confirmPayment?: typeof confirmAbacatePayment | undefined;
+  failPayment?: typeof failAbacatePayment | undefined;
+}
+
+export interface ReconcilePaymentsResult {
+  checked: number;
+  confirmed: number;
+  alreadyApproved: number;
+  failed: number;
+  stillPending: number;
+  amountMismatches: number;
+  errors: number;
+}
+
+function clampReconcileInt(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function isUndefinedFunctionError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === '42883'
+  );
+}
+
+/**
+ * Lista pagamentos Pix pendentes recentes da AbacatePay.
+ * - Com `orgId`: usa `withTenant(orgId)` (RLS) ordenado do mais recente ao mais antigo.
+ * - Sem `orgId`: usa `credit_list_pending_payments` (migration 0021) com fallback
+ *   por org via `withTenant` caso a migration ainda não tenha sido aplicada.
+ */
+export async function listPendingAbacatePayments(
+  limit = 50,
+  maxAgeHours = 72,
+  orgId?: string,
+): Promise<PendingPaymentRow[]> {
+  const safeLimit = clampReconcileInt(limit, 50, 1, 200);
+  const safeHours = clampReconcileInt(maxAgeHours, 72, 1, 720);
+  const cutoff = new Date(Date.now() - safeHours * 60 * 60 * 1000);
+
+  if (orgId) {
+    return withTenant(orgId, async (tx) => {
+      const rows = await tx
+        .select({
+          id: creditPayments.id,
+          orgId: creditPayments.orgId,
+          gatewayPaymentId: creditPayments.gatewayPaymentId,
+          amountCents: creditPayments.amountCents,
+          creditsGranted: creditPayments.creditsGranted,
+          createdAt: creditPayments.createdAt,
+        })
+        .from(creditPayments)
+        .where(
+          and(
+            eq(creditPayments.orgId, orgId),
+            eq(creditPayments.gateway, ABACATEPAY_GATEWAY),
+            eq(creditPayments.status, 'pending'),
+            gte(creditPayments.createdAt, cutoff),
+          ),
+        )
+        .orderBy(desc(creditPayments.createdAt))
+        .limit(safeLimit);
+      return rows;
+    });
+  }
+
+  try {
+    const res = await pool.query<{
+      id: string;
+      org_id: string;
+      gateway_payment_id: string;
+      amount_cents: number;
+      credits_granted: number;
+      created_at: Date | string;
+    }>(
+      `SELECT id::text AS id,
+              org_id::text AS org_id,
+              gateway_payment_id,
+              amount_cents,
+              credits_granted,
+              created_at
+         FROM credit_list_pending_payments($1, $2, $3)`,
+      [ABACATEPAY_GATEWAY, safeLimit, safeHours],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      orgId: r.org_id,
+      gatewayPaymentId: r.gateway_payment_id,
+      amountCents: Number(r.amount_cents),
+      creditsGranted: Number(r.credits_granted),
+      createdAt: r.created_at instanceof Date ? r.created_at : new Date(r.created_at),
+    }));
+  } catch (err) {
+    if (!isUndefinedFunctionError(err)) throw err;
+  }
+
+  // Fallback seguro quando a migration 0021 ainda não foi aplicada.
+  const orgRes = await pool.query<{ id: string }>('SELECT id::text AS id FROM orgs ORDER BY created_at DESC');
+  const collected: PendingPaymentRow[] = [];
+  for (const org of orgRes.rows) {
+    if (collected.length >= safeLimit) break;
+    const rows = await listPendingAbacatePayments(safeLimit - collected.length, safeHours, org.id);
+    collected.push(...rows);
+  }
+  return collected
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .slice(0, safeLimit);
+}
+
+/**
+ * Reconcilia pagamentos Pix pendentes na AbacatePay:
+ *   - PAID               -> confirma pagamento e credita carteira (idempotente)
+ *   - EXPIRED / CANCELLED -> marca pagamento como failed
+ *   - PENDING            -> mantém pendente para próxima rodada
+ *
+ * Falhas transitórias de um item não interrompem os demais.
+ */
+export async function reconcilePendingAbacatePayments(
+  options: ReconcilePaymentsOptions = {},
+): Promise<ReconcilePaymentsResult> {
+  const checkCharge = options.checkCharge ?? checkPixCharge;
+  if (!options.checkCharge && !isAbacatePayConfigured()) {
+    throw new AbacatePayNotConfiguredError();
+  }
+
+  const limit = clampReconcileInt(options.limit, 50, 1, 200);
+  const maxAgeHours = clampReconcileInt(options.maxAgeHours, 72, 1, 720);
+  const listFn = options.listPending ?? listPendingAbacatePayments;
+  const confirmFn = options.confirmPayment ?? confirmAbacatePayment;
+  const failFn = options.failPayment ?? failAbacatePayment;
+
+  const pending = await listFn(limit, maxAgeHours, options.orgId);
+  const stats: ReconcilePaymentsResult = {
+    checked: 0,
+    confirmed: 0,
+    alreadyApproved: 0,
+    failed: 0,
+    stillPending: 0,
+    amountMismatches: 0,
+    errors: 0,
+  };
+
+  for (const payment of pending) {
+    stats.checked += 1;
+    try {
+      const check = await checkCharge(payment.gatewayPaymentId);
+      const normalized = check.status.toUpperCase();
+
+      if (normalized === 'PAID') {
+        const res = await confirmFn(
+          payment.gatewayPaymentId,
+          { reconcile: check.raw },
+          check.amountCents,
+        );
+        if (res.outcome === 'confirmed') {
+          stats.confirmed += 1;
+        } else if (res.outcome === 'already_approved') {
+          stats.alreadyApproved += 1;
+        } else if (res.outcome === 'amount_mismatch') {
+          stats.amountMismatches += 1;
+        }
+      } else if (normalized === 'EXPIRED' || normalized === 'CANCELLED') {
+        const res = await failFn(payment.gatewayPaymentId, 'failed', { reconcile: check.raw });
+        if (res.outcome === 'updated') {
+          stats.failed += 1;
+        }
+      } else {
+        stats.stillPending += 1;
+      }
+    } catch {
+      stats.errors += 1;
+    }
+  }
+
+  return stats;
+}
+
+/**
+ * Sincronização best-effort ao abrir /creditos: se o usuário fechou a aba do Pix
+ * depois de pagar e voltou à carteira, credita imediatamente antes de renderizar.
+ */
+export async function syncOrgPendingPayments(orgId: string, limit = 3): Promise<void> {
+  if (!isAbacatePayConfigured()) return;
+  try {
+    await reconcilePendingAbacatePayments({ orgId, limit, maxAgeHours: 24 });
+  } catch {
+    // Nunca impede o carregamento da carteira se o gateway estiver indisponível.
+  }
 }

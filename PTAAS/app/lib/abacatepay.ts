@@ -13,6 +13,23 @@
 import crypto from 'node:crypto';
 
 export const ABACATEPAY_GATEWAY = 'abacatepay';
+/**
+ * Chave pública global publicada pela AbacatePay para validação do header
+ * X-Webhook-Signature (HMAC-SHA256 sobre o corpo bruto). É igual para todas
+ * as contas e NÃO corresponde à chave de cliente `pk_...` do abacatepay.js.
+ * Fonte: https://docs.abacatepay.com/pages/notificacoes/seguranca
+ */
+export const ABACATEPAY_OFFICIAL_PUBLIC_KEY =
+  't9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiDkMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9';
+
+/**
+ * Detecta o erro comum de configurar a chave pública do cliente (`pk_...`)
+ * em `ABACATEPAY_PUBLIC_KEY` em vez da chave pública de assinatura HMAC do webhook.
+ */
+export function isLikelyClientPublicKey(key: string | null | undefined): boolean {
+  if (!key) return false;
+  return /^pk_/i.test(key.trim());
+}
 const DEFAULT_API_URL = 'https://api.abacatepay.com';
 const CREATE_TIMEOUT_MS = 15_000;
 const CHECK_TIMEOUT_MS = 10_000;
@@ -71,6 +88,7 @@ export interface AbacateWebhookEvent {
 
 export interface WebhookVerifyInput {
   secretParam: string | null;
+  secretHeader?: string | null;
   signatureHeader: string | null;
   rawBody: Buffer | string;
   env?: {
@@ -280,7 +298,8 @@ export function verifyAbacateWebhook(input: WebhookVerifyInput): WebhookVerifyRe
     return { ok: false, status: 503, reason: 'webhook_secret_unconfigured' };
   }
 
-  if (!input.secretParam || !timingSafeEqualString(input.secretParam, expectedSecret)) {
+  const providedSecret = input.secretHeader?.trim() || input.secretParam?.trim() || null;
+  if (!providedSecret || !timingSafeEqualString(providedSecret, expectedSecret)) {
     return { ok: false, status: 401, reason: 'invalid_webhook_secret' };
   }
 

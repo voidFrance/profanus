@@ -12,7 +12,9 @@ import {
   AbacatePayApiError,
   checkPixCharge,
   createPixCharge,
+  ABACATEPAY_OFFICIAL_PUBLIC_KEY,
   isAbacatePayConfigured,
+  isLikelyClientPublicKey,
   parseAbacateWebhookEvent,
   sanitizePixDescription,
   verifyAbacateWebhook,
@@ -20,7 +22,7 @@ import {
 
 register(new URL('./esm-alias-loader.mjs', import.meta.url));
 
-const { confirmAbacatePayment, refundAbacatePayment } = (await import(
+const { confirmAbacatePayment, reconcilePendingAbacatePayments, refundAbacatePayment } = (await import(
   '../lib/payments.ts'
 )) as typeof import('../lib/payments');
 
@@ -629,3 +631,114 @@ test(
     }
   },
 );
+
+test('verifyAbacateWebhook: aceita segredo via header X-Webhook-Secret (v2) sem query param', () => {
+  const rawBody = JSON.stringify({ event: 'transparent.completed', data: { transparent: { id: 'pix_2' } } });
+  const sig = sign(rawBody, ABACATEPAY_OFFICIAL_PUBLIC_KEY);
+
+  const res = verifyAbacateWebhook({
+    secretParam: null,
+    secretHeader: 'whsec_header_123456789012345678901234567890',
+    signatureHeader: sig,
+    rawBody,
+    env: {
+      webhookSecret: 'whsec_header_123456789012345678901234567890',
+      publicKey: ABACATEPAY_OFFICIAL_PUBLIC_KEY,
+      nodeEnv: 'production',
+    },
+  });
+  assert.deepEqual(res, { ok: true });
+});
+
+test('isLikelyClientPublicKey: detecta chave pk_ do cliente vs chave HMAC oficial', () => {
+  assert.equal(isLikelyClientPublicKey('pk_live_abc123'), true);
+  assert.equal(isLikelyClientPublicKey('PK_dev_xyz'), true);
+  assert.equal(isLikelyClientPublicKey(ABACATEPAY_OFFICIAL_PUBLIC_KEY), false);
+  assert.equal(isLikelyClientPublicKey(''), false);
+  assert.equal(isLikelyClientPublicKey(null), false);
+});
+
+test('reconcilePendingAbacatePayments: confirma PAID, falha EXPIRED/CANCELLED, mantém PENDING e isola erros', async () => {
+  const confirmedCalls: Array<{ id: string; amount: number | null }> = [];
+  const failedCalls: string[] = [];
+
+  const pendingRows = [
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      orgId: TEST_ORG,
+      gatewayPaymentId: 'pix_paid',
+      amountCents: 9900,
+      creditsGranted: 340,
+      createdAt: new Date(),
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      orgId: TEST_ORG,
+      gatewayPaymentId: 'pix_expired',
+      amountCents: 9900,
+      creditsGranted: 340,
+      createdAt: new Date(),
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      orgId: TEST_ORG,
+      gatewayPaymentId: 'pix_pending',
+      amountCents: 9900,
+      creditsGranted: 340,
+      createdAt: new Date(),
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000004',
+      orgId: TEST_ORG,
+      gatewayPaymentId: 'pix_err',
+      amountCents: 9900,
+      creditsGranted: 340,
+      createdAt: new Date(),
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000005',
+      orgId: TEST_ORG,
+      gatewayPaymentId: 'pix_mismatch',
+      amountCents: 9900,
+      creditsGranted: 340,
+      createdAt: new Date(),
+    },
+  ];
+
+  const stats = await reconcilePendingAbacatePayments({
+    listPending: async () => pendingRows,
+    checkCharge: async (id) => {
+      if (id === 'pix_paid') return { status: 'PAID', expiresAt: null, amountCents: 9900, raw: { id } };
+      if (id === 'pix_expired') return { status: 'EXPIRED', expiresAt: null, amountCents: 9900, raw: { id } };
+      if (id === 'pix_pending') return { status: 'PENDING', expiresAt: null, amountCents: 9900, raw: { id } };
+      if (id === 'pix_mismatch') return { status: 'PAID', expiresAt: null, amountCents: 100, raw: { id } };
+      throw new AbacatePayApiError('timeout', 502);
+    },
+    confirmPayment: async (id, _raw, amount) => {
+      confirmedCalls.push({ id, amount: amount ?? null });
+      if (id === 'pix_mismatch') {
+        return { outcome: 'amount_mismatch', expectedAmountCents: 9900, receivedAmountCents: 100 };
+      }
+      return { outcome: 'confirmed', creditsGranted: 340, balance: 340 };
+    },
+    failPayment: async (id) => {
+      failedCalls.push(id);
+      return { outcome: 'updated', status: 'failed' };
+    },
+  });
+
+  assert.deepEqual(stats, {
+    checked: 5,
+    confirmed: 1,
+    alreadyApproved: 0,
+    failed: 1,
+    stillPending: 1,
+    amountMismatches: 1,
+    errors: 1,
+  });
+  assert.deepEqual(confirmedCalls, [
+    { id: 'pix_paid', amount: 9900 },
+    { id: 'pix_mismatch', amount: 100 },
+  ]);
+  assert.deepEqual(failedCalls, ['pix_expired']);
+});

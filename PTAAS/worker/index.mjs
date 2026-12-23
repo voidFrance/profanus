@@ -19,6 +19,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { recoverStale, withOrg } from './recover.mjs';
+import { deriveReconcileUrl, reconcilePaymentsOnce } from './reconcile-payments.mjs';
 
 const WORKER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(WORKER_DIR, '..');
@@ -262,6 +263,8 @@ function readConfig(argv) {
 
   const concurrency = intEnv('PROFANUS_WORKER_CONCURRENCY', 2, 1, 32);
   const pollMs = intEnv('PROFANUS_WORKER_POLL_MS', 2000, 100, 600000);
+  const paymentReconcileMs = intEnv('PROFANUS_PAYMENT_RECONCILE_MS', 60000, 0, 3600000);
+  const paymentReconcileUrl = deriveReconcileUrl(callbackUrl);
   const callbackTimeoutMs = intEnv('PROFANUS_WORKER_CALLBACK_TIMEOUT_MS', 10000, 1000, 120000);
   const shutdownGraceMs = intEnv('PROFANUS_WORKER_SHUTDOWN_GRACE_MS', 30000, 0, 600000);
   const staleMin = intEnv('PROFANUS_WORKER_STALE_MIN', 30, 0, 10080);
@@ -295,6 +298,8 @@ function readConfig(argv) {
     callbackUrl,
     concurrency,
     pollMs,
+    paymentReconcileMs,
+    paymentReconcileUrl,
     callbackTimeoutMs,
     shutdownGraceMs,
     staleSec: staleMin * 60,
@@ -1199,6 +1204,31 @@ function callbackFinding(finding) {
 
 /* ------------------------------------------------------------------ loop */
 
+async function sleepUntilStopped(ms) {
+  const deadline = Date.now() + ms;
+  while (!stopping) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return;
+    await sleep(Math.min(remaining, 1000));
+  }
+}
+
+async function paymentReconcileLoop(config) {
+  if (!config.paymentReconcileMs) return;
+  while (!stopping) {
+    await reconcilePaymentsOnce(
+      {
+        reconcileUrl: config.paymentReconcileUrl,
+        hmacSecret: config.hmacSecret,
+        timeoutMs: Math.max(config.callbackTimeoutMs, 15000),
+      },
+      log,
+    );
+    if (config.once || stopping) return;
+    await sleepUntilStopped(config.paymentReconcileMs);
+  }
+}
+
 async function workerLoop(name, config, pool, getOrgIds, onceState, bypassRls) {
   while (!stopping) {
     let row = null;
@@ -1331,6 +1361,9 @@ async function main() {
   const onceState = { count: 0 };
   for (let i = 0; i < config.concurrency; i += 1) {
     jobs.push(workerLoop(`w${i + 1}`, config, pool, getOrgIds, onceState, bypassRls));
+  }
+  if (config.paymentReconcileMs > 0) {
+    jobs.push(paymentReconcileLoop(config));
   }
 
   try {

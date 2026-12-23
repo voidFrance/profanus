@@ -7,6 +7,7 @@ import { PixCheckout } from "@/app/(app)/creditos/_components/pix-checkout";
 import { AnimatedCircularProgressBar } from "@/components/vendor/animated-circular-progress-bar";
 import { isAbacatePayConfigured } from "@/lib/abacatepay";
 import { getSession } from "@/lib/auth";
+import { syncOrgPendingPayments } from "@/lib/payments";
 import { getCreditSummary } from "@/lib/queries/credits";
 
 export const metadata: Metadata = { title: "Créditos" };
@@ -21,6 +22,7 @@ export default async function CreditosPage() {
   const session = await getSession();
   if (!session) redirect("/login");
 
+  await syncOrgPendingPayments(session.orgId);
   const data = await getCreditSummary(session.orgId);
   // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
   const lastTopUp = data.transactions.find(
