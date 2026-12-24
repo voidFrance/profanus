@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { GsapButtonContent } from "@/components/ui/button-motion";
 import {
+  PLAN_COUPON,
   PLANS,
   avulsoCreditLine,
   planAnnualEquivalentBrl,
@@ -85,10 +86,13 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
         <BillingPeriodToggle name="periodo-cobranca" />
       </div>
 
+      <p className="mt-8 font-mono text-body font-bold tracking-wide text-alabaster-100">
+        Cupom {PLAN_COUPON.code} · {PLAN_COUPON.percent}% em qualquer plano
+      </p>
       <span role="status" className="sr-only">
         {PLANS.map((plan) => `${plan.name}, ${planPriceLabel(plan, period)}`).join(". ")}
       </span>
-      <div className="mt-8 grid gap-px border border-void-600 bg-void-700 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid gap-px border border-void-600 bg-void-700 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan, idx) => {
           const cta = planCta(plan, period);
           const credits = planCreditCount(plan);
@@ -133,18 +137,18 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
                   <span className="sr-only">{plan.name} </span>
                   {credits ? price : "Sob consulta"}
                 </p>
-                <p className={`mt-1 font-mono text-micro leading-5 ${plan.featured ? "text-on-ember" : "text-ember-text"}`}>
+                <p className={`mt-1 font-mono text-micro font-bold leading-5 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
                   {planCouponPriceLabel(plan, period)}
                 </p>
-                <p className={`mt-1 font-text text-base leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
+                <p className={`mt-1 font-text text-base font-bold leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
                   {credits ? `${credits} créditos por mês` : price}
                   {equivalent && (
-                    <span className={plan.featured ? "block" : "block text-ember-text"}>
+                    <span className={plan.featured ? "block font-bold" : "block font-bold text-ember"}>
                       Equivale a {equivalent}
                     </span>
                   )}
                 </p>
-                <p className={`mt-1 font-text text-base leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
+                <p className={`mt-1 font-text text-base font-bold leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
                   {avulsoCreditLine()}
                 </p>
               </div>

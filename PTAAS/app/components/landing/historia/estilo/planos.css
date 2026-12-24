@@ -131,12 +131,20 @@
     font-size: 0.9375rem;
     line-height: 1.5rem;
   }
+  .planos-cupom {
+    margin: 0 0 20px;
+    color: var(--texto-forte);
+    font: 700 1rem/1.4 var(--mono);
+    letter-spacing: 0.04em;
+  }
   .planos-creditos {
-    color: var(--texto-apoio);
+    color: var(--texto-forte);
+    font-weight: 700;
   }
   .planos-equivale {
     order: 1;
     color: var(--vermelho-claro);
+    font-weight: 700;
   }
 
   /* A semana: sete colunas, de segunda a domingo, e quatro portas por dia */
