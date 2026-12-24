@@ -13,6 +13,8 @@ interface ActivePixCharge {
   packageCode: string;
   packageName: string;
   amountCents: number;
+  listPriceCents?: number;
+  coupon?: string | null;
   creditsGranted: number;
   brCode: string;
   brCodeBase64: string;
@@ -159,6 +161,7 @@ export function PixCheckout({
   gatewayEnabled: boolean;
 }) {
   const router = useRouter();
+  const [coupon, setCoupon] = useState("");
   const [creatingCode, setCreatingCode] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -307,7 +310,10 @@ export function PixCheckout({
           Accept: "application/json",
           ...csrfHeaders(),
         },
-        body: JSON.stringify({ packageCode }),
+        body: JSON.stringify({
+          packageCode,
+          ...(coupon.trim() ? { coupon: coupon.trim() } : {}),
+        }),
       });
       const body = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
@@ -360,6 +366,19 @@ export function PixCheckout({
           {error}
         </div>
       )}
+
+      <label className="block max-w-xs">
+        <span className="font-mono text-micro uppercase text-alabaster-400">Cupom</span>
+        <input
+          value={coupon}
+          onChange={(event) => setCoupon(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={32}
+          placeholder="30PROFANUS"
+          className="mt-1 w-full border border-line-ui bg-void-950 px-3 py-2 font-mono text-body uppercase text-alabaster-100"
+        />
+      </label>
 
       <div className="grid gap-4 md:grid-cols-3">
         {packages.map((pkg) => {
@@ -445,6 +464,14 @@ export function PixCheckout({
                 {charge.creditsGranted.toLocaleString("pt-BR")}{" "}
                 {charge.creditsGranted === 1 ? "crédito" : "créditos"}
               </p>
+              {charge.coupon &&
+              charge.listPriceCents &&
+              charge.listPriceCents > charge.amountCents ? (
+                <p className="mt-1 font-mono text-micro text-alabaster-400">
+                  Cupom {charge.coupon}. De {formatBrl(charge.listPriceCents)} por{" "}
+                  {formatBrl(charge.amountCents)}.
+                </p>
+              ) : null}
             </div>
 
             <span

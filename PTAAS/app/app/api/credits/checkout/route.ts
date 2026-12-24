@@ -30,6 +30,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 const CheckoutBody = z.object({
   packageCode: z.string().trim().min(1).max(64),
+  coupon: z.string().trim().max(32).optional(),
 });
 
 export async function POST(request: Request) {
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       auth.orgId,
       auth.actorId ?? auth.userId,
       parsed.data.packageCode,
+      parsed.data.coupon,
     );
     return NextResponse.json(checkout, { status: 201, headers: NO_STORE });
   } catch (err) {
@@ -83,7 +85,9 @@ export async function POST(request: Request) {
       return apiError('service_unavailable', 'Pagamento via Pix temporariamente indisponível', 503);
     }
     if (err instanceof AbacatePayApiError) {
-      return apiError('bad_gateway', err.message, 502);
+      return err.status === 400
+        ? apiError('bad_request', err.message, 400)
+        : apiError('bad_gateway', err.message, 502);
     }
     return internalError();
   }

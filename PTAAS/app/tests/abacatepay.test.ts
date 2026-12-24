@@ -13,7 +13,9 @@ import {
   checkPixCharge,
   createPixCharge,
   isAbacatePayConfigured,
+  normalizeCoupon,
   parseAbacateWebhookEvent,
+  quotePixCharge,
   sanitizePixDescription,
   verifyAbacateWebhook,
 } from '../lib/abacatepay.ts';
@@ -323,6 +325,7 @@ test('createPixCharge e checkPixCharge: serializam e validam resposta da API v2'
     assert.equal(seenBody.method, 'PIX');
     assert.equal(created.id, 'pix_char_999');
     assert.equal(created.brCode, '000201010212...');
+    assert.equal((seenBody.data as { coupon?: string }).coupon, undefined);
 
     const checked = await checkPixCharge('pix_char_999', mockFetch);
     assert.equal(seenUrl, 'https://api.abacatepay.test/v2/transparents/check?id=pix_char_999');
@@ -336,6 +339,70 @@ test('createPixCharge e checkPixCharge: serializam e validam resposta da API v2'
           (async () => new Response('{"error":"bad"}', { status: 500 })) as typeof fetch,
         ),
       AbacatePayApiError,
+    );
+  } finally {
+    if (prevKey === undefined) delete process.env.ABACATEPAY_API_KEY;
+    else process.env.ABACATEPAY_API_KEY = prevKey;
+    if (prevUrl === undefined) delete process.env.ABACATEPAY_API_URL;
+    else process.env.ABACATEPAY_API_URL = prevUrl;
+  }
+});
+
+test('cupom entra na cobrança e a cotação guarda o valor com desconto', async () => {
+  assert.equal(normalizeCoupon(' 30profanus '), '30PROFANUS');
+  assert.equal(normalizeCoupon(''), null);
+  assert.throws(() => normalizeCoupon('tem espaço'), AbacatePayApiError);
+
+  const prevKey = process.env.ABACATEPAY_API_KEY;
+  const prevUrl = process.env.ABACATEPAY_API_URL;
+  process.env.ABACATEPAY_API_KEY = 'abc_test_key';
+  process.env.ABACATEPAY_API_URL = 'https://api.abacatepay.test';
+  try {
+    let createBody: Record<string, unknown> = {};
+    const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/quote')) {
+        return new Response(
+          JSON.stringify({
+            data: { amount: 5000, coupon: '30PROFANUS', discount: 1750, amountAfterDiscount: 3250 },
+          }),
+          { status: 200 },
+        );
+      }
+      if (typeof init?.body === 'string') createBody = JSON.parse(init.body) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          data: {
+            id: 'pix_char_cupom',
+            amount: 5000,
+            status: 'PENDING',
+            brCode: '000201',
+            brCodeBase64: 'data:image/png;base64,AAA=',
+            expiresAt: null,
+          },
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    assert.equal(await quotePixCharge(5000, '30PROFANUS', mockFetch), 3250);
+    await createPixCharge(
+      { amountCents: 5000, description: 'pacote', externalId: 'pay-c', coupon: '30PROFANUS' },
+      mockFetch,
+    );
+    assert.equal((createBody.data as { coupon?: string }).coupon, '30PROFANUS');
+
+    await assert.rejects(
+      () =>
+        quotePixCharge(
+          5000,
+          'NAOEXISTE',
+          (async () =>
+            new Response(JSON.stringify({ error: 'Could not find coupon NAOEXISTE' }), {
+              status: 404,
+            })) as typeof fetch,
+        ),
+      (err: unknown) => err instanceof AbacatePayApiError && err.message === 'Cupom não encontrado.' && err.status === 400,
     );
   } finally {
     if (prevKey === undefined) delete process.env.ABACATEPAY_API_KEY;

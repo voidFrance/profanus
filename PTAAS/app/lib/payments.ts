@@ -18,6 +18,8 @@ import {
   checkPixCharge,
   createPixCharge,
   isAbacatePayConfigured,
+  normalizeCoupon,
+  quotePixCharge,
 } from './abacatepay.ts';
 import { append } from './audit.ts';
 
@@ -41,6 +43,9 @@ export interface PixCheckoutResult {
   packageCode: string;
   packageName: string;
   amountCents: number;
+  /** Preço de tabela do pacote, antes do cupom. */
+  listPriceCents: number;
+  coupon: string | null;
   creditsGranted: number;
   brCode: string;
   brCodeBase64: string;
@@ -97,6 +102,7 @@ export async function createPixCheckout(
   orgId: string,
   actorUserId: string | null,
   packageCode: string,
+  couponRaw?: string | null,
 ): Promise<PixCheckoutResult> {
   if (!isAbacatePayConfigured()) {
     throw new AbacatePayNotConfiguredError();
@@ -123,16 +129,20 @@ export async function createPixCheckout(
 
   const creditsGranted = pkg.credits + pkg.bonusCredits;
   const paymentId = crypto.randomUUID();
+  const coupon = normalizeCoupon(couponRaw);
+  const paidCents = coupon ? await quotePixCharge(pkg.priceCents, coupon) : pkg.priceCents;
 
   const charge = await createPixCharge({
     amountCents: pkg.priceCents,
     description: `Profanus - ${pkg.name} (${creditsGranted} creditos)`,
     expiresInSeconds: 1800,
     externalId: paymentId,
+    ...(coupon ? { coupon } : {}),
     metadata: {
       paymentId,
       orgId,
       packageCode: pkg.code,
+      ...(coupon ? { coupon } : {}),
     },
   });
 
@@ -143,7 +153,7 @@ export async function createPixCheckout(
       gateway: ABACATEPAY_GATEWAY,
       gatewayPaymentId: charge.id,
       packageCode: pkg.code,
-      amountCents: pkg.priceCents,
+      amountCents: paidCents,
       creditsGranted,
       status: 'pending',
       raw: charge.raw,
@@ -159,7 +169,9 @@ export async function createPixCheckout(
           gateway: ABACATEPAY_GATEWAY,
           gatewayPaymentId: charge.id,
           packageCode: pkg.code,
-          amountCents: pkg.priceCents,
+          amountCents: paidCents,
+          listPriceCents: pkg.priceCents,
+          coupon,
           creditsGranted,
         },
       },
@@ -172,7 +184,9 @@ export async function createPixCheckout(
     gatewayPaymentId: charge.id,
     packageCode: pkg.code,
     packageName: pkg.name,
-    amountCents: pkg.priceCents,
+    amountCents: paidCents,
+    listPriceCents: pkg.priceCents,
+    coupon,
     creditsGranted,
     brCode: charge.brCode,
     brCodeBase64: charge.brCodeBase64,

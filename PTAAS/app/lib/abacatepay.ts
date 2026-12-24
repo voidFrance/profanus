@@ -40,6 +40,8 @@ export interface CreatePixChargeInput {
   expiresInSeconds?: number;
   externalId: string;
   metadata?: Record<string, string>;
+  /** Cupom já normalizado. A AbacatePay desconta no QR; o resgate conta no pagamento. */
+  coupon?: string;
 }
 
 export interface PixChargeResult {
@@ -128,6 +130,42 @@ function positiveInteger(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null;
 }
 
+/** Código de cupom da loja. Vazio vira ausência. Formato inválido recusa na entrada. */
+export function normalizeCoupon(raw: string | null | undefined): string | null {
+  if (raw == null) return null;
+  const code = raw.trim().toUpperCase();
+  if (!code) return null;
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) {
+    throw new AbacatePayApiError('Cupom inválido. Use letras, números, _ ou -.', 400);
+  }
+  return code;
+}
+
+function gatewayText(body: unknown): string {
+  if (!isRecord(body)) return '';
+  if (typeof body.error === 'string') return body.error;
+  if (isRecord(body.error) && typeof body.error.message === 'string') return body.error.message;
+  if (typeof body.message === 'string') return body.message;
+  return '';
+}
+
+function couponRefusal(body: unknown): AbacatePayApiError | null {
+  const message = gatewayText(body);
+  if (/could not find coupon/i.test(message)) {
+    return new AbacatePayApiError('Cupom não encontrado.', 400);
+  }
+  if (/coupon is not active/i.test(message)) {
+    return new AbacatePayApiError('Este cupom está desativado.', 400);
+  }
+  if (/usage limit/i.test(message)) {
+    return new AbacatePayApiError('Este cupom esgotou.', 400);
+  }
+  if (/price after coupon|cannot make a transparent charge free/i.test(message)) {
+    return new AbacatePayApiError('Esse cupom não pode ser usado neste valor.', 400);
+  }
+  return null;
+}
+
 function timingSafeEqualString(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
@@ -165,6 +203,7 @@ export async function createPixCharge(
       description: sanitizePixDescription(input.description),
       expiresIn: input.expiresInSeconds ?? 1800,
       externalId: input.externalId,
+      ...(input.coupon ? { coupon: input.coupon } : {}),
       ...(input.metadata ? { metadata: input.metadata } : {}),
     },
   };
@@ -193,7 +232,7 @@ export async function createPixCharge(
   }
 
   if (!res.ok || !isRecord(body)) {
-    throw new AbacatePayApiError('O gateway recusou a criação da cobrança Pix', 502);
+    throw couponRefusal(body) ?? new AbacatePayApiError('O gateway recusou a criação da cobrança Pix', 502);
   }
 
   const data = isRecord(body.data) ? body.data : null;
@@ -221,6 +260,44 @@ export async function createPixCharge(
     expiresAt,
     raw: body,
   };
+}
+
+/**
+ * Valor do Pix depois do cupom. A cotação não reserva o resgate.
+ * `amountAfterDiscount` é o valor que o webhook devolve quando o Pix é pago.
+ */
+export async function quotePixCharge(
+  amountCents: number,
+  coupon: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<number> {
+  const key = apiKey();
+  const url = `${apiBaseUrl()}/v2/transparents/quote?amount=${amountCents}&coupon=${encodeURIComponent(coupon)}`;
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AbacatePayApiError('Falha de comunicação com o gateway de pagamento', 502);
+  }
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new AbacatePayApiError('Resposta inválida do gateway de pagamento', 502);
+  }
+  if (!res.ok || !isRecord(body)) {
+    throw couponRefusal(body) ?? new AbacatePayApiError('O gateway recusou o cupom', 502);
+  }
+  const data = isRecord(body.data) ? body.data : null;
+  const after = data ? positiveInteger(data.amountAfterDiscount) : null;
+  if (!after || after < 100) {
+    throw couponRefusal(body) ?? new AbacatePayApiError('O gateway recusou o cupom', 502);
+  }
+  return after;
 }
 
 /**
