@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { CupomFaixa } from "@/components/landing/cupom-faixa";
 import { GsapButtonContent } from "@/components/ui/button-motion";
 import {
-  PLAN_COUPON,
   PLANS,
   avulsoCreditLine,
   planAnnualEquivalentBrl,
@@ -86,9 +86,7 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
         <BillingPeriodToggle name="periodo-cobranca" />
       </div>
 
-      <p className="mt-8 font-mono text-body font-bold tracking-wide text-alabaster-100">
-        Cupom {PLAN_COUPON.code} · {PLAN_COUPON.percent}% em qualquer plano
-      </p>
+      <CupomFaixa className="mt-8 font-mono text-body font-bold tracking-wide text-alabaster-100" />
       <span role="status" className="sr-only">
         {PLANS.map((plan) => `${plan.name}, ${planPriceLabel(plan, period)}`).join(". ")}
       </span>

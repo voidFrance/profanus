@@ -1,6 +1,5 @@
 import { BillingPeriodProvider } from "@/app/precos/billing";
 import {
-  PLAN_COUPON,
   PLANS,
   planAnnualEquivalentBrl,
   avulsoCreditLine,
@@ -11,6 +10,7 @@ import {
   type BillingPeriod,
   type Plan,
 } from "@/app/precos/plans";
+import { CupomFaixa } from "@/components/landing/cupom-faixa";
 import { Icone } from "../icones";
 import { Secao } from "../secao";
 import { BotaoDoPlano, ChavePeriodo, NoPeriodo } from "./planos-periodo";
@@ -93,7 +93,7 @@ export function Planos() {
             </p>
             <ChavePeriodo falados={falados} />
           </div>
-          <p className="planos-cupom">Cupom {PLAN_COUPON.code} · {PLAN_COUPON.percent}% em qualquer plano</p>
+          <CupomFaixa />
           <div className="planos-cartoes">
             {PLANS.map((plano, n) => (
               <Cartao key={plano.code} plano={plano} numero={n + 1} />

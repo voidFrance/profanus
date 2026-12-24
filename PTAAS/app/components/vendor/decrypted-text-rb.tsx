@@ -11,6 +11,8 @@ export interface DecryptedTextProps {
   className?: string;
   encryptedClassName?: string;
   animateOnHover?: boolean;
+  /** Uma vez, quando a linha entra na tela. */
+  playOnView?: boolean;
 }
 
 /**
@@ -24,10 +26,12 @@ export default function DecryptedText({
   className = "",
   encryptedClassName = "opacity-80",
   animateOnHover = true,
+  playOnView = false,
 }: DecryptedTextProps) {
   const [display, setDisplay] = useState(text);
   const [scrambling, setScrambling] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const rootRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     setDisplay(text);
@@ -48,8 +52,8 @@ export default function DecryptedText({
     setDisplay(text);
   };
 
-  const trigger = () => {
-    if (!animateOnHover) return;
+  const trigger = (fromHover = false) => {
+    if (fromHover && !animateOnHover) return;
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
@@ -78,10 +82,28 @@ export default function DecryptedText({
     }, speed);
   };
 
+  const triggerRef = useRef(trigger);
+  triggerRef.current = trigger;
+
+  useEffect(() => {
+    if (!playOnView) return;
+    const el = rootRef.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const obs = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      obs.disconnect();
+      triggerRef.current(false);
+    }, { threshold: 0.6 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [playOnView, text]);
+
   return (
     <span
+      ref={rootRef}
       className={`rb-decrypt-inline ${className}`.trim()}
-      onPointerEnter={trigger}
+      onPointerEnter={() => trigger(true)}
       onPointerLeave={stop}
     >
       <span className="sr-only">{text}</span>
