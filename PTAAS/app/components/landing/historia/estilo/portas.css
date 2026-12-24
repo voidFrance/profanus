@@ -201,14 +201,14 @@
   .presa .portas-cena.dentro {
     opacity: 1;
   }
-  /* Enquanto o 3D não chega, as três imagens fazem o papel dele: fechadas, a chave e a porta aberta. */
+  /* Enquanto nem o filme nem o 3D chegam, as três imagens fazem o papel dele: fechadas, a chave e a porta aberta. */
   .presa .portas-fotos {
     transition: opacity 600ms var(--vai);
   }
-  .com3d .portas-fotos {
+  .anda .portas-fotos {
     opacity: 0;
   }
-  .com3d .portas-foto-chave {
+  .anda .portas-foto-chave {
     display: none;
   }
   .presa .portas-foto-chave {
@@ -249,7 +249,7 @@
     transition: none;
   }
   /* Com o 3D na tela, a base da cena escurece: o aviso e o link se leem sem tarja por cima dos números das portas. */
-  .com3d .portas-palco::before {
+  .anda .portas-palco::before {
     content: "";
     position: absolute;
     inset: auto 0 0;
@@ -259,18 +259,18 @@
     transition: opacity var(--troca);
     pointer-events: none;
   }
-  .com3d .portas-palco:is(.presente, :focus-within)::before {
+  .anda .portas-palco:is(.presente, :focus-within)::before {
     opacity: 1;
   }
-  .com3d .portas-palco:focus-within::before {
+  .anda .portas-palco:focus-within::before {
     transition: none;
   }
-  .com3d :is(.portas-aviso, .portas-pula) {
+  .anda :is(.portas-aviso, .portas-pula) {
     background: none;
   }
   /* Na tela deitada, a etiqueta da chave passa pelo lado esquerdo, que fica claro. */
   @media (orientation: landscape) {
-    .com3d .portas-palco::before {
+    .anda .portas-palco::before {
       -webkit-mask-image: linear-gradient(90deg, transparent 40%, black 62%);
       mask-image: linear-gradient(90deg, transparent 40%, black 62%);
     }
@@ -283,7 +283,7 @@
     .presa .portas-pe {
       bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     }
-    .com3d .portas-palco::before {
+    .anda .portas-palco::before {
       height: calc(130px + env(safe-area-inset-bottom, 0px));
     }
     .presa .portas-texto {
@@ -339,7 +339,7 @@
     .presa .portas-texto {
       padding-block: 0 40px;
     }
-    .com3d .portas-palco::before {
+    .anda .portas-palco::before {
       -webkit-mask-image: none;
       mask-image: none;
     }

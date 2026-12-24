@@ -2,6 +2,7 @@
 // imagem. Só duas coisas dependem do tempo: a luz que volta quando o domínio é confirmado e a porta que fecha
 // no fim.
 import type { Fala, SecaoPortas } from "../tipos";
+import { criaFilme, pontoDoFilme, type Filme } from "./filme";
 import type { Estado, Palco } from "./palco";
 
 const trecho = (x: number, de: number, ate: number) => Math.min(1, Math.max(0, (x - de) / (ate - de)));
@@ -57,6 +58,10 @@ const RECUO = 0.62;
 
 /** Quanto espera pelo 3D quem abre a página e não mexe em nada, em ms. */
 const SEM_GESTO = 3000;
+/** Quanto a rolagem fica quieta antes de o 3D começar a se montar, em ms. */
+const CALMA = 500;
+/** Quanto o filme ainda anda depois que o 3D entra, em ms: o tempo da troca, com folga. */
+const TROCA = 900;
 
 /** Alturas em px, a partir do começo da página. */
 interface Medidas {
@@ -98,6 +103,9 @@ export function montaHistoria(raiz: HTMLElement): () => void {
   const medidas: Medidas = { H: 1, portas: 0, curso: 1, relatorio: 0 };
   const estado: Estado = { avanco: 0, topo: 1, luz: 1, varre: 0, chave: 0, giro: 0, abre: 0, foco: [0, 0] };
   let palco: Palco | null = null;
+  let filme: Filme | null = null; // a mesma cena em quadros, para antes do 3D e para quem não aguenta o 3D
+  let luzDoFilme = 1;
+  let trocado = false; // o 3D já cobriu o filme
   let largura = window.innerWidth;
   let y = window.scrollY; // a rolagem que a câmera mostra, com um pequeno atraso
   let sujo = true;
@@ -143,6 +151,8 @@ export function montaHistoria(raiz: HTMLElement): () => void {
     const acesa = entre(luzes.escuro, luzes.varre[0], Math.max(suave(posse), nasPortas));
     // No topo, sempre a luz do topo, mesmo para quem volta depois do domínio confirmado
     estado.luz = entre(entre(luzes.topo[0], acesa, apaga), luzes.chave[0], naChave);
+    // Os quadros foram tirados com o domínio já confirmado. A raiz é a curva da tela
+    luzDoFilme = (estado.luz / entre(entre(luzes.topo[0], luzes.varre[0], apaga), luzes.chave[0], naChave)) ** 0.45;
     // A luz do domínio confirmado volta na parte livre da parede, fora do texto
     const desce = suave(trecho(estado.avanco, 0.05, 0.25));
     estado.foco[0] = entre(entre(luzes.topo[1], luzes.varre[1], desce), luzes.chave[1], naChave);
@@ -163,9 +173,17 @@ export function montaHistoria(raiz: HTMLElement): () => void {
     estado.foco[1] = entre(luzes.chave[2], luzes.final[2], k);
   }
 
+  /** Os marcos do filme. Quem mudar os cortes da cena tem de tirar os quadros outra vez. */
+  function poeOFilme() {
+    const { H, curso, portas: inicio } = medidas;
+    const marcos = [0, 0.75 * H, inicio - 0.35 * H, inicio + CORTES.varreAte * curso, inicio + CORTES.abre[1] * curso];
+    return filme?.poe(pontoDoFilme(y, marcos), luzDoFilme, y === window.scrollY) ?? 0;
+  }
+
   /** Põe o estado no 3D e troca a fala. */
   function calcula() {
     const luzes = window.innerWidth < window.innerHeight ? LUZ.emPe : LUZ.deitada;
+    cenario.classList.toggle("filmado", !!filme?.pronto && y < medidas.relatorio);
     if (y >= medidas.relatorio) {
       calculaFim(luzes);
       palco?.poe(estado);
@@ -176,11 +194,29 @@ export function montaHistoria(raiz: HTMLElement): () => void {
     palco?.poe(estado);
     const cena = (y - medidas.portas) / medidas.curso;
     const presente = cena > -0.05 && cena < 1.05;
-    const porta = palco && estado.varre > 0 ? palco.portaSobLuz() : 0; // depois do poe: muda com a câmera
-    const soChave = !palco && cena < CORTES.abre[0] + 0.045;
+    const doFilme = trocado ? 0 : poeOFilme(); // durante a troca os dois andam juntos
+    const porta = palco && estado.varre > 0 ? palco.portaSobLuz() : doFilme; // depois do poe: muda com a câmera
+    const soChave = !anda() && cena < CORTES.abre[0] + 0.045;
     // As falas seguem a rolagem de verdade, sem o atraso da câmera, para dar tempo de ler
-    const fala = qualFala((window.scrollY - medidas.portas) / medidas.curso, palco !== null);
+    const fala = qualFala((window.scrollY - medidas.portas) / medidas.curso, anda());
     portas.mostra?.(fala, presente, porta, soChave);
+  }
+
+  /** A parede acompanha a rolagem, no 3D ou no filme. Sem nenhum dos dois, ficam as imagens paradas. */
+  function anda() {
+    return palco !== null || filme?.pronto === true;
+  }
+
+  /** Em tela mais larga que o filme, o 3D entra do tamanho dele, e só depois recua até o seu. */
+  function entraDoTamanhoDoFilme(aumento: number) {
+    const tela = cenario.querySelector<HTMLCanvasElement>(":scope > canvas");
+    if (!tela || aumento < 1.005) return;
+    tela.style.transition = "opacity 700ms linear"; // o tamanho do filme vale na hora; só a volta é devagar
+    tela.style.transform = `scale(${aumento.toFixed(4)})`;
+    void espera(TROCA, sinal).then(() => {
+      tela.style.transition = "";
+      tela.style.transform = "scale(1)";
+    });
   }
 
   /** Anda um quadro: a rolagem manda, e só a câmera chega com um pequeno atraso. */
@@ -188,8 +224,8 @@ export function montaHistoria(raiz: HTMLElement): () => void {
     const alvo = window.scrollY;
     if (y !== alvo) {
       const longe = Math.abs(alvo - y) > 1.6 * medidas.H;
-      if (palco && !longe) y += (alvo - y) * (1 - Math.exp(-6 * dt));
-      if (!palco || longe || Math.abs(alvo - y) < 0.4) y = alvo;
+      if (anda() && !longe) y += (alvo - y) * (1 - Math.exp(-6 * dt));
+      if (!anda() || longe || Math.abs(alvo - y) < 0.4) y = alvo;
       sujo = true;
     }
     if (confirmada && posse < 1) {
@@ -217,11 +253,16 @@ export function montaHistoria(raiz: HTMLElement): () => void {
   // ---------- Antes de o 3D chegar ----------
 
   let pedido = 0;
+  let quadroDeAntes = 0;
   function semPalco() {
     if (palco || pedido) return;
-    pedido = requestAnimationFrame(() => {
+    pedido = requestAnimationFrame((agora) => {
       pedido = 0;
-      passo(0.016);
+      passo(quadroDeAntes ? Math.min(0.05, (agora - quadroDeAntes) / 1000) : 0.016);
+      quadroDeAntes = 0;
+      if (!anda() || (y === window.scrollY && !(confirmada && posse < 1))) return;
+      quadroDeAntes = agora;
+      semPalco();
     });
   }
   function remede() {
@@ -242,9 +283,10 @@ export function montaHistoria(raiz: HTMLElement): () => void {
 
   const confirma = () => {
     confirmada = true;
+    semPalco();
   };
   const fechaAPorta = () => {
-    if (!palco) fecha = 1;
+    if (!palco) fecha = 1; // o filme não tem a volta: na chamada final fica a imagem da parede
     else if (!fechaDesde) fechaDesde = performance.now();
   };
   document.addEventListener("historia:posse", confirma, { signal: sinal });
@@ -294,10 +336,21 @@ export function montaHistoria(raiz: HTMLElement): () => void {
       palco = novo;
       novo.aoQuadro = passo;
       novo.aoDesistir = desiste;
-      salta();
-      raiz.classList.add("com3d");
+      // Com o filme na tela, o 3D entra no ponto em que ele está, e a troca não se vê
+      if (filme?.pronto) {
+        sujo = true;
+        passo(0);
+        novo.desenha();
+        entraDoTamanhoDoFilme(filme.aumento);
+      } else salta();
+      raiz.classList.add("com3d", "anda");
       cenario.classList.add("pronto");
       performance.mark("historia:pronta");
+      void espera(TROCA, sinal).then(() => {
+        if (palco !== novo) return;
+        trocado = true;
+        filme?.descansa();
+      });
       if (naTela.size > 0) novo.liga();
       if (process.env.NODE_ENV !== "production") {
         window.__historia = { palco: novo, estado, medidas, cortes: CORTES, salta };
@@ -306,7 +359,7 @@ export function montaHistoria(raiz: HTMLElement): () => void {
       if (sinal.aborted) return;
       if (process.env.NODE_ENV !== "production") {
         const motivo = erro instanceof Error ? erro.message : erro;
-        console.info("A parede em 3D não abriu, e a página segue com as imagens:", motivo);
+        console.info("A parede em 3D não abriu, e a página segue sem ela:", motivo);
       }
       desiste();
     }
@@ -315,35 +368,71 @@ export function montaHistoria(raiz: HTMLElement): () => void {
   /**
    * O 3D pesa mais que o resto do código da página, e ligar a placa de vídeo prende o navegador por até 0,7 s na
    * primeira visita. Por isso ele só é pedido quando a chegada do topo termina e alguém mexe na página, ou depois
-   * de um tempo de leitura. Até lá fica a imagem parada, que é um quadro do próprio 3D.
+   * de um tempo de leitura, e sempre com a rolagem parada. Até lá a parede anda no filme (`filme.ts`). No Firefox,
+   * a montagem pode passar de 10 s.
    */
   const gesto = primeiroGesto(sinal);
   async function comeca() {
     await Promise.race([chegadaDe(topo), espera(2500, sinal)]);
     await Promise.race([gesto, espera(SEM_GESTO, sinal)]);
+    await calmaria();
     if (!sinal.aborted) aoDesligar(quandoSobrarTempo(() => void carrega()));
   }
-  if (document.readyState === "complete") void comeca();
-  else window.addEventListener("load", () => void comeca(), { once: true, signal: sinal });
+  /** Espera uma pausa na rolagem. Se o filme não vier, não espera: aí só o 3D faz a parede andar. */
+  async function calmaria() {
+    let ultima = performance.now();
+    const limite = ultima + 1500;
+    window.addEventListener("scroll", () => (ultima = performance.now()), { signal: sinal, passive: true });
+    const espere = () => performance.now() - ultima < CALMA && (filme?.pronto || performance.now() < limite);
+    while (!sinal.aborted && espere()) await espera(100, sinal);
+  }
+  /** O filme vem primeiro: quem rola logo ao entrar já vê a parede andar. */
+  function filma() {
+    filme = criaFilme(cenario, sinal, () => {
+      if (!raiz.classList.contains("anda")) {
+        raiz.classList.add("anda");
+        // Quem já rolou não vê um corte: a parede parte de um pouco antes e alcança a rolagem
+        y = Math.max(0, window.scrollY - 1.2 * medidas.H);
+      }
+      sujo = true;
+      semPalco();
+    });
+    void comeca();
+  }
+  if (document.readyState === "complete") filma();
+  else window.addEventListener("load", filma, { once: true, signal: sinal });
 
   // ---------- O fim ----------
 
   function apaga() {
     cenario.classList.remove("pronto");
     raiz.classList.remove("com3d");
+    if (!filme?.pronto) raiz.classList.remove("anda");
     if (process.env.NODE_ENV !== "production") delete window.__historia;
   }
 
-  /** Volta para as imagens paradas. O 3D só é tentado de novo na próxima vez que a página for montada. */
+  /**
+   * Fica sem o 3D: a história continua no filme, do mesmo ponto. Se nem ele veio, a cena se solta, com as imagens
+   * paradas. O 3D só é tentado de novo na próxima vez que a página for montada.
+   */
   function desiste() {
     apaga();
     palco?.libera(true);
+    if (filme?.pronto) {
+      palco = null;
+      trocado = false;
+      sujo = true;
+      semPalco();
+      return;
+    }
     fim.abort();
     solta(raiz);
   }
 
   return () => {
     apaga();
+    raiz.classList.remove("anda");
+    cenario.classList.remove("filmado");
     fim.abort();
     palco?.libera();
   };
@@ -366,11 +455,11 @@ function achaPartes(raiz: HTMLElement) {
 
 /**
  * A fala de cada ponto da cena. A 3 acende antes de entrar na tela e sobe junto com a página.
- * Sem o 3D, as imagens fazem o papel dele, e sempre há uma fala com elas.
+ * Sem o 3D nem o filme, as imagens fazem o papel deles, e sempre há uma fala com elas.
  */
-function qualFala(cena: number, com3d: boolean): Fala {
-  if (cena < (com3d ? -0.3 : -0.12) || cena > 1.4) return 0;
-  if (!com3d) return cena < CORTES.chave[0] + 0.04 ? 3 : 4;
+function qualFala(cena: number, anda: boolean): Fala {
+  if (cena < (anda ? -0.3 : -0.12) || cena > 1.4) return 0;
+  if (!anda) return cena < CORTES.chave[0] + 0.04 ? 3 : 4;
   if (cena < CORTES.falaSai) return 3;
   return cena > CORTES.falaEntra ? 4 : 0;
 }

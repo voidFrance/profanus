@@ -43,7 +43,10 @@ export interface Palco {
   readonly camera: THREE.PerspectiveCamera;
   /** Chamada no começo de cada quadro, com os segundos desde o anterior. É a hora de chamar `poe`. */
   aoQuadro: ((dt: number) => void) | null;
-  /** O aparelho não dá conta, ou o navegador tomou a placa de vídeo: a página volta para a imagem parada. */
+  /**
+   * O aparelho não dá conta, ou o navegador tomou a placa de vídeo: a página volta para o filme ou, sem ele, para as
+   * imagens paradas.
+   */
   aoDesistir: (() => void) | null;
   /** Muda o estado. Só há desenho novo se algum valor mudou. */
   poe: (novo: Partial<Estado>) => void;

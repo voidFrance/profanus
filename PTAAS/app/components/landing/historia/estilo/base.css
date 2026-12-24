@@ -231,15 +231,37 @@ html:has(.historia-pagina) {
     object-fit: cover;
     transform: translateX(-50%);
   }
-  .cenario canvas {
+  /* A história em quadros, enquanto o 3D se monta */
+  .cenario .filme {
+    position: absolute;
+    inset: 0;
+    background: var(--fundo);
+    opacity: 0;
+    transition: opacity 300ms linear;
+  }
+  .cenario.filmado .filme {
+    opacity: 1;
+  }
+  .cenario .filme canvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    will-change: transform, opacity;
+  }
+  .cenario .filme.parado canvas {
+    transition: opacity 160ms linear;
+  }
+  .cenario > canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 700ms linear;
+    transition:
+      opacity 700ms linear,
+      transform 1200ms cubic-bezier(0.45, 0, 0.2, 1);
   }
-  .cenario.pronto canvas {
+  .cenario.pronto > canvas {
     opacity: 1;
   }
 

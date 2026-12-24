@@ -33,9 +33,14 @@ Em `sinal.ts`, `HISTORIA_3D = false`. A página segue inteira, com as imagens pa
 ## Quando o 3D carrega
 
 O código do 3D (uns 170 KB) fica fora da abertura. Ele é pedido quando a chegada do topo termina e a pessoa mexe
-na página (cursor, dedo, rolagem ou teclado), ou depois de 3 s sem gesto. Até lá fica a imagem parada, que é um
-quadro do próprio 3D. É isso que mantém a home dentro dos limites do `lighthouserc.json`: o Lighthouse não mexe na
-página, então a nota dele é a da abertura, sem o 3D.
+na página (cursor, dedo, rolagem ou teclado), ou depois de 3 s sem gesto, sempre com a rolagem parada. É isso que
+mantém a home dentro dos limites do `lighthouserc.json`: o Lighthouse não mexe na página, então a nota dele é a da
+abertura, sem o 3D.
+
+Montar o 3D leva de 1 a 3 s no Chrome e pode passar de 10 s no Firefox. Quem rola nesse tempo vê o **filme**: a
+mesma cena em 42 quadros, tirados do 3D e presos à rolagem (`palco/filme.ts`). Ele é pedido logo depois do `load`,
+em baixa prioridade, e os quadros espaçados vêm primeiro, então a história anda antes de o arquivo acabar. Quando o
+3D fica pronto, entra por cima no mesmo ponto, e o filme devolve a memória.
 
 ## Onde fica cada coisa
 
@@ -48,10 +53,11 @@ página, então a nota dele é a da abertura, sem o 3D.
 | `movimento/` | um arquivo por seção: recebe o elemento e devolve como desligar |
 | `estilo/` | um arquivo por seção; `historia.css` junta todos, na ordem |
 | `palco/roteiro.ts` | que ponto da rolagem mostra o quê: tempos, luzes e falas |
+| `palco/filme.ts` | a história em quadros, para antes do 3D e para quem não aguenta o 3D |
 | `palco/camera.ts` | o caminho da câmera, na tela deitada e em pé |
 | `palco/palco.ts` | a cena: renderizador, luzes, qualidade e desligamento |
 | `palco/parede.ts`, `palco/chave.ts` | as portas e a chave; as peças ficam nos arquivos ao lado |
-| `imagens/` | os quadros parados, tirados do próprio 3D |
+| `imagens/` | os quadros parados e os dois filmes (`filme.bin`, da tela deitada, e `filme-cel.bin`), tirados do próprio 3D |
 
 ## De onde vêm os dados
 
@@ -75,16 +81,19 @@ página, então a nota dele é a da abertura, sem o 3D.
 - **Ninguém escreve em `THREE.ShaderChunk`.** As mudanças de luz entram material por material (`palco/luz.ts`).
   Ao trocar a versão do three, confira a página: em desenvolvimento, o console avisa se um trecho mudou.
 - **Mudou a altura do `Footer`?** Meça de novo o `--rodape`, em `estilo/chamada.css`.
-- **Mudou a parede, a câmera ou a luz?** As imagens de `imagens/` precisam ser tiradas outra vez.
+- **Mudou a parede, a câmera, a luz ou os `CORTES` do roteiro?** As imagens e os filmes de `imagens/` precisam ser
+  tirados outra vez. Senão a troca do filme para o 3D aparece.
 
 ## Quando a página fica com as imagens paradas
 
 Menos movimento, economia de dados, navegador sem WebGL 2 e janela com menos de 260px de altura: a cena nem
 prende a tela.
 
-Código que demora mais de 8 s, aparelho lento demais e placa de vídeo que recusa um desenho ou cai no meio: a cena
-se solta, e o que está na tela não pula. Antes de desistir de um aparelho lento, o 3D baixa a resolução e tira a
-sombra.
+Aparelho lento demais, arquivo do 3D bloqueado e placa de vídeo que recusa um desenho ou cai no meio: a história
+continua no filme, do mesmo ponto. Antes de desistir de um aparelho lento, o 3D baixa a resolução e tira a sombra.
+
+Código que demora mais de 8 s, ou 3D que falha sem o filme ter chegado: a cena se solta, com as imagens paradas, e o
+que está na tela não pula.
 
 Se o código não chega nunca (um arquivo bloqueado, por exemplo), a página fica igual à de quem não tem
 JavaScript, com tudo à vista.
@@ -93,5 +102,5 @@ JavaScript, com tudo à vista.
 
 - `npx tsc --noEmit`, `tests/public-ux.test.ts` e `tests/a11y-gates.test.ts`.
 - 360, 390, 768 e 1440 de largura; celular deitado; menos movimento; JavaScript desligado.
-- Ir a `/precos` pelo menu e voltar: o 3D volta, com um `<canvas>` só.
+- Ir a `/precos` pelo menu e voltar: o 3D volta, com um `<canvas>` só (fora os dois do filme).
 - Em desenvolvimento, `window.__historia` mostra o estado da cena, as medidas e os tempos.
