@@ -21,7 +21,7 @@ import json
 import time
 import urllib.parse
 
-from .. import agent, plan, witness
+from .. import agent, agent_scope, plan, witness
 from ..contract import Candidate, Coverage, CoverageRow, Observation, StageResult, Witness, write_evidence
 from ..ratelimit import TokenBucket
 
@@ -85,31 +85,35 @@ def context_of(ctx) -> str:
 
 
 def _tools(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
-    """As duas ferramentas do plano: um terminal (http) e um browser. Nada mais."""
+    """As duas ferramentas do plano: um terminal (http) e um browser. Nada mais.
+
+    O host, o método e os cabeçalhos de sessão são do motor. O modelo não os escolhe.
+    """
+    allowed = agent_scope.hosts_of(ctx)
 
     def do_http(args: dict) -> str:
-        url = str(args.get("url") or "")
-        if not url:
-            return "erro: url vazia"
+        prepared, why = agent_scope.prepare_http(args or {}, allowed)
+        if prepared is None:
+            return "recusado: " + why
         bucket.take()
-        r = witness.fetch({"method": str(args.get("method") or "GET"),
-                           "url": url,
-                           "headers": args.get("headers") or {},
-                           "body": args.get("body") or ""}, http, timeout)
+        r = witness.fetch(prepared, http, timeout)
         if not r.get("status"):
             return "sem resposta (%s)" % (r.get("error") or "timeout")
         head = "status %s, %s bytes\n" % (r["status"], r.get("len"))
-        return head + (r.get("text") or "")[:2500]
+        return agent_scope.redact(head + (r.get("text") or "")[:2500])
 
     def do_browser(args: dict) -> str:
         driver = ctx.state.get("browser")
         if driver is None:
             return "sem browser neste run"
-        url = str(args.get("url") or "")
+        url = str((args or {}).get("url") or "")
+        ok, why = agent_scope.url_allowed(url, allowed)
+        if not ok:
+            return "recusado: " + why
         dom, status, secs, err = driver(url, timeout=max(20, timeout))
         if not status:
             return "sem resposta do browser (%s)" % (err or "timeout")
-        return "status %s em %.1fs\n%s" % (status, secs, (dom or "")[:2500])
+        return agent_scope.redact("status %s em %.1fs\n%s" % (status, secs, (dom or "")[:2500]))
 
     return {"http": do_http, "browser": do_browser}
 
@@ -151,10 +155,11 @@ def run(ctx):
     timeout = ctx.limits.timeout
     # `"llm" in state` com valor None e uma decisao explicita: "nao ha modelo". Sem a chave,
     # procura-se um (nodecode sem chave, ou a API por env).
-    llm = ctx.state["llm"] if "llm" in ctx.state else agent.default_llm()
+    # Produção não herda o nodecode da máquina: ou o teste passou um modelo, ou é o fast.
+    llm = ctx.state["llm"] if "llm" in ctx.state else agent.llm_for_e3e()
     if llm is None:
         res.coverage.append(Coverage(stage="e3e", tool="agent", tested=0,
-                                     note="sem LLM configurado (nem nodecode nem PROFANUS_LLM_KEY)"))
+                                     note="sem LLM configurado (PROFANUS_LLM_KEY ou REFUSELESS_API_KEY)"))
         ctx.state["coverage_rows"] = plan.merge_rows(ctx.state.get("coverage_rows") or [],
                                                      _rows("", na="sem LLM configurado"))
         return res
@@ -178,11 +183,29 @@ def run(ctx):
     proposals, trace = agent.explore(llm, tools, contexts, budget)
 
     tag = hashlib.sha256((ctx.run_id + str(time.time())).encode()).hexdigest()[:12]
-    ev = write_evidence(ctx, "e3e-trace-%s.json" % tag,
-                        json.dumps(dict(trace, context=contexts), ensure_ascii=False,
-                                   indent=1)[:400_000], stage="e3e")
-    res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
+    allowed = agent_scope.hosts_of(ctx)
+    for step in trace.get("steps") or []:
+        step.pop("result", None)
+        args = step.get("args")
+        if isinstance(args, dict):
+            if "body" in args:
+                args["body"] = "[omitted]"
+            if "headers" in args:
+                args["headers"] = "[omitted]"
+    kept: list[agent.Proposal] = []
     for p in proposals:
+        ok, why = agent_scope.witness_urls_ok(p.witness, allowed)
+        if not ok:
+            res.observations.append(Observation(stage="e3e", tool="scope", target=p.endpoint,
+                                               kind="signal", data={"title": p.title, "dropped": why}))
+            continue
+        kept.append(p)
+    trace["proposals"] = len(kept)
+    trace.pop("context", None)
+    ev = write_evidence(ctx, "e3e-trace-%s.json" % tag,
+                        json.dumps(trace, ensure_ascii=False, indent=1)[:400_000], stage="e3e")
+    res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
+    for p in kept:
         res.candidates.append(_candidate(p, ev, tag))
     res.observations.append(Observation(stage="e3e", tool=getattr(llm, "name", "llm"),
                                         target=ctx.asset.value, kind="signal",

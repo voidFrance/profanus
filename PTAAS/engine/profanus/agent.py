@@ -68,14 +68,45 @@ class Proposal:
         exp = w.get("expect") or {}
         if not exp:
             return False, "witness.expect vazio (o que tem de ser verdade?)"
-        if not (w.get("control") or {}).get("request"):
+        ctrl = w.get("control") or {}
+        creq = ctrl.get("request") or {}
+        if not creq:
             return False, "falta o controlo (o pedido irmao que tem de FALHAR)"
+        if ctrl.get("expect") != exp:
+            return False, "expect do controlo tem de ser o do testemunho"
+        if _request_sig(req) == _request_sig(creq):
+            return False, "o controlo tem de ser um pedido diferente"
+        verifier = str(w.get("verifier") or "body_contains")
+        if verifier not in AGENT_VERIFIERS:
+            return False, "verificador desconhecido: " + verifier
         if not str(self.endpoint or req.get("url") or ""):
             return False, "endpoint vazio"
         return True, ""
 
 
+def _request_sig(req: dict) -> tuple:
+    headers = req.get("headers") or {}
+    if not isinstance(headers, dict):
+        headers = {}
+    frozen = tuple(sorted((str(k).lower(), str(v)) for k, v in headers.items()))
+    return (
+        str(req.get("method") or "GET").upper(),
+        str(req.get("url") or ""),
+        str(req.get("body") or ""),
+        frozen,
+    )
+
+
 SEVERITIES = ("critical", "high", "medium", "low", "info")
+# Os verificadores que o E4 sabe reexecutar. Um nome inventado pelo modelo não passa.
+AGENT_VERIFIERS = frozenset({
+    "header_absent", "context", "header_value", "cors_reflect", "location_host",
+    "marker_echo", "header_regex", "max_age_lt", "cookie_flag", "header_weak",
+    "framing", "status", "body_contains", "catchall", "verbatim", "error_signature",
+    "bool_diff",
+})
+FAST_MODEL = "deepseek-v4.1-flash-abliterated-fast"
+FAST_URL = "https://api.refuseless.com/v1/chat/completions"
 
 # --- o protocolo -----------------------------------------------------------
 
@@ -135,19 +166,25 @@ class OpenAIChat(LLM):
     name = "openai"
 
     def __init__(self, url: str = "", key: str = "", model: str = "",
-                 timeout: int = 120) -> None:
+                 timeout: int = 120, reasoning: str = "") -> None:
         self.url = url or os.environ.get("PROFANUS_LLM_URL", "https://api.openai.com/v1/chat/completions")
         self.key = key or os.environ.get("PROFANUS_LLM_KEY", "")
         self.model = model or os.environ.get("PROFANUS_LLM_MODEL", "gpt-4o-mini")
         self.timeout = timeout
+        self.reasoning = reasoning
 
     @staticmethod
     def available() -> bool:
         return bool(os.environ.get("PROFANUS_LLM_KEY"))
 
+    def request_body(self, messages: list[dict]) -> dict:
+        body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": 0.2}
+        if self.reasoning:
+            body["reasoning_effort"] = self.reasoning
+        return body
+
     def ask(self, messages: list[dict]) -> str:
-        body = json.dumps({"model": self.model, "messages": messages,
-                           "temperature": 0.2}).encode()
+        body = json.dumps(self.request_body(messages)).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer " + self.key})
@@ -268,6 +305,19 @@ def default_llm() -> LLM | None:
     if OpenAIChat.available():
         return OpenAIChat()
     return None
+
+
+def llm_for_e3e() -> LLM | None:
+    """O explorador de produção. Não procura nodecode e não troca de modelo.
+
+    A chave vem de PROFANUS_LLM_KEY ou REFUSELESS_API_KEY. O id fica fixo no
+    fast abliterado, mesmo que PROFANUS_LLM_MODEL aponte para outro.
+    """
+    key = os.environ.get("PROFANUS_LLM_KEY") or os.environ.get("REFUSELESS_API_KEY") or ""
+    if not key:
+        return None
+    url = os.environ.get("PROFANUS_LLM_URL") or FAST_URL
+    return OpenAIChat(url=url, key=key, model=FAST_MODEL, reasoning="off")
 
 
 # --- o laco ----------------------------------------------------------------

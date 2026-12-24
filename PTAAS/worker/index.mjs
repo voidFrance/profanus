@@ -602,6 +602,14 @@ function startEngine({ config, args, rlog }) {
     SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK ?? '',
   };
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
+  // O explorador (e3e) precisa da chave. Não herda DATABASE_URL nem HMAC, e o
+  // id do modelo fica fixo no fast abliterado — o env do worker não o troca.
+  const llmKey = process.env.PROFANUS_LLM_KEY || process.env.REFUSELESS_API_KEY || '';
+  if (llmKey) {
+    childEnv.PROFANUS_LLM_KEY = llmKey;
+    childEnv.PROFANUS_LLM_URL = process.env.PROFANUS_LLM_URL || 'https://api.refuseless.com/v1/chat/completions';
+    childEnv.PROFANUS_LLM_MODEL = 'deepseek-v4.1-flash-abliterated-fast';
+  }
 
   let child;
   try {

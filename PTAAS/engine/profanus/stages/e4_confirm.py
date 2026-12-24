@@ -66,6 +66,14 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tu
     if c.oast_token:
         seq.append(("oast", gates.oast_confirmed(c, ctx.state.get("oast_callbacks"))))
     # F0: a prova reexecutavel. Sem testemunho, o achado vive do que os outros portoes dizem.
+    # O explorador (e3e) não tem esse atalho: sem pedido no ativo, não há achado.
+    if getattr(c, "stage", "") == "e3e":
+        from ..agent_scope import hosts_of, witness_urls_ok
+        scoped, why = witness_urls_ok(getattr(c, "witness", None), hosts_of(ctx))
+        if not scoped:
+            seq.append(("witness", (False, why)))
+            seq.append(("reproduces", gates.reproduces(c, probe)))
+            return seq
     if getattr(c, "witness", None) is not None:
         v = witness.verify(c.witness, ctx.state.get("http_full"),
                            timeout=int(getattr(ctx.limits, "timeout", 20) or 20),
