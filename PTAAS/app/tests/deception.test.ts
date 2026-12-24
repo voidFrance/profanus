@@ -51,6 +51,30 @@ test('robots e well-known nao dependem do tier', () => {
   assert.equal(isLimitExempt('/dashboard'), false);
 });
 
+test('HEAD nao e config e os iscos nao carregam identidade real', () => {
+  const canary = 'ABCDEFGHIJKLMNOP';
+  const head = trapFor('/.git/HEAD');
+  const config = trapFor('/.git/config');
+  const users = trapFor('/api/users');
+  assert.ok(head && config && users);
+  assert.equal(head.name, 'git-head');
+  assert.match(head.contentType, /^text\/plain/);
+  assert.equal(head.body(canary), 'ref: refs/heads/main\n');
+  assert.equal(head.body(canary).includes('[remote "origin"]'), false);
+  const cfg = config.body(canary);
+  assert.equal(cfg.includes('voidFrance/profanus'), false);
+  assert.equal(cfg.includes('deploy@profanus.com.br'), false);
+  assert.match(cfg, /git@github\.com:profanus-canary\/deploy-mirror\.git/);
+  assert.match(cfg, /email = deploy@profanus-canary\.invalid/);
+  const body = users.body(canary);
+  assert.equal(body.includes('matheus@'), false);
+  assert.deepEqual(JSON.parse(body), [
+    { id: 1, email: 'ops-abcdef@profanus.com.br', role: 'owner', org: 'profanus', token_hint: 'ABCDEF' },
+    { id: 2, email: 'noc-ghijkl@profanus.com.br', role: 'admin', org: 'profanus' },
+    { id: 3, email: 'audit-klmnop@profanus.com.br', role: 'member', org: 'profanus' },
+  ]);
+});
+
 test('GET /.env devolve fuga plausivel e marca o IP', async () => {
   const req = new NextRequest('https://app.profanus.test/.env');
   const res = await middleware(req);

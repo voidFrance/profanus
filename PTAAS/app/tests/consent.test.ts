@@ -270,7 +270,12 @@ test('published_text_matches_db_hash', { skip: !HAS_DB }, async () => {
 function registerRequest(body: Record<string, unknown>, ip = nextIp()): Request {
   return new Request('https://app.profanus.test/api/auth/register', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'consent-test/1', 'x-real-ip': ip },
+    headers: {
+      'content-type': 'application/json',
+      origin: 'https://app.profanus.test',
+      'user-agent': 'consent-test/1',
+      'x-real-ip': ip,
+    },
     body: JSON.stringify(body),
   });
 }
