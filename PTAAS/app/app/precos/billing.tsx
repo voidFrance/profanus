@@ -7,6 +7,7 @@ import {
   PLANS,
   avulsoCreditLine,
   planAnnualEquivalentBrl,
+  planCouponPriceLabel,
   planCreditCount,
   planCta,
   planPriceLabel,
@@ -131,6 +132,9 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
                 <p className={`font-mono text-[2rem] font-bold leading-none tracking-tight tabular-nums ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
                   <span className="sr-only">{plan.name} </span>
                   {credits ? price : "Sob consulta"}
+                </p>
+                <p className={`mt-1 font-mono text-micro leading-5 ${plan.featured ? "text-on-ember" : "text-ember-text"}`}>
+                  {planCouponPriceLabel(plan, period)}
                 </p>
                 <p className={`mt-1 font-text text-base leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
                   {credits ? `${credits} créditos por mês` : price}

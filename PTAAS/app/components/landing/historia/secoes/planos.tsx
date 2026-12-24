@@ -3,6 +3,7 @@ import {
   PLANS,
   planAnnualEquivalentBrl,
   avulsoCreditLine,
+  planCouponPriceLabel,
   planCreditCount,
   planCta,
   planPriceLabel,
@@ -22,6 +23,7 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
   const precos = emCadaPeriodo((periodo) => planPriceLabel(plano, periodo));
   const creditos = planCreditCount(plano);
   const equivalente = planAnnualEquivalentBrl(plano);
+  const cupom = emCadaPeriodo((periodo) => planCouponPriceLabel(plano, periodo));
   const classes = ["planos-cartao", plano.featured && "planos-destaque"];
 
   return (
@@ -48,6 +50,9 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
         ) : null}
         <p className="planos-creditos">
           {creditos ? `${creditos} créditos por mês` : <NoPeriodo {...precos} />}
+        </p>
+        <p className="planos-creditos">
+          <NoPeriodo {...cupom} />
         </p>
         <p className="planos-creditos">{avulsoCreditLine()}</p>
       </div>

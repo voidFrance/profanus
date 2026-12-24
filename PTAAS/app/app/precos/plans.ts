@@ -110,6 +110,32 @@ export function planCreditCount(plan: Plan): string | null {
   return plan.credits === null ? null : int.format(plan.credits);
 }
 
+/** Cupom da loja na AbacatePay. 35% no preço do plano e no pacote de créditos. */
+export const PLAN_COUPON = { code: "30PROFANUS", percent: 35 } as const;
+
+function applyCoupon(reais: number): number {
+  return Math.round((reais * (100 - PLAN_COUPON.percent)) ) / 100;
+}
+
+/** Preço do período com o cupom. Enterprise usa o piso. */
+export function planCouponPriceLabel(
+  plan: Plan,
+  period: BillingPeriod = "mensal",
+): string {
+  const starting =
+    period === "anual" && plan.annualStartingPriceBrl !== undefined
+      ? plan.annualStartingPriceBrl
+      : plan.startingPriceBrl;
+  if (starting !== undefined) {
+    const unit =
+      period === "anual" && plan.annualStartingPriceBrl !== undefined ? "ano" : "mês";
+    return `Com ${PLAN_COUPON.code}, a partir de ${brlCents.format(applyCoupon(starting))}/${unit}`;
+  }
+  const price = period === "anual" ? plan.annualPriceBrl : plan.priceBrl;
+  const unit = period === "anual" ? "ano" : "mês";
+  return `Com ${PLAN_COUPON.code}, ${brlCents.format(applyCoupon(price ?? 0))}/${unit}`;
+}
+
 /** Uma rodada, fora da mensalidade. O pacote de 50 créditos paga uma. */
 export const AVULSO_CREDITS = 50;
 

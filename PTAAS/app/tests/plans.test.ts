@@ -5,6 +5,7 @@ import {
   isBillingPeriod,
   AVULSO_CREDITS,
   avulsoCreditLine,
+  planCouponPriceLabel,
   planAnnualEquivalentBrl,
   planCta,
   planPriceBrl,
@@ -59,6 +60,21 @@ test("Enterprise mantém sob consulta e informa o piso nos dois períodos", () =
   assert.equal(
     plain(planPriceLabel(enterprise, "anual")),
     "a partir de R$ 25.000/ano · escopo e SLA em contrato",
+  );
+});
+
+test("30PROFANUS tira 35% de cada plano, inclusive o piso do Enterprise", () => {
+  assert.equal(plain(planCouponPriceLabel(plan("essencial"), "mensal")), "Com 30PROFANUS, R$ 64,35/mês");
+  assert.equal(plain(planCouponPriceLabel(plan("essencial"), "anual")), "Com 30PROFANUS, R$ 643,50/ano");
+  assert.equal(plain(planCouponPriceLabel(plan("continuo"), "mensal")), "Com 30PROFANUS, R$ 129,35/mês");
+  assert.equal(plain(planCouponPriceLabel(plan("operado"), "mensal")), "Com 30PROFANUS, R$ 584,35/mês");
+  assert.equal(
+    plain(planCouponPriceLabel(plan("enterprise"), "mensal")),
+    "Com 30PROFANUS, a partir de R$ 1.625,00/mês",
+  );
+  assert.equal(
+    plain(planCouponPriceLabel(plan("enterprise"), "anual")),
+    "Com 30PROFANUS, a partir de R$ 16.250,00/ano",
   );
 });
 
