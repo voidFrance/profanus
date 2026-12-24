@@ -275,10 +275,10 @@
     clip-path: inset(0 0% 0 0%);
     transition: clip-path 280ms var(--vai);
   }
-  .relatorio-escolha [value="tecnica"][aria-pressed="false"]::after {
+  .relatorio-escolha [value="simples"][aria-pressed="false"]::after {
     clip-path: inset(0 0% 0 100%);
   }
-  .relatorio-escolha [value="simples"][aria-pressed="false"]::after {
+  .relatorio-escolha [value="tecnica"][aria-pressed="false"]::after {
     clip-path: inset(0 100% 0 0%);
   }
   .relatorio-escolha button:active {

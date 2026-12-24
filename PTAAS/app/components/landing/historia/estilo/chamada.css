@@ -166,7 +166,7 @@
      a frase e o botão cabem inteiros entre ele e o menu. */
   @media (orientation: landscape) and (min-width: 768px) {
     .chamada {
-      --rodape: 245px;
+      --rodape: 320px;
       min-height: calc(100vh - var(--rodape));
       min-height: calc(100svh - var(--rodape));
       padding-block: calc(var(--menu) + 16px) 16px;
@@ -175,7 +175,7 @@
   @media (orientation: landscape) and (min-width: 1057px) {
     /* daqui para cima, o e-mail e o WhatsApp do rodapé cabem na mesma linha */
     .chamada {
-      --rodape: 201px;
+      --rodape: 268px;
     }
   }
   @media (orientation: landscape) and (max-height: 700px) {

@@ -58,11 +58,6 @@
   --color-state-verified: #3ddc84;
 }
 
-/* Âncoras do menu chegam na hora: a rolagem suave atravessaria a cena presa inteira. */
-html:has(.historia-pagina) {
-  scroll-behavior: auto;
-}
-
 /* Linha de leitura no alto da página, sem JavaScript. */
 .historia-progresso {
   position: fixed;
@@ -160,6 +155,7 @@ html:has(.historia-pagina) {
     padding-block: var(--respiro);
     background: var(--fundo);
     border-top: 1px solid var(--linha);
+    scroll-margin-top: var(--menu);
   }
   .secao-alterna {
     background: var(--fundo-secao);
@@ -263,6 +259,20 @@ html:has(.historia-pagina) {
   }
   .cenario.pronto > canvas {
     opacity: 1;
+  }
+  /* O cenário é 100lvh e a máscara da fala é 100svh. No celular a diferença vaza a parede por baixo do texto. */
+  @media (orientation: portrait) {
+    .presa .cenario::before {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: calc(100lvh - 100svh + env(safe-area-inset-bottom, 0px));
+      background: var(--fundo);
+      pointer-events: none;
+    }
   }
 
   /* A luz acende uma vez, na chegada. Como a do topo, não espera o script. */

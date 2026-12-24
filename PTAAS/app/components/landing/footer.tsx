@@ -21,11 +21,11 @@ const LINKS = [
   { label: "Segurança", href: "/seguranca" },
 ] as const;
 
-/** Rodapé numa linha: marca e aviso legal à esquerda, links à direita. */
+/** Marca e aviso legal; os links ocupam a mesma medida, numa linha a partir de 1280. */
 export function Footer() {
   return (
     <footer className="border-t border-void-700 bg-void-950 px-4 py-8 md:px-5 lg:px-8">
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-5 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-5">
         <div className="flex min-w-0 flex-col gap-2">
           <Link href="/" aria-label="Profanus — início" className="inline-flex min-h-11 w-fit items-center gap-2.5">
             <span
@@ -53,7 +53,7 @@ export function Footer() {
         </div>
 
         <nav aria-label="Rodapé">
-          <ul className="flex flex-wrap gap-x-6">
+          <ul className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 xl:flex-nowrap xl:justify-between">
             {LINKS.map((link) => (
               <li key={link.href}>
                 <Link

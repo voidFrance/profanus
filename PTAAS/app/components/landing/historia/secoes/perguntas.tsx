@@ -8,7 +8,7 @@ export function Perguntas() {
     <Secao nome="perguntas" id="perguntas" className="secao perguntas" aria-labelledby="perguntas-titulo">
       <div className="perguntas-fundo" aria-hidden="true" />
       <div className="envolve perguntas-grade">
-        <div>
+        <div className="perguntas-lado">
           <h2 id="perguntas-titulo" className="titulo-secao">
             Perguntas frequentes
           </h2>

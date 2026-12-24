@@ -1,8 +1,7 @@
 /* Perguntas: a linha embaixo de cada uma é a fresta de uma porta. Aberta, a luz passa por baixo e ilumina a resposta. */
 :where(.historia) {
   .perguntas {
-    overflow: hidden;
-    overflow: clip;
+    overflow: visible;
     background: none;
   }
   /* O fundo é uma peça à parte: quando uma resposta abre, ele desce junto com as perguntas, sem pular */
@@ -158,7 +157,12 @@
   }
   @media (min-width: 960px) {
     .perguntas-grade {
+      align-items: start;
       grid-template-columns: minmax(max-content, 0.48fr) minmax(0, 1fr);
+    }
+    .perguntas-lado {
+      position: sticky;
+      top: calc(var(--menu) + 24px);
     }
   }
   @media (hover: hover) and (pointer: fine) {

@@ -50,11 +50,11 @@ function ligaLeituras(secao: HTMLElement) {
   escolha.addEventListener("focusin", paraConvite, { signal });
 
   const convida = () => {
-    if (tocou || secao.dataset.leitura !== "tecnica") return;
+    if (tocou || secao.dataset.leitura !== "simples") return;
     const vai = curva(secao, "--vai");
     const recortes: Record<string, [string, string]> = {
-      tecnica: ["inset(0 0% 0 0%)", "inset(0 0% 0 12%)"],
-      simples: ["inset(0 100% 0 0%)", "inset(0 88% 0 0%)"],
+      simples: ["inset(0 0% 0 0%)", "inset(0 12% 0 0%)"],
+      tecnica: ["inset(0 100% 0 0%)", "inset(0 88% 0 0%)"],
     };
     for (const botao of botoes) {
       const [parado, empurrado] = recortes[botao.value] ?? [];
@@ -74,12 +74,13 @@ function ligaLeituras(secao: HTMLElement) {
   };
 
   recado.append(aviso);
-  mostra("tecnica");
+  mostra("simples");
 
   const desliga = () => {
     ouvintes.abort();
     paraConvite();
-    mostra("tecnica");
+    mostra("simples");
+    tecnica.inert = false;
     simples.inert = false;
     delete secao.dataset.leitura;
     aviso.remove();

@@ -55,14 +55,30 @@
     transition: background-color 140ms var(--sai);
   }
   .planos-destaque {
-    background: var(--fundo-destaque);
+    background: var(--vermelho);
+    color: var(--color-on-ember);
   }
   .planos-destaque::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 3px;
-    background: var(--vermelho);
+    content: none;
+  }
+  .planos-destaque :is(.planos-numero, .planos-nome, .planos-resumo, .planos-preco, .planos-creditos, .planos-equivale, .planos-lista, .planos-lista svg) {
+    color: var(--color-on-ember);
+  }
+  .planos-destaque :is(.planos-resumo, .planos-lista) {
+    border-color: color-mix(in srgb, var(--color-on-ember) 40%, transparent);
+  }
+  .planos-destaque .planos-selo {
+    background: var(--color-on-ember);
+    color: var(--vermelho);
+  }
+  .planos-destaque .planos-botao.pf-btn-primary {
+    border-color: var(--color-on-ember);
+    background: var(--color-on-ember);
+    color: var(--vermelho);
+  }
+  .planos-destaque .planos-botao.pf-btn-primary:active {
+    background: var(--color-void-950);
+    color: var(--color-on-blood);
   }
 
   .planos-cabeca {
@@ -104,7 +120,7 @@
   .planos-preco {
     margin-top: 18px;
     color: var(--texto-forte);
-    font: 700 1.625rem/2rem var(--mono);
+    font: 700 2rem/1 var(--mono);
     letter-spacing: -0.025em;
     white-space: nowrap;
   }
@@ -385,7 +401,7 @@
     @media (min-width: 701px) {
       .planos-cartao {
         display: grid;
-        grid-row: span 7;
+        grid-row: span 6;
         grid-template-rows: subgrid;
       }
       .planos-botao {

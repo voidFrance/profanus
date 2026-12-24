@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { SysClock } from "@/components/hud/sys-clock";
 import { AuthBackdrop } from "@/components/fx/auth-backdrop";
 import { ThemeToggle } from "@/components/ui/theme";
@@ -22,6 +23,12 @@ export function AuthShell({ children }: AuthShellProps) {
         className="flex flex-1 items-center justify-center px-4 py-8 md:px-6 md:py-13"
       >
         <div className="flex w-full max-w-[420px] flex-col items-stretch">
+          <Link
+            href="/"
+            className="mb-3 inline-flex min-h-11 w-fit items-center font-mono text-micro uppercase tracking-[0.06em] text-alabaster-300 underline-offset-[6px] transition-colors duration-140 ease-smooth hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember"
+          >
+            ← Voltar
+          </Link>
           <div className="flex items-center justify-between gap-3 border border-b-0 border-void-700 bg-void-900 px-3 py-2">
             <p className="hud-micro text-ember-text">
               &gt; ACESSO<span aria-hidden="true" className="cursor-blink ml-1 h-3" />

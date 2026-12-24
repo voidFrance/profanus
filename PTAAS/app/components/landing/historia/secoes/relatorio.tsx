@@ -112,8 +112,8 @@ const ABAS = [
 ];
 
 const LEITURAS = [
-  { valor: "tecnica", nome: "Técnico" },
   { valor: "simples", nome: "Simples" },
+  { valor: "tecnica", nome: "Técnico" },
 ];
 
 /** O mesmo achado, para quem não é técnico. Se o exemplo das abas mudar, este texto muda junto. */

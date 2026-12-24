@@ -12,46 +12,8 @@ import { Icone } from "../icones";
 import { Secao } from "../secao";
 import { BotaoDoPlano, ChavePeriodo, NoPeriodo } from "./planos-periodo";
 
-/** A semana desenhada em cada cartão: sete dias de quatro portas, uma a cada 6 horas. */
-const PORTAS = 7 * 4;
-
-/**
- * Varreduras por semana, lidas da frase de frequência do plano: `plans.ts` não guarda esse número.
- * Frase desconhecida, ou número que não se reparte por igual nas 28 portas, devolve null.
- */
-function varredurasPorSemana(frase: string | undefined): number | null {
-  if (frase === "varredura semanal") return 1;
-  if (frase === "varredura diária") return 7;
-  const horas = Number(frase?.match(/^varredura a cada (\d+) horas$/)?.[1]);
-  const vezes = (7 * 24) / horas;
-  return Number.isInteger(vezes) && PORTAS % vezes === 0 ? vezes : null;
-}
-
 function emCadaPeriodo<T>(conta: (periodo: BillingPeriod) => T): Record<BillingPeriod, T> {
   return { mensal: conta("mensal"), anual: conta("anual") };
-}
-
-function Semana({ vezes, primeira }: { vezes: number; primeira: boolean }) {
-  const unidade = vezes === 1 ? "varredura" : "varreduras";
-  return (
-    <div className="planos-semana">
-      <div className="planos-parede" aria-hidden="true">
-        <div className="planos-portas">
-          {Array.from({ length: PORTAS }, (_, porta) => (
-            <i key={porta}>{porta % (PORTAS / vezes) === 0 ? <b /> : null}</i>
-          ))}
-        </div>
-        <span className="planos-dias">STQQSSD</span>
-      </div>
-      <p className="planos-cadencia">
-        <b>{vezes}</b>{" "}
-        <span>
-          <span className={primeira ? undefined : "sr-only"}>{unidade} </span>
-          por semana
-        </span>
-      </p>
-    </div>
-  );
 }
 
 function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
@@ -59,9 +21,7 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
   const precos = emCadaPeriodo((periodo) => planPriceLabel(plano, periodo));
   const creditos = planCreditCount(plano);
   const equivalente = planAnnualEquivalentBrl(plano);
-  const frequencia = plano.bullets.find((item) => /^(varredura|cadência)/.test(item));
-  const vezes = varredurasPorSemana(frequencia);
-  const classes = ["planos-cartao", plano.featured && "planos-destaque", !vezes && "planos-sem-parede"];
+  const classes = ["planos-cartao", plano.featured && "planos-destaque"];
 
   return (
     <article className={classes.filter(Boolean).join(" ")} aria-labelledby={titulo}>
@@ -89,13 +49,6 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
           {creditos ? `${creditos} créditos por mês` : <NoPeriodo {...precos} />}
         </p>
       </div>
-      {vezes ? (
-        <Semana vezes={vezes} primeira={numero === 1} />
-      ) : (
-        <div className="planos-semana">
-          <p className="planos-cadencia">{frequencia}</p>
-        </div>
-      )}
       <ul className="planos-lista" role="list">
         {plano.bullets.map((item) => (
           <li key={item}>

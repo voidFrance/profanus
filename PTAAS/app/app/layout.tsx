@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Chakra_Petch, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { HashScroll } from "@/components/site/hash-scroll";
 import { ThemeProvider, type Theme } from "@/components/ui/theme";
 import { ReactBitsButtonRuntime } from "@/components/ui/reactbits-button-runtime";
 import { OG_BASE, publicBaseUrl, twitterFrom } from "@/lib/site";
@@ -70,6 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className={`${theme === "light" ? "theme-light" : ""} ${chakra.variable} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased">
+        <HashScroll />
         <ThemeProvider initialTheme={theme}>
           {children}
           <ReactBitsButtonRuntime />
