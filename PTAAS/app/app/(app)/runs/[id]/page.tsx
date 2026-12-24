@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { RefreshButton } from "@/app/(app)/_components/refresh-button";
+import { RerunButton } from "@/app/(app)/dashboard/_components/rerun-button";
 import { isRunUnresponsive } from "@/lib/queries/shared";
 import { RunStatus, StalledRunStatus } from "@/app/(app)/_components/status";
 import { CallChip } from "@/components/ui/call-chip";
@@ -119,6 +120,9 @@ export default async function RunDetailPage({
           ) : (
             <RunStatus state={run.state} />
           )}
+          {run.state === "done" || run.state === "error" ? (
+            <RerunButton assetId={run.assetId} retestOf={run.id} />
+          ) : null}
           <RefreshButton label="Atualizar detalhe do run" />
         </div>
       </div>

@@ -78,23 +78,35 @@ export async function createRunRequest(
     .limit(1);
   if (!asset) return null;
 
+  let profile = input.profile;
   let intake: Record<string, unknown> | null = null;
-  if (input.intake != null) {
+
+  if (input.kind === 'retest' && !input.retestOf) {
+    throw new IntakeError('retestOf', 'diga qual varredura refazer');
+  }
+
+  if (input.retestOf) {
+    const [origin] = await tx
+      .select({ assetId: runs.assetId, profile: runs.profile, intake: runs.intake })
+      .from(runs)
+      .where(eq(runs.id, input.retestOf))
+      .limit(1);
+    if (!origin || origin.assetId !== input.assetId) return null;
+    if (input.kind === 'retest') {
+      if (origin.profile === 'quick' || origin.profile === 'standard' || origin.profile === 'deep') {
+        profile = origin.profile;
+      }
+      intake = origin.intake ?? null;
+    }
+  }
+
+  if (input.kind !== 'retest' && input.intake != null) {
     const host = asset.kind === 'ip'
       ? asset.value.trim()
       : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
     if (!host) throw new IntakeError('asset', 'ativo com host inválido');
     const parsed = parseIntake(input.intake, host);
     intake = parsed ? (parsed as unknown as Record<string, unknown>) : null;
-  }
-
-  if (input.retestOf) {
-    const [origin] = await tx
-      .select({ assetId: runs.assetId })
-      .from(runs)
-      .where(eq(runs.id, input.retestOf))
-      .limit(1);
-    if (!origin || origin.assetId !== input.assetId) return null;
   }
 
   const inserted = await tx
@@ -104,7 +116,7 @@ export async function createRunRequest(
       assetId: input.assetId,
       kind: input.kind,
       retestOf: input.retestOf ?? null,
-      profile: input.profile,
+      profile,
       note: input.note ?? null,
       intake,
       requestedBy: input.requestedBy,
@@ -123,8 +135,15 @@ export async function createRunRequest(
         requestId: row.id,
         assetId: input.assetId,
         kind: input.kind,
-        profile: input.profile,
-        intake: intakeAudit(input.intake),
+        profile,
+        retestOf: input.retestOf ?? null,
+        intake: input.kind === 'retest'
+          ? {
+              surface: intake && typeof intake.surface === 'object' && intake.surface
+                ? Object.keys(intake.surface as object)
+                : [],
+            }
+          : intakeAudit(input.intake),
       },
     },
     tx,

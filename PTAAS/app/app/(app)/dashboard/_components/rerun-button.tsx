@@ -35,7 +35,7 @@ export function RerunButton({ assetId, retestOf }: { assetId: string; retestOf?:
           "idempotency-key": crypto.randomUUID(),
           ...csrfHeaders(),
         },
-        body: JSON.stringify({ assetId, profile: "standard", kind: "retest", retestOf }),
+        body: JSON.stringify({ assetId, kind: "retest", retestOf }),
       });
       const body = (await response.json().catch(() => null)) as ApiError | null;
       if (!response.ok) {
@@ -54,10 +54,10 @@ export function RerunButton({ assetId, retestOf }: { assetId: string; retestOf?:
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
       <Button variant="primary" size="md" loading={busy} disabled={requested} onClick={rerun}>
-        {requested ? "Solicitado" : "Rodar de novo"}
+        {requested ? "Pedido registrado" : "Refazer o teste"}
       </Button>
-      <p role="status" className="max-w-[40ch] text-micro tracking-normal text-sev-critical empty:hidden sm:text-right">
-        {message}
+      <p role="status" className={`max-w-[40ch] text-micro tracking-normal empty:hidden sm:text-right ${requested ? "text-alabaster-300" : "text-sev-critical"}`}>
+        {requested ? "A mesma prova entra de novo quando o pedido for aceito." : message}
       </p>
     </div>
   );
