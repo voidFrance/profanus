@@ -11,7 +11,7 @@ export interface Scope {
   asset_id: string;
   authorization_id: string;
   mode: 'live' | 'fixture';
-  profile: 'quick' | 'standard' | 'deep';
+  profile: 'quick' | 'standard' | 'deep' | 'avulso';
   asset_kind: 'domain' | 'ip';
   host: string;
   verified_ips: string[];

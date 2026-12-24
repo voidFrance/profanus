@@ -110,6 +110,13 @@ export function planCreditCount(plan: Plan): string | null {
   return plan.credits === null ? null : int.format(plan.credits);
 }
 
+/** Uma rodada, fora da mensalidade. O pacote de 50 créditos paga uma. */
+export const AVULSO_CREDITS = 50;
+
+export function avulsoCreditLine(): string {
+  return `Teste avulso · ${int.format(AVULSO_CREDITS)} créditos`;
+}
+
 export function isPlanCode(value: string | null): value is PlanCode {
   return PLANS.some((plan) => plan.code === value);
 }

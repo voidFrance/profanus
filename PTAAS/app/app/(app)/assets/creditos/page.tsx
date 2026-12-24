@@ -26,6 +26,7 @@ import { getCreditSummary } from "@/lib/queries/credits";
 export const metadata: Metadata = { title: "Créditos · Alvos" };
 
 const PROFILES = [
+  { key: "run.avulso", label: "Avulso" },
   { key: "run.quick", label: "Quick" },
   { key: "run.standard", label: "Standard" },
   { key: "run.deep", label: "Deep" },
@@ -82,7 +83,7 @@ export default async function AssetsCreditosPage() {
           <span id="custos-title">Custo por varredura</span>
         </SectionLabel>
         <Frame header="PERFIL" meta="CRÉDITOS">
-          <dl className="grid grid-cols-1 gap-px bg-void-700 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-px bg-void-700 sm:grid-cols-2 lg:grid-cols-4">
             {PROFILES.map((profile) => {
               const cost = costs.get(profile.key);
               const runs =

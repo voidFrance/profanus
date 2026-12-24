@@ -212,7 +212,7 @@ class Limits:
     hosts_max: int = 50
     run_minutes: int = 15
     window: str = ""
-    profile: str = "standard"         # quick | standard | deep
+    profile: str = "standard"         # quick | standard | deep | avulso
     units_max: int = 0                # 0 = derivar do perfil
 
 

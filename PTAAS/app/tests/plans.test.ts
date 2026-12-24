@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   PLANS,
   isBillingPeriod,
+  AVULSO_CREDITS,
+  avulsoCreditLine,
   planAnnualEquivalentBrl,
   planCta,
   planPriceBrl,
@@ -58,6 +60,11 @@ test("Enterprise mantém sob consulta e informa o piso nos dois períodos", () =
     plain(planPriceLabel(enterprise, "anual")),
     "a partir de R$ 25.000/ano · escopo e SLA em contrato",
   );
+});
+
+test("teste avulso custa um pacote de 50 créditos", () => {
+  assert.equal(AVULSO_CREDITS, 50);
+  assert.equal(avulsoCreditLine(), "Teste avulso · 50 créditos");
 });
 
 test("créditos e limites de alvos permanecem inalterados", () => {

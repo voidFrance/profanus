@@ -133,5 +133,63 @@ class ReplayDecidesTests(unittest.TestCase):
         self.assertNotIn("Reprodutibilidade 2/2 sem prova", md)
 
 
+class AvulsoTests(unittest.TestCase):
+    """Uma rodada curta: prova o que morde e cala a higiene, mesmo com o alvo fraco."""
+
+    def test_weak_headers_and_wildcard_cors_stay_out(self) -> None:
+        def http_full(url, timeout=20, origin=None, **_kw):
+            parts = urllib.parse.urlsplit(url)
+            q = urllib.parse.parse_qs(parts.query)
+            headers = {"content-type": "text/html", "set-cookie": "sid=1"}
+            if origin:
+                headers["access-control-allow-origin"] = "*"
+                headers["access-control-allow-credentials"] = "true"
+            if parts.path == "/go":
+                nxt = (q.get("next") or [""])[0]
+                if "evil.example" in nxt:
+                    return 302, {"location": "https://evil.example/p"}, b""
+                return 302, {"location": "/home"}, b""
+            if parts.path == "/search":
+                body = "<html>" + (q.get("q") or [""])[0] + "</html>"
+                return 200, headers, body.encode()
+            return 200, headers, b"<html>ok</html>"
+
+        ctx = build_ctx(Alvo())
+        ctx.limits = Limits(profile="avulso")
+        ctx.state["http_full"] = http_full
+        res = e3_classes.run(ctx)
+        titles = [c.title for c in res.candidates]
+        self.assertEqual(res.errors, [])
+        self.assertFalse(any("CSP" in t or "HttpOnly" in t or "CORS" in t or "HSTS" in t for t in titles))
+        self.assertEqual([t for t in titles if t.startswith("Open redirect")], ["Open redirect: next"])
+        self.assertIn("XSS refletido (param q)", titles)
+        rows = {r.cls: r for r in ctx.state["coverage_rows"]}
+        self.assertEqual(rows["headers"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["cookies"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["cors"].state(), "N/A: fora deste teste")
+
+    def test_version_cve_and_agent_stay_out(self) -> None:
+        from profanus.stages import e2_cve, e3e_agent
+
+        ctx = Context(run_id="av", asset=Asset(kind="domain", value="w.test"),
+                      workdir=tempfile.mkdtemp(prefix="e2a-"), limits=Limits(profile="avulso"))
+        ctx.state["e0"] = StageResult(stage="e0", observations=[
+            Observation(stage="e0", tool="httpx", target="w.test", kind="component",
+                        data={"name": "nginx", "version": "1.18.0", "host": "w.test"})])
+        res = e2_cve.run(ctx)
+        self.assertEqual(res.candidates, [])
+        self.assertIn("fora deste teste", res.coverage[0].note)
+
+        class Boom:
+            def __getattr__(self, _name):
+                raise AssertionError("avulso chamou o modelo")
+
+        ctx.state["llm"] = Boom()
+        ctx.state["http_full"] = lambda *a, **k: (200, {}, b"")
+        agent = e3e_agent.run(ctx)
+        self.assertEqual(agent.candidates, [])
+        self.assertIn("fora deste teste", agent.coverage[0].note)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,17 @@ PROFILES: dict[str, dict[str, int]] = {
         "xss": 600, "sqli_error": 400, "sqli_bool": 300, "sqli_time": 80, "ssti": 400,
         "lfi": 200, "crlf": 300, "ssrf": 120, "cmdi": 120,
     },
+    # Uma rodada barata: só o que o testemunho reexecuta. Cap 0 tira a classe do plano.
+    "avulso": {
+        "endpoints": 15, "params_per_endpoint": 2, "reflect": 0, "redirect": 6,
+        "xss": 6, "sqli_error": 6, "sqli_bool": 0, "sqli_time": 0, "ssti": 0,
+        "lfi": 3, "crlf": 0, "ssrf": 3, "cmdi": 0,
+    },
 }
+
+# O que o avulso chega a testar. O resto da matriz sai como "fora deste teste".
+AVULSO_IN = {"redirect", "xss", "sqli", "ssrf", "lfi"}
+FORA = "fora deste teste"
 
 # nomes de parametros que apontam para um destino (a classe com melhor razao esforco/prova)
 REDIRECT_HINT = re.compile(
@@ -103,11 +113,14 @@ def _params(obs) -> list[str]:
 def build(ctx, bases: list[str], endpoints: list) -> list[AttackUnit]:
     """Materializa o plano: reflect para todos os params, redirect para os que apontam a destino."""
     conf = profile_of(ctx)
+    name = str(getattr(ctx.limits, "profile", "standard") or "standard").lower()
     units: list[AttackUnit] = []
-    # config: uma unidade por host (headers/cors/cookies saem do mesmo GET)
-    for base in bases:
-        for cls in ("headers", "cors", "cookies"):
-            units.append(AttackUnit(endpoint=base, cls=cls, score=1.0, source="e0", budget=2))
+    # config: uma unidade por host (headers/cors/cookies saem do mesmo GET).
+    # O avulso não compra higiene: cabeçalho ausente não é a falha que o cliente pediu.
+    if name != "avulso":
+        for base in bases:
+            for cls in ("headers", "cors", "cookies"):
+                units.append(AttackUnit(endpoint=base, cls=cls, score=1.0, source="e0", budget=2))
 
     budget = int(getattr(ctx.limits, "units_max", 0) or 0)
     usable = [e for e in endpoints if _params(e)]
@@ -190,14 +203,18 @@ def merge_rows(old: list[CoverageRow], new: list[CoverageRow]) -> list[CoverageR
 
 
 def rows(units: list[AttackUnit], executed: dict[str, int], failed: dict[str, int],
-         notes: dict[str, str] | None = None) -> list[CoverageRow]:
+         notes: dict[str, str] | None = None, profile: str = "") -> list[CoverageRow]:
     """Matriz de cobertura: por classe, quantas unidades havia, quantas correram, quantas acharam."""
     notes = notes or {}
+    avulso = (profile or "").lower() == "avulso"
     applicable = {cls: 0 for cls, _phase, _na in CLASSES}
     for u in units:
         applicable[u.cls] = applicable.get(u.cls, 0) + 1
     out: list[CoverageRow] = []
     for cls, phase, na in CLASSES:
+        if avulso and cls not in AVULSO_IN:
+            out.append(CoverageRow(cls=cls, applicable=0, tested=0, failed=0, na=FORA))
+            continue
         app = applicable.get(cls, 0)
         tested = int(executed.get(cls, 0))
         if na and tested == 0 and app == 0:

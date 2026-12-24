@@ -360,26 +360,30 @@ def run(ctx):
     executed: dict[str, int] = {}
     failed: dict[str, int] = {}
     notes: dict[str, str] = {}
+    profile = str(getattr(ctx.limits, "profile", "") or "").lower()
+    avulso = profile == "avulso"
 
-    # 1) classes que saem do mesmo GET (cabecalhos, CORS, cookies)
-    for url in urls:
-        st, hdrs, body = _get(url, timeout=timeout, http=http)
-        snap = write_evidence(
-            ctx, "e3-http-" + url.split("//")[-1].replace("/", "_") + ".json",
-            json.dumps({"url": url, "status": st, "headers": hdrs}, indent=1), stage="e3")
-        res.evidence.append(snap)
-        heads = _headers_checks(url, st, hdrs, snap["path"])
-        cors = _cors_check(url, snap["path"], http)
-        res.candidates.extend(heads)
-        res.candidates.extend(cors)
-        executed["headers"] = executed.get("headers", 0) + 1
-        executed["cors"] = executed.get("cors", 0) + 1
-        executed["cookies"] = executed.get("cookies", 0) + 1
-        failed["cookies"] = failed.get("cookies", 0) + sum(1 for c in heads if "Cookie" in c.title)
-        failed["headers"] = failed.get("headers", 0) + sum(1 for c in heads if "Cookie" not in c.title)
-        failed["cors"] = failed.get("cors", 0) + len(cors)
-        res.observations.append(Observation(stage="e3", tool="urllib", target=url, kind="signal",
-                                            data={"status": st, "bytes": len(body or b"")}))
+    # 1) classes que saem do mesmo GET (cabecalhos, CORS, cookies).
+    # O avulso não pede isso: CSP ausente e cookie sem HttpOnly não entram no relatório.
+    if not avulso:
+        for url in urls:
+            st, hdrs, body = _get(url, timeout=timeout, http=http)
+            snap = write_evidence(
+                ctx, "e3-http-" + url.split("//")[-1].replace("/", "_") + ".json",
+                json.dumps({"url": url, "status": st, "headers": hdrs}, indent=1), stage="e3")
+            res.evidence.append(snap)
+            heads = _headers_checks(url, st, hdrs, snap["path"])
+            cors = _cors_check(url, snap["path"], http)
+            res.candidates.extend(heads)
+            res.candidates.extend(cors)
+            executed["headers"] = executed.get("headers", 0) + 1
+            executed["cors"] = executed.get("cors", 0) + 1
+            executed["cookies"] = executed.get("cookies", 0) + 1
+            failed["cookies"] = failed.get("cookies", 0) + sum(1 for c in heads if "Cookie" in c.title)
+            failed["headers"] = failed.get("headers", 0) + sum(1 for c in heads if "Cookie" not in c.title)
+            failed["cors"] = failed.get("cors", 0) + len(cors)
+            res.observations.append(Observation(stage="e3", tool="urllib", target=url, kind="signal",
+                                                data={"status": st, "bytes": len(body or b"")}))
 
     # 2) o plano: reflexao (sinal) e open redirect (classe com prova)
     if param_units:
@@ -421,9 +425,12 @@ def run(ctx):
         if dead:
             notes["reflect"] += "; %d em endpoints mortos (404)" % dead
 
-    res.coverage.append(Coverage(stage="e3", tool="urllib", tested=len(urls),
-                                 note="cabecalhos/cors/cookies; %d endpoints com parametros"
-                                      % sum(1 for o in endpoints if o.data.get("params"))))
+    surface = sum(1 for o in endpoints if o.data.get("params"))
+    res.coverage.append(Coverage(
+        stage="e3", tool="urllib", tested=0 if avulso else len(urls),
+        note=("fora deste teste: cabecalhos, cors e cookies; %d endpoints com parametros" % surface)
+             if avulso else
+             ("cabecalhos/cors/cookies; %d endpoints com parametros" % surface)))
     if param_units:
         res.coverage.append(Coverage(stage="e3", tool="plan",
                                      tested=max(0, len(param_units) - cut),
@@ -431,12 +438,13 @@ def run(ctx):
                                      note="%d endpoints na superficie; %d unidades%s" %
                                           (len(endpoints), len(units),
                                            ("; %d cortadas pelo prazo do run" % cut) if cut else "")))
-    ctx.state["coverage_rows"] = plan.rows(units, executed, failed, notes)
+    ctx.state["coverage_rows"] = plan.rows(units, executed, failed, notes, profile=profile)
     ctx.state["e3_witnesses"] = sum(1 for c in res.candidates if c.witness is not None)
 
-    try:
-        res.candidates.extend(_nuclei(ctx, urls, res.coverage, res.evidence))
-    except Exception as e:
-        res.errors.append("nuclei: " + repr(e))
+    if not avulso:
+        try:
+            res.candidates.extend(_nuclei(ctx, urls, res.coverage, res.evidence))
+        except Exception as e:
+            res.errors.append("nuclei: " + repr(e))
     res.seconds = round(time.time() - t0, 2)
     return res

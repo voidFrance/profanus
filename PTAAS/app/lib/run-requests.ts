@@ -11,7 +11,13 @@ import { InsufficientCreditsError, reserveForRun } from './credits.ts';
 import { IntakeError, intakeAudit, parseIntake } from './intake.ts';
 import { canonicalScope, scopeSha256, scopeTimestamp, type Scope } from './scope.ts';
 
-export type RunProfile = 'quick' | 'standard' | 'deep';
+export type RunProfile = 'quick' | 'standard' | 'deep' | 'avulso';
+
+const RUN_PROFILES: readonly RunProfile[] = ['quick', 'standard', 'deep', 'avulso'];
+
+function asProfile(value: string | null | undefined): RunProfile | null {
+  return RUN_PROFILES.includes(value as RunProfile) ? (value as RunProfile) : null;
+}
 export type RunMode = 'live' | 'fixture';
 
 export type FulfillErrorCode =
@@ -93,9 +99,8 @@ export async function createRunRequest(
       .limit(1);
     if (!origin || origin.assetId !== input.assetId) return null;
     if (input.kind === 'retest') {
-      if (origin.profile === 'quick' || origin.profile === 'standard' || origin.profile === 'deep') {
-        profile = origin.profile;
-      }
+      const copied = asProfile(origin.profile);
+      if (copied) profile = copied;
       intake = origin.intake ?? null;
     }
   }

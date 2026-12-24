@@ -151,6 +151,12 @@ def _candidate(p: agent.Proposal, ev: dict, trace_tag: str) -> Candidate:
 def run(ctx):
     t0 = time.time()
     res = StageResult(stage="e3e")
+    if str(getattr(ctx.limits, "profile", "") or "").lower() == "avulso":
+        res.coverage.append(Coverage(stage="e3e", tool="agent", tested=0, note="fora deste teste"))
+        ctx.state["coverage_rows"] = plan.merge_rows(ctx.state.get("coverage_rows") or [],
+                                                     _rows("", na="fora deste teste"))
+        res.seconds = round(time.time() - t0, 2)
+        return res
     http = ctx.state.get("http_full")
     timeout = ctx.limits.timeout
     # `"llm" in state` com valor None e uma decisao explicita: "nao ha modelo". Sem a chave,

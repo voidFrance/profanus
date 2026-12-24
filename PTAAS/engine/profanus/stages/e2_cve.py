@@ -105,6 +105,10 @@ def _kb_enrich(c: Candidate) -> None:
 def run(ctx: Context) -> StageResult:
     t0 = time.time()
     res = StageResult(stage=STAGE)
+    if str(getattr(ctx.limits, "profile", "") or "").lower() == "avulso":
+        res.coverage.append(Coverage(stage=STAGE, tool="e2", note="fora deste teste"))
+        res.seconds = round(time.time() - t0, 3)
+        return res
     db = _load_db()
     products: dict = db.get("products") or {}
     aliases: dict = {str(k).lower(): str(v) for k, v in (db.get("aliases") or {}).items()}

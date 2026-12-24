@@ -2,6 +2,7 @@ import { BillingPeriodProvider } from "@/app/precos/billing";
 import {
   PLANS,
   planAnnualEquivalentBrl,
+  avulsoCreditLine,
   planCreditCount,
   planCta,
   planPriceLabel,
@@ -48,6 +49,7 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
         <p className="planos-creditos">
           {creditos ? `${creditos} créditos por mês` : <NoPeriodo {...precos} />}
         </p>
+        <p className="planos-creditos">{avulsoCreditLine()}</p>
       </div>
       <ul className="planos-lista" role="list">
         {plano.bullets.map((item) => (

@@ -86,7 +86,7 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
   const costs = await tx
     .select({ key: creditCosts.key, credits: creditCosts.credits })
     .from(creditCosts)
-    .where(inArray(creditCosts.key, ['run.quick', 'run.standard', 'run.deep']));
+    .where(inArray(creditCosts.key, ['run.avulso', 'run.quick', 'run.standard', 'run.deep']));
 
   return {
     balance,

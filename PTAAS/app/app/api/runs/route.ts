@@ -33,8 +33,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 const createRunSchema = z.object({
   assetId: z.string().uuid(),
-  /** Orçamento do motor (e o custo em créditos): quick 5 / standard 15 / deep 40. */
-  profile: z.enum(['quick', 'standard', 'deep']).default('standard'),
+  /** Orçamento do motor (e o custo em créditos): avulso 50 / quick 5 / standard 15 / deep 40. */
+  profile: z.enum(['avulso', 'quick', 'standard', 'deep']).default('standard'),
   /** O que o dono quer testar. Ausente = superfície pública, o run de hoje. */
   intake: z.unknown().optional(),
 });

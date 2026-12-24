@@ -97,7 +97,10 @@ function AccountFields({
   );
 }
 
+const AVULSO_CREDITS = 50;
+
 export function ScanIntent({ assetId }: { assetId: string }) {
+  const [mode, setMode] = useState<"scan" | "avulso">("scan");
   const [classes, setClasses] = useState<ClassId[]>(["public"]);
   const [profile, setProfile] = useState<"quick" | "standard" | "deep">("standard");
   const [alice, setAlice] = useState<Account>({ ...EMPTY, name: "alice", role: "user" });
@@ -127,29 +130,35 @@ export function ScanIntent({ assetId }: { assetId: string }) {
   const submit = async () => {
     setState("sending");
     setMessage("");
-    const intake = {
-      classes,
-      accounts: needsAccounts ? [alice, ...(on("idor") ? [bruno] : [])] : [],
-      idorUrl,
-      adminUrls: [adminUrl],
-      adminMarker,
-      graphqlUrl,
-      resetUrl,
-      loginUrl,
-      postUrl,
-      postBody,
-      postField,
-      postValue,
-      raceUrl,
-      raceState,
-      raceBody,
-    };
+    const bodyPayload = mode === "avulso"
+      ? { assetId, profile: "avulso" }
+      : {
+          assetId,
+          profile,
+          intake: {
+            classes,
+            accounts: needsAccounts ? [alice, ...(on("idor") ? [bruno] : [])] : [],
+            idorUrl,
+            adminUrls: [adminUrl],
+            adminMarker,
+            graphqlUrl,
+            resetUrl,
+            loginUrl,
+            postUrl,
+            postBody,
+            postField,
+            postValue,
+            raceUrl,
+            raceState,
+            raceBody,
+          },
+        };
     try {
       const response = await fetch("/api/runs", {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json", ...csrfHeaders() },
-        body: JSON.stringify({ assetId, profile, intake }),
+        body: JSON.stringify(bodyPayload),
       });
       const body = (await response.json().catch(() => null)) as { message?: string; requestId?: string } | null;
       if (!response.ok) {
@@ -168,11 +177,36 @@ export function ScanIntent({ assetId }: { assetId: string }) {
   return (
     <section aria-labelledby="scan-intent-title" className="frame p-5">
       <h2 id="scan-intent-title" className="text-h3 font-semibold text-alabaster-100">
-        O que esta varredura deve provar
+        {mode === "avulso" ? "Teste avulso" : "O que esta varredura deve provar"}
       </h2>
       <p className="mt-1 max-w-xl text-body text-alabaster-300">
-        Marque só o que o seu SaaS expõe. Cada item abre os dados que a prova precisa. Sem eles, o teste nem começa.
+        {mode === "avulso"
+          ? `Uma rodada neste alvo, por ${AVULSO_CREDITS} créditos. O relatório sobe redirect para fora do host, XSS em HTML, erro de banco, SSRF e leitura de arquivo quando o testemunho repete. Cabeçalho, cookie e CVE por versão ficam fora deste teste.`
+          : "Marque só o que o seu SaaS expõe. Cada item abre os dados que a prova precisa. Sem eles, o teste nem começa."}
       </p>
+      <fieldset className="mt-4">
+        <legend className="text-micro font-medium text-alabaster-400">Modo</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={mode === "scan"}
+            onClick={() => setMode("scan")}
+            className={`h-9 border px-3 font-mono text-micro ${mode === "scan" ? "border-ember bg-ember-wash text-alabaster-100" : "border-line-ui text-alabaster-300"}`}
+          >
+            Varredura
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "avulso"}
+            onClick={() => setMode("avulso")}
+            className={`h-9 border px-3 font-mono text-micro ${mode === "avulso" ? "border-ember bg-ember-wash text-alabaster-100" : "border-line-ui text-alabaster-300"}`}
+          >
+            Teste avulso · {AVULSO_CREDITS} créditos
+          </button>
+        </div>
+      </fieldset>
+      {mode === "scan" ? (
+      <>
       <fieldset className="mt-4">
         <legend className="text-micro font-medium text-alabaster-400">Perfil</legend>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -277,9 +311,11 @@ export function ScanIntent({ assetId }: { assetId: string }) {
           </label>
         </>
       ) : null}
+      </>
+      ) : null}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Button type="button" onClick={() => void submit()} loading={state === "sending"}>
-          Pedir varredura
+          {mode === "avulso" ? "Pedir teste avulso" : "Pedir varredura"}
         </Button>
         {message ? (
           <p role={state === "error" ? "alert" : "status"} className={state === "error" ? "text-body text-crit" : "text-body text-alabaster-300"}>

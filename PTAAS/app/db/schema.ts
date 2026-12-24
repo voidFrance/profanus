@@ -231,7 +231,7 @@ export const runs = pgTable('runs', {
     .notNull()
     .references(() => assets.id, { onDelete: 'cascade' }),
   state: text('state').notNull(),
-  /** Perfil do motor (orçamento de unidades): quick | standard | deep. Define o custo em créditos. */
+  /** Perfil do motor (orçamento de unidades): avulso | quick | standard | deep. Define o custo em créditos. */
   profile: text('profile').notNull().default('standard'),
   /** Autorização vigente no disparo (0005). Null = portão desligado. */
   authorizationId: uuid('authorization_id').references(() => authorizations.id),
@@ -251,7 +251,7 @@ export const runs = pgTable('runs', {
 }, (table) => [
   // Achado do Puma: valor inválido aqui vai ao motor e sai em run error (com
   // refund) — não perde crédito, mas polui a fila. O banco recusa na entrada.
-  check('runs_profile_check', sql`${table.profile} in ('quick', 'standard', 'deep')`),
+  check('runs_profile_check', sql`${table.profile} in ('quick', 'standard', 'deep', 'avulso')`),
   check('runs_mode_check', sql`${table.mode} in ('live', 'fixture')`),
   check(
     'runs_state_check',
@@ -498,7 +498,7 @@ export const creditPackages = pgTable('credit_packages', {
 
 /**
  * Custo em créditos por ação — config viva: muda sem deploy.
- * Chaves: run.quick | run.standard | run.deep | stage.browser | stage.llm.
+ * Chaves: run.avulso | run.quick | run.standard | run.deep | stage.browser | stage.llm.
  */
 export const creditCosts = pgTable('credit_costs', {
   key: text('key').primaryKey(),
@@ -611,7 +611,7 @@ export const runRequests = pgTable(
     /** scan | retest */
     kind: text('kind').notNull(),
     retestOf: uuid('retest_of').references(() => runs.id),
-    /** quick | standard | deep */
+    /** avulso | quick | standard | deep */
     profile: text('profile').notNull(),
     note: text('note'),
     /** JSON do --accounts. Senha não vai para o scope nem para o audit log. */
@@ -634,7 +634,7 @@ export const runRequests = pgTable(
       .on(table.assetId)
       .where(sql`${table.state} in ('requested', 'accepted')`),
     check('run_requests_kind_check', sql`${table.kind} in ('scan', 'retest')`),
-    check('run_requests_profile_check', sql`${table.profile} in ('quick', 'standard', 'deep')`),
+    check('run_requests_profile_check', sql`${table.profile} in ('quick', 'standard', 'deep', 'avulso')`),
     check(
       'run_requests_state_check',
       sql`${table.state} in ('requested', 'accepted', 'rejected', 'fulfilled', 'cancelled')`,

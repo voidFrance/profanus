@@ -575,7 +575,7 @@ def _merge_endpoint(cur: Observation, new: Observation) -> None:
     a["source"] = "+".join(sorted(sources))
 
 
-GAU_CAP = {"quick": 40, "standard": 200, "deep": 800}
+GAU_CAP = {"quick": 40, "standard": 200, "deep": 800, "avulso": 15}
 
 
 def _gau_cmd(ctx: Context, base: str) -> str:

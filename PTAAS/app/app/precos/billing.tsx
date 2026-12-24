@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { GsapButtonContent } from "@/components/ui/button-motion";
 import {
   PLANS,
+  avulsoCreditLine,
   planAnnualEquivalentBrl,
   planCreditCount,
   planCta,
@@ -138,6 +139,9 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
                       Equivale a {equivalent}
                     </span>
                   )}
+                </p>
+                <p className={`mt-1 font-text text-base leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
+                  {avulsoCreditLine()}
                 </p>
               </div>
               <ul className={`mt-4 flex flex-1 flex-col gap-3 border-t py-5 font-text text-base leading-6 ${plan.featured ? "border-on-ember/40 text-on-ember" : "border-void-700 text-alabaster-200"}`}>

@@ -57,6 +57,21 @@ class BuildTests(unittest.TestCase):
         units = plan.build(self.ctx(), ["https://a.test"], [ep("https://a.test/", [])])
         self.assertEqual([u for u in units if u.cls == "reflect"], [])
 
+    def test_avulso_keeps_only_witnessed_classes(self) -> None:
+        units = plan.build(self.ctx("avulso"), ["https://a.test"], [
+            ep("https://a.test/s?q=1", ["q"]),
+            ep("https://a.test/go?next=/x", ["next"]),
+            ep("https://a.test/f?file=a", ["file"]),
+            ep("https://a.test/u?url=http://x", ["url"]),
+        ])
+        kinds = {u.cls for u in units}
+        self.assertTrue(kinds.isdisjoint({"headers", "cors", "cookies", "reflect", "ssti", "cmdi", "crlf"}))
+        self.assertTrue({"redirect", "xss", "sqli", "lfi", "ssrf"} <= kinds)
+        flavors = {u.flavor for u in units}
+        self.assertNotIn("sqli_bool", flavors)
+        self.assertNotIn("sqli_time", flavors)
+        self.assertLessEqual(len([u for u in units if u.cls == "xss"]), 6)
+
 
 class CoverageRowsTests(unittest.TestCase):
     def test_untested_classes_are_na_not_pass(self) -> None:
@@ -79,6 +94,14 @@ class CoverageRowsTests(unittest.TestCase):
         self.assertEqual(rows["reflect"].applicable, 1)
         self.assertEqual(rows["reflect"].tested, 1)
         self.assertEqual(rows["headers"].applicable, 1)
+
+    def test_avulso_coverage_says_out_of_this_test(self) -> None:
+        rows = {r.cls: r for r in plan.rows([], {}, {}, profile="avulso")}
+        self.assertEqual(rows["headers"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["cors"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["cookies"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["idor"].state(), "N/A: fora deste teste")
+        self.assertEqual(rows["xss"].state(), "Não testado")
 
 
 if __name__ == "__main__":

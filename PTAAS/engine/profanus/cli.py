@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="offline/fixtures (omissão, sem rede) ou tisme (ssh, explícito)")
     r.add_argument("--offline", action="store_true", help="alias de --remote offline")
     r.add_argument("--rps", type=float, default=5.0)
-    r.add_argument("--profile", default="standard", choices=["quick", "standard", "deep"],
+    r.add_argument("--profile", default="standard", choices=["quick", "standard", "deep", "avulso"],
                    help="orçamento do plano de ataque (unidades por run)")
     r.add_argument("--run-minutes", type=int, default=15,
                    help="tecto do run: passado o tempo, as etapas cortam o plano")

@@ -27,7 +27,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 const createSchema = z.object({
   assetId: z.string().uuid(),
-  profile: z.enum(['quick', 'standard', 'deep']).default('standard'),
+  profile: z.enum(['avulso', 'quick', 'standard', 'deep']).default('standard'),
   kind: z.enum(['scan', 'retest']).default('scan'),
   retestOf: z.string().uuid().optional(),
   note: z.string().trim().max(2000).optional(),
