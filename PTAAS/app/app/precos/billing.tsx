@@ -18,7 +18,7 @@ import {
   type Plan,
 } from "./plans";
 
-const PERIODS: readonly BillingPeriod[] = ["mensal", "anual"];
+const PERIODS: readonly BillingPeriod[] = ["anual", "mensal"];
 const PERIOD_LABEL: Record<BillingPeriod, string> = {
   mensal: "Mensal",
   anual: "Anual",
@@ -30,12 +30,12 @@ interface BillingPeriodContextValue {
 }
 
 const BillingPeriodContext = createContext<BillingPeriodContextValue>({
-  period: "mensal",
+  period: "anual",
   setPeriod: () => {},
 });
 
 export function BillingPeriodProvider({ children }: { children: ReactNode }) {
-  const [period, setPeriod] = useState<BillingPeriod>("mensal");
+  const [period, setPeriod] = useState<BillingPeriod>("anual");
   const value = useMemo(() => ({ period, setPeriod }), [period]);
   return (
     <BillingPeriodContext.Provider value={value}>
@@ -62,7 +62,7 @@ export function BillingPeriodToggle() {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
     const step = event.key === "ArrowRight" ? 1 : PERIODS.length - 1;
-    const next = PERIODS[(index + step) % PERIODS.length] ?? "mensal";
+    const next = PERIODS[(index + step) % PERIODS.length] ?? "anual";
     setPeriod(next);
     buttonRefs.current[next]?.focus();
   }
@@ -71,8 +71,14 @@ export function BillingPeriodToggle() {
     <div
       role="radiogroup"
       aria-label="Período de cobrança"
-      className="inline-flex max-w-full items-center rounded-md border border-void-700 bg-void-900 p-1"
+      className="relative mt-3 grid w-full max-w-full grid-cols-2 overflow-visible rounded-md border border-void-700 bg-void-900 p-1 sm:inline-grid sm:w-auto"
     >
+      <span
+        id="plano-anual-selo"
+        className="pointer-events-none absolute left-1/4 top-0 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap border border-ember bg-void-950 px-2 py-0.5 font-mono text-micro text-ember-text"
+      >
+        2 meses grátis
+      </span>
       {PERIODS.map((value, index) => {
         const active = value === period;
         return (
@@ -84,11 +90,12 @@ export function BillingPeriodToggle() {
             type="button"
             role="radio"
             aria-checked={active}
+            aria-describedby={value === "anual" ? "plano-anual-selo" : undefined}
             tabIndex={active ? 0 : -1}
             onClick={() => setPeriod(value)}
             onKeyDown={(event) => onButtonKeyDown(event, index)}
             className={[
-              "inline-flex min-h-11 items-center gap-2 rounded-sm px-3 font-text text-sm font-medium",
+              "inline-flex min-h-11 w-full items-center justify-center rounded-sm px-4 font-text text-sm font-medium",
               "transition-colors duration-(--motion-dur-2) ease-smooth",
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember",
               active
@@ -97,11 +104,6 @@ export function BillingPeriodToggle() {
             ].join(" ")}
           >
             {PERIOD_LABEL[value]}
-            {value === "anual" ? (
-              <span className="text-xs leading-4">
-                2 meses grátis
-              </span>
-            ) : null}
           </button>
         );
       })}

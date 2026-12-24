@@ -1128,7 +1128,7 @@ code {
 :where(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) {
   border-radius: 8px;
 }
-:where(main,section[id]) { scroll-margin-top: 84px }
+:where(main,section[id]) { scroll-margin-top: 96px }
 @keyframes pf-in { from { opacity: 0; transform: translateY(6px) } }
 @media (prefers-reduced-motion: no-preference) {
   :where(a,button,input,textarea,select,summary) {

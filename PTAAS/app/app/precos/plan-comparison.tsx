@@ -23,37 +23,55 @@ export function PlanComparison() {
             <article
               key={plan.code}
               className={plan.featured
-                ? "h-full overflow-hidden rounded-xl border-2 border-ember bg-void-900"
-                : "h-full overflow-hidden rounded-xl border border-line-ui bg-void-950"}
+                ? "h-full overflow-hidden rounded-xl border-2 border-ember bg-ember text-on-ember"
+                : "h-full overflow-hidden rounded-xl border border-line-ui bg-void-950 text-alabaster-100"}
             >
-              <div className="flex h-full flex-col p-5 transition-colors duration-200 ease-smooth hover-fine:bg-void-850 focus-within:bg-void-850 motion-reduce:transition-none">
+              <div className={plan.featured
+                ? "flex h-full flex-col p-5"
+                : "flex h-full flex-col p-5 transition-colors duration-200 ease-smooth hover-fine:bg-void-850 focus-within:bg-void-850 motion-reduce:transition-none"}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
-                  {plan.featured && <span className="text-sm text-ember-text">Recomendado</span>}
+                  {plan.featured && (
+                    <span className="border border-on-ember px-2 py-0.5 font-mono text-micro tracking-[0.06em]">
+                      Recomendado
+                    </span>
+                  )}
                 </div>
-                <p className="mt-3 text-sm leading-5 text-alabaster-300 md:min-h-15">{plan.pitch}</p>
+                <p className={plan.featured
+                  ? "mt-3 text-sm leading-5 md:min-h-15"
+                  : "mt-3 text-sm leading-5 text-alabaster-300 md:min-h-15"}>{plan.pitch}</p>
                 <div className="mt-5 md:min-h-26">
                   <PlanPrice
                     plan={plan}
                     className={plan.credits === null
-                      ? "text-base font-semibold leading-6 tabular-nums"
-                      : "text-2xl font-semibold leading-[30px] tracking-[-0.02em] tabular-nums"}
-                    equivalentClassName="mt-1 text-sm tabular-nums text-alabaster-300"
+                      ? "text-h3 font-semibold tabular-nums text-balance"
+                      : "text-[32px] font-semibold leading-none tracking-[-0.01em] tabular-nums"}
+                    equivalentClassName={plan.featured
+                      ? "mt-1 text-sm tabular-nums"
+                      : "mt-1 text-sm tabular-nums text-alabaster-300"}
                   />
-                  <p className="mt-2 font-mono text-xs text-alabaster-300 tabular-nums">
+                  <p className={plan.featured
+                    ? "mt-2 font-mono text-xs tabular-nums"
+                    : "mt-2 font-mono text-xs text-alabaster-300 tabular-nums"}>
                     {plan.credits === null ? "Créditos sob consulta" : `${planCreditCount(plan)} créditos/mês`}
                   </p>
                 </div>
 
-                <ul className="mt-5 flex flex-col gap-3 border-t border-void-700 py-5">
+                <ul className={plan.featured
+                  ? "mt-5 flex flex-col gap-3 border-t border-on-ember py-5"
+                  : "mt-5 flex flex-col gap-3 border-t border-void-700 py-5"}>
                   {plan.bullets.map((item) => (
                     <li
                       key={item}
-                      className="flex gap-3 text-body text-alabaster-300"
+                      className={plan.featured
+                        ? "flex gap-3 text-body"
+                        : "flex gap-3 text-body text-alabaster-300"}
                     >
                       <span
                         aria-hidden="true"
-                        className="mt-2 block size-1 shrink-0 rounded-full bg-ember-text"
+                        className={plan.featured
+                          ? "mt-2 block size-1 shrink-0 rounded-full bg-on-ember"
+                          : "mt-2 block size-1 shrink-0 rounded-full bg-ember-text"}
                       />
                       <span className="min-w-0 break-words tabular-nums">
                         {item}
@@ -68,7 +86,7 @@ export function PlanComparison() {
                     "mt-auto inline-flex min-h-11 items-center justify-center rounded-sm border px-4 py-2 text-center text-base font-semibold",
                     "transition-[background-color,border-color,color] duration-140 ease-smooth active:translate-y-px",
                     plan.featured
-                      ? "border-ember bg-ember text-on-ember hover:bg-ember-hot active:bg-blood active:text-alabaster-100"
+                      ? "border-on-ember bg-on-ember text-ember hover:border-blood hover:bg-blood hover:text-on-blood active:bg-blood active:text-on-blood focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-ember"
                       : "border-line-ui text-alabaster-100 hover:border-alabaster-400 hover:bg-void-800",
                   ].join(" ")}
                 >

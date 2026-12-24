@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { HashScroll } from "@/components/site/hash-scroll";
 import { ThemeProvider, type Theme } from "@/components/ui/theme";
 import { OG_BASE, publicBaseUrl } from "@/lib/site";
 import "./globals.css";
@@ -59,9 +60,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="pt-BR"
       data-theme={theme}
-      className={`${theme === "light" ? "theme-light" : ""} ${jetbrains.variable} ${plex.variable} scroll-smooth motion-reduce:scroll-auto`}
+      className={`${theme === "light" ? "theme-light" : ""} ${jetbrains.variable} ${plex.variable}`}
     >
       <body className="min-h-dvh bg-ink font-sans text-text antialiased">
+        <HashScroll />
         <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
       </body>
     </html>

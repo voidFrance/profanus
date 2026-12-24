@@ -7,7 +7,7 @@
 
 .landing-section {
   padding-block: 6rem;
-  scroll-margin-top: 4rem;
+  scroll-margin-top: 96px;
 }
 
 @media (max-width: 639px) {

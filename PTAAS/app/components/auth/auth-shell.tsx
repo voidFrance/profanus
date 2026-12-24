@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Orbit } from "@/components/landing/orbit";
 import { ThemeToggle } from "@/components/ui/theme";
 import { BrandLockup } from "./brand-lockup";
@@ -16,6 +17,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
         className="mx-auto grid w-full max-w-[1280px] flex-1 items-center gap-8 px-5 py-8 sm:py-12 lg:grid-cols-2 lg:px-8"
       >
         <div className="mx-auto w-full min-w-0 max-w-[420px] [overflow-wrap:anywhere] [&_input]:text-[16px]">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center font-mono text-micro uppercase tracking-[0.06em] text-alabaster-300 underline-offset-[6px] transition-colors duration-140 ease-smooth hover-fine:text-alabaster-100 hover-fine:underline hover-fine:decoration-ember"
+          >
+            ← Voltar
+          </Link>
           <span aria-hidden="true" className="mb-4 block h-1 w-10 bg-ember" />
           {children}
         </div>
