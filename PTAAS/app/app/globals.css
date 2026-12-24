@@ -1022,6 +1022,35 @@ code {
   opacity: 0.25;
 }
 
+/* Borda neon das letras do cupom: fio ember e um halo curto, o miolo fica legível. */
+.planos-cupom-neon {
+  color: var(--color-alabaster-100);
+  -webkit-text-stroke: 0.7px var(--color-ember);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 1px var(--color-ember),
+    0 0 8px color-mix(in srgb, var(--color-ember) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planos-cupom-neon {
+    animation: planos-cupom-neon 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  }
+}
+
+@keyframes planos-cupom-neon {
+  from {
+    text-shadow:
+      0 0 1px var(--color-ember),
+      0 0 4px color-mix(in srgb, var(--color-ember) 40%, transparent);
+  }
+  to {
+    text-shadow:
+      0 0 1px var(--color-ember-hot),
+      0 0 12px color-mix(in srgb, var(--color-ember) 82%, transparent);
+  }
+}
+
 .btn:disabled > .rb-star-top,
 .btn:disabled > .rb-star-bottom,
 .pf-btn:disabled > .rb-star-top,
