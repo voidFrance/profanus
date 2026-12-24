@@ -131,10 +131,10 @@ chk "dashboard" "$(code -b $OUT/jar2 $B/dashboard)" "200"
 chk "assets" "$(code -b $OUT/jar2 $B/assets)" "200"
 chk "CSP presente" "$(curl -s -D - -o /dev/null $B/dashboard | grep -ci 'content-security-policy')" "1"
 chk "sem Server" "$(curl -s -D - -o /dev/null $B/dashboard | grep -ci '^server:')" "0"
-chk "sem stack trace" "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"a":' $B/api/auth/login | grep -ci 'at .*route\|Error:')" "0"
+chk "sem stack trace" "$(curl -s -X POST -H 'Content-Type: application/json' -H "Origin: $B" -d '{"a":' $B/api/auth/login | grep -ci 'at .*route\|Error:')" "0"
 
 echo "== 6. ataques (o que o E2E prova que falha)"
-chk "corpo de 6MB" "$(head -c 6000000 /dev/zero | tr '\0' 'a' | code -X POST -H 'Content-Type: application/json' --data-binary @- $B/api/auth/register)" "413"
+chk "corpo de 6MB" "$(head -c 6000000 /dev/zero | tr '\0' 'a' | code -X POST -H 'Content-Type: application/json' -H "Origin: $B" --data-binary @- $B/api/auth/register)" "413"
 chk "Host estranho" "$(code -H 'Host: evil.com' $B/)" "421"
 chk "XSS no ativo" "$(code -b $OUT/jar2 -X POST -H 'Content-Type: application/json' -H "Origin: $B" -d '{"kind":"domain","value":"<img src=x onerror=alert(1)>"}' $B/api/assets)" "400"
 RL=0; for i in $(seq 1 30); do c=$(code -H 'User-Agent: GPTBot/1.0' -H 'Origin: http://127.0.0.1:3200' -X POST -H 'Content-Type: application/json' -d '{"email":"x@y.z","password":"nao-existe-1234"}' $B/api/auth/login); [ "$c" = "429" ] && RL=$((RL+1)); done

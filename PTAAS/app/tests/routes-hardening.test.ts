@@ -20,6 +20,9 @@ const { POST: runCallbackPost } = (await import(
 const { POST: loginPost } = (await import(
   '../app/api/auth/login/route.ts'
 )) as typeof import('../app/api/auth/login/route');
+const { POST: registerPost } = (await import(
+  '../app/api/auth/register/route.ts'
+)) as typeof import('../app/api/auth/register/route');
 const { POST: logoutPost } = (await import(
   '../app/api/auth/logout/route.ts'
 )) as typeof import('../app/api/auth/logout/route');
@@ -94,6 +97,34 @@ test('write routes reject cross-origin requests with HTTP 403', async () => {
   });
   const resLogout = await logoutPost(crossLogout);
   assert.equal(resLogout.status, 403);
+});
+
+test('POST /api/auth/login without Origin or Sec-Fetch-Site returns 403 forbidden', async () => {
+  const res = await loginPost(
+    new Request('https://app.profanus.test/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a@example.com', password: 'password123456' }),
+    }),
+  );
+  assert.equal(res.status, 403);
+  const body = (await res.json()) as { code: string; message: string };
+  assert.equal(body.code, 'forbidden');
+  assert.equal(body.message, 'Missing origin');
+});
+
+test('POST /api/auth/register without Origin or Sec-Fetch-Site returns 403 forbidden', async () => {
+  const res = await registerPost(
+    new Request('https://app.profanus.test/api/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a@example.com', orgName: 'Org' }),
+    }),
+  );
+  assert.equal(res.status, 403);
+  const body = (await res.json()) as { code: string; message: string };
+  assert.equal(body.code, 'forbidden');
+  assert.equal(body.message, 'Missing origin');
 });
 
 test('POST /api/auth/login enforces IP sliding-window rate limit with 429 Retry-After', async () => {

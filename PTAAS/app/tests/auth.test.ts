@@ -232,6 +232,7 @@ test(
     // IP próprio por execução: o limite de registro é por IP e não pode vazar entre rodadas.
     const headers = {
       'content-type': 'application/json',
+      origin: 'http://localhost',
       'x-real-ip': `198.51.100.${(Date.now() % 200) + 20}`,
     };
 

@@ -27,6 +27,7 @@ function registerRequest(body: Record<string, unknown>): Request {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      origin: 'https://app.profanus.test',
       'user-agent': 'register-wallet-test/1',
       'x-real-ip': `203.0.113.${100 + ipSeq}`,
     },

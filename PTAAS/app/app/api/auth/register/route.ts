@@ -87,15 +87,16 @@ async function sendExistingNotice(email: string, ip: string): Promise<void> {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) {
-    try {
-      assertSameOrigin(request);
-    } catch (err) {
-      if (err instanceof CsrfError) {
-        return apiError('forbidden', err.message, 403);
-      }
-      throw err;
+  try {
+    if (!request.headers.has('origin') && !request.headers.has('sec-fetch-site')) {
+      throw new CsrfError('Missing origin');
     }
+    assertSameOrigin(request);
+  } catch (err) {
+    if (err instanceof CsrfError) {
+      return apiError('forbidden', err.message, 403);
+    }
+    throw err;
   }
 
   const ip = resolveClientIp(request);
