@@ -19,6 +19,7 @@ import {
 } from '@/lib/ratelimit';
 import { parseBodyLimited } from '@/lib/validate';
 import { LIMITS } from '@/lib/limits';
+import { IntakeError } from '@/lib/intake';
 import { createRunRequest, OpenRequestExistsError } from '@/lib/run-requests';
 import {
   IdempotencyConflictError,
@@ -34,6 +35,8 @@ const createRunSchema = z.object({
   assetId: z.string().uuid(),
   /** Orçamento do motor (e o custo em créditos): quick 5 / standard 15 / deep 40. */
   profile: z.enum(['quick', 'standard', 'deep']).default('standard'),
+  /** O que o dono quer testar. Ausente = superfície pública, o run de hoje. */
+  intake: z.unknown().optional(),
 });
 
 const runColumns = {
@@ -157,6 +160,7 @@ export async function POST(request: Request) {
           profile: parsed.data.profile,
           kind: 'scan',
           requestedBy: actorId,
+          intake: parsed.data.intake,
         }),
     });
 
@@ -167,6 +171,9 @@ export async function POST(request: Request) {
       { status: 202, headers: { ...NO_STORE, Deprecation: 'true' } },
     );
   } catch (err) {
+    if (err instanceof IntakeError) {
+      return apiError('validation_failed', err.message, 400, { field: err.field });
+    }
     if (err instanceof OpenRequestExistsError) {
       return apiError('conflict', err.message, 409, { code: 'open_request_exists' }, { Deprecation: 'true' });
     }

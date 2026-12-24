@@ -241,6 +241,8 @@ export const runs = pgTable('runs', {
   scopeCanonical: text('scope_canonical'),
   /** live | fixture (0012). fixture nunca reserva nem liquida créditos. */
   mode: text('mode').notNull().default('live'),
+  /** Cópia do intake do pedido, entregue ao motor só se o scope bater (0021). */
+  intake: jsonb('intake').$type<Record<string, unknown>>(),
   /** Plano pedido pelo operador em /api/internal/run (0011); nulo nos runs de sessão. */
   plan: text('plan').references(() => plans.code),
   startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
@@ -612,6 +614,8 @@ export const runRequests = pgTable(
     /** quick | standard | deep */
     profile: text('profile').notNull(),
     note: text('note'),
+    /** JSON do --accounts. Senha não vai para o scope nem para o audit log. */
+    intake: jsonb('intake').$type<Record<string, unknown>>(),
     /** requested | accepted | rejected | fulfilled | cancelled */
     state: text('state').notNull().default('requested'),
     requestedBy: uuid('requested_by').references(() => users.id),

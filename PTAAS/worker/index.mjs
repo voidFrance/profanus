@@ -356,6 +356,9 @@ async function claimGlobal(pool) {
              r.org_id::text AS org_id,
              r.asset_id::text AS asset_id,
              r.profile,
+             r.scope_sha256,
+             r.scope_canonical,
+             r.intake,
              a.kind,
              a.value
         FROM runs r
@@ -402,6 +405,9 @@ async function claimOne(pool, getOrgIds, bypassRls) {
                r.org_id::text AS org_id,
                r.asset_id::text AS asset_id,
                r.profile,
+               r.scope_sha256,
+               r.scope_canonical,
+               r.intake,
                a.kind,
                a.value
           FROM runs r
@@ -911,6 +917,30 @@ function writeJson(file, value) {
   }
 }
 
+/** O intake só segue se o scope gravado for o que foi autorizado. Senha não entra no log. */
+function accountsPathFor(row, runDir, rlog) {
+  if (row.intake == null) return '';
+  const canonical = typeof row.scope_canonical === 'string' ? row.scope_canonical : '';
+  const sha = typeof row.scope_sha256 === 'string' ? row.scope_sha256 : '';
+  const got = canonical ? crypto.createHash('sha256').update(canonical, 'utf8').digest('hex') : '';
+  if (!sha || got !== sha) {
+    rlog.write('warn', 'intake.skipped', { reason: 'scope_mismatch' });
+    return '';
+  }
+  const file = path.join(runDir, 'accounts.json');
+  try {
+    fs.writeFileSync(file, `${JSON.stringify(row.intake)}\n`, { mode: 0o600 });
+  } catch (err) {
+    rlog.write('error', 'intake.write_failed', { error: err.message });
+    return '';
+  }
+  const surface = row.intake.surface && typeof row.intake.surface === 'object'
+    ? Object.keys(row.intake.surface)
+    : [];
+  rlog.write('info', 'intake.attached', { surface });
+  return file;
+}
+
 /* ---------------------------------------------------------------- execução */
 
 async function failRun({ config, pool, row, rlog, reason, details, counters }) {
@@ -980,6 +1010,7 @@ async function processRun(config, pool, row) {
     });
   }
 
+  const accountsPath = accountsPathFor(row, runDir, rlog);
   const args = [
     '-m',
     'profanus',
@@ -999,6 +1030,7 @@ async function processRun(config, pool, row) {
   if (typeof row.profile === 'string' && row.profile !== '') {
     args.push('--profile', row.profile);
   }
+  if (accountsPath) args.push('--accounts', accountsPath);
 
   rlog.write('info', 'engine.spawn', {
     python: config.python,

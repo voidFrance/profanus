@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { OwnershipBadge } from "@/app/(app)/_components/status";
 import { csrfHeaders } from "../csrf";
+import { ScanIntent } from "./scan-intent";
 import { txtRecord } from "../token";
 
 type VerifyState = "idle" | "sending" | "verified" | "pending" | "error";
@@ -205,26 +206,29 @@ export function AssetActions({
 
   if (verified) {
     return (
-      <section
-        key="verified"
-        aria-labelledby="ownership-title"
-        className="fx-enter flex flex-wrap items-center justify-between gap-4 frame px-5 py-4"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <OwnershipBadge verified />
-          <div className="min-w-0">
-            <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
-              Pronto. {isDomain ? "O domínio" : "O endereço"} está confirmado como seu.
-            </h2>
-            <p className="mt-0.5 text-micro text-alabaster-400">
-              {verifiedAtLabel
-                ? `Confirmado em ${verifiedAtLabel}. Não precisa fazer de novo.`
-                : "Já pode rodar varreduras neste alvo."}
-            </p>
+      <div className="space-y-6">
+        <section
+          key="verified"
+          aria-labelledby="ownership-title"
+          className="fx-enter flex flex-wrap items-center justify-between gap-4 frame px-5 py-4"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <OwnershipBadge verified />
+            <div className="min-w-0">
+              <h2 id="ownership-title" className="text-body font-medium text-alabaster-100">
+                Pronto. {isDomain ? "O domínio" : "O endereço"} está confirmado como seu.
+              </h2>
+              <p className="mt-0.5 text-micro text-alabaster-400">
+                {verifiedAtLabel
+                  ? `Confirmado em ${verifiedAtLabel}. Não precisa fazer de novo.`
+                  : "Já pode rodar varreduras neste alvo."}
+              </p>
+            </div>
           </div>
-        </div>
-        <p className="break-all font-mono text-micro text-alabaster-400">{value}</p>
-      </section>
+          <p className="break-all font-mono text-micro text-alabaster-400">{value}</p>
+        </section>
+        <ScanIntent assetId={assetId} />
+      </div>
     );
   }
 

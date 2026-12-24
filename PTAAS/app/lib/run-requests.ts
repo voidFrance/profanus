@@ -8,6 +8,7 @@ import { assertRunAuthorized, AuthorizationGateError } from './authorization.ts'
 import { resolveLetterVersion } from './authorization-letter.ts';
 import { currentTerms } from './consent.ts';
 import { InsufficientCreditsError, reserveForRun } from './credits.ts';
+import { IntakeError, intakeAudit, parseIntake } from './intake.ts';
 import { canonicalScope, scopeSha256, scopeTimestamp, type Scope } from './scope.ts';
 
 export type RunProfile = 'quick' | 'standard' | 'deep';
@@ -59,6 +60,7 @@ export interface CreateRequestInput {
   retestOf?: string | null | undefined;
   note?: string | null | undefined;
   requestedBy: string | null;
+  intake?: unknown;
 }
 
 /**
@@ -70,11 +72,21 @@ export async function createRunRequest(
   input: CreateRequestInput,
 ): Promise<{ id: string; state: 'requested' } | null> {
   const [asset] = await tx
-    .select({ id: assets.id })
+    .select({ id: assets.id, kind: assets.kind, value: assets.value })
     .from(assets)
     .where(eq(assets.id, input.assetId))
     .limit(1);
   if (!asset) return null;
+
+  let intake: Record<string, unknown> | null = null;
+  if (input.intake != null) {
+    const host = asset.kind === 'ip'
+      ? asset.value.trim()
+      : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
+    if (!host) throw new IntakeError('asset', 'ativo com host inválido');
+    const parsed = parseIntake(input.intake, host);
+    intake = parsed ? (parsed as unknown as Record<string, unknown>) : null;
+  }
 
   if (input.retestOf) {
     const [origin] = await tx
@@ -94,6 +106,7 @@ export async function createRunRequest(
       retestOf: input.retestOf ?? null,
       profile: input.profile,
       note: input.note ?? null,
+      intake,
       requestedBy: input.requestedBy,
     })
     .onConflictDoNothing()
@@ -106,7 +119,13 @@ export async function createRunRequest(
       orgId: input.orgId,
       actorId: input.requestedBy,
       action: 'run_request.create',
-      payload: { requestId: row.id, assetId: input.assetId, kind: input.kind, profile: input.profile },
+      payload: {
+        requestId: row.id,
+        assetId: input.assetId,
+        kind: input.kind,
+        profile: input.profile,
+        intake: intakeAudit(input.intake),
+      },
     },
     tx,
   );
@@ -174,11 +193,18 @@ export async function fulfillRunRequest(
   }
 
   const lockedRes = await tx.execute(sql`
-    SELECT id, asset_id, profile, state, requested_by
+    SELECT id, asset_id, profile, state, requested_by, intake
     FROM run_requests WHERE id = ${requestId}::uuid FOR UPDATE
   `);
   const request = lockedRes.rows[0] as
-    | { id: string; asset_id: string; profile: RunProfile; state: string; requested_by: string | null }
+    | {
+        id: string;
+        asset_id: string;
+        profile: RunProfile;
+        state: string;
+        requested_by: string | null;
+        intake: Record<string, unknown> | null;
+      }
     | undefined;
   if (!request) throw new FulfillError('request_not_found', 'Pedido não encontrado');
   if (request.state !== 'requested' && request.state !== 'accepted') {
@@ -255,6 +281,7 @@ export async function fulfillRunRequest(
     authorizationId,
     scopeSha256: sha,
     scopeCanonical: canonical,
+    intake: request.intake,
   });
 
   // credit_reservations.run_id tem FK imediata para runs: a reserva vem logo após o
