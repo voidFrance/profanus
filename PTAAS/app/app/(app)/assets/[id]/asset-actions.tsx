@@ -11,9 +11,10 @@ import { txtRecord } from "../token";
 type VerifyState = "idle" | "sending" | "verified" | "pending" | "error";
 type Method = "dns" | "file";
 
-/** Repetição automática depois de "ainda não encontrado": 1/min, até 10 (limite da API: 30/h). */
-const AUTO_RETRY_MS = 60_000;
-const AUTO_RETRY_MAX = 10;
+/** Repetição automática em tempo real depois de "ainda não encontrado": 15s, até 24 tentativas (~6 min; limite da API: 120/h). */
+const AUTO_RETRY_SECONDS = 15;
+const AUTO_RETRY_MAX = 24;
+const FOCUS_RECHECK_COOLDOWN_MS = 5_000;
 
 const PROVIDERS: readonly { id: string; name: string; path: string }[] = [
   { id: "registro", name: "Registro.br", path: "Entre em registro.br → clique no domínio → Configurar zona DNS → Nova entrada." },
@@ -26,6 +27,7 @@ const PROVIDERS: readonly { id: string; name: string; path: string }[] = [
 interface ApiBody {
   code?: string;
   state?: string;
+  reason?: string;
 }
 
 function verifyErrorMessage(body: ApiBody | null): string {
@@ -141,10 +143,19 @@ export function AssetActions({
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
   const [message, setMessage] = useState("");
   const [retries, setRetries] = useState(0);
+  const [nextCheckIn, setNextCheckIn] = useState<number | null>(null);
+  const [autoActive, setAutoActive] = useState(true);
+  const lastCheckAtRef = useRef<number>(0);
+  const inFlightRef = useRef<boolean>(false);
+  const initialCheckedRef = useRef<boolean>(false);
 
   const openReverify = () => {
     setReverifyOpen(true);
     setVerified(false);
+    setAutoActive(true);
+    setRetries(0);
+    setNextCheckIn(null);
+    initialCheckedRef.current = false;
     window.setTimeout(() => {
       document.getElementById("asset-verify-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 50);
@@ -156,10 +167,16 @@ export function AssetActions({
   const providerPath = PROVIDERS.find((p) => p.id === provider)?.path ?? "";
 
   const handleVerify = async (auto = false) => {
-    if (verifyState === "sending") return;
-    if (!auto) setRetries(0);
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    lastCheckAtRef.current = Date.now();
+    if (!auto) {
+      setRetries(0);
+      setAutoActive(true);
+    }
+    setNextCheckIn(null);
     setVerifyState("sending");
-    setMessage("");
+    if (!auto) setMessage("");
 
     try {
       const response = await fetch(`/api/assets/${assetId}/verify`, {
@@ -171,6 +188,8 @@ export function AssetActions({
 
       if (!response.ok) {
         setVerifyState("error");
+        setAutoActive(false);
+        setNextCheckIn(null);
         setMessage(verifyErrorMessage(body));
         return;
       }
@@ -178,34 +197,95 @@ export function AssetActions({
       if (body?.state === "verified") {
         setVerified(true);
         setReverifyOpen(false);
+        setAutoActive(false);
+        setNextCheckIn(null);
         setVerifyState("verified");
         router.refresh();
+        return;
+      }
+
+      if (body?.reason === "wildcard_txt") {
+        setVerifyState("error");
+        setAutoActive(false);
+        setNextCheckIn(null);
+        setMessage(
+          "Detectamos um registro TXT curinga neste domínio. Remova o curinga e deixe apenas o registro exato de verificação.",
+        );
         return;
       }
 
       setVerifyState("pending");
       setMessage(
         method === "dns"
-          ? "Ainda não encontramos o registro. Isso é normal: o DNS pode levar até 30 minutos para atualizar. Vamos conferir de novo sozinhos a cada minuto."
-          : "Ainda não encontramos o arquivo. Abra o link do passo 2 e confira se aparece o código. Vamos conferir de novo sozinhos a cada minuto.",
+          ? "Ainda não encontramos o registro. Assim que propagar no DNS, a verificação libera automaticamente."
+          : "Ainda não encontramos o arquivo. Assim que estiver acessível no link do passo 2, a verificação libera automaticamente.",
       );
+      if (auto) {
+        setRetries((r) => r + 1);
+      }
+      if (retries + (auto ? 1 : 0) < AUTO_RETRY_MAX) {
+        setNextCheckIn(AUTO_RETRY_SECONDS);
+      } else {
+        setAutoActive(false);
+        setNextCheckIn(null);
+      }
     } catch {
       setVerifyState("error");
+      setNextCheckIn(null);
       setMessage("Sem conexão com o servidor. Verifique sua internet e tente de novo.");
+    } finally {
+      inFlightRef.current = false;
     }
   };
 
   const verifyRef = useRef(handleVerify);
   verifyRef.current = handleVerify;
 
+  // Dispara a 1ª verificação automática assim que a seção de verificação abre.
   useEffect(() => {
-    if (verifyState !== "pending" || retries >= AUTO_RETRY_MAX) return;
-    const id = window.setTimeout(() => {
-      setRetries((r) => r + 1);
+    if (verified && !reverifyOpen) return;
+    if (initialCheckedRef.current) return;
+    initialCheckedRef.current = true;
+    const t = window.setTimeout(() => {
+      if (!document.hidden) void verifyRef.current(true);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [verified, reverifyOpen]);
+
+  // Contagem regressiva de 1s em tempo real; pausa enquanto a aba estiver oculta.
+  useEffect(() => {
+    if ((verified && !reverifyOpen) || !autoActive || verifyState !== "pending" || nextCheckIn === null) {
+      return;
+    }
+    if (nextCheckIn <= 0) {
+      if (document.hidden) return;
       void verifyRef.current(true);
-    }, AUTO_RETRY_MS);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      if (!document.hidden) {
+        setNextCheckIn((sec) => (sec === null ? null : Math.max(0, sec - 1)));
+      }
+    }, 1000);
     return () => window.clearTimeout(id);
-  }, [verifyState, retries]);
+  }, [verified, reverifyOpen, autoActive, verifyState, nextCheckIn]);
+
+  // Ao voltar para a aba (ex.: após salvar o DNS), checa imediatamente.
+  useEffect(() => {
+    if (verified && !reverifyOpen) return;
+    const onReturn = () => {
+      if (document.hidden || inFlightRef.current) return;
+      if (Date.now() - lastCheckAtRef.current < FOCUS_RECHECK_COOLDOWN_MS) return;
+      setAutoActive(true);
+      void verifyRef.current(true);
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [verified, reverifyOpen]);
 
   const downloadFile = () => {
     const url = URL.createObjectURL(new Blob([`${record}\n`], { type: "text/plain" }));
@@ -249,10 +329,16 @@ export function AssetActions({
     <Step n={3} title="Clique em Verificar">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Button onClick={() => void handleVerify()} loading={verifyState === "sending"} size="lg">
-          {verifyState === "pending" || verifyState === "error" ? "Verificar de novo" : "Verificar"}
+          {verifyState === "pending" || verifyState === "error" ? "Verificar agora" : "Verificar"}
         </Button>
         {verifyState === "sending" ? (
-          <span className="text-micro text-alabaster-400">Procurando…</span>
+          <span role="status" className="font-mono text-micro text-alabaster-300">
+            Verificando em tempo real…
+          </span>
+        ) : verifyState === "pending" && autoActive && nextCheckIn !== null ? (
+          <span role="status" className="font-mono text-micro tabular-nums text-alabaster-400">
+            Próxima checagem automática em {nextCheckIn}s
+          </span>
         ) : null}
       </div>
       {message ? (

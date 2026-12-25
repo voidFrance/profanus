@@ -459,15 +459,15 @@ export async function POST(
     scope: 'assets:verify',
     ip: getClientIp(request),
     userId,
-    userMax: 30,
-    ipMax: 60,
+    userMax: 120,
+    ipMax: 240,
     windowSec: 3600,
   });
   if (!rl.ok) {
     return rateLimitExceededResponse(rl.resetAt);
   }
   if (apiKeyId) {
-    const keyRl = await limitApiKey(apiKeyId, 'assets:verify', 30, 3600);
+    const keyRl = await limitApiKey(apiKeyId, 'assets:verify', 120, 3600);
     if (!keyRl.ok) {
       return rateLimitExceededResponse(keyRl.resetAt);
     }
