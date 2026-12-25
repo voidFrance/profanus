@@ -18,6 +18,26 @@ export interface AdminOverviewData {
   creditsSettled24h: number;
 }
 
+export interface AdminOrgLastRun {
+  at: string;
+  state: string;
+}
+
+export interface AdminOrgItem {
+  id: string;
+  name: string;
+  slug: string;
+  balance: number;
+  runs30d: number;
+  lastRun: AdminOrgLastRun | null;
+  createdAt: string;
+}
+
+export interface AdminOrgsPageData {
+  items: AdminOrgItem[];
+  nextCursor: string | null;
+}
+
 export interface RunStateEntry {
   state: string;
   count: number;
@@ -101,6 +121,57 @@ export function isAdminOverviewData(value: unknown): value is AdminOverviewData 
   }
 
   return true;
+}
+
+export function isAdminOrgItem(value: unknown): value is AdminOrgItem {
+  if (!isPlainRecord(value)) return false;
+  if (
+    typeof value.id !== "string" ||
+    value.id.trim().length === 0 ||
+    typeof value.name !== "string" ||
+    typeof value.slug !== "string" ||
+    typeof value.createdAt !== "string" ||
+    value.createdAt.trim().length === 0
+  ) {
+    return false;
+  }
+  if (!isFiniteNumber(value.balance) || !isFiniteNumber(value.runs30d)) {
+    return false;
+  }
+  if (value.lastRun !== null) {
+    if (!isPlainRecord(value.lastRun)) return false;
+    if (
+      typeof value.lastRun.at !== "string" ||
+      value.lastRun.at.trim().length === 0 ||
+      typeof value.lastRun.state !== "string"
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function isAdminOrgsPageData(value: unknown): value is AdminOrgsPageData {
+  if (!isPlainRecord(value)) return false;
+  if (!Array.isArray(value.items)) return false;
+  if (value.nextCursor !== null && typeof value.nextCursor !== "string") {
+    return false;
+  }
+  return value.items.every((item) => isAdminOrgItem(item));
+}
+
+export function filterAdminOrgs(
+  orgs: readonly AdminOrgItem[],
+  query: string,
+): AdminOrgItem[] {
+  const needle = query.trim().toLowerCase();
+  if (needle.length === 0) return [...orgs];
+  return orgs.filter(
+    (org) =>
+      org.name.toLowerCase().includes(needle) ||
+      org.slug.toLowerCase().includes(needle) ||
+      org.id.toLowerCase().includes(needle),
+  );
 }
 
 export function formatInt(value: number): string {
