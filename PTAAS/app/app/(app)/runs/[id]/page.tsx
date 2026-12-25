@@ -11,6 +11,7 @@ import { DetailFx } from "@/components/fx/detail-fx";
 import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
 import { LiveCount } from "@/app/(app)/runs/_components/live-count";
 import { FindingsLive } from "@/app/(app)/runs/[id]/findings-live";
+import { ReportModalButton } from "@/app/(app)/runs/[id]/report-modal";
 import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
 import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
 import { TelemetryPanel } from "@/app/(app)/runs/_components/telemetry-panel";
@@ -133,6 +134,9 @@ export default async function RunDetailPage({
           ) : (
             <RunStatus state={run.state} />
           )}
+          {run.state === "done" ? (
+            <ReportModalButton runId={run.id} assetLabel={asset.value} />
+          ) : null}
           {run.state === "done" || run.state === "error" ? (
             <RerunButton assetId={run.assetId} retestOf={run.id} />
           ) : null}

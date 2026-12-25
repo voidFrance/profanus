@@ -60,23 +60,45 @@ export function counterPairs(phase: RunPhaseItem): CounterPair[] {
   );
 }
 
-/** Contadores do motor em português; `seconds` e zeros saem (a duração já diz o tempo). */
+/** Contadores do motor em português; `seconds` e chaves técnicas redundantes saem. */
 const COUNTER_LABEL: Record<string, [string, string]> = {
   observations: ["observação", "observações"],
+  observations_total: ["observação", "observações"],
   coverage: ["coberto", "cobertos"],
+  coverage_tested_total: ["teste executado", "testes executados"],
+  coverage_skipped_total: ["ignorado", "ignorados"],
   candidates: ["candidato", "candidatos"],
+  candidates_total: ["candidato", "candidatos"],
   errors: ["erro", "erros"],
+  errors_total: ["erro", "erros"],
   findings: ["achado", "achados"],
+  findings_total: ["achado", "achados"],
   degraded: ["degradado", "degradados"],
   skipped: ["ignorado", "ignorados"],
+  suppressed_total: ["suprimido", "suprimidos"],
+  seconds_total: ["s totais", "s totais"],
 };
+
+const HIDDEN_COUNTERS = new Set([
+  "seconds",
+  "engine_exit_code",
+  "callback_failed",
+  "e0.done",
+  "e1.done",
+  "e2.done",
+  "e3.done",
+  "e3e.done",
+  "e4.done",
+  "e5.done",
+]);
 
 export function humanCounters(phase: RunPhaseItem): { text: string; alert: boolean }[] {
   return counterPairs(phase).flatMap(({ key, value }) => {
-    if (key === "seconds" || value === 0) return [];
+    if (HIDDEN_COUNTERS.has(key) || value === 0) return [];
     const label = COUNTER_LABEL[key];
-    const text = label ? `${value} ${value === 1 ? label[0] : label[1]}` : `${value} ${key}`;
-    return [{ text, alert: key === "errors" }];
+    const formatted = key === "seconds_total" ? value.toFixed(1) : String(value);
+    const text = label ? `${formatted} ${value === 1 ? label[0] : label[1]}` : `${formatted} ${key}`;
+    return [{ text, alert: key === "errors" || key === "errors_total" }];
   });
 }
 

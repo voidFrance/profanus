@@ -3,10 +3,10 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const INTERVAL_MS = 5000;
+const INTERVAL_MS = 2000;
 
 /**
- * Revalida os dados do servidor a cada 5 s enquanto o run está em curso.
+ * Revalida os dados do servidor de forma assíncrona a cada 2 s enquanto o run está em curso.
  * Para quando o run fecha e quando a aba fica oculta.
  */
 export function LiveRefresh({ running }: { running: boolean }) {
