@@ -114,6 +114,14 @@ class KB:
             inn[(e["t"], e["rel"])].append(e["s"])
         self._out = {k: sorted(set(v)) for k, v in out.items()}
         self._in = {k: sorted(set(v)) for k, v in inn.items()}
+        # Adjacência por nó (relação, vizinho) para travessias locais como `subgraph`.
+        adj_out: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        adj_in: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        for e in raw.get("edges") or []:
+            adj_out[e["s"]].append((e["rel"], e["t"]))
+            adj_in[e["t"]].append((e["rel"], e["s"]))
+        self._adj_out = {k: sorted(set(v)) for k, v in adj_out.items()}
+        self._adj_in = {k: sorted(set(v)) for k, v in adj_in.items()}
         self.edges = len(raw.get("edges") or [])
         # Raridade das palavras nos títulos das regras Sigma: casar "forgery" vale mais que casar
         # "server" (que aparece em dezenas de regras).
@@ -154,6 +162,71 @@ class KB:
 
     def of_type(self, ids: list[str], typ: str) -> list[str]:
         return [i for i in ids if self.n.get(i, {}).get("type") == typ]
+
+    def subgraph(self, seeds, depth=1, relations=None, max_nodes=80, max_edges=200) -> dict[str, Any]:
+        """Subgrafo limitado e determinístico em volta de `seeds`.
+
+        A travessia é bidirecional (segue arestas de saída e de entrada) até
+        `depth` saltos; com `relations`, só essas relações são percorridas e
+        devolvidas. Sementes que não existem no grafo são ignoradas. Nós saem
+        ordenados por id e arestas por (s, rel, t), sem duplicatas. Se
+        `max_nodes`/`max_edges` cortarem o resultado, `truncated` vem True.
+        """
+        limite_nos = max(0, int(max_nodes))
+        limite_arestas = max(0, int(max_edges))
+        if relations is None:
+            rels = None
+        elif isinstance(relations, str):
+            rels = {relations}
+        else:
+            rels = set(relations)
+
+        sementes = sorted({s for s in (seeds or []) if s in self.n})
+        visitados = set(sementes)
+        camadas: list[list[str]] = []
+        fronteira = sementes
+        for _ in range(max(0, int(depth))):
+            proxima: set[str] = set()
+            for nid in fronteira:
+                for rel, viz in self._adj_out.get(nid, ()):
+                    if (rels is None or rel in rels) and viz in self.n and viz not in visitados:
+                        proxima.add(viz)
+                for rel, viz in self._adj_in.get(nid, ()):
+                    if (rels is None or rel in rels) and viz in self.n and viz not in visitados:
+                        proxima.add(viz)
+            if not proxima:
+                break
+            visitados.update(proxima)
+            camadas.append(sorted(proxima))
+            fronteira = sorted(proxima)
+
+        candidatos = list(sementes)
+        for camada in camadas:
+            candidatos.extend(camada)
+        truncated = len(candidatos) > limite_nos
+        escolhidos = sorted(candidatos[:limite_nos])
+        mantidos = set(escolhidos)
+
+        arestas = {
+            (nid, rel, viz)
+            for nid in escolhidos
+            for rel, viz in self._adj_out.get(nid, ())
+            if viz in mantidos and (rels is None or rel in rels)
+        }
+        ordenadas = sorted(arestas)
+        if len(ordenadas) > limite_arestas:
+            truncated = True
+            ordenadas = ordenadas[:limite_arestas]
+
+        return {
+            "seeds": sementes,
+            "nodes": [
+                {"id": nid, "type": str(self.n[nid].get("type") or ""), "label": self.label(nid)}
+                for nid in escolhidos
+            ],
+            "edges": [{"s": s, "rel": rel, "t": t} for s, rel, t in ordenadas],
+            "truncated": truncated,
+        }
 
     # -- o que o relatório pergunta --------------------------------------
 

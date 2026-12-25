@@ -278,6 +278,13 @@ function readConfig(argv) {
     throw new Error(`PROFANUS_ENGINE_REMOTE inválido: ${remote}`);
   }
 
+  // Orquestrador por IA (Refuseless): por omissão em runs reais com chave LLM.
+  const hasLlmKey = Boolean(process.env.PROFANUS_LLM_KEY || process.env.REFUSELESS_API_KEY);
+  const orchestrator = strEnv('PROFANUS_ENGINE_ORCHESTRATOR', remote === 'tisme' && hasLlmKey ? 'agent' : '');
+  if (!['', 'agent'].includes(orchestrator)) {
+    throw new Error(`PROFANUS_ENGINE_ORCHESTRATOR inválido: ${orchestrator}`);
+  }
+
   if (!fileExists(path.join(appDir, 'package.json'))) {
     throw new Error(`app dir inválido (sem package.json): ${appDir}`);
   }
@@ -303,6 +310,7 @@ function readConfig(argv) {
     rps,
     stages,
     remote,
+    orchestrator,
     python: strEnv('PROFANUS_PYTHON', 'python3'),
   };
 }
@@ -593,7 +601,10 @@ function pipeLines(stream, onLine) {
  * Corre o motor. Devolve uma promessa que nunca rejeita: erros de spawn/exit/timeout
  * vêm no resultado para o chamador decidir o estado do run.
  */
-function reasoningForProfile(_profile) {
+function reasoningForProfile(profile) {
+  const norm = String(profile || '').trim().toLowerCase();
+  if (norm === 'deep') return 'high';
+  if (norm === 'standard') return 'medium';
   return 'low';
 }
 
@@ -1058,6 +1069,7 @@ async function processRun(config, pool, row) {
     '--rps',
     String(config.rps),
   ];
+  if (config.orchestrator === 'agent') args.push('--orchestrator', 'agent');
   // O perfil define o orçamento de unidades do motor — e foi o que o cliente pagou.
   if (typeof row.profile === 'string' && row.profile !== '') {
     args.push('--profile', row.profile);
@@ -1430,6 +1442,7 @@ async function main() {
     concurrency: config.concurrency,
     remote: config.remote,
     stages: config.stages,
+    orchestrator: config.orchestrator,
     callbackUrl: config.callbackUrl,
     evidenceDir: config.evidenceDir,
     engineDir: config.engineDir,

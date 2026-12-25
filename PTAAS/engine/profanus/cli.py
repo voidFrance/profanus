@@ -13,6 +13,7 @@ from .contract import (CONTRACT_VERSION, Asset, Context, Limits, Run, dump,
                        evidence_manifest)
 
 STAGES = "e0,e1,e2,e3,e3b,e4,e5"
+EXIT_USAGE = 2
 
 _MODULE = {"e0": "e0_recon", "e1": "e1_surface", "e2": "e2_cve",
            "e3": "e3_classes", "e3b": "e3b_access", "e3c": "e3c_browser",
@@ -32,8 +33,10 @@ def _load(stage: str):
 def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float = 5.0,
         creds: dict | None = None, profile: str = "standard",
         run_minutes: int = 15, accounts: dict | None = None,
-        resume: bool = False) -> Run:
+        resume: bool = False, orchestrator: str = "", llm=None) -> Run:
     import os
+    if orchestrator == "agent" and resume:
+        raise ValueError("--resume ainda nao e suportado com --orchestrator agent")
     os.makedirs(out, exist_ok=True)
     ctx = Context(run_id=time.strftime("%Y%m%d-%H%M%S"), asset=asset, workdir=out,
                   limits=Limits(rps=rps, profile=profile, run_minutes=run_minutes), creds=creds or {}, remote=remote)
@@ -80,28 +83,36 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
             print("oast: indisponivel (" + "; ".join(oast.errors[-1:]) + ")")
     reuse = bool(resume)       # reaproveita o prefixo ja feito; no primeiro buraco, para
     try:
-        for s in [x.strip() for x in stages.split(",") if x.strip()]:
-            t0 = time.time()
-            # O E5 escreve o .md durante a própria etapa; "fim" é o fim da recolha.
-            if s == "e5":
-                ctx.state.setdefault("finished", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-            res = _cached(out, s, ctx) if reuse else None
-            if res is not None:
-                print("resume: " + s + " reaproveitada")
-            else:
-                reuse = False
-                try:
-                    res = _load(s).run(ctx)
-                except NotImplementedError:
-                    continue
-                except Exception as e:                  # uma etapa que cai não mata o run
-                    from .contract import StageResult
-                    res = StageResult(stage=s, errors=[repr(e)])
-                res.seconds = round(time.time() - t0, 2)
-                _store(out, s, res, ctx)
-            r.stages[s] = res
-            ctx.state[s] = res
-            dump(f"{out}/stage-{s}.json", res)
+        if orchestrator == "agent":
+            from .orchestrator import run_agent
+            agent_results = run_agent(ctx, stages=stages, llm=llm)
+            for s, res in agent_results.items():
+                r.stages[s] = res
+                ctx.state[s] = res
+                dump(f"{out}/stage-{s}.json", res)
+        else:
+            for s in [x.strip() for x in stages.split(",") if x.strip()]:
+                t0 = time.time()
+                # O E5 escreve o .md durante a própria etapa; "fim" é o fim da recolha.
+                if s == "e5":
+                    ctx.state.setdefault("finished", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                res = _cached(out, s, ctx) if reuse else None
+                if res is not None:
+                    print("resume: " + s + " reaproveitada")
+                else:
+                    reuse = False
+                    try:
+                        res = _load(s).run(ctx)
+                    except NotImplementedError:
+                        continue
+                    except Exception as e:                  # uma etapa que cai não mata o run
+                        from .contract import StageResult
+                        res = StageResult(stage=s, errors=[repr(e)])
+                    res.seconds = round(time.time() - t0, 2)
+                    _store(out, s, res, ctx)
+                r.stages[s] = res
+                ctx.state[s] = res
+                dump(f"{out}/stage-{s}.json", res)
     finally:
         if oast is not None:
             oast.stop()
@@ -179,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="tecto do run: passado o tempo, as etapas cortam o plano")
     r.add_argument("--resume", action="store_true",
                    help="reaproveita as etapas ja feitas neste --out (prefixo)")
+    r.add_argument("--orchestrator", default="", choices=["", "agent"],
+                   help="agent: a IA Refuseless escolhe as etapas; vazio: pipeline fixo")
     r.add_argument("--accounts", default="",
                    help="intake do F2 (JSON: 2 contas, papeis, marcador e superficie)")
     b = sub.add_parser("bench", help="F4: precision/recall nos alvos rotulados")
@@ -222,8 +235,17 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as e:
             print("accounts: " + a.accounts + " ilegivel: " + str(e))
             return 2
-    res = run(Asset(kind=kind, value=value), a.stages, a.out, remote, a.rps, profile=a.profile,
-              run_minutes=a.run_minutes, accounts=accounts, resume=a.resume)
+    if a.orchestrator == "agent" and a.resume:
+        print("--resume nao e suportado com --orchestrator agent", file=__import__("sys").stderr)
+        return EXIT_USAGE
+    from .orchestrator import LLMMissing
+    try:
+        res = run(Asset(kind=kind, value=value), a.stages, a.out, remote, a.rps, profile=a.profile,
+                  run_minutes=a.run_minutes, accounts=accounts, resume=a.resume,
+                  orchestrator=a.orchestrator)
+    except LLMMissing as e:
+        print(str(e), file=__import__("sys").stderr)
+        return EXIT_USAGE
     print("run", res.run_id, "stages", list(res.stages), "findings", len(res.findings))
     return 0
 

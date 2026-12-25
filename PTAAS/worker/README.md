@@ -41,6 +41,7 @@ Runs `running` órfãos (worker morto) passam a `error` no arranque após
 | `PROFANUS_ENGINE_TIMEOUT_MS` | `960000` (16 min) | Timeout global do motor. |
 | `PROFANUS_ENGINE_REMOTE` | `offline` | `offline`/`fixtures` (sem rede) ou `tisme` (ssh explícito). |
 | `PROFANUS_ENGINE_STAGES` | `e0,e1,e2,e3,e3e,e4,e5` | Fases do motor. |
+| `PROFANUS_ENGINE_ORCHESTRATOR` | `agent` com LLM em runs `tisme` | `agent`: a IA Refuseless orquestra as etapas; vazio: pipeline fixo. |
 | `PROFANUS_ENGINE_RPS` | `5` | Passado ao motor como `--rps`. |
 | `PROFANUS_ENGINE_DIR` | `<repo>/engine` | Diretório do motor. |
 | `PROFANUS_PYTHON` | `python3` | Interpretador. |

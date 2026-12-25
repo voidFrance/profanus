@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import fields
+from urllib.parse import urlsplit
 
 from .. import gates, witness
 from ..contract import Candidate, Context, Coverage, Finding, Observation, StageResult, write_evidence
@@ -49,46 +50,97 @@ def _to_finding(c: Candidate) -> Finding:
     return f
 
 
-def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tuple[bool, str]]]:
-    """Ordem: barato e eliminatório primeiro; o que precisa de rede por último."""
+def _scope_gate(ctx: Context, c: Candidate) -> tuple[bool, str]:
+    """Nenhum pedido do candidato pode sair do escopo antes de qualquer replay."""
+    from .. import scope as scope_mod
+    scope = ctx.state.get("scope")
+    if scope is None:
+        scope = scope_mod.active()
+    if not scope:
+        return True, "sem scope (modo local)"
+    if c.stage == "e3e" and not scope_mod.class_allowed(scope, "logic"):
+        return False, "classe logic excluída pelo scope"
+    pedidos: list[tuple[str, dict]] = []
+    if c.endpoint:
+        try:
+            host = urlsplit(c.endpoint).hostname or ""
+        except ValueError:
+            return False, "endpoint inválido"
+        if not scope_mod.host_allowed(scope, host) or not scope_mod.url_allowed(scope, c.endpoint):
+            return False, "endpoint fora do scope"
+    w = getattr(c, "witness", None)
+    if w is not None:
+        if w.request:
+            pedidos.append(("witness.request", w.request))
+        control = w.control or {}
+        if control.get("request"):
+            pedidos.append(("witness.control.request", control["request"]))
+        compare = w.compare or {}
+        if compare.get("request"):
+            pedidos.append(("witness.compare.request", compare["request"]))
+        control_compare = control.get("compare") or {}
+        if control_compare.get("request"):
+            pedidos.append(("witness.control.compare.request", control_compare["request"]))
+        for dono in (w.expect or {}, control.get("expect") or {}):
+            if isinstance(dono, dict) and dono.get("baseline_url"):
+                pedidos.append(("baseline_url", {"method": "GET", "url": str(dono["baseline_url"])}))
+    for nome, req in pedidos:
+        url = str(req.get("url") or "")
+        try:
+            host = urlsplit(url).hostname or ""
+        except ValueError:
+            return False, nome + " inválido"
+        method = str(req.get("method") or "GET")
+        if not scope_mod.host_allowed(scope, host):
+            return False, nome + " fora do host do scope"
+        if not scope_mod.url_allowed(scope, url):
+            return False, nome + " fora das exclusões do scope"
+        if not scope_mod.method_allowed(scope, method):
+            return False, nome + " usa método fora do scope"
+    return True, "scope aplicável"
+
+
+def _gate_sequence(ctx: Context, c: Candidate, seen: dict):
+    """Ordem: barato e eliminatório primeiro; o que precisa de rede por último.
+
+    Gerador de propósito: cada portão só é avaliado quando o anterior passou.
+    """
     probe = ctx.state.get("probe")
-    seq: list[tuple[str, tuple[bool, str]]] = [
-        ("suppress", gates.suppressed(c, ctx.state.get("suppress"))),
-        ("dedup", gates.dedup(c, seen)),
-        ("reachable", gates.reachable(c)),
-    ]
+    yield "scope", _scope_gate(ctx, c)
+    yield "suppress", gates.suppressed(c, ctx.state.get("suppress"))
+    yield "dedup", gates.dedup(c, seen)
+    yield "reachable", gates.reachable(c)
     if c.cve:
         rows = ctx.state.get("cpe_rows")
         proved = c.confidence == "proved"
         comp = ctx.state.get("components", {}).get(c.cve[0]) if isinstance(ctx.state.get("components"), dict) else None
         ok, why = gates.cpe_range_ok(comp or {}, c.cve[0], rows)
-        seq.append(("cpe_range", (True, "template provou") if (proved and rows is None) else (ok, why)))
+        yield "cpe_range", (True, "template provou") if (proved and rows is None) else (ok, why)
     if c.oast_token:
-        seq.append(("oast", gates.oast_confirmed(c, ctx.state.get("oast_callbacks"))))
+        yield "oast", gates.oast_confirmed(c, ctx.state.get("oast_callbacks"))
     # F0: a prova reexecutavel. Sem testemunho, o achado vive do que os outros portoes dizem.
     # O explorador (e3e) não tem esse atalho: sem pedido no ativo, não há achado.
     if getattr(c, "stage", "") == "e3e":
         from ..agent_scope import hosts_of, witness_urls_ok
         scoped, why = witness_urls_ok(getattr(c, "witness", None), hosts_of(ctx))
         if not scoped:
-            seq.append(("witness", (False, why)))
-            seq.append(("reproduces", gates.reproduces(c, probe)))
-            return seq
+            yield "witness", (False, why)
+            yield "reproduces", gates.reproduces(c, probe)
+            return
     if getattr(c, "witness", None) is not None:
         v = witness.verify(c.witness, ctx.state.get("http_full"),
                            timeout=int(getattr(ctx.limits, "timeout", 20) or 20),
                            oast=ctx.state.get("oast"), driver=ctx.state.get("browser"))
         c.verdict = v
         c.proof = "witness"
-        seq.append(("witness", (v.ok, v.reason)))
+        yield "witness", (v.ok, v.reason)
     elif (getattr(c, "proof", "") or "") == "witness":
-        seq.append(("witness", (False, "declara prova por testemunho mas nao traz o pedido")))
+        yield "witness", (False, "declara prova por testemunho mas nao traz o pedido")
     else:
-        seq.append(("witness", (True, "sem testemunho: prova por " + (c.proof or "desconhecida"))))
+        yield "witness", (True, "sem testemunho: prova por " + (c.proof or "desconhecida"))
     if c.endpoint and c.payload and getattr(c, "witness", None) is None:
-        seq.append(("baseline", gates.baseline_diff(c.endpoint, c.payload, probe)))
-    seq.append(("reproduces", gates.reproduces(c, probe)))
-    return seq
+        yield "baseline", gates.baseline_diff(c.endpoint, c.payload, probe)
+    yield "reproduces", gates.reproduces(c, probe)
 
 
 def run(ctx: Context) -> StageResult:
