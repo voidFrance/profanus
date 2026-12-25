@@ -45,7 +45,8 @@ table inet profanus_response {
 		ip6 saddr @banned_ip6 drop
 		ether saddr @banned_mac drop
 
-		# anti-flood grosseiro: mais de 100 pacotes/s da mesma origem, drop
-		ip protocol tcp meter flood { ip saddr limit rate over 100/second } drop
+		# anti-flood de novas conexões TCP (evita self-DoS em HTTP/2/Cloudflare)
+		ct state new tcp flags & (fin|syn|rst|ack) == syn meter flood4 { ip saddr limit rate over 300/second burst 600 packets } drop
+		ct state new tcp flags & (fin|syn|rst|ack) == syn meter flood6 { ip6 saddr limit rate over 300/second burst 600 packets } drop
 	}
 }

@@ -240,6 +240,59 @@ def _offline_run(cmd: str) -> tuple[int, str]:
     return 0, ""
 
 
+MAX_OUTPUT_BYTES = 8 * 1024 * 1024
+
+
+def _run_bounded(argv: list[str], timeout: int) -> tuple[int, str]:
+    """Executa subprocesso capturando stdout+stderr com teto de bytes (evita OOM)."""
+    import threading
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    chunks: list[bytes] = []
+    total = 0
+    lock = threading.Lock()
+    truncated = False
+
+    def _drain(stream) -> None:
+        nonlocal total, truncated
+        while True:
+            try:
+                data = stream.read(65536)
+            except ValueError:
+                break
+            if not data:
+                break
+            with lock:
+                rem = MAX_OUTPUT_BYTES - total
+                if rem > 0:
+                    chunks.append(data[:rem])
+                    total += min(len(data), rem)
+                if len(data) > rem:
+                    truncated = True
+
+    t1 = threading.Thread(target=_drain, args=(proc.stdout,), daemon=True)
+    t2 = threading.Thread(target=_drain, args=(proc.stderr,), daemon=True)
+    t1.start(); t2.start()
+    try:
+        rc = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        raise
+    finally:
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+    out = b"".join(chunks).decode("utf-8", "replace")
+    if truncated:
+        out += "\n...[output truncado em %d bytes]" % MAX_OUTPUT_BYTES
+    return rc, out
+
+
 def run(cmd: "str | list[str]", timeout: int = 600, sudo: bool = False,
         egress: str = "none") -> tuple[int, str]:
     """Corre cmd no tisme. Devolve (rc, stdout+stderr). Em offline, lê a fixture.
@@ -257,13 +310,11 @@ def run(cmd: "str | list[str]", timeout: int = 600, sudo: bool = False,
         full = PATH_PREFIX + " sudo -n " + wrapped(cmd, "none")
     if egress in ("target", "passive"):
         _note_step(cmd)
-    p = subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, full],
-                       capture_output=True, text=True, timeout=timeout)
-    out = (p.stdout or "") + (p.stderr or "")
-    if egress != "none" and _egress_missing(p.returncode, out):
+    rc, out = _run_bounded(["ssh", "-o", "BatchMode=yes", HOST, full], timeout=timeout)
+    if egress != "none" and _egress_missing(rc, out):
         raise EgressUnavailable("profanus-egress indisponivel no tisme (rc=%d): %s"
-                                % (p.returncode, out.strip()[-160:]))
-    return p.returncode, out
+                                % (rc, out.strip()[-160:]))
+    return rc, out
 
 
 def have(tool: str) -> bool:

@@ -285,10 +285,12 @@ def _port_open(port: str) -> bool:
 def _up(port: str = JUICE_PORT, container: str = JUICE_CONTAINER,
         image: str = JUICE_IMAGE, wait: int = 120) -> str:
     """Container no tisme + tunel local. Devolve o URL que o motor usa."""
+    import shlex
     import subprocess
     import time
+    qc, qp, qi = shlex.quote(container), shlex.quote(str(port)), shlex.quote(image)
     _ssh("docker start %s >/dev/null 2>&1 || docker run -d --name %s -p 127.0.0.1:%s:3000 %s "
-         ">/dev/null 2>&1" % (container, container, port, image))
+         ">/dev/null 2>&1" % (qc, qc, qp, qi))
     if not _port_open(port):
         _TUNNELS.append(subprocess.Popen(
             ["ssh", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-N",

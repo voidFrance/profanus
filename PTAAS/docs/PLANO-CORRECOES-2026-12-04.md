@@ -59,9 +59,9 @@ Worktrees existentes (`git worktree list`):
 | worktree | commit | branch | tem `/p`? |
 |---|---|---|---|
 | `/home/teteu/Projects/profanus` | `6442326` | `integ/pilot-2026-12-03` | não |
-| `/home/teteu/Projects/profanus-fase3` | `a80e1cf` | `feat/fase3-consolidacao` | sim |
-| `/home/teteu/Projects/profanus-fix` | `c495898` | `fix/pentest-2026-11-30` | não |
-| `/home/teteu/Projects/profanus-wt-sem1` | `28eabf1` | `bot/sem1-portal` | sim |
+| `/home/teteu/arquivo/profanus-projetos/worktrees/fase3` | `a80e1cf` | `feat/fase3-consolidacao` | sim |
+| `/home/teteu/arquivo/profanus-projetos/worktrees/fix` | `c495898` | `fix/pentest-2026-11-30` | não |
+| `/home/teteu/arquivo/profanus-projetos/worktrees/wt-sem1` | `28eabf1` | `bot/sem1-portal` | sim |
 | `/home/teteu/wt-deploy` | `20dee06` | `deploy/2026-12-04` | sim (produção; rodapé AbacatePay) |
 
 O worktree `/home/teteu/wt-legal` foi removido durante a análise; o branch

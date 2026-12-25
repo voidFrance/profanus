@@ -153,8 +153,9 @@ def probe(ctx, base: str, spec: dict, http, timeout: int) -> Candidate | None:
             "status": [r.get("status") for r in fired.get("responses") or []],
             "safe_state": safe_state, "safe_expect": safe_expect,
             "erros": fired.get("errors")}
+    from ..contract import redact_data
     ev = write_evidence(ctx, "e3d-race-%s.json" % hashlib.sha256(url.encode()).hexdigest()[:12],
-                        json.dumps(data, ensure_ascii=False, indent=1), stage="e3d")
+                        json.dumps(redact_data(data), ensure_ascii=False, indent=1), stage="e3d")
     # `write_evidence` devolve o registo do ficheiro, nao o conteudo: o resumo (a janela e o
     # que se perdeu) vai tambem no dicionario, para o relatorio nao ter de abrir o JSON.
     ev = dict(ev, response_path=ev.get("path"), expected=expected, after_n=after_n,

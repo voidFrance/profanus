@@ -74,7 +74,7 @@ const AUTOMATED_UAS: Array<[RegExp, string]> = [
 
 export function headerBag(headers: { get(name: string): string | null }): Record<string, string> {
   const names = ['user-agent', 'accept', 'accept-language', 'sec-fetch-site', 'sec-fetch-mode',
-    'sec-ch-ua', 'cookie', 'referer'];
+    'sec-ch-ua', 'cookie', 'authorization', 'referer'];
   const out: Record<string, string> = {};
   for (const n of names) {
     const v = headers.get(n);
@@ -205,7 +205,9 @@ export function gate(input: GateInput): GateDecision {
     // Sessao nao e so cookie: quem se autentica com chave de API (`Authorization:
     // Bearer pf_...`) e um cliente sem cookie por definicao. Sem esta linha a
     // integracao por chave e barrada como "bot sem sessao" nas rotas de dados.
-    const hasSession = Boolean(input.headers['cookie'])
+    // Cookie qualquer nao atravessa o gate: exige `__Host-sess` preenchido.
+    const hasSessionCookie = /(?:^|;\s*)__Host-sess=[^\s;]+/.test(input.headers['cookie'] ?? '');
+    const hasSession = hasSessionCookie
       || /^Bearer\s+\S+/i.test(input.headers['authorization'] ?? '');
     if (needsSession && !hasSession) {
       return { action: 'deny', status: 401, reason: 'bot-sem-sessao' };

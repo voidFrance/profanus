@@ -10,7 +10,7 @@ import time
 from . import gates, netguard, sandbox, scope as scopemod, tisme
 from . import witness as wtn
 from .contract import (CONTRACT_VERSION, Asset, Context, Limits, Run, classify_stage, dump,
-                       evidence_manifest)
+                       evidence_manifest, redact_data, to_json)
 
 # Codigos de saida do `run` (contrato A1).
 EXIT_OK, EXIT_CRASH, EXIT_USAGE, EXIT_SCOPE, EXIT_UNENFORCEABLE, EXIT_WINDOW, EXIT_STAGE_FAILED = range(7)
@@ -62,7 +62,9 @@ TOOLS = ("subfinder", "httpx", "katana", "ffuf", "nuclei", "dalfox", "sqlmap",
 
 def _load(stage: str):
     from importlib import import_module
-    return import_module("profanus.stages." + _MODULE.get(stage, stage))
+    if stage not in _MODULE:
+        raise ValueError("etapa desconhecida: " + str(stage))
+    return import_module("profanus.stages." + _MODULE[stage])
 
 
 def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float = 5.0,
@@ -167,7 +169,7 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
                             errors=len(getattr(res, 'errors', []) or []))
             r.stages[s] = res
             ctx.state[s] = res
-            dump(f"{out}/stage-{s}.json", res)
+            dump(f"{out}/stage-{s}.json", redact_data(to_json(res)))
     finally:
         scopemod.set_active(None)
         if oast is not None:
@@ -176,39 +178,72 @@ def run(asset: Asset, stages: str, out: str, remote: str = "offline", rps: float
     ctx.state["finished"] = r.finished
     r.findings = ctx.state.get("e5_findings") or []
     r.metrics = ctx.state.get("metrics") or {}
-    dump(f"{out}/run.json", r)
+    dump(f"{out}/run.json", redact_data(to_json(r)))
     dump(f"{out}/evidence.json", evidence_manifest(r.run_id, r.stages))
     return r
 
 
 def _fp(ctx) -> dict:
-    """O que torna um resultado reaproveitavel: o alvo, o perfil e se havia contas.
+    """Impressao digital para resume: alvo, perfil, contas, remote e parametros do scope."""
+    sc = ctx.state.get("scope") or {}
+    return {
+        "asset": ctx.asset.kind + "=" + ctx.asset.value,
+        "profile": str(getattr(ctx.limits, "profile", "")),
+        "accounts": bool(ctx.state.get("accounts_spec")),
+        "remote": str(getattr(ctx, "remote", "")),
+        "run_id": str(sc.get("run_id") or ""),
+        "scope_sha256": scopemod.sha256_hex(sc) if sc else "",
+        "exclusions": list(sc.get("exclusions") or []),
+        "methods": list(sc.get("methods") or []),
+    }
 
-    O PLANO nao entra: acrescentar uma etapa ao run nao muda o que as anteriores fizeram —
-    e era isso que tornava inutil retomar depois de estender o plano.
-    """
-    return {"asset": ctx.asset.kind + "=" + ctx.asset.value,
-            "profile": str(getattr(ctx.limits, "profile", "")),
-            "accounts": bool(ctx.state.get("accounts_spec"))}
+
+def _stage_result_from_dict(stage: str, raw: dict):
+    """Reconstroi StageResult tipado a partir de JSON (sem pickle)."""
+    from .contract import Candidate, Coverage, Observation, StageResult, Verdict, Witness
+    observations = [Observation(**o) for o in (raw.get("observations") or []) if isinstance(o, dict)]
+    coverage = [Coverage(**c) for c in (raw.get("coverage") or []) if isinstance(c, dict)]
+    candidates = []
+    for c in (raw.get("candidates") or []):
+        if not isinstance(c, dict):
+            continue
+        cd = dict(c)
+        w = cd.get("witness")
+        cd["witness"] = Witness(**w) if isinstance(w, dict) else None
+        v = cd.get("verdict")
+        cd["verdict"] = Verdict(**v) if isinstance(v, dict) else None
+        candidates.append(Candidate(**cd))
+    return StageResult(
+        stage=str(raw.get("stage") or stage),
+        observations=observations,
+        candidates=candidates,
+        coverage=coverage,
+        errors=[str(e) for e in (raw.get("errors") or [])],
+        seconds=float(raw.get("seconds") or 0.0),
+        evidence=[e for e in (raw.get("evidence") or []) if isinstance(e, dict)],
+        status=str(raw.get("status") or "ok"),
+    )
+
+
+def _open_nofollow(path: str, flags: int, mode: int = 0o600):
+    import os
+    return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
 
 
 def _cached(out: str, stage: str, ctx):
-    """O StageResult de uma etapa ja feita neste workdir, ou None.
-
-    Pickle e nao JSON porque o E4 precisa dos objectos (Candidate, Witness) e nao de dicts;
-    o `stage-eN.json` continua a ser o dump legivel. A impressao digital (asset + plano)
-    impede reaproveitar um run que nao e este.
-    """
+    """O StageResult de uma etapa ja feita neste workdir (JSON seguro, sem pickle)."""
     import json
     import os
-    import pickle
     meta = os.path.join(out, "progress", stage + ".json")
+    data_path = os.path.join(out, "progress", stage + ".state.json")
     try:
-        with open(meta, encoding="utf-8") as f:
+        fd_m = _open_nofollow(meta, os.O_RDONLY)
+        with os.fdopen(fd_m, encoding="utf-8") as f:
             if json.load(f) != _fp(ctx):
                 return None
-        with open(os.path.join(out, "progress", stage + ".pkl"), "rb") as f:
-            return pickle.load(f)                    # noqa: S301 — ficheiro do proprio run
+        fd_d = _open_nofollow(data_path, os.O_RDONLY)
+        with os.fdopen(fd_d, encoding="utf-8") as f:
+            return _stage_result_from_dict(stage, json.load(f))
     except Exception:                                # noqa: BLE001 — sem cache e so correr
         return None
 
@@ -216,14 +251,17 @@ def _cached(out: str, stage: str, ctx):
 def _store(out: str, stage: str, res, ctx) -> None:
     import json
     import os
-    import pickle
     d = os.path.join(out, "progress")
     try:
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, stage + ".pkl"), "wb") as f:
-            pickle.dump(res, f)
-        with open(os.path.join(d, stage + ".json"), "w", encoding="utf-8") as f:
-            json.dump(_fp(ctx), f)
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        data_path = os.path.join(d, stage + ".state.json")
+        meta_path = os.path.join(d, stage + ".json")
+        fd_d = _open_nofollow(data_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd_d, "w", encoding="utf-8") as f:
+            json.dump(to_json(res), f, ensure_ascii=False)
+        fd_m = _open_nofollow(meta_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd_m, "w", encoding="utf-8") as f:
+            json.dump(_fp(ctx), f, ensure_ascii=False)
     except Exception:                                # noqa: BLE001 — cache e optimizacao
         pass
 
@@ -238,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--scope-sha256", default="", help="sha256 esperado do scope canonico")
     r.add_argument("--asset", default="", help="so bench (REQUIRE_SCOPE=0): domain=exemplo.com | ip=1.2.3.4")
     r.add_argument("--stages", default=STAGES)
-    r.add_argument("--out", default="/tmp/profanus-run")
+    r.add_argument("--out", default="")
     r.add_argument("--remote", default="", choices=["", "offline", "fixtures", "tisme"],
                    help="offline/fixtures (sem rede; com scope exige PROFANUS_ALLOW_FIXTURE_RUNS=1 e mode=fixture) "
                         "ou tisme. Omitido: PROFANUS_ENGINE_REMOTE, senao tisme com scope e offline sem")
@@ -254,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="intake do F2 (JSON: 2 contas, papeis, marcador e superficie)")
     b = sub.add_parser("bench", help="F4: precision/recall nos alvos rotulados")
     b.add_argument("--lab", default="", help="lab,lab2 (omissão: todos)")
-    b.add_argument("--out", default="/tmp/profanus-bench")
+    b.add_argument("--out", default="")
     b.add_argument("--real", action="store_true",
                    help="mede tambem o alvo real (Juice Shop no tisme); medicao, nao portao")
     t = sub.add_parser("doctor")
@@ -262,10 +300,12 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if a.cmd == "bench":
         import json
+        import tempfile
         from . import bench as _bench
+        out_dir = a.out or tempfile.mkdtemp(prefix="profanus-bench-")
         labs = [x.strip() for x in (a.lab or "").split(",") if x.strip()]
         chosen = [t for t in _bench.targets() if not labs or t.group in labs]
-        res = _bench.run(chosen, a.out)
+        res = _bench.run(chosen, out_dir)
         for row in res["targets"]:
             print("%s  tp=%s fp=%s fn=%s" % (row.get("target"), row.get("tp"),
                                             row.get("fp"), row.get("fn")))
@@ -287,8 +327,14 @@ def main(argv: list[str] | None = None) -> int:
 
 def _main_run(a) -> int:
     import json
+    import math
     import os
     import sys
+    import tempfile
+    if not math.isfinite(a.rps) or a.rps <= 0:
+        print("rps invalido: tem de ser finito e > 0", file=sys.stderr)
+        return EXIT_USAGE
+    out_dir = a.out or tempfile.mkdtemp(prefix="profanus-run-")
     require = os.environ.get("PROFANUS_ENGINE_REQUIRE_SCOPE", "1") != "0"
     scope = None
     sha = ""
@@ -315,6 +361,9 @@ def _main_run(a) -> int:
         return EXIT_USAGE
     else:
         kind, _, value = a.asset.partition("=")
+        if kind not in ("domain", "ip") or not value or value.startswith("-"):
+            print("asset invalido: " + a.asset, file=sys.stderr)
+            return EXIT_USAGE
         asset, profile, rps = Asset(kind=kind, value=value), a.profile, a.rps
     remote = "offline" if a.offline else (a.remote or os.environ.get("PROFANUS_ENGINE_REMOTE")
                                           or ("tisme" if scope else "offline"))
@@ -334,7 +383,7 @@ def _main_run(a) -> int:
             print("accounts: " + a.accounts + " ilegivel: " + str(e))
             return EXIT_USAGE
     try:
-        res = run(asset, a.stages, a.out, remote, rps, profile=profile,
+        res = run(asset, a.stages, out_dir, remote, rps, profile=profile,
                   run_minutes=a.run_minutes, accounts=accounts, resume=a.resume,
                   scope=scope, scope_sha256=sha)
     except WindowClosed as e:

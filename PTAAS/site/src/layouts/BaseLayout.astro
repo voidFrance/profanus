@@ -1,0 +1,66 @@
+---
+import { ClientRouter } from "astro:transitions";
+import { SITE } from "@/data/site";
+import "@/styles/tokens.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = SITE.title, description = SITE.description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, SITE.url).href;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={`${SITE.url}/og.png`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0a0909" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <ClientRouter />
+
+    <!-- Aplica tema salvo antes do primeiro paint (zero flash) -->
+      <script is:inline>
+      (function () {
+        var match = document.cookie.match(/(?:^|;\s*)pf-theme=(light|dark)/);
+        var theme = match ? match[1] : "dark";
+        document.documentElement.dataset.theme = theme;
+        if (theme === "light") document.documentElement.classList.add("theme-light");
+        else document.documentElement.classList.remove("theme-light");
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === "light" ? "#d4cec5" : "#0a0909";
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-ember focus:px-4 focus:py-2 focus:text-on-ember">
+      Pular para o conteúdo
+    </a>
+    <slot />
+    <script>
+      import { initProfanusMotion } from "@/scripts/motion";
+      document.addEventListener("astro:page-load", () => {
+        initProfanusMotion();
+      });
+    </script>
+  </body>
+</html>

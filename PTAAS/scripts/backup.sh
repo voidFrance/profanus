@@ -19,15 +19,31 @@ mkdir -p "$DEST"
 chmod 0700 "$DEST"
 
 echo "== dump da base"
-pg_dump "$DATABASE_URL" --format=custom --no-owner --no-acl --file="$DEST/db-$STAMP.dump"
+# Evita expor DATABASE_URL (com senha) em /proc/<pid>/cmdline usando PGPASSFILE 0600.
+PGPASS_TMP="$(mktemp)"
+trap 'rm -f "$PGPASS_TMP"' EXIT
+chmod 0600 "$PGPASS_TMP"
+PG_URI="$(python3 -c '
+import os, sys, urllib.parse
+u = urllib.parse.urlsplit(os.environ["DATABASE_URL"])
+host = u.hostname or "127.0.0.1"
+port = str(u.port or 5432)
+db = u.path.lstrip("/") or "profanus"
+user = urllib.parse.unquote(u.username or "")
+pw = urllib.parse.unquote(u.password or "").replace("\\", "\\\\").replace(":", "\\:")
+with open(sys.argv[1], "w", encoding="utf-8") as fh:
+    fh.write(f"{host}:{port}:{db}:{user}:{pw}\n")
+print(f"postgresql://{urllib.parse.quote(user)}@{host}:{port}/{db}")
+' "$PGPASS_TMP")"
+PGPASSFILE="$PGPASS_TMP" pg_dump "$PG_URI" --format=custom --no-owner --no-acl --file="$DEST/db-$STAMP.dump"
+rm -f "$PGPASS_TMP"
 sha256sum "$DEST/db-$STAMP.dump" > "$DEST/db-$STAMP.dump.sha256"
 
-echo "== configuração (segredos incluídos)"
+echo "== configuração (segredos incluídos — cifrar antes de copiar fora do host)"
 if [ ! -r /etc/profanus/profanus.env ]; then
   echo "ERRO: /etc/profanus/profanus.env ausente" >&2
   exit 1
 fi
-install -m 0600 /etc/profanus/profanus.env "$DEST/env-$STAMP"
 tar -czf "$DEST/etc-$STAMP.tgz" -C / \
   etc/profanus etc/caddy/Caddyfile etc/nftables.conf \
   etc/systemd/system/profanus.service \
@@ -35,6 +51,10 @@ tar -czf "$DEST/etc-$STAMP.tgz" -C / \
   etc/systemd/system/profanus-worker.service \
   etc/systemd/system/profanus-check.service \
   etc/systemd/system/profanus-check.timer
+if [ -n "${PROFANUS_BACKUP_AGE_RECIPIENT:-}" ] && command -v age >/dev/null 2>&1; then
+  age -r "$PROFANUS_BACKUP_AGE_RECIPIENT" -o "$DEST/etc-$STAMP.tgz.age" "$DEST/etc-$STAMP.tgz"
+  rm -f "$DEST/etc-$STAMP.tgz"
+fi
 
 echo "== evidências"
 if [ ! -d "$EVIDENCE_DIR" ]; then

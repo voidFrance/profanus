@@ -1,0 +1,309 @@
+/* ProofInspector — plano, nítido e sem 3D artificial. */
+.pf-inspector {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  justify-self: end;
+}
+
+.pf-inspector-frame {
+  position: relative;
+  border: 1px solid var(--color-void-600);
+  background: var(--color-void-900);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+}
+
+/* Filete diagonal acompanhando o chanfro superior direito. */
+.pf-inspector-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 23px;
+  height: 1px;
+  background: var(--color-void-600);
+  transform: rotate(45deg) translate(6px, -6px);
+  transform-origin: top right;
+  pointer-events: none;
+}
+
+.pf-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 22px 0 18px;
+  border-bottom: 1px solid var(--color-void-700);
+  background: var(--color-void-850);
+  font: 500 12px/1 var(--font-mono);
+}
+
+.pf-inspector-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-alabaster-300);
+}
+
+.pf-inspector-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color-ember);
+}
+
+.pf-inspector-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line-ui);
+  color: var(--color-alabaster-300);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pf-inspector-badge[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--color-sev-ok, #3ddc84) 45%, transparent);
+  background: color-mix(in srgb, var(--color-sev-ok, #3ddc84) 10%, transparent);
+  color: var(--color-sev-ok, #3ddc84);
+}
+
+.pf-inspector-badge[data-tone="ember"] {
+  border-color: color-mix(in srgb, var(--color-ember) 50%, transparent);
+  background: var(--color-ember-wash);
+  color: var(--color-ember-text);
+}
+
+/* Abas de etapa com sublinhado nítido. */
+.pf-inspector-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-void-700);
+  background: var(--color-void-950);
+}
+
+.pf-inspector-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 0;
+  border-right: 1px solid var(--color-void-700);
+  background: transparent;
+  color: var(--color-alabaster-400);
+  font: 500 12px/1.2 var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--motion-dur-2) var(--ease-smooth),
+    background-color var(--motion-dur-2) var(--ease-smooth);
+}
+
+.pf-inspector-tab:last-child {
+  border-right: 0;
+}
+
+.pf-inspector-tab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--color-ember);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-dur-2) var(--ease-smooth);
+}
+
+.pf-inspector-tab:hover {
+  color: var(--color-alabaster-100);
+  background: var(--color-void-850);
+}
+
+.pf-inspector-tab[data-active="true"] {
+  color: var(--color-alabaster-100);
+  background: var(--color-ember-wash);
+}
+
+.pf-inspector-tab[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+.pf-inspector-tab:focus-visible {
+  outline: 2px solid var(--color-ember-hot);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+.pf-inspector-tab-idx {
+  font-size: 11px;
+  color: var(--color-alabaster-400);
+}
+
+.pf-inspector-tab[data-active="true"] .pf-inspector-tab-idx {
+  color: var(--color-ember-text);
+}
+
+.pf-inspector-tab-lbl {
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* Corpo da etapa ativa. */
+.pf-inspector-body {
+  padding: 22px 20px 20px;
+  animation: pf-inspector-in var(--motion-dur-3) var(--ease-smooth) both;
+}
+
+@keyframes pf-inspector-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 6% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.pf-inspector-step {
+  margin: 0;
+  color: var(--color-ember-text);
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pf-inspector-heading h2 {
+  margin: 6px 0 0;
+  color: var(--color-alabaster-100);
+  font: 600 19px/1.28 var(--font-text);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.pf-inspector-summary {
+  margin: 8px 0 0;
+  color: var(--color-alabaster-300);
+  font: 400 14px/1.55 var(--font-text);
+}
+
+/* Linhas de evidência em estilo ledger. */
+.pf-inspector-rows {
+  margin: 20px 0 0;
+  border-top: 1px solid var(--color-void-700);
+}
+
+.pf-inspector-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--color-void-700);
+  font: 400 12.5px/1.45 var(--font-mono);
+}
+
+.pf-inspector-row dt {
+  margin: 0;
+  color: var(--color-alabaster-400);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.pf-inspector-row dd {
+  margin: 0;
+  color: var(--color-alabaster-100);
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-inspector-row[data-hot="true"] {
+  background: var(--color-ember-wash);
+  border-color: color-mix(in srgb, var(--color-ember) 35%, transparent);
+}
+
+.pf-inspector-row[data-hot="true"] dt {
+  color: var(--color-ember-text);
+}
+
+.pf-inspector-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-top: 1px solid var(--color-void-700);
+  background: var(--color-void-950);
+  color: var(--color-alabaster-400);
+  font: 400 11px/1.4 var(--font-mono);
+}
+
+.pf-inspector-foot-idx {
+  color: var(--color-alabaster-300);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-inspector-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-inline: 2px;
+  color: var(--color-alabaster-400);
+  font: 400 11px/1.4 var(--font-mono);
+}
+
+/* Tema claro: melhora o contraste do status verde. */
+.theme-light .pf-inspector-badge[data-tone="ok"] {
+  border-color: color-mix(in srgb, #0f6a3f 40%, transparent);
+  background: color-mix(in srgb, #0f6a3f 10%, transparent);
+  color: #0f6a3f;
+}
+
+@media (max-width: 1023px) {
+  .pf-inspector {
+    max-width: 720px;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 639px) {
+  .pf-inspector-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf-inspector-tab:nth-child(2) {
+    border-right: 0;
+  }
+  .pf-inspector-tab:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--color-void-700);
+  }
+  .pf-inspector-body {
+    padding: 18px 16px;
+  }
+  .pf-inspector-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-inspector-body {
+    animation: none;
+  }
+  .pf-inspector-tab,
+  .pf-inspector-tab::after {
+    transition: none;
+  }
+}

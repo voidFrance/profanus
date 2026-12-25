@@ -204,7 +204,8 @@ def _front_matter(ctx: Context, findings: list[Finding]) -> str:
         "modo: " + _report_mode(),
         "ferramentas:",
     ]
-    rendered = ["  " + str(k) + ": \"" + str(v) + "\"" for k, v in sorted(tools.items())]
+    rendered = ["  " + _yaml_scalar(str(k)) + ": " + _yaml_scalar(str(v))
+                for k, v in sorted(tools.items())]
     lines += rendered or ["  {}"]
     lines += [
         "hashes:",
@@ -632,10 +633,21 @@ def _kb_lines(f: Finding) -> list[str]:
     return out
 
 
+def _esc_html(value: Any) -> str:
+    return (str(value if value is not None else "")
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _fence(text: str, lang: str = "") -> list[str]:
+    runs = re.findall(r"`+", text or "")
+    ticks = "`" * max(3, (max((len(r) for r in runs), default=2) + 1))
+    return [ticks + lang, text, ticks]
+
+
 def _finding_md(ctx: Context, f: Finding) -> str:
     kb_lines = _kb_lines(f)
     out = [
-        "### " + f.id + " — " + redact_text(f.title), "",
+        "### " + f.id + " — " + _esc_html(redact_text(f.title)), "",
         "- **Severidade:** " + f.severity + " (CVSS " + str(f.cvss) + ")",
         "- **Confiança:** " + f.confidence,
         "- **Prova:** " + _proof_line(f),
@@ -657,12 +669,10 @@ def _finding_md(ctx: Context, f: Finding) -> str:
         "**Correção:** " + _remediation(f), "",
         *kb_lines, *([""] if kb_lines else []),
         "**Evidência:**", "",
-        "```http",
-        str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200],
-        "```", "",
+        *_fence(str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200], "http"), "",
         _evidence_table(ctx, f), "",
         "**Reproduzir:**", "",
-        "```bash", _repro(f), "```", "",
+        *_fence(_repro(f), "bash"), "",
     ]
     if f.references:
         out.append("**Referências:** " + ", ".join(f.references))
@@ -676,7 +686,7 @@ def _finding_md_cliente(ctx: Context, f: Finding) -> str:
     sev = _severity_label(f.severity)
     kb_lines = _kb_lines(f)
     out = [
-        "### " + f.id + " — " + redact_text(f.title), "",
+        "### " + f.id + " — " + _esc_html(redact_text(f.title)), "",
         "- **Severidade:** " + sev + " (CVSS " + str(f.cvss) + ")",
         "- **Onde:** " + (redact_url(f.endpoint) or "sem endpoint"), "",
         "**Descrição:** " + _description(f), "",
@@ -701,12 +711,10 @@ def _finding_md_cliente(ctx: Context, f: Finding) -> str:
         out.append("- **Versão corrigida:** " + f.fixed_version)
     out += ["", *kb_lines, *([""] if kb_lines else []),
             "**Evidência:**", "",
-            "```http",
-            str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200],
-            "```", "",
+            *_fence(str(redact_data(f.evidence.get("request", "(ver ficheiro de evidência)")))[:1200], "http"), "",
             _evidence_table(ctx, f), "",
             "**Reproduzir:**", "",
-            "```bash", _repro(f), "```", ""]
+            *_fence(_repro(f), "bash"), ""]
     if f.references:
         out.append("**Referências:** " + ", ".join(f.references))
         out.append("")

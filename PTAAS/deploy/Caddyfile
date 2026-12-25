@@ -40,7 +40,7 @@ profanus.com.br {
 	encode zstd gzip
 
 	# Tokens em query/path nunca podem ir para o access log.
-	@token_paths path /redefinir /api/auth/verify-email /api/webhooks/abacatepay /p/* /i/*
+	@token_paths path /redefinir /redefinir/* /api/auth/verify-email /api/auth/verify-email/* /api/webhooks/abacatepay /api/webhooks/abacatepay/* /p/* /i/*
 	log_skip @token_paths
 
 	# Acesso com rotação nativa (não depende de logrotate para este ficheiro).

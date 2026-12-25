@@ -33,10 +33,14 @@ RESOLVERS_FILE=${PROFANUS_EGRESS_RESOLVERS:-/etc/profanus/egress-resolvers}
 resolvers() {
     { printf '%s\n' "$RESOLVER"
       [ -r "$RESOLVERS_FILE" ] && cat "$RESOLVERS_FILE"
-    } | awk 'NF && !seen[$0]++'
+    } | awk 'NF && !seen[$0]++' | while read -r _res; do
+        valid_ip "$_res" && printf '%s\n' "$_res"
+    done
 }
+TARGET_DENY4="0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4"
+TARGET_DENY6="::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001::/32, 2002::/16, fc00::/7, fe80::/10, ff00::/8"
 RESERVED4="0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4"
-RESERVED6="::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001:db8::/32, fc00::/7, fe80::/10, ff00::/8"
+RESERVED6="::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001::/32, 2001:db8::/32, 2002::/16, fc00::/7, fe80::/10, ff00::/8"
 
 die() { printf 'profanus-egress: %s\n' "$1" >&2; exit "${2:-64}"; }
 
@@ -81,36 +85,39 @@ valid_id() {
 
 # --- renderizacao (pura: so le as variaveis, so imprime) --------------------
 # ALLOW  = linhas "ip porta" ; DENY4/DENY6 = listas "a, b" ; CLASS ; ID
-chain_name() { printf 'run_%s' "$(printf '%s' "$1" | tr '.-' '__')"; }
+# Codificacao injetiva: evita colisao de chains entre run ids com '.', '-' e '_'.
+chain_name() { printf 'run_%s' "$(printf '%s' "$1" | sed 's/_/_u/g; s/-/_h/g; s/\./_d/g')"; }
 
 render() {
     _c=$(chain_name "$ID")
-    printf 'add chain inet profanus %s\n' "$_c"
+    printf 'add chain inet profanus_egress %s\n' "$_c"
     for _r in $(resolvers); do
         case "$_r" in
-            *:*) printf 'add rule inet profanus %s ip6 daddr %s udp dport 53 accept\n' "$_c" "$_r"
-                 printf 'add rule inet profanus %s ip6 daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
-            *)   printf 'add rule inet profanus %s ip daddr %s udp dport 53 accept\n' "$_c" "$_r"
-                 printf 'add rule inet profanus %s ip daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
+            *:*) printf 'add rule inet profanus_egress %s ip6 daddr %s udp dport 53 accept\n' "$_c" "$_r"
+                 printf 'add rule inet profanus_egress %s ip6 daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
+            *)   printf 'add rule inet profanus_egress %s ip daddr %s udp dport 53 accept\n' "$_c" "$_r"
+                 printf 'add rule inet profanus_egress %s ip daddr %s tcp dport 53 accept\n' "$_c" "$_r" ;;
         esac
     done
     if [ "$CLASS" = target ]; then
+        printf 'add rule inet profanus_egress %s ip daddr { %s } drop\n' "$_c" "$TARGET_DENY4"
+        printf 'add rule inet profanus_egress %s ip6 daddr { %s } drop\n' "$_c" "$TARGET_DENY6"
         printf '%s\n' "$ALLOW" | while read -r _ip _p; do
             [ -n "$_ip" ] || continue
             case "$_ip" in
-                *:*) printf 'add rule inet profanus %s ip6 daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
-                *)   printf 'add rule inet profanus %s ip daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
+                *:*) printf 'add rule inet profanus_egress %s ip6 daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
+                *)   printf 'add rule inet profanus_egress %s ip daddr %s tcp dport %s accept\n' "$_c" "$_ip" "$_p" ;;
             esac
         done
     else
         _d4=$RESERVED4; [ -z "$DENY4" ] || _d4="$DENY4, $RESERVED4"
         _d6=$RESERVED6; [ -z "$DENY6" ] || _d6="$DENY6, $RESERVED6"
-        printf 'add rule inet profanus %s ip daddr { %s } drop\n' "$_c" "$_d4"
-        printf 'add rule inet profanus %s ip6 daddr { %s } drop\n' "$_c" "$_d6"
-        printf 'add rule inet profanus %s tcp dport 443 accept\n' "$_c"
+        printf 'add rule inet profanus_egress %s ip daddr { %s } drop\n' "$_c" "$_d4"
+        printf 'add rule inet profanus_egress %s ip6 daddr { %s } drop\n' "$_c" "$_d6"
+        printf 'add rule inet profanus_egress %s tcp dport 443 accept\n' "$_c"
     fi
-    printf 'add rule inet profanus %s counter drop\n' "$_c"
-    printf 'insert rule inet profanus output socket cgroupv2 level 2 "%s/profanus-%s.scope" jump %s comment "profanus-run-%s"\n' \
+    printf 'add rule inet profanus_egress %s counter drop\n' "$_c"
+    printf 'insert rule inet profanus_egress output socket cgroupv2 level 2 "%s/profanus-%s.scope" jump %s comment "profanus-run-%s"\n' \
         "$SLICE" "$ID" "$_c" "$ID"
 }
 
@@ -185,13 +192,14 @@ CGDIR="/sys/fs/cgroup/$SLICE/$SCOPE"
 
 exec 9>>"$LOCK" || die "sem $LOCK" "$SETUP_RC"
 
-drop_run_rules() {   # $1 = id ; idempotente
+drop_run_rules() {   # $1 = id ; idempotente e sem wildcard regex
     _chain=$(chain_name "$1")
-    _h=$(nft -a list chain inet profanus output 2>/dev/null \
-        | sed -n "s/.*comment \"profanus-run-$1\" # handle \([0-9][0-9]*\).*/\1/p")
-    for _x in $_h; do nft delete rule inet profanus output handle "$_x" 2>/dev/null || true; done
-    nft flush chain inet profanus "$_chain" 2>/dev/null || true
-    nft delete chain inet profanus "$_chain" 2>/dev/null || true
+    _needle="comment \"profanus-run-$1\" # handle "
+    _h=$(nft -a list chain inet profanus_egress output 2>/dev/null \
+        | awk -v needle="$_needle" '{ i = index($0, needle); if (i > 0) { s = substr($0, i + length(needle)); sub(/[^0-9].*/, "", s); if (s != "") print s } }')
+    for _x in $_h; do nft delete rule inet profanus_egress output handle "$_x" 2>/dev/null || true; done
+    nft flush chain inet profanus_egress "$_chain" 2>/dev/null || true
+    nft delete chain inet profanus_egress "$_chain" 2>/dev/null || true
 }
 
 if [ "$MODE" = stop ]; then
@@ -200,7 +208,7 @@ if [ "$MODE" = stop ]; then
 fi
 
 if [ "$MODE" = sweep ]; then
-    nft -a list chain inet profanus output 2>/dev/null \
+    nft -a list chain inet profanus_egress output 2>/dev/null \
         | sed -n 's/.*comment "profanus-run-\([A-Za-z0-9._-]*\)".*/\1/p' | while read -r _id; do
         valid_id "$_id" || continue
         [ -d "/sys/fs/cgroup/$SLICE/profanus-$_id.scope" ] && continue
@@ -212,9 +220,9 @@ fi
 [ "$#" -ge 1 ] || die "falta o comando depois de --"
 case "$CLASS" in target) RUNUSER=prof-scan ;; *) RUNUSER=prof-passive ;; esac
 id "$RUNUSER" >/dev/null 2>&1 || die "uid $RUNUSER nao existe" "$SETUP_RC"
-RUNHOME=$(getent passwd "$RUNUSER" 2>/dev/null | cut -d: -f6)
-[ -n "${RUNHOME:-}" ] || RUNHOME="/home/$RUNUSER"
-[ -d "$RUNHOME" ] || die "home $RUNHOME de $RUNUSER nao existe" "$SETUP_RC"
+
+RUNROOT=/var/lib/profanus-egress
+install -d -m 0711 -o root -g root "$RUNROOT" || die "sem $RUNROOT" "$SETUP_RC"
 
 GATEDIR=; RUNTMP=; CHILD=
 cleanup() {
@@ -222,51 +230,50 @@ cleanup() {
     [ -z "$CHILD" ] || systemctl stop "$SCOPE" >/dev/null 2>&1 || true
     flock 9 || true
     drop_run_rules "$ID"
-    [ -z "$GATEDIR" ] || rm -rf "$GATEDIR"
-    [ -z "$RUNTMP" ] || rm -rf "$RUNTMP"
+    if [ -n "$GATEDIR" ] && [ ! -L "$GATEDIR" ]; then rm -rf -- "$GATEDIR"; fi
+    if [ -n "$RUNTMP" ] && [ ! -L "$RUNTMP" ]; then rm -rf -- "$RUNTMP"; fi
 }
 trap cleanup EXIT
 trap 'exit 143' INT TERM HUP
 
-# Garante subdiretorios gravaveis pelo uid do cerco (subfinder/tlsx/katana/ffuf escrevem em HOME e TMPDIR).
-install -d -m 0700 -o "$RUNUSER" -g "$RUNUSER" \
-    "$RUNHOME/tmp" \
-    "$RUNHOME/.config" \
-    "$RUNHOME/.config/subfinder" \
-    "$RUNHOME/.config/tlsx" \
-    "$RUNHOME/.config/katana" \
-    "$RUNHOME/.config/ffuf" \
-    "$RUNHOME/.config/httpx" \
-    "$RUNHOME/.config/nuclei" \
-    "$RUNHOME/.config/dnsx" \
-    "$RUNHOME/.cache" \
-    "$RUNHOME/.gau" || die "sem permissao para preparar $RUNHOME" "$SETUP_RC"
-RUNTMP=$(mktemp -d "$RUNHOME/tmp/run.XXXXXX") || die "sem tmp em $RUNHOME/tmp" "$SETUP_RC"
-chown "$RUNUSER:$RUNUSER" "$RUNTMP"
+# Diretorio isolado por run sob raiz pertencente a root (evita symlink LPE e vazamento entre runs).
+RUNTMP=$(mktemp -d "$RUNROOT/run.XXXXXX") || die "sem tmp em $RUNROOT" "$SETUP_RC"
 chmod 0700 "$RUNTMP"
+chown "$RUNUSER:$RUNUSER" "$RUNTMP"
+install -d -m 0700 -o "$RUNUSER" -g "$RUNUSER" \
+    "$RUNTMP/home" "$RUNTMP/tmp" "$RUNTMP/config" \
+    "$RUNTMP/config/subfinder" "$RUNTMP/config/tlsx" "$RUNTMP/config/katana" \
+    "$RUNTMP/config/ffuf" "$RUNTMP/config/httpx" "$RUNTMP/config/nuclei" \
+    "$RUNTMP/config/dnsx" "$RUNTMP/cache" "$RUNTMP/gau" || die "sem permissao para preparar $RUNTMP" "$SETUP_RC"
 
-# base: tabela, cadeia de saida e o drop por uid no fim (default deny), uma so vez.
+# base: tabela separada (inet profanus_egress) para nao colidir com firewall do host.
 ensure_base() {
-    nft add table inet profanus
-    nft add chain inet profanus output '{ type filter hook output priority 0 ; policy accept ; }'
-    nft list chain inet profanus output | grep -q 'profanus-uid-guard' \
-        || nft add rule inet profanus output meta skuid '{ "prof-scan", "prof-passive" }' counter drop comment '"profanus-uid-guard"'
+    nft add table inet profanus_egress
+    nft add chain inet profanus_egress output '{ type filter hook output priority 0 ; policy accept ; }'
+    nft list chain inet profanus_egress output | grep -q 'profanus-uid-guard' \
+        || nft add rule inet profanus_egress output meta skuid '{ "prof-scan", "prof-passive" }' counter drop comment '"profanus-uid-guard"'
 }
 flock 9
 ensure_base || die "nft: nao consegui montar a base" "$SETUP_RC"
 flock -u 9
 
-# O scope arranca preso num fifo: as regras chaveiam no cgroup, que so existe depois do
-# scope arrancar. O comando so corre quando as regras ja estao la.
+# O scope arranca preso num fifo legivel por RUNUSER e gravavel APENAS por root (0640).
 GATEDIR=$(mktemp -d /run/profanus-egress.XXXXXX) || die "sem /run" "$SETUP_RC"
-chmod 711 "$GATEDIR"
-mkfifo "$GATEDIR/gate"; chown "$RUNUSER" "$GATEDIR/gate"; chmod 600 "$GATEDIR/gate"
+chown "root:$RUNUSER" "$GATEDIR"
+chmod 0710 "$GATEDIR"
+mkfifo "$GATEDIR/gate"
+chown "root:$RUNUSER" "$GATEDIR/gate"
+chmod 0640 "$GATEDIR/gate"
 
 systemd-run --scope --quiet --collect --slice="$SLICE" --unit="profanus-$ID" --uid="$RUNUSER" \
-    --setenv="HOME=$RUNHOME" \
-    --setenv="TMPDIR=$RUNTMP" \
-    --setenv="XDG_CONFIG_HOME=$RUNHOME/.config" \
-    --setenv="XDG_CACHE_HOME=$RUNHOME/.cache" \
+    --property=NoNewPrivileges=yes \
+    --property=PrivateTmp=yes \
+    --property=ProtectSystem=strict \
+    --property="ReadWritePaths=$RUNTMP" \
+    --setenv="HOME=$RUNTMP/home" \
+    --setenv="TMPDIR=$RUNTMP/tmp" \
+    --setenv="XDG_CONFIG_HOME=$RUNTMP/config" \
+    --setenv="XDG_CACHE_HOME=$RUNTMP/cache" \
     -- sh -c 'read -r _ < "$0" || exit 70; exec "$@"' "$GATEDIR/gate" "$@" &
 CHILD=$!
 _i=0

@@ -26,6 +26,9 @@ function fakePool({ runs = [], refundFails = null, amount = 15 } = {}) {
       if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') {
         return { rows: [], rowCount: 0 };
       }
+      if (text.startsWith('SELECT pg_try_advisory_xact_lock')) {
+        return { rows: [{ ok: true }], rowCount: 1 };
+      }
       if (text.startsWith('SELECT set_config')) {
         // withOrg: app.org_id posto na transação (ramo RLS).
         return { rows: [{ set_config: params[0] }], rowCount: 1 };
@@ -83,7 +86,7 @@ test('bypassRls: run órfão vira error, reembolsa e loga (sem ReferenceError)',
   assert.equal(recovered, 2);
   assert.deepEqual(
     pool.statements.map((s) => s.split(' ')[0]),
-    ['BEGIN', 'UPDATE', 'SELECT', 'SELECT', 'COMMIT'],
+    ['BEGIN', 'SELECT', 'UPDATE', 'SELECT', 'SELECT', 'COMMIT'],
   );
   assert.equal(pool.released, 1);
   const stale = records.filter((r) => r.event === 'run.stale_recovered');
@@ -120,7 +123,7 @@ test('bypassRls: sem órfãos devolve 0 e não tenta refund', async () => {
 
   assert.equal(recovered, 0);
   assert.equal(records.length, 0);
-  assert.ok(!pool.statements.some((s) => s.startsWith('SELECT')));
+  assert.ok(!pool.statements.some((s) => s.includes('credit_close_run')));
 });
 
 test('staleSec 0 desliga a recuperação sem tocar no pool', async () => {

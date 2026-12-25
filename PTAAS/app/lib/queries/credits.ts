@@ -22,6 +22,7 @@ export interface CreditPackageRow {
   priceCents: number;
   credits: number;
   bonusCredits: number;
+  kind: 'plan' | 'pack';
 }
 
 export interface CreditCostRow {
@@ -77,6 +78,7 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
       priceCents: creditPackages.priceCents,
       credits: creditPackages.credits,
       bonusCredits: creditPackages.bonusCredits,
+      kind: creditPackages.kind,
     })
     .from(creditPackages)
     .where(eq(creditPackages.active, true))
@@ -98,7 +100,10 @@ export async function getCreditSummary(orgId: string): Promise<CreditSummary> {
       reference: tx_.reference,
       createdAt: tx_.createdAt.toISOString(),
     })),
-    packages,
+    packages: packages.map((pkg) => ({
+      ...pkg,
+      kind: pkg.kind === 'plan' ? 'plan' : 'pack',
+    })),
     costs,
   };
   });

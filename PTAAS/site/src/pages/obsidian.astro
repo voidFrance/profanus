@@ -1,0 +1,1808 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { CLIENTS, PLANS, QUESTIONS, SITE } from "@/data/site";
+
+const TITLE = `${SITE.name} — Segurança contínua em estilo Obsidian`;
+const DESCRIPTION =
+  "Descubra se o seu site, loja online ou API pode ser invadido antes que aconteça. Verificação sem derrubar nada, com evidência selada e relatório em português claro.";
+
+const HERO_NODES = [
+  { label: "API", sub: "Rotas mapeadas", side: "left", top: "24%" },
+  { label: "Auth", sub: "Sessões e acesso", side: "left", top: "62%" },
+  { label: "DNS", sub: "Posse verificada", side: "right", top: "26%" },
+  { label: "Checkout", sub: "Dados protegidos", side: "right", top: "60%" },
+] as const;
+
+const LAYERS = [
+  { label: "DNS", height: 92 },
+  { label: "TLS", height: 78 },
+  { label: "API", height: 86 },
+  { label: "Auth", height: 70 },
+  { label: "Dados", height: 60 },
+  { label: "Hash", height: 48 },
+] as const;
+
+const SEVERITY_BARS = [
+  { label: "Crítico", height: 44, tone: "crit" },
+  { label: "Alto", height: 68, tone: "high" },
+  { label: "Médio", height: 88, tone: "med" },
+  { label: "Baixo", height: 50, tone: "low" },
+  { label: "Info", height: 62, tone: "info" },
+] as const;
+
+const DIAL_STEPS = [
+  {
+    id: "01",
+    short: "Posse",
+    title: "Confirme que o site é seu",
+    desc: "Você valida o domínio via DNS TXT antes de qualquer teste. Nenhum pacote sai sem a sua autorização.",
+    tag: "DNS TXT",
+    angle: 90,
+  },
+  {
+    id: "02",
+    short: "Varredura",
+    title: "Testamos sem derrubar nada",
+    desc: "Checamos rotas, autenticação e permissões em ritmo controlado para não atrapalhar quem está usando seu site.",
+    tag: "Leitura segura",
+    angle: 205,
+  },
+  {
+    id: "03",
+    short: "Relatório",
+    title: "Resumo claro com prova selada",
+    desc: "Cada falha chega com pedido, resposta redigida, hash SHA-256 e ordem certa do que corrigir primeiro.",
+    tag: "SHA-256",
+    angle: 330,
+  },
+] as const;
+---
+
+<BaseLayout title={TITLE} description={DESCRIPTION}>
+  <div class="obs-page">
+    <!-- Luz atmosférica global (Aurora drift leve) -->
+    <div class="obs-atmo" aria-hidden="true">
+      <div class="obs-orb obs-orb-a"></div>
+      <div class="obs-orb obs-orb-b"></div>
+      <div class="obs-orb obs-orb-c"></div>
+    </div>
+    <canvas class="obs-spark-canvas" data-obs-sparks aria-hidden="true"></canvas>
+
+    <!-- Header flutuante estilo pílula central -->
+    <header class="obs-header">
+      <a href="/obsidian" class="obs-logo" aria-label={SITE.name}>
+        <span class="obs-logo-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2 20 6v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-4Z" />
+            <path d="m8.8 12.2 2.2 2.2 4.3-4.6" />
+          </svg>
+        </span>
+        <span class="obs-logo-text">{SITE.name}</span>
+      </a>
+
+      <nav class="obs-pill-nav" aria-label="Principal">
+        <a href="#topo">Início</a>
+        <a href="#insights">Insights</a>
+        <a href="#fluxo">Como funciona</a>
+        <a href="#planos">Planos</a>
+        <a href="#faq">Dúvidas</a>
+        <a href="/" class="obs-nav-alt">Versão atual</a>
+      </nav>
+
+      <div class="obs-header-actions">
+        <a href="/login" class="obs-link-quiet">Entrar</a>
+        <a href="/registro" class="obs-pill-cta-sm">Criar conta</a>
+      </div>
+
+      <button
+        type="button"
+        class="obs-burger"
+        data-obs-menu
+        aria-expanded="false"
+        aria-controls="obs-mobile-drawer"
+        aria-label="Abrir menu"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </header>
+
+    <nav id="obs-mobile-drawer" class="obs-drawer" data-open="false" aria-label="Menu mobile">
+      <a href="#topo">Início</a>
+      <a href="#insights">Insights</a>
+      <a href="#fluxo">Como funciona</a>
+      <a href="#planos">Planos</a>
+      <a href="#faq">Dúvidas</a>
+      <a href="/">Ver versão atual</a>
+      <div class="obs-drawer-actions">
+        <a href="/login" class="obs-btn-ghost">Entrar</a>
+        <a href="/registro" class="obs-btn-white">Criar conta</a>
+      </div>
+    </nav>
+
+    <main id="conteudo" tabindex="-1">
+      <!-- 1. HERO CENTRALIZADO ATMOSFÉRICO -->
+      <section id="topo" class="obs-hero" aria-labelledby="obs-hero-title">
+        <div class="obs-hero-beams" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="obs-hero-nodes" aria-hidden="true">
+          {HERO_NODES.map((node) => (
+            <div class={`obs-node obs-node-${node.side}`} style={`top: ${node.top}`}>
+              <span class="obs-node-dot"></span>
+              <div class="obs-node-text">
+                <strong>{node.label}</strong>
+                <span>{node.sub}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div class="obs-wrap obs-hero-inner">
+          <a href="#insights" class="obs-eyebrow-pill">
+            <span class="obs-pulse" aria-hidden="true"></span>
+            <span>Posse verificada via DNS TXT</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </a>
+
+          <h1 id="obs-hero-title">
+            Um clique para <span>proteger seu site</span>
+          </h1>
+
+          <p class="obs-hero-lead">
+            Testamos seu site, loja online ou API sem derrubar nada. Cada achado
+            chega com prova selada em SHA-256 e passo a passo claro em português.
+          </p>
+
+          <div class="obs-hero-actions">
+            <a href="/registro" class="obs-btn-ghost">Abrir console</a>
+            <a href="#insights" class="obs-btn-white">Ver como funciona</a>
+          </div>
+        </div>
+
+        <div class="obs-hero-foot">
+          <span class="obs-scroll-pill">
+            <span class="obs-scroll-arrow" aria-hidden="true">↓</span>
+            Role para explorar
+          </span>
+          <div class="obs-hero-status" aria-hidden="true">
+            <span>Verificação contínua</span>
+            <div class="obs-mini-bar"><span></span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAIXA DE CLIENTES -->
+      <section class="obs-clients" aria-label="Empresas que usam o Profanus">
+        <div class="obs-wrap">
+          <ul>
+            {CLIENTS.map((client) => (
+              <li>
+                <a href={client.url} target="_blank" rel="noopener noreferrer" title={client.about}>
+                  <img src={client.logo} alt="" width="20" height="20" loading="lazy" />
+                  <span>{client.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <!-- 2. BENTO "INSIGHTS" -->
+      <section id="insights" class="obs-section" aria-labelledby="obs-insights-title">
+        <div class="obs-wrap">
+          <header class="obs-section-head">
+            <h2 id="obs-insights-title">Visão clara do que importa</h2>
+            <p>
+              Economize tempo da sua equipe. Relatório direto com evidência real,
+              hash verificável e prioridade definida.
+            </p>
+          </header>
+
+          <div class="obs-bento">
+            <!-- Card 1: Grande esquerdo (cobertura / etapas) -->
+            <article class="obs-card obs-card-wide" data-obs-spotlight data-obs-reveal>
+              <div class="obs-card-top">
+                <div class="obs-big-stat">
+                  <strong class="tabular">04<span> etapas</span></strong>
+                  <span>Da posse ao reteste</span>
+                </div>
+                <div class="obs-orbit-mini" aria-hidden="true">
+                  <svg viewBox="0 0 220 120" fill="none">
+                    <ellipse cx="110" cy="60" rx="92" ry="38" stroke="rgba(255,255,255,0.16)" stroke-dasharray="4 4" />
+                    <ellipse cx="110" cy="60" rx="58" ry="24" stroke="rgba(255,255,255,0.22)" />
+                    <circle cx="48" cy="40" r="3" fill="#ffffff" />
+                    <circle cx="176" cy="54" r="3" fill="#ff7a45" />
+                    <circle cx="112" cy="84" r="3" fill="#3ddc84" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="obs-chip-row" aria-label="Etapas do laudo">
+                <span>01 Posse</span>
+                <span class="obs-chip-active">02 Evidência</span>
+                <span>03 SHA-256</span>
+                <span>04 Correção</span>
+              </div>
+
+              <div class="obs-card-copy">
+                <h3>Evidência pronta para corrigir</h3>
+                <p>
+                  Requisição, resposta redigida e passo a passo claro em Markdown —
+                  sem expor dados pessoais durante o registro.
+                </p>
+              </div>
+            </article>
+
+            <!-- Card 2: Direita (barras verticais de camadas) -->
+            <article class="obs-card obs-card-tall" data-obs-spotlight data-obs-reveal>
+              <div class="obs-bars-vertical" aria-label="Camadas verificadas">
+                {LAYERS.map((layer) => (
+                  <div class="obs-vbar-col">
+                    <div class="obs-vbar-track">
+                      <span class="obs-vbar-fill" style={`height: ${layer.height}%`}></span>
+                    </div>
+                    <span>{layer.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div class="obs-card-copy">
+                <h3>Camadas de verificação</h3>
+                <p>
+                  Mapeamos DNS, TLS, APIs, autenticação e isolamento de dados sem
+                  tirar seu site do ar.
+                </p>
+              </div>
+            </article>
+
+            <!-- Card 3: Inferior esquerdo (dois mini cards com créditos reais) -->
+            <article class="obs-card obs-card-split" data-obs-spotlight data-obs-reveal>
+              <div class="obs-mini-grid">
+                <div class="obs-mini-tile">
+                  <span class="obs-mini-kicker">Essencial</span>
+                  <strong class="tabular">340</strong>
+                  <span class="obs-mini-sub">créditos · R$ 99/mês</span>
+                </div>
+                <div class="obs-mini-tile obs-mini-tile-hot">
+                  <span class="obs-mini-kicker">Contínuo</span>
+                  <strong class="tabular">900</strong>
+                  <span class="obs-mini-sub">créditos · R$ 299/mês</span>
+                </div>
+              </div>
+              <div class="obs-card-copy">
+                <h3>Créditos transparentes</h3>
+                <p>
+                  Escolha a cota ideal para o tamanho do seu site ou operação, com
+                  histórico e nova conferência após o ajuste.
+                </p>
+              </div>
+            </article>
+
+            <!-- Card 4: Inferior direito (barras por severidade) -->
+            <article class="obs-card obs-card-wide" data-obs-spotlight data-obs-reveal>
+              <div class="obs-card-copy obs-card-copy-top">
+                <h3>Prioridade por severidade</h3>
+                <p>
+                  Exemplo ilustrativo de como organizamos o que sua equipe deve
+                  corrigir primeiro antes de virar incidente.
+                </p>
+              </div>
+              <div class="obs-sev-chart" aria-label="Exemplo de classificação por severidade">
+                {SEVERITY_BARS.map((bar) => (
+                  <div class="obs-sev-col">
+                    <div class={`obs-sev-bar obs-sev-${bar.tone}`} style={`height: ${bar.height}%`}></div>
+                    <span>{bar.label}</span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. FLUXO ORBITAL + DIAL INTERATIVO -->
+      <section id="fluxo" class="obs-section" aria-labelledby="obs-fluxo-title">
+        <div class="obs-wrap">
+          <header class="obs-section-head">
+            <h2 id="obs-fluxo-title">Do domínio à correção</h2>
+            <p>
+              Três passos simples com autorização prévia e prova criptográfica em
+              cada entrega.
+            </p>
+            <a href="/registro" class="obs-btn-white obs-head-btn">Começar agora</a>
+          </header>
+
+          <div class="obs-flow-grid">
+            <!-- Lado esquerdo: cards em órbita -->
+            <div class="obs-flow-list">
+              <div class="obs-flow-summary">
+                <span class="obs-flow-kicker">Exemplo de achado · F-1042</span>
+                <strong class="tabular">IDOR</strong>
+                <p>Fatura visível fora da equipe responsável</p>
+              </div>
+
+              <div class="obs-flow-cards">
+                {DIAL_STEPS.map((step, i) => (
+                  <button
+                    type="button"
+                    class="obs-flow-item"
+                    data-dial-trigger={i}
+                    data-active={i === 0 ? "true" : "false"}
+                  >
+                    <span class="obs-flow-idx">{step.id}</span>
+                    <div class="obs-flow-item-copy">
+                      <strong>{step.title}</strong>
+                      <span>{step.tag}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <!-- Lado direito: Dial radial luminoso -->
+            <div class="obs-dial-wrap">
+              <div class="obs-dial" data-dial-ring style="--dial-angle: 90deg">
+                <div class="obs-dial-outer"></div>
+                <div class="obs-dial-arc" aria-hidden="true"></div>
+                <div class="obs-dial-core">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" />
+                  </svg>
+                  <strong data-dial-label>Passo 01</strong>
+                  <span data-dial-tag>DNS TXT</span>
+                </div>
+              </div>
+              <p class="obs-dial-desc" data-dial-desc>
+                {DIAL_STEPS[0]!.desc}
+              </p>
+            </div>
+          </div>
+
+          <!-- Pílulas de controle na base -->
+          <div class="obs-pill-row" role="tablist" aria-label="Passos da verificação">
+            {DIAL_STEPS.map((step, i) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={i === 0 ? "true" : "false"}
+                tabindex={i === 0 ? 0 : -1}
+                class="obs-step-pill"
+                data-dial-tab={i}
+                data-title={step.title}
+                data-desc={step.desc}
+                data-tag={step.tag}
+                data-angle={step.angle}
+                data-label={`Passo ${step.id}`}
+              >
+                <span aria-hidden="true">+</span>
+                {step.id} · {step.short}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PLANOS (com créditos em destaque e valor logo abaixo) -->
+      <section id="planos" class="obs-section" aria-labelledby="obs-planos-title">
+        <div class="obs-wrap">
+          <div class="obs-plans-head">
+            <div>
+              <h2 id="obs-planos-title">Planos simples e transparentes</h2>
+              <p>Créditos mensais em destaque e valor logo abaixo, sem surpresas.</p>
+            </div>
+            <div class="obs-billing" role="radiogroup" aria-label="Período de cobrança" data-obs-billing>
+              <button type="button" role="radio" aria-checked="true" data-mode="monthly">Mensal</button>
+              <button type="button" role="radio" aria-checked="false" data-mode="annual">Anual −20%</button>
+            </div>
+          </div>
+
+          <div class="obs-plans-grid">
+            {PLANS.map((plan) => (
+              <article class="obs-card obs-plan" data-obs-spotlight data-obs-reveal data-featured={plan.featured ? "true" : undefined}>
+                <div class="obs-plan-top">
+                  <h3>{plan.name}</h3>
+                  {plan.featured && <span class="obs-plan-badge">Recomendado</span>}
+                </div>
+                <p class="obs-plan-pitch">{plan.pitch}</p>
+                <div class="obs-plan-price">
+                  {plan.credits === null ? (
+                    <>
+                      <strong class="obs-price-custom">Cota sob medida</strong>
+                      <span class="obs-plan-sub">Valor em contrato</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong class="tabular">
+                        {plan.credits.toLocaleString("pt-BR")} <em>créditos</em>
+                      </strong>
+                      <div class="obs-plan-amount">
+                        <span
+                          class="tabular"
+                          data-obs-price
+                          data-monthly={plan.monthly}
+                          data-annual={plan.annual}
+                        >
+                          R$ {plan.monthly}
+                        </span>
+                        <span class="obs-plan-sub" data-obs-note>/mês no plano mensal</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <ul>
+                  {plan.bullets.map((b) => (
+                    <li>{b}</li>
+                  ))}
+                </ul>
+                <a
+                  href={plan.href}
+                  class={plan.featured ? "obs-btn-white obs-plan-cta" : "obs-btn-ghost obs-plan-cta"}
+                  target={plan.href.startsWith("http") ? "_blank" : undefined}
+                  rel={plan.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                >
+                  {plan.cta}
+                </a>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. FAQ -->
+      <section id="faq" class="obs-section" aria-labelledby="obs-faq-title">
+        <div class="obs-wrap obs-faq-grid">
+          <div class="obs-section-head obs-section-head-left">
+            <h2 id="obs-faq-title">Perguntas frequentes</h2>
+            <p>Tudo que você precisa saber antes de confirmar o primeiro domínio.</p>
+          </div>
+          <div class="obs-faq-list">
+            {QUESTIONS.map((q) => (
+              <details>
+                <summary>
+                  <span>{q.question}</span>
+                  <span class="obs-faq-plus" aria-hidden="true">+</span>
+                </summary>
+                <p>{q.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="obs-footer">
+      <div class="obs-wrap obs-footer-row">
+        <span>© 2026 {SITE.name} · CNPJ {SITE.cnpj}</span>
+        <div class="obs-footer-links">
+          <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+          <a href="/termos">Termos</a>
+          <a href="/privacidade">Privacidade</a>
+          <a href="/">Versão atual</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</BaseLayout>
+
+<style>
+  .obs-page {
+    position: relative;
+    min-height: 100dvh;
+    background: #030304;
+    color: #f4f5f6;
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    overflow-x: clip;
+  }
+
+  .obs-wrap {
+    width: min(1240px, 100% - 2 * clamp(16px, 4vw, 48px));
+    margin-inline: auto;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Atmosfera luminosa obsidiana */
+  .obs-atmo {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .obs-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(110px);
+    opacity: 0.42;
+  }
+  .obs-orb-a {
+    top: -180px;
+    right: -120px;
+    width: 680px;
+    height: 680px;
+    background: radial-gradient(circle, rgba(210, 224, 214, 0.42), transparent 68%);
+    animation: obs-drift-a 18s ease-in-out infinite alternate;
+  }
+  .obs-orb-b {
+    top: 120px;
+    left: -240px;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(160, 175, 190, 0.22), transparent 70%);
+    animation: obs-drift-b 22s ease-in-out infinite alternate;
+  }
+  .obs-orb-c {
+    bottom: -240px;
+    right: 12%;
+    width: 560px;
+    height: 560px;
+    background: radial-gradient(circle, rgba(236, 47, 36, 0.14), transparent 70%);
+    animation: obs-drift-a 25s ease-in-out infinite alternate-reverse;
+  }
+  .obs-spark-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 60;
+  }
+  @keyframes obs-drift-a {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(-44px, 32px, 0) scale(1.06); }
+  }
+  @keyframes obs-drift-b {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(38px, -28px, 0) scale(1.05); }
+  }
+  @keyframes obs-float {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -8px, 0); }
+  }
+  @keyframes obs-beam-pulse {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.85; }
+  }
+  @keyframes obs-pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.45); opacity: 0.45; }
+  }
+  @keyframes obs-scroll-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(3px); }
+  }
+
+  /* Header flutuante com pílula central */
+  .obs-header {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1240px, 100% - 32px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    z-index: 50;
+  }
+  .obs-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .obs-logo-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    background: #fff;
+    color: #050506;
+  }
+  .obs-pill-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9999px;
+    background: rgba(14, 15, 17, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  }
+  .obs-pill-nav a {
+    padding: 8px 14px;
+    border-radius: 9999px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .obs-pill-nav a:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .obs-nav-alt {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #fff !important;
+  }
+  .obs-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .obs-link-quiet {
+    padding: 8px 12px;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .obs-link-quiet:hover { color: #fff; }
+  .obs-pill-cta-sm {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: #ffffff;
+    color: #050506;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 160ms ease, background-color 160ms ease;
+  }
+  .obs-pill-cta-sm:hover { background: #e8e9ec; transform: translateY(-1px); }
+
+  .obs-burger {
+    display: none;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(14, 15, 17, 0.8);
+    color: #fff;
+    cursor: pointer;
+  }
+  .obs-drawer {
+    position: fixed;
+    top: 72px;
+    left: 16px;
+    right: 16px;
+    z-index: 49;
+    display: none;
+    flex-direction: column;
+    padding: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 20px;
+    background: rgba(10, 10, 12, 0.96);
+    backdrop-filter: blur(20px);
+  }
+  .obs-drawer[data-open="true"] { display: flex; }
+  .obs-drawer a {
+    padding: 13px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.85);
+    text-decoration: none;
+    font-size: 15px;
+  }
+  .obs-drawer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .obs-drawer-actions a { border-bottom: 0; }
+
+  /* Botões pílula */
+  .obs-btn-white,
+  .obs-btn-ghost {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 9999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+  }
+  .obs-btn-white::after,
+  .obs-btn-ghost::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.34) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .obs-btn-white:hover::after,
+  .obs-btn-ghost:hover::after {
+    transform: translateX(120%);
+  }
+  .obs-btn-white {
+    background: #ffffff;
+    color: #050506;
+    border: 1px solid #ffffff;
+  }
+  .obs-btn-white:hover { background: #e8e9ec; transform: translateY(-1px); }
+  .obs-btn-ghost {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f4f5f6;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(12px);
+  }
+  .obs-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Hero */
+  .obs-hero {
+    position: relative;
+    min-height: min(820px, 100svh);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 112px;
+    padding-bottom: 36px;
+    overflow: hidden;
+  }
+  .obs-hero-beams {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    gap: 34px;
+    pointer-events: none;
+    opacity: 0.45;
+  }
+  .obs-hero-beams span {
+    width: 1px;
+    height: 100%;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.05) 35%,
+      rgba(255, 255, 255, 0.35) 75%,
+      transparent 100%
+    );
+    animation: obs-beam-pulse 5.5s ease-in-out infinite;
+  }
+  .obs-hero-beams span:nth-child(2) { transform: translateY(18px); opacity: 0.6; animation-delay: 1.1s; }
+  .obs-hero-beams span:nth-child(3) { animation-delay: 0.4s; }
+  .obs-hero-beams span:nth-child(4) { transform: translateY(-18px); opacity: 0.6; animation-delay: 2.2s; }
+  .obs-hero-beams span:nth-child(5) { animation-delay: 1.7s; }
+
+  .obs-hero-nodes {
+    position: absolute;
+    inset: 0;
+    max-width: 1280px;
+    margin-inline: auto;
+    pointer-events: none;
+  }
+  .obs-node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 9999px;
+    background: rgba(12, 12, 14, 0.55);
+    backdrop-filter: blur(10px);
+  }
+  .obs-node-left { left: 4%; animation: obs-float 6.5s ease-in-out infinite; }
+  .obs-node-right { right: 4%; animation: obs-float 7.4s ease-in-out infinite 1.2s; }
+  .obs-node:nth-child(2) { animation-delay: 0.9s; }
+  .obs-node:nth-child(4) { animation-delay: 2.1s; }
+  .obs-node-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+  }
+  .obs-node-text { display: flex; flex-direction: column; }
+  .obs-node-text strong { font-size: 12px; font-weight: 600; color: #fff; line-height: 1.2; }
+  .obs-node-text span { font-size: 11px; color: rgba(255, 255, 255, 0.5); line-height: 1.2; }
+
+  .obs-hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-block: auto;
+    padding-block: 48px;
+  }
+  .obs-eyebrow-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    backdrop-filter: blur(12px);
+  }
+  .obs-pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #3ddc84;
+    box-shadow: 0 0 10px rgba(61, 220, 132, 0.9);
+    animation: obs-pulse-dot 2.4s ease-in-out infinite;
+  }
+  .obs-hero h1 {
+    max-width: 15ch;
+    margin: 26px 0 0;
+    font-size: clamp(42px, 6.2vw, 78px);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    color: #ffffff;
+    text-wrap: balance;
+  }
+  .obs-hero h1 span {
+    color: #b4bcc2;
+  }
+  .obs-hero-lead {
+    max-width: 52ch;
+    margin: 20px 0 0;
+    color: rgba(255, 255, 255, 0.68);
+    font-size: clamp(16px, 1.3vw, 18px);
+    line-height: 1.58;
+  }
+  .obs-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 30px;
+  }
+
+  .obs-hero-foot {
+    position: relative;
+    z-index: 2;
+    width: min(1240px, 100% - 2 * clamp(16px, 4vw, 48px));
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 24px;
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 12.5px;
+  }
+  .obs-scroll-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .obs-scroll-arrow {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 12px;
+    animation: obs-scroll-bob 2.2s ease-in-out infinite;
+  }
+  .obs-hero-status { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .obs-mini-bar {
+    width: 84px;
+    height: 3px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .obs-mini-bar span {
+    display: block;
+    width: 48%;
+    height: 100%;
+    border-radius: inherit;
+    background: #fff;
+  }
+
+  /* Clientes */
+  .obs-clients {
+    position: relative;
+    z-index: 2;
+    padding-block: 28px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .obs-clients ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .obs-clients a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.56);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 160ms ease;
+  }
+  .obs-clients img { filter: grayscale(1); opacity: 0.72; border-radius: 4px; }
+  .obs-clients a:hover { color: #fff; }
+  .obs-clients a:hover img { opacity: 1; }
+
+  /* Seções */
+  .obs-section {
+    position: relative;
+    z-index: 2;
+    padding-block: clamp(72px, 9vw, 120px);
+    scroll-margin-top: 84px;
+  }
+  .obs-section-head {
+    max-width: 620px;
+    margin: 0 auto 48px;
+    text-align: center;
+  }
+  .obs-section-head-left { margin: 0; text-align: left; }
+  .obs-section-head h2,
+  .obs-plans-head h2 {
+    margin: 0;
+    font-size: clamp(30px, 4vw, 50px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    color: #fff;
+    text-wrap: balance;
+  }
+  .obs-section-head p,
+  .obs-plans-head p {
+    margin: 14px 0 0;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .obs-head-btn { margin-top: 22px; }
+
+  /* Bento 2x2 */
+  .obs-bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .obs-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(12, 12, 14, 0.85) 100%);
+    backdrop-filter: blur(18px);
+    overflow: hidden;
+    transition: border-color 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .obs-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.11),
+      transparent 65%
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+  .obs-card:hover::before { opacity: 1; }
+  .obs-card:hover { border-color: rgba(255, 255, 255, 0.2); }
+  .obs-card > * { position: relative; z-index: 1; }
+
+  /* React Bits-style Scroll Reveal */
+  [data-obs-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-obs-reveal][data-visible="true"] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  .obs-card-wide { grid-column: span 7; }
+  .obs-card-tall { grid-column: span 5; }
+  .obs-card-split { grid-column: span 5; }
+
+  .obs-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .obs-big-stat strong {
+    display: block;
+    font-size: clamp(38px, 4.4vw, 58px);
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: #fff;
+  }
+  .obs-big-stat strong span { font-size: 20px; color: rgba(255, 255, 255, 0.52); }
+  .obs-big-stat > span {
+    display: block;
+    margin-top: 8px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.54);
+  }
+  .obs-orbit-mini svg { width: 200px; height: auto; opacity: 0.9; }
+  .obs-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 26px;
+  }
+  .obs-chip-row span {
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 12px;
+  }
+  .obs-chip-active {
+    background: #fff !important;
+    color: #050506 !important;
+    font-weight: 600;
+  }
+  .obs-card-copy h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+  .obs-card-copy p {
+    margin: 8px 0 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .obs-card-copy-top { margin-bottom: 24px; }
+
+  /* Barras verticais de camadas */
+  .obs-bars-vertical {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+    height: 170px;
+    margin-bottom: 28px;
+  }
+  .obs-vbar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+  }
+  .obs-vbar-track {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    max-width: 16px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .obs-vbar-fill {
+    width: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.25) 100%);
+  }
+  .obs-vbar-col span {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* Mini tiles de créditos */
+  .obs-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .obs-mini-tile {
+    padding: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .obs-mini-tile-hot {
+    border-color: rgba(236, 47, 36, 0.45);
+    background: linear-gradient(180deg, rgba(236, 47, 36, 0.16), rgba(255, 255, 255, 0.03));
+  }
+  .obs-mini-kicker { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+  .obs-mini-tile strong { font-size: 36px; font-weight: 500; line-height: 1; color: #fff; }
+  .obs-mini-sub { font-size: 12px; color: rgba(255, 255, 255, 0.52); }
+
+  /* Gráfico de severidade */
+  .obs-sev-chart {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+    height: 160px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .obs-sev-col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+  }
+  .obs-sev-bar {
+    width: 100%;
+    max-width: 58px;
+    border-radius: 10px 10px 4px 4px;
+  }
+  .obs-sev-crit { background: linear-gradient(180deg, #ff5f57, rgba(255, 95, 87, 0.16)); }
+  .obs-sev-high { background: linear-gradient(180deg, #ff9f43, rgba(255, 159, 67, 0.16)); }
+  .obs-sev-med { background: linear-gradient(180deg, #d8eedc, rgba(216, 238, 220, 0.18)); }
+  .obs-sev-low { background: linear-gradient(180deg, #f3d6b6, rgba(243, 214, 182, 0.18)); }
+  .obs-sev-info { background: linear-gradient(180deg, #d9e8dc, rgba(217, 232, 220, 0.16)); }
+  .obs-sev-col span { font-size: 12px; color: rgba(255, 255, 255, 0.56); }
+
+  /* Fluxo orbital + Dial */
+  .obs-flow-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(28px, 5vw, 64px);
+    align-items: center;
+  }
+  .obs-flow-summary {
+    margin-bottom: 24px;
+  }
+  .obs-flow-kicker {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.52);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .obs-flow-summary strong {
+    display: block;
+    margin-top: 6px;
+    font-size: clamp(36px, 4vw, 52px);
+    font-weight: 500;
+    line-height: 1;
+    color: #fff;
+  }
+  .obs-flow-summary p {
+    margin: 8px 0 0;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 15px;
+  }
+  .obs-flow-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .obs-flow-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+  }
+  .obs-flow-item:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .obs-flow-item[data-active="true"] {
+    border-color: rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .obs-flow-idx {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    flex: none;
+  }
+  .obs-flow-item-copy { display: flex; flex-direction: column; gap: 2px; }
+  .obs-flow-item-copy strong { font-size: 15px; color: #fff; }
+  .obs-flow-item-copy span { font-size: 12.5px; color: rgba(255, 255, 255, 0.54); }
+
+  .obs-dial-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 24px;
+  }
+  .obs-dial {
+    position: relative;
+    width: min(300px, 76vw);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+  .obs-dial-outer {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, rgba(10, 10, 12, 0.7) 68%);
+  }
+  .obs-dial-arc {
+    position: absolute;
+    inset: 18px;
+    border-radius: 9999px;
+    background: conic-gradient(from -45deg, #ffffff 0deg var(--dial-angle), rgba(255, 255, 255, 0.08) var(--dial-angle) 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+    transition: background 380ms ease;
+    filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.25));
+  }
+  .obs-dial-core {
+    position: relative;
+    z-index: 2;
+    width: 152px;
+    height: 152px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #08080a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+  }
+  .obs-dial-core strong { font-size: 18px; font-weight: 600; color: #fff; }
+  .obs-dial-core span { font-size: 12px; color: rgba(255, 255, 255, 0.56); }
+  .obs-dial-desc {
+    max-width: 40ch;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.66);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .obs-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 40px;
+  }
+  .obs-step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 160ms ease;
+  }
+  .obs-step-pill:hover { color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+  .obs-step-pill[aria-selected="true"] {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #050506;
+    font-weight: 600;
+  }
+
+  /* Planos */
+  .obs-plans-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 36px;
+  }
+  .obs-billing {
+    display: inline-flex;
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .obs-billing button {
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .obs-billing button[aria-checked="true"] {
+    background: #ffffff;
+    color: #050506;
+    font-weight: 600;
+  }
+  .obs-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .obs-plan {
+    padding: 26px;
+    border-radius: 22px;
+  }
+  .obs-plan[data-featured="true"] {
+    border-color: rgba(255, 255, 255, 0.36);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(16, 16, 18, 0.92) 100%);
+  }
+  .obs-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .obs-plan h3 { margin: 0; font-size: 20px; font-weight: 600; color: #fff; }
+  .obs-plan-badge {
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .obs-plan-pitch {
+    min-height: 42px;
+    margin: 10px 0 0;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .obs-plan-price {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .obs-plan-price strong {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: #fff;
+  }
+  .obs-plan-price em {
+    font-style: normal;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .obs-plan-price .obs-price-custom { font-size: 21px; }
+  .obs-plan-amount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .obs-plan-sub {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+  .obs-plan ul {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 18px 0 24px;
+    padding: 0;
+    list-style: none;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13.5px;
+  }
+  .obs-plan li { display: flex; align-items: baseline; gap: 8px; }
+  .obs-plan li::before { content: "✓"; color: #fff; font-weight: 700; }
+  .obs-plan-cta { margin-top: auto; width: 100%; }
+
+  /* FAQ */
+  .obs-faq-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(28px, 5vw, 64px);
+    align-items: start;
+  }
+  .obs-faq-list { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .obs-faq-list details { border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .obs-faq-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 64px;
+    padding-block: 14px;
+    color: #fff;
+    font-size: 16.5px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+  .obs-faq-list summary::-webkit-details-marker { display: none; }
+  .obs-faq-plus {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.8);
+    flex: none;
+    transition: transform 180ms ease;
+  }
+  .obs-faq-list details[open] .obs-faq-plus { transform: rotate(45deg); }
+  .obs-faq-list p {
+    margin: 0;
+    padding-bottom: 20px;
+    max-width: 64ch;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* Footer */
+  .obs-footer {
+    position: relative;
+    z-index: 2;
+    padding-block: 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 13px;
+  }
+  .obs-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .obs-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .obs-footer-links a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .obs-footer-links a:hover { color: #fff; }
+
+  @media (max-width: 1120px) {
+    .obs-plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .obs-hero-nodes { display: none; }
+  }
+  @media (max-width: 1023px) {
+    .obs-pill-nav, .obs-header-actions { display: none; }
+    .obs-burger { display: grid; }
+    .obs-card-wide, .obs-card-tall, .obs-card-split { grid-column: span 12; }
+    .obs-flow-grid, .obs-faq-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 639px) {
+    .obs-plans-grid { grid-template-columns: 1fr; }
+    .obs-hero-actions { flex-direction: column; width: 100%; max-width: 320px; }
+    .obs-hero-actions a { width: 100%; }
+    .obs-hero-foot { flex-direction: column; align-items: flex-start; }
+    .obs-hero-status { align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .obs-dial-arc, .obs-faq-plus, .obs-btn-white, .obs-btn-ghost, .obs-btn-white::after, .obs-btn-ghost::after, .obs-card, [data-obs-reveal] { transition: none; }
+    .obs-orb, .obs-node-left, .obs-node-right, .obs-hero-beams span, .obs-pulse, .obs-scroll-arrow { animation: none; }
+    [data-obs-reveal] { opacity: 1; transform: none; }
+  }
+</style>
+
+<script>
+  let cleanupObs: (() => void) | null = null;
+
+  function setupObsidian() {
+    cleanupObs?.();
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    // Mobile drawer
+    const burger = document.querySelector<HTMLButtonElement>("[data-obs-menu]");
+    const drawer = document.querySelector<HTMLElement>("#obs-mobile-drawer");
+    if (burger && drawer) {
+      const close = (retFocus = false) => {
+        drawer.dataset.open = "false";
+        burger.setAttribute("aria-expanded", "false");
+        burger.setAttribute("aria-label", "Abrir menu");
+        if (retFocus) burger.focus();
+      };
+      burger.addEventListener(
+        "click",
+        () => {
+          const open = drawer.dataset.open === "true";
+          if (open) close();
+          else {
+            drawer.dataset.open = "true";
+            burger.setAttribute("aria-expanded", "true");
+            burger.setAttribute("aria-label", "Fechar menu");
+          }
+        },
+        { signal },
+      );
+      drawer.addEventListener(
+        "click",
+        (e) => {
+          if ((e.target as Element).closest("a")) close();
+        },
+        { signal },
+      );
+      document.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key === "Escape" && drawer.dataset.open === "true") close(true);
+        },
+        { signal },
+      );
+    }
+
+    // Dial interativo
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dial-tab]"));
+    const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dial-trigger]"));
+    const ring = document.querySelector<HTMLElement>("[data-dial-ring]");
+    const label = document.querySelector<HTMLElement>("[data-dial-label]");
+    const tag = document.querySelector<HTMLElement>("[data-dial-tag]");
+    const desc = document.querySelector<HTMLElement>("[data-dial-desc]");
+
+    const selectStep = (idx: number, moveFocus = false) => {
+      const tab = tabs[idx];
+      if (!tab) return;
+      tabs.forEach((t, i) => {
+        const active = i === idx;
+        t.setAttribute("aria-selected", String(active));
+        t.tabIndex = active ? 0 : -1;
+      });
+      triggers.forEach((b, i) => {
+        b.dataset.active = String(i === idx);
+      });
+      if (ring) ring.style.setProperty("--dial-angle", `${tab.dataset.angle ?? "90"}deg`);
+      if (label) label.textContent = tab.dataset.label ?? "";
+      if (tag) tag.textContent = tab.dataset.tag ?? "";
+      if (desc) desc.textContent = tab.dataset.desc ?? "";
+      if (moveFocus) tab.focus();
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => selectStep(idx), { signal });
+      tab.addEventListener(
+        "keydown",
+        (e) => {
+          let next = -1;
+          if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = tabs.length - 1;
+          if (next !== -1) {
+            e.preventDefault();
+            selectStep(next, true);
+          }
+        },
+        { signal },
+      );
+    });
+    triggers.forEach((btn) => {
+      btn.addEventListener("click", () => selectStep(Number(btn.dataset.dialTrigger ?? 0)), { signal });
+    });
+
+    // Billing toggle com count-up leve (estilo React Bits CountUp)
+    const billing = document.querySelector<HTMLElement>("[data-obs-billing]");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+    if (billing) {
+      const radios = Array.from(billing.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+      const prices = Array.from(document.querySelectorAll<HTMLElement>("[data-obs-price]"));
+      const notes = Array.from(document.querySelectorAll<HTMLElement>("[data-obs-note]"));
+
+      const animatePrice = (el: HTMLElement, target: number) => {
+        const startVal = Number(el.dataset.current ?? el.dataset.monthly ?? target);
+        el.dataset.current = String(target);
+        if (reduced || startVal === target) {
+          el.textContent = `R$ ${target}`;
+          return;
+        }
+        const t0 = performance.now();
+        const dur = 360;
+        const tick = (now: number) => {
+          const p = Math.min(1, (now - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = `R$ ${Math.round(startVal + (target - startVal) * eased)}`;
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      };
+
+      const setMode = (mode: "monthly" | "annual") => {
+        radios.forEach((r) => {
+          const checked = r.dataset.mode === mode;
+          r.setAttribute("aria-checked", String(checked));
+          r.tabIndex = checked ? 0 : -1;
+        });
+        prices.forEach((el) => {
+          const val = Number(mode === "annual" ? el.dataset.annual : el.dataset.monthly);
+          if (!Number.isNaN(val)) animatePrice(el, val);
+        });
+        notes.forEach((n) => {
+          n.textContent = mode === "annual" ? "/mês no plano anual (−20%)" : "/mês no plano mensal";
+        });
+      };
+
+      radios.forEach((r, i) => {
+        r.addEventListener(
+          "click",
+          () => setMode(r.dataset.mode === "annual" ? "annual" : "monthly"),
+          { signal },
+        );
+        r.addEventListener(
+          "keydown",
+          (e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault();
+              const next = radios[(i + 1) % radios.length]!;
+              next.focus();
+              setMode(next.dataset.mode === "annual" ? "annual" : "monthly");
+            }
+          },
+          { signal },
+        );
+      });
+    }
+
+    // React Bits Spotlight Card (pointer fine only)
+    if (finePointer) {
+      document.querySelectorAll<HTMLElement>("[data-obs-spotlight]").forEach((card) => {
+        card.addEventListener(
+          "pointermove",
+          (e) => {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+            card.style.setProperty("--my", `${e.clientY - r.top}px`);
+          },
+          { passive: true, signal },
+        );
+      });
+    }
+
+    // React Bits Scroll Reveal (IntersectionObserver leve)
+    const reveals = Array.from(document.querySelectorAll<HTMLElement>("[data-obs-reveal]"));
+    if (reduced || !("IntersectionObserver" in window)) {
+      reveals.forEach((el) => {
+        el.dataset.visible = "true";
+      });
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            (entry.target as HTMLElement).dataset.visible = "true";
+            io.unobserve(entry.target);
+          });
+        },
+        { threshold: 0.12 },
+      );
+      reveals.forEach((el, idx) => {
+        el.style.transitionDelay = `${Math.min(idx % 4, 3) * 60}ms`;
+        io.observe(el);
+      });
+      signal.addEventListener("abort", () => io.disconnect());
+    }
+
+    // React Bits Click Spark (canvas leve que dorme quando ocioso)
+    const sparkCanvas = document.querySelector<HTMLCanvasElement>("[data-obs-sparks]");
+    if (!reduced && sparkCanvas) {
+      const ctx = sparkCanvas.getContext("2d");
+      if (ctx) {
+        const resize = () => {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          sparkCanvas.width = window.innerWidth * dpr;
+          sparkCanvas.height = window.innerHeight * dpr;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        resize();
+        window.addEventListener("resize", resize, { passive: true, signal });
+
+        const sparks: Array<{ x: number; y: number; a: number; t0: number }> = [];
+        let raf = 0;
+
+        const render = (now: number) => {
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const s = sparks[i]!;
+            const t = (now - s.t0) / 380;
+            if (t >= 1) {
+              sparks.splice(i, 1);
+              continue;
+            }
+            const ease = 1 - Math.pow(1 - t, 3);
+            const r1 = ease * 28;
+            const r2 = r1 + (1 - t) * 9;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - t) * 0.72})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(s.x + Math.cos(s.a) * r1, s.y + Math.sin(s.a) * r1);
+            ctx.lineTo(s.x + Math.cos(s.a) * r2, s.y + Math.sin(s.a) * r2);
+            ctx.stroke();
+          }
+          raf = sparks.length ? requestAnimationFrame(render) : 0;
+        };
+
+        window.addEventListener(
+          "pointerdown",
+          (e) => {
+            const now = performance.now();
+            for (let i = 0; i < 7; i++) {
+              sparks.push({ x: e.clientX, y: e.clientY, a: (Math.PI * 2 * i) / 7 + Math.random() * 0.25, t0: now });
+            }
+            if (!raf) raf = requestAnimationFrame(render);
+          },
+          { passive: true, signal },
+        );
+        signal.addEventListener("abort", () => cancelAnimationFrame(raf));
+      }
+    }
+
+    cleanupObs = () => ac.abort();
+  }
+
+  document.addEventListener("astro:page-load", setupObsidian);
+</script>

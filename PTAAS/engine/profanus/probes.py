@@ -127,11 +127,12 @@ def _cand(title: str, cwe: list[str], severity: str, unit, payload: str, ev: dic
 
 def _snap(ctx, unit, kind: str, payload: str, resp: dict, why: str = "") -> dict:
     """Guarda a resposta no run e devolve a evidencia com os dois nomes que os portoes leem."""
+    from .contract import redact_text, redact_url
     tag = hashlib.sha256((unit.key() + payload).encode()).hexdigest()[:12]
     ev = _ev(ctx, "e3-%s-%s.json" % (kind, tag),
-             {"url": unit.endpoint, "param": unit.param, "payload": payload,
+             {"url": redact_url(unit.endpoint), "param": unit.param, "payload": redact_text(payload),
               "status": resp.get("status"), "sha": resp.get("sha"), "len": resp.get("len"),
-              "why": why, "excerpt": (resp.get("text") or "")[:1500]})
+              "why": redact_text(why), "excerpt": redact_text((resp.get("text") or "")[:1500])})
     return dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path"))
 
 

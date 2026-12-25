@@ -46,10 +46,11 @@ def _write(state: str, extra: "dict | None" = None) -> None:
     if extra:
         body.update(extra)
     try:
+        import tempfile
         d = os.path.dirname(p)
-        os.makedirs(d, exist_ok=True)
-        tmp = p + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".live-", suffix=".tmp", dir=d)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(body, f, ensure_ascii=False)
         os.replace(tmp, p)      # o leitor nunca ve um ficheiro pela metade
     except OSError:

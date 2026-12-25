@@ -23,6 +23,10 @@ interface ActivePixCharge {
 
 const POLL_INTERVAL_MS = 4000;
 const PENDING_CHARGE_STORAGE_KEY = "profanus:pending_pix_charge_v1";
+const CUSTOM_CREDIT_MIN = 10;
+const CUSTOM_CREDIT_MAX = 10_000;
+const CUSTOM_CREDIT_UNIT_CENTS = 100;
+const CUSTOM_PRESETS = [25, 100, 250, 1000] as const;
 
 function isChargeExpired(expiresAt: string | null): boolean {
   if (!expiresAt) return false;
@@ -160,6 +164,7 @@ export function PixCheckout({
 }) {
   const router = useRouter();
   const [creatingCode, setCreatingCode] = useState<string | null>(null);
+  const [customCreditsInput, setCustomCreditsInput] = useState("100");
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -328,6 +333,50 @@ export function PixCheckout({
     }
   }
 
+  async function handleCreateCustomPix(rawCredits: number) {
+    if (
+      !Number.isInteger(rawCredits) ||
+      rawCredits < CUSTOM_CREDIT_MIN ||
+      rawCredits > CUSTOM_CREDIT_MAX
+    ) {
+      setError(
+        `Informe entre ${CUSTOM_CREDIT_MIN} e ${CUSTOM_CREDIT_MAX.toLocaleString("pt-BR")} créditos inteiros.`,
+      );
+      return;
+    }
+
+    setError(null);
+    setCopied(false);
+    setCreatingCode("custom");
+    try {
+      const res = await fetch("/api/credits/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...csrfHeaders(),
+        },
+        body: JSON.stringify({ customCredits: rawCredits }),
+      });
+      const body = (await res.json().catch(() => null)) as unknown;
+      if (!res.ok) {
+        setError(
+          readErrorMessage(
+            body,
+            "Não foi possível gerar a cobrança Pix avulsa. Tente novamente.",
+          ),
+        );
+        return;
+      }
+      const created = body as ActivePixCharge;
+      setCharge({ ...created, status: "pending" });
+    } catch {
+      setError("Falha de rede ao gerar cobrança Pix avulsa. Tente novamente.");
+    } finally {
+      setCreatingCode(null);
+    }
+  }
+
   async function handleCopyCode() {
     if (!charge?.brCode) return;
     try {
@@ -348,23 +397,25 @@ export function PixCheckout({
     );
   }
 
+  const packPackages = packages.filter((pkg) => pkg.kind === "pack");
+  const planPackages = packages.filter((pkg) => pkg.kind === "plan");
+  const parsedCustomCredits = Number.parseInt(customCreditsInput, 10);
+  const customCreditsValid =
+    Number.isInteger(parsedCustomCredits) &&
+    parsedCustomCredits >= CUSTOM_CREDIT_MIN &&
+    parsedCustomCredits <= CUSTOM_CREDIT_MAX &&
+    /^\d+$/.test(customCreditsInput.trim());
+  const customAmountCents = customCreditsValid
+    ? parsedCustomCredits * CUSTOM_CREDIT_UNIT_CENTS
+    : 0;
   const expiresLabel = charge ? formatTime(charge.expiresAt) : null;
 
-  return (
-    <div className="mt-4 space-y-5">
-      {error && (
-        <div
-          role="alert"
-          className="border border-ember bg-void-950 px-4 py-3 font-mono text-micro text-ember-text"
-        >
-          {error}
-        </div>
-      )}
-
+  function renderPackageGrid(items: CreditPackageRow[]) {
+    return (
       <div className="grid gap-4 md:grid-cols-3">
-        {packages.map((pkg) => {
+        {items.map((pkg) => {
           const totalCredits = pkg.credits + pkg.bonusCredits;
-          const isFeatured = pkg.code === "continuo";
+          const isFeatured = pkg.code === "continuo" || pkg.code === "p200";
           const isCreating = creatingCode === pkg.code;
           return (
             <div
@@ -380,9 +431,14 @@ export function PixCheckout({
                   <h3 className="font-mono text-micro uppercase text-alabaster-300">
                     {pkg.name}
                   </h3>
-                  {isFeatured && (
+                  {pkg.code === "continuo" && (
                     <span className="border border-ember/60 px-1.5 py-0.5 font-mono text-[10px] uppercase text-ember-text">
                       recomendado
+                    </span>
+                  )}
+                  {pkg.bonusCredits > 0 && pkg.kind === "pack" && (
+                    <span className="border border-ember/60 px-1.5 py-0.5 font-mono text-[10px] uppercase text-ember-text">
+                      +{pkg.bonusCredits} bônus
                     </span>
                   )}
                 </div>
@@ -417,6 +473,140 @@ export function PixCheckout({
           );
         })}
       </div>
+    );
+  }
+
+  return (
+    <div className="mt-5 space-y-8">
+      {error && (
+        <div
+          role="alert"
+          className="border border-ember bg-void-950 px-4 py-3 font-mono text-micro text-ember-text"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Créditos avulsos (pacotes + quantidade livre) */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-void-700 pb-2">
+          <h3 className="font-mono text-micro uppercase text-alabaster-100">
+            Créditos avulsos
+          </h3>
+          <span className="font-mono text-micro text-alabaster-400">
+            Sem assinatura · 1 crédito = R$ 1,00 na recarga livre
+          </span>
+        </div>
+
+        {packPackages.length > 0 && renderPackageGrid(packPackages)}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleCreateCustomPix(parsedCustomCredits);
+          }}
+          className="border border-void-700 bg-void-950 p-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-3">
+              <div>
+                <label
+                  htmlFor="custom-credits-amount"
+                  className="block font-mono text-micro uppercase text-alabaster-200"
+                >
+                  Quantidade personalizada
+                </label>
+                <p className="mt-1 text-micro text-alabaster-400">
+                  Escolha entre {CUSTOM_CREDIT_MIN} e{" "}
+                  {CUSTOM_CREDIT_MAX.toLocaleString("pt-BR")} créditos avulsos
+                  para adicionar agora.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex h-10 w-40 items-stretch border border-line-ui bg-void-900 transition-colors focus-within:border-ember-hot hover-fine:border-text-meta">
+                  <input
+                    id="custom-credits-amount"
+                    type="number"
+                    inputMode="numeric"
+                    min={CUSTOM_CREDIT_MIN}
+                    max={CUSTOM_CREDIT_MAX}
+                    step={1}
+                    value={customCreditsInput}
+                    onChange={(e) => {
+                      setCustomCreditsInput(e.target.value);
+                      setError(null);
+                    }}
+                    className="w-full min-w-0 bg-transparent px-3 font-mono text-body tabular-nums text-alabaster-100 focus:outline-none"
+                  />
+                  <span className="flex shrink-0 items-center border-l border-void-700 bg-void-850 px-2.5 font-mono text-micro text-alabaster-400">
+                    créd.
+                  </span>
+                </div>
+
+                {CUSTOM_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setCustomCreditsInput(String(preset));
+                      setError(null);
+                    }}
+                    className={`h-10 cursor-pointer border px-3 font-mono text-micro tabular-nums transition-colors ${
+                      parsedCustomCredits === preset
+                        ? "border-ember bg-ember-wash text-alabaster-100"
+                        : "border-void-700 bg-void-900 text-alabaster-300 hover-fine:border-line-ui hover-fine:text-alabaster-100"
+                    }`}
+                  >
+                    +{preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-start gap-3 sm:items-end">
+              <div className="text-left sm:text-right">
+                <p className="font-mono text-micro uppercase text-alabaster-400">
+                  Total avulso
+                </p>
+                <p className="mt-1 font-display text-h2 tabular-nums text-alabaster-100">
+                  {customCreditsValid ? formatBrl(customAmountCents) : "—"}
+                </p>
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                loading={creatingCode === "custom"}
+                disabled={
+                  !gatewayEnabled ||
+                  creatingCode !== null ||
+                  !customCreditsValid
+                }
+              >
+                {creatingCode === "custom"
+                  ? "Gerando Pix..."
+                  : "Gerar Pix avulso"}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      {/* Planos mensais */}
+      {planPackages.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-void-700 pb-2">
+            <h3 className="font-mono text-micro uppercase text-alabaster-100">
+              Planos mensais
+            </h3>
+            <span className="font-mono text-micro text-alabaster-400">
+              Maior volume de créditos com melhor custo por crédito
+            </span>
+          </div>
+          {renderPackageGrid(planPackages)}
+        </div>
+      )}
 
       {!gatewayEnabled && (
         <p className="font-mono text-micro text-alabaster-400">
@@ -565,7 +755,11 @@ export function PixCheckout({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => handleCreatePix(charge.packageCode)}
+                onClick={() =>
+                  charge.packageCode === "custom"
+                    ? handleCreateCustomPix(charge.creditsGranted)
+                    : handleCreatePix(charge.packageCode)
+                }
               >
                 Gerar novo Pix
               </Button>

@@ -118,15 +118,27 @@ class BrowserUnavailable(Exception):
     """
 
 
-def _bwrap_prefix(profile_dir: str, share_net: bool, fixture_dir: str = "") -> list[str]:
-    """Isolamento do chromium local: fs so de leitura (menos o perfil), sem rede propria
-    (salvo `share_net`, so para o laboratorio em loopback), uid nao-root dentro."""
+def _bwrap_prefix(profile_dir: str, share_net: bool, fixture_dir: str = "",
+                  binary: str = "") -> list[str]:
+    """Isolamento do chromium local: binds minimos de runtime (sem `--ro-bind / /`),
+    sem rede propria (salvo `share_net`, so para o laboratorio em loopback), uid nao-root."""
     bwrap = shutil.which("bwrap")
     if not bwrap:
         raise BrowserUnavailable("bwrap indisponivel: sem isolamento nao ha browser local")
     argv = [bwrap, "--unshare-user", "--uid", "1000", "--gid", "1000", "--unshare-pid",
             "--unshare-ipc", "--unshare-uts", "--die-with-parent",
-            "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+            "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+    # Binds minimos de sistema para o Chromium arrancar sem expor o home/etc do host.
+    for path in ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc/ssl",
+                 "/etc/ca-certificates", "/etc/fonts", "/etc/alternatives",
+                 "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf", "/etc/ld.so.cache"):
+        if os.path.exists(path):
+            argv += ["--ro-bind", path, path]
+    if binary:
+        bdir = os.path.dirname(os.path.realpath(binary))
+        if bdir and not any(bdir == p or bdir.startswith(p + "/")
+                            for p in ("/usr", "/lib", "/lib64", "/bin", "/sbin")):
+            argv += ["--ro-bind", bdir, bdir]
     if fixture_dir:                                    # o /tmp novo esconderia as fixtures
         argv += ["--ro-bind", fixture_dir, fixture_dir]
     argv += ["--bind", profile_dir, profile_dir, "--setenv", "HOME", profile_dir]
@@ -141,33 +153,35 @@ def local_argv(binary: str, url: str, budget_ms: int, profile_dir: str,
 
     O unico http(s) local e o laboratorio em loopback, e so SEM escopo vinculado (bench e
     testes; num run com escopo nao ha chromium local); qualquer outro URL e recusado.
-    `file:`/`data:` tambem so existem sem escopo: com bind, o browser e sempre remoto.
+    `file:`/`data:` so existem sem escopo ativo nem bind.
     """
     if url.startswith("-"):
         raise BrowserUnavailable("URL de browser nao pode comecar por '-': " + url[:80])
-    scheme = (urlsplit(url).scheme or "").lower()
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
     sc = scope if scope is not None else scope_mod.active()
     if scheme in ("http", "https") and not scope_mod.method_allowed(sc, "GET"):
         raise BrowserUnavailable("metodo GET fora do scope")
     if sc is not None and not scope_mod.url_allowed(sc, url):
         raise BrowserUnavailable("url excluida pelo escopo: " + url[:80])
     bound = netguard.bound() is not None
+    has_scope = bound or (sc is not None)
     fixture_dir = ""
     if scheme in ("file", "data"):
-        if bound:
-            raise BrowserUnavailable("file:/data: so sem escopo vinculado: " + url[:80])
+        if has_scope:
+            raise BrowserUnavailable("file:/data: so sem escopo ativo: " + url[:80])
         share = False
         if scheme == "file":
-            fixture_dir = os.path.dirname(urlsplit(url).path) or ""
+            fixture_dir = os.path.dirname(parts.path) or ""
             if not os.path.isdir(fixture_dir):
                 fixture_dir = ""
-    elif (scheme in ("http", "https") and not bound
-          and (urlsplit(url).hostname or "") in ("127.0.0.1", "localhost", "::1")):
+    elif (scheme in ("http", "https") and not has_scope
+          and (parts.hostname or "") in ("127.0.0.1", "localhost", "::1")):
         share = True
     else:
         raise BrowserUnavailable("chromium local so corre contra file:/data: (ou o lab em "
                                  "loopback sem escopo): " + url[:80])
-    return _bwrap_prefix(profile_dir, share, fixture_dir) + _argv(binary, url, budget_ms, profile_dir)
+    return _bwrap_prefix(profile_dir, share, fixture_dir, binary) + _argv(binary, url, budget_ms, profile_dir)
 
 
 def dom(url: str, timeout: int = 30, budget_ms: int = 3000,
@@ -195,10 +209,13 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000,
             # No tisme: um `timeout` do lado de la mata o chrome mesmo que o ssh caia —
             # senao o processo fica orfao a queimar um nucleo para sempre.
             _remote_url(url, sc)
-            inner = " ".join(shlex.quote(a) for a in _argv(remote_bin(), url, budget_ms,
-                                                           profile_dir))
-            cmd = ("timeout -s KILL %d %s; rm -rf %s" % (int(timeout), inner,
-                                                          shlex.quote(profile_dir)))
+            cmd = ("umask 077; d=$(mktemp -d /tmp/profanus-chrome-XXXXXX); "
+                   "trap 'rm -rf -- \"$d\"' EXIT; "
+                   "timeout -s KILL %d %s --user-data-dir=\"$d\" --virtual-time-budget=%d --dump-dom %s"
+                   % (int(timeout),
+                      " ".join(shlex.quote(a) for a in (remote_bin(), *FLAGS)),
+                      int(budget_ms),
+                      shlex.quote(url)))
             rc, raw = tisme.run(cmd, timeout=timeout + 15, egress="target")
             out = raw or ""
             err = ""
@@ -224,17 +241,18 @@ def dom(url: str, timeout: int = 30, budget_ms: int = 3000,
     return out, (200 if ok else 0), secs, ("" if ok else (err or "sem DOM (codigo %s)" % code))
 
 
-def kill_strays(timeout: int = 20) -> int:
-    """Mata chromes orfaos com o nosso prefixo de perfil. Devolve quantos matou."""
+def kill_strays(timeout: int = 20, prefix: str = "") -> int:
+    """Mata chromes orfaos com o prefixo especificado (ex.: do proprio run)."""
+    pat = prefix.strip() or "profanus-chrome-"
     killed = 0
     try:
-        p = subprocess.run(["pkill", "-f", "profanus-chrome-"], capture_output=True, timeout=timeout)
+        p = subprocess.run(["pkill", "-f", pat], capture_output=True, timeout=timeout)
         killed += 0 if p.returncode else 1
     except Exception:                                  # noqa: BLE001
         pass
-    if where() == "tisme" and not tisme.OFFLINE:
+    if prefix and where() == "tisme" and not tisme.OFFLINE:
         try:
-            tisme.run("pkill -f profanus-chrome- >/dev/null 2>&1; true", timeout=timeout)
+            tisme.run("pkill -f " + shlex.quote(pat) + " >/dev/null 2>&1; true", timeout=timeout)
             killed += 1
         except Exception:                              # noqa: BLE001
             pass

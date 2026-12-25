@@ -173,15 +173,17 @@ test('token vai hasheado para o banco e a senha nova usa o hash do registro', { 
     ultimo = null;
     await pedir(req({ email }));
     const token = tokenDoEmail();
-    const { db } = await import('../db/client.ts');
+    const { withTenant } = await import('../db/client.ts');
     const { users } = await import('../db/schema.ts');
     const { eq, sql } = await import('drizzle-orm');
     const { createHash } = await import('node:crypto');
     const { verifyPassword } = await import('../lib/auth.ts');
 
-    const linhas = await db.execute(sql`
-      select encode(pr.token_hash, 'hex') as h, pr.expires_at, pr.used_at
-      from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`);
+    const linhas = await withTenant(orgId, (tx) =>
+      tx.execute(sql`
+        select encode(pr.token_hash, 'hex') as h, pr.expires_at, pr.used_at
+        from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`),
+    );
     const linha = linhas.rows[0] as { h: string; expires_at: Date; used_at: Date | null };
     assert.equal(linha.h, createHash('sha256').update(token).digest('hex'), 'so o sha256 fica no banco');
     assert.notEqual(linha.h, token);
@@ -190,11 +192,15 @@ test('token vai hasheado para o banco e a senha nova usa o hash do registro', { 
 
     const senha = 'Nova-Senha-2026-forte';
     assert.equal((await confirmar(req({ token, password: senha }))).status, 200);
-    const [u] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.email, email));
+    const [u] = await withTenant(orgId, (tx) =>
+      tx.select({ h: users.passwordHash }).from(users).where(eq(users.email, email)),
+    );
     assert.ok(u && u.h !== 'antigo' && (await verifyPassword(u.h, senha)), 'senha gravada com o hash de lib/auth');
 
-    const depois = await db.execute(sql`
-      select used_at from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`);
+    const depois = await withTenant(orgId, (tx) =>
+      tx.execute(sql`
+        select used_at from password_resets pr join users u on u.id = pr.user_id where u.email = ${email}`),
+    );
     assert.ok((depois.rows[0] as { used_at: Date | null }).used_at, 'token invalidado ao usar');
   } finally {
     await apagar(orgId);
@@ -207,16 +213,20 @@ test('token expirado e recusado e a senha nao muda', { skip: !HAS_DB }, async ()
     ultimo = null;
     await pedir(req({ email }));
     const token = tokenDoEmail();
-    const { db } = await import('../db/client.ts');
+    const { withTenant } = await import('../db/client.ts');
     const { users } = await import('../db/schema.ts');
     const { eq, sql } = await import('drizzle-orm');
-    await db.execute(sql`
-      update password_resets set expires_at = now() - interval '1 minute'
-      where user_id = (select id from users where email = ${email})`);
+    await withTenant(orgId, (tx) =>
+      tx.execute(sql`
+        update password_resets set expires_at = now() - interval '1 minute'
+        where user_id = (select id from users where email = ${email})`),
+    );
 
     const r = await confirmar(req({ token, password: 'Nova-Senha-2026-forte' }));
     assert.equal(r.status, 400, 'token vencido nao serve');
-    const [u] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.email, email));
+    const [u] = await withTenant(orgId, (tx) =>
+      tx.select({ h: users.passwordHash }).from(users).where(eq(users.email, email)),
+    );
     assert.equal(u?.h, 'antigo');
   } finally {
     await apagar(orgId);
@@ -226,18 +236,22 @@ test('token expirado e recusado e a senha nao muda', { skip: !HAS_DB }, async ()
 test('novo pedido invalida o link anterior; confirmar revoga as sessoes do usuario', { skip: !HAS_DB }, async () => {
   const { orgId, email } = await criarConta();
   try {
-    const { db } = await import('../db/client.ts');
+    const { withTenant } = await import('../db/client.ts');
     const { sessions, users } = await import('../db/schema.ts');
     const { eq, isNull, and } = await import('drizzle-orm');
-    const [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    const [u] = await withTenant(orgId, (tx) =>
+      tx.select({ id: users.id }).from(users).where(eq(users.email, email)),
+    );
     assert.ok(u);
     const em1h = new Date(Date.now() + 3_600_000);
-    await db.insert(sessions).values({
-      userId: u.id,
-      tokenHash: Buffer.from(randomUUID().replace(/-/g, ''), 'hex'),
-      expiresAt: em1h,
-      absoluteExpiresAt: em1h,
-    });
+    await withTenant(orgId, (tx) =>
+      tx.insert(sessions).values({
+        userId: u.id,
+        tokenHash: Buffer.from(randomUUID().replace(/-/g, ''), 'hex'),
+        expiresAt: em1h,
+        absoluteExpiresAt: em1h,
+      }),
+    );
 
     ultimo = null;
     await pedir(req({ email }));
@@ -249,10 +263,12 @@ test('novo pedido invalida o link anterior; confirmar revoga as sessoes do usuar
     assert.equal((await confirmar(req({ token: primeiro, password: 'Nova-Senha-2026-forte' }))).status, 400);
 
     assert.equal((await confirmar(req({ token: segundo, password: 'Nova-Senha-2026-forte' }))).status, 200);
-    const vivas = await db
-      .select({ id: sessions.id })
-      .from(sessions)
-      .where(and(eq(sessions.userId, u.id), isNull(sessions.revokedAt)));
+    const vivas = await withTenant(orgId, (tx) =>
+      tx
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(and(eq(sessions.userId, u.id), isNull(sessions.revokedAt))),
+    );
     assert.equal(vivas.length, 0, 'nenhuma sessao sobrevive a redefinicao');
   } finally {
     await apagar(orgId);

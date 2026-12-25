@@ -76,23 +76,27 @@ export async function GET(request: Request) {
         });
   if (!rl.ok) return rateLimitExceededResponse(rl.resetAt);
 
-  const rows = await withTenant(auth.orgId, async (tx) =>
-    tx
-      .select({
-        id: apiKeys.id,
-        name: apiKeys.name,
-        prefix: apiKeys.prefix,
-        scopes: apiKeys.scopes,
-        createdAt: apiKeys.createdAt,
-        lastUsedAt: apiKeys.lastUsedAt,
-        expiresAt: apiKeys.expiresAt,
-        revokedAt: apiKeys.revokedAt,
-      })
-      .from(apiKeys)
-      .orderBy(desc(apiKeys.createdAt)),
-  );
+  try {
+    const rows = await withTenant(auth.orgId, async (tx) =>
+      tx
+        .select({
+          id: apiKeys.id,
+          name: apiKeys.name,
+          prefix: apiKeys.prefix,
+          scopes: apiKeys.scopes,
+          createdAt: apiKeys.createdAt,
+          lastUsedAt: apiKeys.lastUsedAt,
+          expiresAt: apiKeys.expiresAt,
+          revokedAt: apiKeys.revokedAt,
+        })
+        .from(apiKeys)
+        .orderBy(desc(apiKeys.createdAt)),
+    );
 
-  return NextResponse.json({ apiKeys: rows.map(shapeKey) }, { status: 200, headers: NO_STORE });
+    return NextResponse.json({ apiKeys: rows.map(shapeKey) }, { status: 200, headers: NO_STORE });
+  } catch {
+    return internalError();
+  }
 }
 
 export async function POST(request: Request) {

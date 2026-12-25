@@ -86,6 +86,34 @@ def fetch(request: dict[str, Any], http: Callable | None = None,
                 "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
                 "len": 0, "elapsed": 0.0}
     url = str(request.get("url") or "")
+    if sc is not None:
+        try:
+            parts = urllib.parse.urlsplit(url)
+            scheme = (parts.scheme or "").lower()
+            host = (parts.hostname or "").lower()
+            port = parts.port or (443 if scheme == "https" else 80)
+        except ValueError:
+            scheme, host, port = "", "", 0
+        if scheme not in ("http", "https") or not host:
+            return {"status": 0, "headers": {}, "body": b"", "cookies": [],
+                    "error": "esquema ou host invalido: " + url[:80],
+                    "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                    "len": 0, "elapsed": 0.0}
+        if not scope_mod.host_allowed(sc, host):
+            return {"status": 0, "headers": {}, "body": b"", "cookies": [],
+                    "error": "host fora do scope: " + host,
+                    "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                    "len": 0, "elapsed": 0.0}
+        if sc.get("ports") and port not in sc["ports"]:
+            return {"status": 0, "headers": {}, "body": b"", "cookies": [],
+                    "error": "porta fora do scope: %d" % port,
+                    "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                    "len": 0, "elapsed": 0.0}
+        if not scope_mod.url_allowed(sc, url):
+            return {"status": 0, "headers": {}, "body": b"", "cookies": [],
+                    "error": "url excluida pelo scope: " + url[:80],
+                    "sha": hashlib.sha256(b"").hexdigest()[:16], "excerpt": "",
+                    "len": 0, "elapsed": 0.0}
     origin = request.get("origin")
     hdrs = request.get("headers") or {}
     if not origin:
@@ -198,13 +226,24 @@ def _v_marker_echo(expect: dict, resp: dict) -> tuple[bool, str]:
     return True, "marcador ecoado" + (" sem escape" if expect.get("raw") else "")
 
 
+MAX_REGEX_LEN = 200
+
+
+def _safe_search(pattern: str, text: str, flags: int = 0):
+    if not pattern or len(pattern) > MAX_REGEX_LEN:
+        return None
+    return re.search(pattern, text, flags)
+
+
 def _v_header_regex(expect: dict, resp: dict) -> tuple[bool, str]:
     name = str(expect.get("header") or "").lower()
     got = resp["headers"].get(name, "")
     pattern = str(expect.get("regex") or "")
     if not got:
         return False, "header ausente: " + name
-    m = re.search(pattern, got)
+    if len(pattern) > MAX_REGEX_LEN:
+        return False, "regex muito longa"
+    m = _safe_search(pattern, got)
     return bool(m), name + "=" + got[:80]
 
 
@@ -227,7 +266,7 @@ def _v_header_weak(expect: dict, resp: dict) -> tuple[bool, str]:
     if not got:
         return True, "header ausente: " + name
     pattern = str(expect.get("regex") or "")
-    if pattern and re.search(pattern, got):
+    if pattern and _safe_search(pattern, got):
         return True, name + "=" + got[:80]
     return False, name + "=" + got[:80]
 
@@ -305,10 +344,10 @@ def _v_verbatim(expect: dict, resp: dict, other: dict | None = None, base: dict 
 
 def _v_error_signature(expect: dict, resp: dict, other: dict | None = None, base: dict | None = None) -> tuple[bool, str]:
     """Assinatura de erro de SGBD no corpo. O controlo benigno nao a pode ter."""
-    pats = list(expect.get("patterns") or DB_ERRORS)
-    text = _text(resp)
+    pats = list(expect.get("patterns") or DB_ERRORS)[:25]
+    text = _text(resp)[:50_000]
     for p in pats:
-        m = re.search(p, text, re.I)
+        m = _safe_search(str(p), text, re.I)
         if m:
             return True, "erro de SGBD: " + " ".join(m.group(0).split())[:60]
     return False, "sem assinatura de erro de SGBD"

@@ -40,6 +40,13 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 # PROFANUS_ADMIN_DATABASE_URL: fallback = credencial real do container de dev
 # (superuser profanus, BD profanus, porta 5433) — confirmada pelo dono em 29/11/2026.
 ADMIN_URL="${PROFANUS_ADMIN_DATABASE_URL:-postgres://profanus:profanus@127.0.0.1:5433/profanus}"
+case "$ADMIN_URL" in
+  *@127.0.0.1:*|*@localhost:*) : ;;
+  *)
+    echo "!! ADMIN_URL nao e local (127.0.0.1/localhost) — a recusar grants/delete fora de dev"
+    exit 1
+    ;;
+esac
 # Rasto do próprio run: a org criada aqui sai no fim (abort incluído). Por cascata
 # saem o utilizador, o ativo, os runs e os achados. Só apaga a org deste run
 # (ORG), nunca outras. Também para o servidor de produção da porta 3200.
@@ -113,14 +120,14 @@ python3 $APP/scripts/e2e-payload.py $OUT/run $ORG "$APIRUN" $OUT/payload.json > 
 RUNID=$(awk '{print $1}' $OUT/payload.txt); NFIND=$(awk '{print $2}' $OUT/payload.txt)
 echo "     run=$RUNID achados=$NFIND"
 TS=$(date +%s)
-SIG=$(python3 -c "import hmac,hashlib,sys;print(hmac.new(b'$SECRET', ('%s.'%$TS).encode()+open('$OUT/payload.json','rb').read(), hashlib.sha256).hexdigest())")
+SIG=$(E2E_SEC="$SECRET" E2E_TS="$TS" python3 -c "import hmac,hashlib,os,sys;print(hmac.new(os.environ['E2E_SEC'].encode(), (os.environ['E2E_TS']+'.').encode()+open(sys.argv[1],'rb').read(), hashlib.sha256).hexdigest())" "$OUT/payload.json")
 chk "callback HMAC" "$(code -X POST -H 'Content-Type: application/json' -H "x-prof-ts: $TS" -H "x-prof-sig: $SIG" --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "200"
 TS2=$(date +%s)
-SIG2=$(python3 -c "import hmac,hashlib;print(hmac.new(b'$SECRET', ('%s.'%$TS2).encode()+open('$OUT/payload.json','rb').read(), hashlib.sha256).hexdigest())")
+SIG2=$(E2E_SEC="$SECRET" E2E_TS="$TS2" python3 -c "import hmac,hashlib,os,sys;print(hmac.new(os.environ['E2E_SEC'].encode(), (os.environ['E2E_TS']+'.').encode()+open(sys.argv[1],'rb').read(), hashlib.sha256).hexdigest())" "$OUT/payload.json")
 chk "callback idempotente (assinatura nova)" "$(code -X POST -H 'Content-Type: application/json' -H "x-prof-ts: $TS2" -H "x-prof-sig: $SIG2" --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "200"
 chk "replay do mesmo ts" "$(code -X POST -H 'Content-Type: application/json' -H "x-prof-ts: $TS2" -H "x-prof-sig: $SIG2" --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "401"
 chk "callback sem assinatura" "$(code -X POST -H 'Content-Type: application/json' --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "401"
-chk "HMAC expirado" "$(python3 -c "import hmac,hashlib;t=$TS-900;print(hmac.new(b'$SECRET', ('%s.'%t).encode()+open('$OUT/payload.json','rb').read(), hashlib.sha256).hexdigest())" > $OUT/oldsig; code -X POST -H 'Content-Type: application/json' -H "x-prof-ts: $((TS-900))" -H "x-prof-sig: $(cat $OUT/oldsig)" --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "401"
+chk "HMAC expirado" "$(E2E_SEC="$SECRET" E2E_TS="$((TS-900))" python3 -c "import hmac,hashlib,os,sys;print(hmac.new(os.environ['E2E_SEC'].encode(), (os.environ['E2E_TS']+'.').encode()+open(sys.argv[1],'rb').read(), hashlib.sha256).hexdigest())" "$OUT/payload.json" > $OUT/oldsig; code -X POST -H 'Content-Type: application/json' -H "x-prof-ts: $((TS-900))" -H "x-prof-sig: $(cat $OUT/oldsig)" --data-binary @$OUT/payload.json $B/api/internal/run-callback)" "401"
 
 chk "achados na BD" "$(psql "$DATABASE_URL" -tAc "select count(*) from findings where org_id='$ORG'")" "$NFIND"
 chk "um só run" "$(psql "$DATABASE_URL" -tAc "select count(*) from runs where org_id='$ORG'")" "1"

@@ -24,7 +24,7 @@ BEGIN
     'users','assets','subscriptions','runs','findings','audit_log',
     'api_keys','phases','evidence','idempotency_keys',
     'credit_wallets','credit_transactions','credit_reservations','credit_payments',
-    'authorizations','consents'
+    'authorizations','consents','reports','deliveries','run_requests'
   ]
   LOOP
     IF to_regclass(t) IS NULL THEN
@@ -52,27 +52,7 @@ CREATE POLICY coverage_tenant_isolation ON coverage
 --   org; quem a lê tem de o fazer por hash (índice único) e nunca por id sequencial.
 -- orgs/plans/rate_limits: globais por desenho. credit_packages/credit_costs: idem (config viva).
 
--- users: a autenticação procura por e-mail ANTES de existir org (sem app.org_id).
--- Sem esta política permissiva, o FORCE RLS faz o login devolver sempre "credenciais inválidas".
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
-    WHERE c.relname = 'users' AND p.polname = 'users_auth_lookup'
-  ) THEN
-    CREATE POLICY users_auth_lookup ON users FOR SELECT USING (app_org_id() IS NULL);
-  END IF;
-END $$;
-
--- api_keys: a chave é procurada pelo hash ANTES de se conhecer a org (é isso que a revela).
--- Só SELECT fica aberto quando não há org; escrita/rotação/revogação passam por
--- withTenant(orgId) e ficam presas à policy de tenant.
-DO $$
-BEGIN
-  IF to_regclass('api_keys') IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
-    WHERE c.relname = 'api_keys' AND p.polname = 'api_keys_auth_lookup'
-  ) THEN
-    CREATE POLICY api_keys_auth_lookup ON api_keys FOR SELECT USING (app_org_id() IS NULL);
-  END IF;
-END $$;
+-- users e api_keys: lookup antes de haver org é feito por funções SECURITY DEFINER
+-- estreitas (0021_security_hardening.sql). Policies fail-open antigas são removidas.
+DROP POLICY IF EXISTS users_auth_lookup ON users;
+DROP POLICY IF EXISTS api_keys_auth_lookup ON api_keys;

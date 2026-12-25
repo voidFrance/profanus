@@ -36,7 +36,7 @@ _BOUND: dict[str, Any] | None = None
 
 _NETS = tuple(ipaddress.ip_network(n) for n in (
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
-    "172.16.0.0/12", "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15",
+    "172.16.0.0/12", "192.0.0.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15",
     "224.0.0.0/4", "240.0.0.0/4",
     "::/128", "::1/128", "64:ff9b::/96", "100::/64", "2001:db8::/32", "2002::/16",
     "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
@@ -197,12 +197,16 @@ def resolve_public(host: str, port: int) -> str:
 
 def assert_public_url(url: str) -> str:
     """Levanta SsrfBlocked se a URL aponta para rede interna. Devolve o IP."""
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+        port = parts.port or DEFAULT_PORTS.get(parts.scheme, 0)
+    except ValueError as exc:
+        raise SsrfBlocked("esquema ou porta invalida: " + url) from exc
     if parts.scheme not in DEFAULT_PORTS or not parts.hostname:
         raise SsrfBlocked("esquema ou host invalido: " + url)
     if _BOUND is None and os.environ.get("PROFANUS_ALLOW_PRIVATE") == "1":
         return parts.hostname
-    return resolve_public(parts.hostname, parts.port or DEFAULT_PORTS[parts.scheme])
+    return resolve_public(parts.hostname, port)
 
 
 def _headers_of(pairs: list[tuple[str, str]]) -> dict[str, str]:
@@ -228,12 +232,15 @@ def open_pinned(url: str, timeout: int = 20, headers: dict[str, Any] | None = No
     Nao segue redirects: um 3xx e a resposta, e quem decide e chamador
     (o `Location` e prova para o motor, nao um novo salto para a rede).
     """
-    parts = urlsplit(url)
-    scheme = parts.scheme
+    try:
+        parts = urlsplit(url)
+        scheme = parts.scheme
+        port = parts.port or DEFAULT_PORTS.get(scheme, 0)
+    except ValueError as exc:
+        raise SsrfBlocked("esquema ou porta invalida: " + url) from exc
     if scheme not in DEFAULT_PORTS or not parts.hostname:
         raise SsrfBlocked("esquema ou host invalido: " + url)
     host = parts.hostname
-    port = parts.port or DEFAULT_PORTS[scheme]
     ip = assert_public_url(url)
 
     target = parts.path or "/"
@@ -311,9 +318,11 @@ def fetch_following(url: str, timeout: int = 20, headers: dict[str, Any] | None 
             raise SsrfBlocked("redirect: mais de %d saltos" % max_hops)
         nxt = urljoin(current, loc.strip())
         _hop_ok(nxt, origin_host)
+        if urlsplit(current).scheme.lower() == "https" and urlsplit(nxt).scheme.lower() == "http":
+            raise SsrfBlocked("redirect: downgrade https->http recusado")
         if (urlsplit(nxt).hostname or "").lower() != (urlsplit(current).hostname or "").lower():
-            hdrs = {k: v for k, v in hdrs.items()
-                    if k.lower() not in ("authorization", "cookie")}
+            from .contract import is_sensitive_header
+            hdrs = {k: v for k, v in hdrs.items() if not is_sensitive_header(k)}
         if status in (301, 302, 303) and verb != "HEAD":
             verb, data = "GET", None
         current = nxt

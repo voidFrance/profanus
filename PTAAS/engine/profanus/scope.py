@@ -10,9 +10,10 @@ import datetime as _dt
 import hashlib
 import ipaddress
 import json
+import posixpath
 import re
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 VERSION = 1
 
@@ -339,24 +340,52 @@ def host_allowed(scope: dict[str, Any] | None, host: str) -> bool:
     return host_matches(str(scope.get("host") or ""), host)
 
 
+def _normalize_path(path: str) -> str | None:
+    """Normaliza o caminho antes da checagem de exclusoes; None = invalido (falha fechada)."""
+    raw = (path or "/").split("?", 1)[0].split("#", 1)[0]
+    prev = raw
+    for _ in range(16):
+        dec = unquote(prev)
+        if dec == prev:
+            break
+        prev = dec
+    else:
+        # Ainda decodificava apos o limite: falha fechada contra bypass multi-encoded.
+        return None
+    if "\x00" in prev:
+        return None
+    prev = prev.split("?", 1)[0].split("#", 1)[0].replace("\\", "/")
+    parts = [seg.split(";", 1)[0] for seg in prev.split("/")]
+    norm = posixpath.normpath("/" + "/".join(parts).lstrip("/"))
+    if norm.startswith("//"):
+        norm = "/" + norm.lstrip("/")
+    return norm if norm.startswith("/") else "/" + norm
+
+
 def _path_hit(path: str, exclusion: str) -> bool:
     """`/admin` cobre `/admin`, `/admin/` e `/admin/x`, mas nao `/administrator`."""
-    base = "/" + exclusion.split("?", 1)[0].split("#", 1)[0].lstrip("/")
-    if base == "/":
+    base = _normalize_path("/" + exclusion.lstrip("/"))
+    if base is None or base == "/":
         return True
-    path = path or "/"
-    return path == base or path.startswith(base.rstrip("/") + "/")
+    norm_path = _normalize_path(path or "/")
+    if norm_path is None:
+        return True
+    return norm_path == base or norm_path.startswith(base.rstrip("/") + "/")
 
 
 def _url_hit(url: str, exclusion: str) -> bool:
-    from urllib.parse import urlsplit
     try:
         parts = urlsplit(url)
         exc = urlsplit(exclusion)
+        p_port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+        e_port = exc.port or (443 if exc.scheme.lower() == "https" else 80)
     except ValueError:
-        return False
-    if exc.scheme and (parts.scheme, parts.netloc) != (exc.scheme, exc.netloc):
-        return False
+        return True
+    if exc.scheme:
+        p_host = (parts.hostname or "").lower().rstrip(".")
+        e_host = (exc.hostname or "").lower().rstrip(".")
+        if (parts.scheme.lower(), p_host, p_port) != (exc.scheme.lower(), e_host, e_port):
+            return False
     return _path_hit(parts.path or "/", exc.path or "/")
 
 
@@ -368,7 +397,16 @@ def url_allowed(scope: dict[str, Any] | None, url: str) -> bool:
     """
     if not scope:
         return True
-    path = urlsplit(url).path or "/"
+    try:
+        parts = urlsplit(url)
+        scheme = (parts.scheme or "").lower()
+        if scheme and scheme not in ("http", "https"):
+            return False
+        path = parts.path or "/"
+    except ValueError:
+        return False
+    if _normalize_path(path) is None:
+        return False
     for raw in scope.get("exclusions") or []:
         token = str(raw or "").strip()
         if not token:

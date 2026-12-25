@@ -5,6 +5,7 @@ import { authorizations } from "@/db/schema";
 import { StatusMark, type StatusKind } from "@/components/ui/status-mark";
 import { AuthorizationDeclare } from "./authorization-declare";
 import { AuthorizationRevoke } from "./authorization-revoke";
+import { splitAuthorizationScope } from "@/lib/attack-classes";
 import { formatDetected } from "@/lib/queries/format";
 
 type AuthState = "active" | "scheduled" | "expired" | "revoked";
@@ -112,6 +113,7 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
   const state = stateOf(auth, Date.now());
   const meta = STATE_META[state];
   const letterHref = `/api/assets/${assetId}/authorization-letter`;
+  const parsedScope = splitAuthorizationScope(auth.methods, auth.exclusions);
 
   return (
     <section aria-labelledby="asset-auth-title" className="frame">
@@ -131,12 +133,34 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
             até {formatDetected(auth.windowTo)}
           </span>
         </Cell>
-        <Cell label="Métodos">{auth.methods.length ? auth.methods.join(", ") : "—"}</Cell>
-        <Cell label="Exclusões">{auth.exclusions.length ? auth.exclusions.join(", ") : "Nenhuma"}</Cell>
+        <Cell label="Métodos HTTP">
+          {parsedScope.httpMethods.length ? parsedScope.httpMethods.join(", ") : "—"}
+        </Cell>
+        <Cell label="Caminhos excluídos">
+          {parsedScope.pathExclusions.length ? parsedScope.pathExclusions.join(", ") : "Nenhum"}
+        </Cell>
         <Cell label="Taxa máxima">
           <span className="font-mono tabular-nums">{auth.maxRps} req/s</span>
         </Cell>
       </dl>
+      {(parsedScope.allowedClasses.length > 0 || parsedScope.excludedClasses.length > 0) && (
+        <dl className="grid grid-cols-1 gap-px border-t border-void-700 bg-void-700 sm:grid-cols-2">
+          <Cell label={`Classes permitidas (${parsedScope.allowedClasses.length || "todas"})`}>
+            <span className="font-mono text-micro text-alabaster-200">
+              {parsedScope.allowedClasses.length > 0
+                ? parsedScope.allowedClasses.join(", ")
+                : "Todas as classes não excluídas"}
+            </span>
+          </Cell>
+          <Cell label={`Classes bloqueadas (${parsedScope.excludedClasses.length})`}>
+            <span className="font-mono text-micro text-alabaster-300">
+              {parsedScope.excludedClasses.length > 0
+                ? parsedScope.excludedClasses.join(", ")
+                : "Nenhuma"}
+            </span>
+          </Cell>
+        </dl>
+      )}
       <footer className="border-t border-void-700 px-4 py-3 text-body">
         {state === "revoked" ? (
           <span className="text-alabaster-400">A carta de uma autorização revogada não é mais emitida.</span>

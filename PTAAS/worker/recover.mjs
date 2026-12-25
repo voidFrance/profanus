@@ -44,6 +44,11 @@ export async function recoverStale(pool, getOrgIds, staleSec, bypassRls, log = (
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      const lock = await client.query("SELECT pg_try_advisory_xact_lock(hashtext('profanus:recover-stale')) AS ok");
+      if (!lock.rows[0]?.ok) {
+        await client.query('COMMIT');
+        return 0;
+      }
       const res = await client.query(
         `
         UPDATE runs
@@ -52,11 +57,12 @@ export async function recoverStale(pool, getOrgIds, staleSec, bypassRls, log = (
                counters = counters || '{"worker_lost":1}'::jsonb
          WHERE state = 'running'
            AND started_at < now() - make_interval(secs => $1::int)
-        RETURNING id::text AS id, org_id::text AS org_id
+        RETURNING id::text AS id, org_id::text AS org_id, mode
         `,
         [staleSec],
       );
       for (const row of res.rows) {
+        if (row.mode === 'fixture') continue;
         const closed = await client.query(
           "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
           [row.id, row.org_id],
@@ -94,12 +100,13 @@ export async function recoverStale(pool, getOrgIds, staleSec, bypassRls, log = (
            WHERE org_id = $1::uuid
              AND state = 'running'
              AND started_at < now() - make_interval(secs => $2::int)
-          RETURNING id::text AS id
+          RETURNING id::text AS id, mode
           `,
           [orgId, staleSec],
         );
-        // Mesma transação: run não vira error sem os créditos devolvidos.
+        // Mesma transação: run não vira error sem os créditos devolvidos (live apenas).
         for (const row of res.rows) {
+          if (row.mode === 'fixture') continue;
           await client.query("SELECT credit_close_run($1::uuid, 'error', $2::uuid)", [
             row.id,
             orgId,

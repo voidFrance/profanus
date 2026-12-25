@@ -8,16 +8,22 @@
  * Idempotência: `credit_confirm_payment` bloqueia a linha de `credit_payments`
  * com FOR UPDATE e credita a carteira apenas na transição pending -> approved.
  */
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import {
+  checkPixCharge,
+  isAbacatePayConfigured,
   parseAbacateWebhookEvent,
   verifyAbacateWebhook,
 } from '@/lib/abacatepay';
 import { apiError, internalError } from '@/lib/api-error';
 import {
+  claimAbacateWebhookEvent,
   confirmAbacatePayment,
   failAbacatePayment,
+  markAbacateWebhookEventStatus,
   refundAbacatePayment,
+  releaseAbacateWebhookEvent,
 } from '@/lib/payments';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
@@ -41,19 +47,41 @@ const REFUNDED_EVENTS = new Set([
   'billing.refunded',
 ]);
 
-export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
-    return apiError('payload_too_large', 'Payload acima do limite', 413);
+async function readLimitedBuffer(request: Request, maxBytes: number): Promise<Buffer | 'too_large'> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return 'too_large';
   }
+  if (!request.body) return Buffer.alloc(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return 'too_large';
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)), total);
+}
 
+export async function POST(request: Request) {
   let rawBuffer: Buffer;
   try {
-    const ab = await request.arrayBuffer();
-    if (ab.byteLength > MAX_WEBHOOK_BYTES) {
+    const read = await readLimitedBuffer(request, MAX_WEBHOOK_BYTES);
+    if (read === 'too_large') {
       return apiError('payload_too_large', 'Payload acima do limite', 413);
     }
-    rawBuffer = Buffer.from(ab);
+    rawBuffer = read;
   } catch {
     return apiError('bad_request', 'Falha ao ler corpo da requisição', 400);
   }
@@ -87,20 +115,83 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, ignored: 'missing_payment_id' }, { status: 200, headers: NO_STORE });
   }
 
+  let claimedEventKey: string | null = null;
   try {
-    if (PAID_EVENTS.has(event.event)) {
-      const result = await confirmAbacatePayment(
-        event.gatewayPaymentId,
-        { webhook: event.raw },
-        event.amountCents,
+    const dedupId =
+      event.eventId ??
+      `body:${crypto.createHash('sha256').update(rawBuffer).digest('hex')}`;
+    const claim = await claimAbacateWebhookEvent(dedupId, rawBuffer);
+    if (claim.status === 'conflict') {
+      return apiError(
+        'conflict',
+        'Evento de webhook já recebido com corpo divergente',
+        409,
       );
-      if (result.outcome === 'amount_mismatch') {
+    }
+    if (claim.status === 'in_progress') {
+      return apiError('conflict', 'Evento de webhook em processamento', 409);
+    }
+    if (claim.status === 'duplicate') {
+      if (claim.recordedStatus === 422) {
         return apiError(
           'validation_failed',
           'Valor pago diverge da cobrança registrada',
           422,
         );
       }
+      return NextResponse.json(
+        { ok: true, idempotent: true, outcome: 'duplicate_event' },
+        { status: 200, headers: NO_STORE },
+      );
+    }
+    claimedEventKey = claim.key;
+
+    if (PAID_EVENTS.has(event.event)) {
+      let expectedAmountCents = event.amountCents;
+      let rawMeta: Record<string, unknown> = { webhook: event.raw };
+
+      if (expectedAmountCents === null) {
+        if (!isAbacatePayConfigured()) {
+          if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 422);
+          return apiError(
+            'validation_failed',
+            'Valor pago ausente no webhook e gateway indisponível para confirmação',
+            422,
+          );
+        }
+        let checked;
+        try {
+          checked = await checkPixCharge(event.gatewayPaymentId);
+        } catch {
+          if (claimedEventKey) await releaseAbacateWebhookEvent(claimedEventKey);
+          return apiError('bad_gateway', 'Falha ao confirmar valor pago no gateway', 502);
+        }
+        rawMeta = { webhook: event.raw, check: checked.raw };
+        if (checked.status.toUpperCase() !== 'PAID' || checked.amountCents === null) {
+          if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 422);
+          return apiError(
+            'validation_failed',
+            'Não foi possível confirmar o valor pago da cobrança',
+            422,
+          );
+        }
+        expectedAmountCents = checked.amountCents;
+      }
+
+      const result = await confirmAbacatePayment(
+        event.gatewayPaymentId,
+        rawMeta,
+        expectedAmountCents,
+      );
+      if (result.outcome === 'amount_mismatch') {
+        if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 422);
+        return apiError(
+          'validation_failed',
+          'Valor pago diverge da cobrança registrada',
+          422,
+        );
+      }
+      if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 200);
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
         { status: 200, headers: NO_STORE },
@@ -111,6 +202,7 @@ export async function POST(request: Request) {
       const result = await failAbacatePayment(event.gatewayPaymentId, 'failed', {
         webhook: event.raw,
       });
+      if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 200);
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
         { status: 200, headers: NO_STORE },
@@ -121,17 +213,22 @@ export async function POST(request: Request) {
       const result = await refundAbacatePayment(event.gatewayPaymentId, {
         webhook: event.raw,
       });
+      if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 200);
       return NextResponse.json(
         { ok: true, outcome: result.outcome },
         { status: 200, headers: NO_STORE },
       );
     }
 
+    if (claimedEventKey) await markAbacateWebhookEventStatus(claimedEventKey, 200);
     return NextResponse.json(
       { ok: true, ignored: event.event },
       { status: 200, headers: NO_STORE },
     );
   } catch {
+    if (claimedEventKey) {
+      await releaseAbacateWebhookEvent(claimedEventKey).catch(() => {});
+    }
     return internalError();
   }
 }

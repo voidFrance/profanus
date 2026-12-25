@@ -25,8 +25,10 @@ SENSITIVE_HEADERS = frozenset({
 # Nomes de campos que carregam segredo em query string, form ou JSON. O prefixo/sufixo
 # separado por `_`/`-` cobre access_token, password_confirmation, X-Api-Key, etc.
 _SECRET_KEY = (r"(?:[a-z0-9._]+[_-])*"
-               r"(?:password|passwd|pwd|pass|senha|token|secret|api[_-]?key|authorization|cookie"
-               r"|session(?:id)?|phpsessid|jsessionid|accesstoken|refreshtoken|sessiontoken|sid)"
+               r"(?:password|passwd|pwd|pass|senha|passphrase|token|secret|totp[_-]?secret"
+               r"|client[_-]?secret|mfa[_-]?secret|otp[_-]?secret|private[_-]?key|api[_-]?key"
+               r"|authorization|cookie|bearer|session(?:id)?|phpsessid|jsessionid"
+               r"|accesstoken|refreshtoken|sessiontoken|idtoken|authtoken|csrftoken|sid)"
                r"(?:[_-][a-z0-9]+)*")
 _SECRET_FORM_RE = re.compile(r"(?i)(^|[^a-z0-9_.-])(?!(?:set-cookie)\s*=)(" + _SECRET_KEY + r")=([^&\s\"'#]*)")
 # Authorization/Cookie em texto podem ter espacos (`Bearer xxx`, `a=b; c=d`): o valor vai
@@ -36,6 +38,9 @@ _SECRET_WIDE_RE = re.compile(
 _SECRET_JSON_RE = re.compile(r"(?i)(\"(?!(?:set-cookie)\")(" + _SECRET_KEY + r")\"\s*:\s*\")((?:\\.|[^\"\\])*)(\")")
 _SET_COOKIE_JSON_RE = re.compile(r'(?i)("set-cookie"\s*:\s*")((?:\\.|[^"\\])*)(")')
 _USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)([^/\s:@]+):([^/\s@]+)@")
+# Fragmento de login do browser (`#u=...&p=<senha>&t=...`): tolera espacos/aspas antes/dentro.
+_FRAGMENT_PASS_RE = re.compile(r"(?i)(#(?:[^&#\r\n]+=[^&#\r\n]*&)*p=)([^&#\r\n]*)")
+_FORM_P_RE = re.compile(r"(?i)(^|&)(p)=([^&\r\n]*)")
 _HEADER_LINE_RE = re.compile(
     r"(?im)^([ \t]*(?:authorization|proxy-authorization|authentication|cookie|set-cookie"
     r"|x-api-key|api-key|x-auth-token|x-access-token|x-session-token)[ \t]*:[ \t]*)(.+)$")
@@ -55,7 +60,11 @@ def is_sensitive_header(name: Any) -> bool:
 
 SENSITIVE_KEYS = frozenset({
     "authorization", "proxy-authorization", "authentication", "cookie", "cookies",
-    "token", "secret", "api_key", "apikey", "api-key", "password", "passwd", "pwd",
+    "token", "auth_token", "id_token", "csrf_token", "xsrf_token", "bearer",
+    "secret", "totp_secret", "totp-secret", "totpsecret",
+    "client_secret", "client-secret", "mfa_secret", "otp_secret",
+    "private_key", "private-key", "passphrase",
+    "api_key", "apikey", "api-key", "password", "passwd", "pwd",
     "pass", "senha", "access_token", "refresh_token", "session", "sessionid",
     "session_id", "x-api-key", "x-auth-token", "x-access-token", "x-session-token",
     "x-csrf-token", "x-xsrf-token",
@@ -127,6 +136,7 @@ def redact_text(text: Any) -> str:
     if not out:
         return out
     out = _USERINFO_RE.sub(lambda m: m.group(1) + m.group(2) + ":" + REDACTED + "@", out)
+    out = _FRAGMENT_PASS_RE.sub(lambda m: m.group(1) + REDACTED, out)
     out = _SET_COOKIE_JSON_RE.sub(
         lambda m: m.group(1) + redact_set_cookie(m.group(2)) + m.group(3), out)
     out = _SECRET_JSON_RE.sub(lambda m: m.group(1) + REDACTED + m.group(4), out)
@@ -202,6 +212,8 @@ def redact_data(value: Any) -> Any:
             elif is_sensitive_key(low):
                 if isinstance(child, str):
                     out[key] = redact_set_cookie(child) if low == "cookie" else REDACTED
+                elif isinstance(child, dict) and low in ("cookie", "cookies"):
+                    out[key] = {ck: REDACTED for ck in child}
                 elif isinstance(child, (list, tuple)):
                     out[key] = [redact_set_cookie(v) if isinstance(v, str) else redact_data(v)
                                 for v in child]
@@ -412,7 +424,9 @@ def curl_of(request: dict[str, Any]) -> str:
         parts.append("-H " + shlex.quote(str(name) + ": " + str(safe_headers[name])))
     body = request.get("body")
     if body not in (None, ""):
-        parts.append("--data-raw " + shlex.quote(redact_text(str(body))))
+        body_red = _FORM_P_RE.sub(lambda m: m.group(1) + m.group(2) + "=" + REDACTED,
+                                  redact_text(str(body)))
+        parts.append("--data-raw " + shlex.quote(body_red))
     return " ".join(parts) + " | head -40"
 
 
@@ -440,9 +454,13 @@ class Context:
 
     def evidence_path(self, name: str) -> str:
         import os
-        d = os.path.join(self.workdir, "ev")
+        d = os.path.realpath(os.path.join(self.workdir, "ev"))
         os.makedirs(d, exist_ok=True)
-        return os.path.join(d, name)
+        safe = os.path.basename(str(name or "evidence").replace("\\", "/")) or "evidence"
+        path = os.path.realpath(os.path.join(d, safe))
+        if os.path.commonpath([d, path]) != d or path == d:
+            raise ValueError("nome de evidencia fora de ev/: " + str(name)[:80])
+        return path
 
 
 @dataclass

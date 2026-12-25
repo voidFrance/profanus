@@ -120,6 +120,12 @@ test('resolveClientIp: X-Real-IP manda; XFF usa o último salto (o do proxy)', (
     'o primeiro salto é escrito pelo cliente: se fosse usado, rodar o cabeçalho furava o rate limit',
   );
   assert.equal(resolveClientIp(req({})), 'unknown');
+  assert.equal(resolveClientIp(req({ 'x-real-ip': 'not-an-ip' })), 'unknown');
+  assert.equal(
+    resolveClientIp(req({ 'x-real-ip': '999.9.9.9', 'x-forwarded-for': '1.2.3.4, 203.0.113.9' })),
+    '203.0.113.9',
+  );
+  assert.equal(resolveClientIp(req({ 'x-forwarded-for': 'spoofed' })), 'unknown');
 });
 
 // 7. Argon2id --------------------------------------------------------------------

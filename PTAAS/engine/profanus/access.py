@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import witness
-from .contract import REDACTED, is_sensitive_header, redact_text
+from .contract import REDACTED, is_sensitive_header, redact_data, redact_text
 
 ADMINISH = re.compile(r"(?i)^(admin|administrator|root|superuser|staff|owner|manager)$")
 TOKENS = re.compile(r"(?i)^(csrf|xsrf|_token|token|authenticity_token|__requestverificationtoken)$")
@@ -368,7 +368,7 @@ def evidence(accounts: list[Account], surface: Surface) -> str:
                     "login": [redact(u) for u in surface.login],
                     "post": [{"url": _redact_optional(p.get("url")),
                               "body": redact(str(p.get("body") or "")),
-                              "fields": p.get("fields") or {}} for p in surface.post],
+                              "fields": redact_data(p.get("fields") or {})} for p in surface.post],
                     "admin_marker": surface.admin_marker},
     }, ensure_ascii=False, indent=1)
 

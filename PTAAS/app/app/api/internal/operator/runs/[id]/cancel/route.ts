@@ -42,21 +42,31 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const claim = await claimNonce(tx, signed.nonce, 'operator-cancel', signed.rawBody);
       if (claim !== 'fresh') return claim;
       const locked = await tx.execute(
-        sql`SELECT state, mode FROM runs WHERE id = ${id}::uuid FOR UPDATE`,
+        sql`SELECT state, mode FROM runs WHERE id = ${id}::uuid AND org_id = ${orgId}::uuid FOR UPDATE`,
       );
       const row = locked.rows[0] as { state: string; mode: string } | undefined;
       if (!row) return 'not_found' as const;
       if (row.state !== 'pending') return 'run_state' as const;
       await tx.execute(
-        sql`UPDATE runs SET state = 'cancelled', finished_at = now() WHERE id = ${id}::uuid`,
+        sql`UPDATE runs SET state = 'cancelled', finished_at = now() WHERE id = ${id}::uuid AND org_id = ${orgId}::uuid`,
       );
+      let refunded = 0;
       if (row.mode !== 'fixture') {
-        await tx.execute(sql`SELECT credit_close_run(${id}::uuid, 'error', ${orgId}::uuid)`);
+        const closed = await tx.execute(
+          sql`SELECT credit_close_run(${id}::uuid, 'error', ${orgId}::uuid) AS amount`,
+        );
+        refunded = Number((closed.rows[0] as { amount: number } | undefined)?.amount ?? 0);
       }
       await append(
         { orgId, actorId: null, action: 'run.cancel', payload: { runId: id, operator } },
         tx,
       );
+      if (refunded > 0) {
+        await append(
+          { orgId, actorId: null, action: 'credit.refund', payload: { runId: id, amount: refunded, operator } },
+          tx,
+        );
+      }
       await markNonceStatus(tx, signed.nonce, 200);
       return 'cancelled' as const;
     });

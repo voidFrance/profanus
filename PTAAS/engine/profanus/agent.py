@@ -129,6 +129,9 @@ class CallableLLM(LLM):
         return self.fn(messages)
 
 
+MAX_LLM_BYTES = 2 * 1024 * 1024
+
+
 class OpenAIChat(LLM):
     """Um endpoint compativel com OpenAI. Sem nodecode a mao, e este."""
 
@@ -146,13 +149,17 @@ class OpenAIChat(LLM):
         return bool(os.environ.get("PROFANUS_LLM_KEY"))
 
     def ask(self, messages: list[dict]) -> str:
+        import urllib.parse
+        parts = urllib.parse.urlsplit(self.url)
+        if parts.scheme.lower() != "https" and (parts.hostname or "").lower() not in ("127.0.0.1", "localhost", "::1"):
+            raise RuntimeError("PROFANUS_LLM_URL exige https:// para enviar Bearer token")
         body = json.dumps({"model": self.model, "messages": messages,
                            "temperature": 0.2}).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer " + self.key})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            data = json.loads(r.read().decode("utf-8", "replace"))
+            data = json.loads(r.read(MAX_LLM_BYTES).decode("utf-8", "replace"))
         try:
             return str(data["choices"][0]["message"]["content"] or "")
         except (KeyError, IndexError, TypeError) as e:

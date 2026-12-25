@@ -68,24 +68,37 @@ def _pin(url: str, scope: dict | None = None) -> str:
     return netguard.assert_public_url(url)
 
 
+MAX_HEAD_BYTES = 64 * 1024
+MAX_BODY_BYTES = 200 * 1024
+
+
 def _request(method: str, path: str, host: str, headers: dict | None, body: Any) -> bytes:
+    def _clean(val: Any, label: str) -> str:
+        s = str(val or "")
+        if "\r" in s or "\n" in s or "\x00" in s:
+            raise ValueError("CRLF invalido em " + label)
+        return s
+
     data = body.encode("utf-8") if isinstance(body, str) else (body or b"")
-    head = ["%s %s HTTP/1.1" % ((method or "POST").upper(), path),
-            "Host: " + host, "User-Agent: " + UA,
+    head = ["%s %s HTTP/1.1" % (_clean((method or "POST").upper(), "method"), _clean(path, "path")),
+            "Host: " + _clean(host, "host"), "User-Agent: " + UA,
             "Accept: */*", "Connection: keep-alive"]
     for k, v in (headers or {}).items():
-        head.append("%s: %s" % (k, v))
+        kl = str(k).lower()
+        if kl in ("content-length", "transfer-encoding", "host"):
+            continue
+        head.append("%s: %s" % (_clean(k, "header"), _clean(v, "header-value")))
     if data:
         head.append("Content-Length: %d" % len(data))
     return ("\r\n".join(head) + "\r\n\r\n").encode() + data
 
 
 def _read(sock: socket.socket, deadline: float) -> dict:
-    """Le uma resposta HTTP/1.1 com Content-Length, ate ao prazo. Nunca rebenta."""
+    """Le uma resposta HTTP/1.1 com teto de bytes (cabecalhos e corpo). Nunca rebenta."""
     buf = b""
     try:
-        while b"\r\n\r\n" not in buf and time.monotonic() < deadline:
-            chunk = sock.recv(65536)
+        while b"\r\n\r\n" not in buf and len(buf) < MAX_HEAD_BYTES and time.monotonic() < deadline:
+            chunk = sock.recv(min(65536, MAX_HEAD_BYTES - len(buf)))
             if not chunk:
                 break
             buf += chunk
@@ -97,11 +110,12 @@ def _read(sock: socket.socket, deadline: float) -> dict:
             key, _, value = line.partition(b":")
             if key.strip().lower() == b"content-length":
                 try:
-                    clen = int(value.strip() or 0)
+                    clen = min(MAX_BODY_BYTES, max(0, int(value.strip() or 0)))
                 except ValueError:
                     clen = 0
-        while len(rest) < clen and time.monotonic() < deadline:
-            chunk = sock.recv(65536)
+        rest = rest[:MAX_BODY_BYTES]
+        while len(rest) < clen and len(rest) < MAX_BODY_BYTES and time.monotonic() < deadline:
+            chunk = sock.recv(min(65536, MAX_BODY_BYTES - len(rest)))
             if not chunk:
                 break
             rest += chunk

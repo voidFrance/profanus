@@ -253,7 +253,7 @@ async function createRunRowAndReserve(
       auth.methods.length > 0
         ? [...new Set(auth.methods.map(normalizeMethod).filter(Boolean))].sort()
         : DEFAULT_METHODS,
-    exclusions: [...auth.exclusions],
+    exclusions: [...new Set(auth.exclusions.map((item) => item.trim()).filter(Boolean))].sort(),
     max_rps: auth.maxRps,
     window_from: scopeTimestamp(auth.windowFrom),
     window_to: scopeTimestamp(auth.windowTo),
@@ -363,7 +363,7 @@ export async function fulfillRunRequest(
 
   const lockedRes = await tx.execute(sql`
     SELECT id, asset_id, profile, state, requested_by
-    FROM run_requests WHERE id = ${requestId}::uuid FOR UPDATE
+    FROM run_requests WHERE id = ${requestId}::uuid AND org_id = ${orgId}::uuid FOR UPDATE
   `);
   const request = lockedRes.rows[0] as
     | { id: string; asset_id: string; profile: RunProfile; state: string; requested_by: string | null }

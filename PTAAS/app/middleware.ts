@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildCspHeader, CSP_HEADER, generateNonce, NONCE_HEADER } from './lib/csp';
 import { classOf, clientIp, take, type RlClass } from './lib/edge-limit';
-import { gate, headerBag, markHostile } from './lib/bots';
+import { gate, headerBag, isHostile, markHostile } from './lib/bots';
 import { secLog } from './lib/security-log';
 import { canaryFor, isLimitExempt, tarpitFor, trapFor } from './lib/deception';
 
@@ -27,6 +27,8 @@ function gateError(
 const EXPOSE_TIER = process.env.PROFANUS_EXPOSE_TIER === '1';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const MAX_ACTIVE_TARPITS = 16;
+let activeTarpits = 0;
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -41,7 +43,12 @@ export async function middleware(request: NextRequest) {
   // Allowlist de Host: sem proxy, o Host e escolhido pelo cliente (Host header injection).
   const hostname = (host.split(':')[0] ?? '').toLowerCase();
   const allowedHosts = (process.env.PROFANUS_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-  if (allowedHosts.length > 0 && !allowedHosts.includes(hostname)) {
+  if (allowedHosts.length === 0) {
+    if (process.env.NODE_ENV === 'production') {
+      secLog({ ev: 'misdirected_host', ip: clientIp(request), status: 503, reason: 'hosts_unconfigured' });
+      return gateError(pathname, 503, 'service_unavailable', 'Host allowlist not configured');
+    }
+  } else if (!allowedHosts.includes(hostname)) {
     secLog({ ev: 'misdirected_host', ip: clientIp(request), status: 421, reason: hostname });
     return gateError(pathname, 421, 'bad_request', 'Misdirected Request');
   }
@@ -81,9 +88,17 @@ export async function middleware(request: NextRequest) {
   // limite: o atacante marcado continua a ver a isca (e a desperdicar tempo nela).
   const bait = trapFor(pathname);
   if (bait) {
+    const wasHostile = isHostile(ip);
     markHostile(ip);
     secLog({ ev: 'trap', ip, route: pathname, status: 200, reason: bait.name });
-    await sleep(tarpitFor(pathname, ip));
+    if (!wasHostile && activeTarpits < MAX_ACTIVE_TARPITS) {
+      activeTarpits += 1;
+      try {
+        await sleep(tarpitFor(pathname, ip));
+      } finally {
+        activeTarpits = Math.max(0, activeTarpits - 1);
+      }
+    }
     return new NextResponse(bait.body(canaryFor(ip, pathname)), {
       status: 200,
       headers: { 'Content-Type': bait.contentType, 'Cache-Control': 'no-store' },
@@ -103,7 +118,18 @@ export async function middleware(request: NextRequest) {
     const base: RlClass = classOf(pathname, request.method);
     const cfg: RlClass = { max: Math.min(base.max, decision.limit.max), windowSec: base.windowSec };
     const tier = decision.classification.verdict + (decision.limit.max === 6 ? '+hostile' : '');
-    const rl = take(`${cfg.max}:${tier}:${ip}`, cfg);
+    // Chave apenas por classe de rota + IP: variar User-Agent/Accept não multiplica a cota.
+    const bucketClass =
+      pathname.startsWith('/api/auth/login') || pathname.startsWith('/api/auth/register')
+        ? 'login'
+        : pathname.startsWith('/api/internal/') || pathname.startsWith('/api/webhooks/')
+          ? 'hmac'
+          : pathname.startsWith('/api/')
+            ? request.method === 'GET' || request.method === 'HEAD'
+              ? 'api'
+              : 'write'
+            : 'page';
+    const rl = take(`${bucketClass}:${ip}`, cfg);
     if (!rl.ok) {
       secLog({ ev: 'rate_limit', ip, route: pathname, status: 429, tier });
       return gateError(pathname, 429, 'rate_limited', 'Too many requests', {
@@ -130,6 +156,7 @@ export async function middleware(request: NextRequest) {
     response.headers.set(NONCE_HEADER, nonce);
     response.headers.set('X-RateLimit-Limit', String(cfg.max));
     response.headers.set('X-RateLimit-Remaining', String(rl.remaining));
+    if (pathname.startsWith('/p/')) response.headers.set('Cache-Control', 'no-store');
     if (EXPOSE_TIER) response.headers.set('X-RateLimit-Tier', tier);
     return response;
   }

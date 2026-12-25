@@ -126,6 +126,14 @@ try {
   const body = await res.body();
   let logo;
   if (pick.svg) {
+    // Rejeita SVG com scripts/handlers/foreignObject/javascript: para evitar XSS same-origin.
+    const svgText = body.toString("utf8");
+    if (
+      /<script\b|<foreignObject\b|\bon[a-z]+\s*=|javascript:/i.test(svgText) ||
+      !/<svg\b/i.test(svgText)
+    ) {
+      throw new Error(`SVG rejeitado por conteúdo potencialmente inseguro: ${pick.href}`);
+    }
     logo = `/clientes/${slug}.svg`;
     writeFileSync(resolve(ROOT, `public${logo}`), body);
   } else {

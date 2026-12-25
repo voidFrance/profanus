@@ -122,8 +122,17 @@ class RunTest(unittest.TestCase):
         self.addCleanup(netguard.unbind)
 
     def proc(self, rc: int, out: str = "", err: str = ""):
-        return mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(
-            ["ssh"], rc, stdout=out, stderr=err))
+        import io
+
+        def _fake(argv, **_kw):
+            p = mock.Mock()
+            p.stdout = io.BytesIO(out.encode("utf-8"))
+            p.stderr = io.BytesIO(err.encode("utf-8"))
+            p.returncode = rc
+            p.wait.return_value = rc
+            return p
+
+        return mock.patch("subprocess.Popen", side_effect=_fake)
 
     def test_wrapper_em_falta_levanta_e_nao_repete_sem_cerco(self) -> None:
         for rc, out in ((127, "sudo: /usr/local/sbin/profanus-egress: command not found"),
@@ -203,25 +212,27 @@ def render(*args: str, resolvers: "str | None" = None) -> subprocess.CompletedPr
 
 
 GOLDEN_TARGET = """\
-add chain inet profanus run_r1
-add rule inet profanus run_r1 ip daddr 127.0.0.53 udp dport 53 accept
-add rule inet profanus run_r1 ip daddr 127.0.0.53 tcp dport 53 accept
-add rule inet profanus run_r1 ip daddr 203.0.113.7 tcp dport 80 accept
-add rule inet profanus run_r1 ip daddr 203.0.113.7 tcp dport 443 accept
-add rule inet profanus run_r1 ip6 daddr 2001:4860::1 tcp dport 443 accept
-add rule inet profanus run_r1 counter drop
-insert rule inet profanus output socket cgroupv2 level 2 "profanus.slice/profanus-r1.scope" jump run_r1 comment "profanus-run-r1"
+add chain inet profanus_egress run_r1
+add rule inet profanus_egress run_r1 ip daddr 127.0.0.53 udp dport 53 accept
+add rule inet profanus_egress run_r1 ip daddr 127.0.0.53 tcp dport 53 accept
+add rule inet profanus_egress run_r1 ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 } drop
+add rule inet profanus_egress run_r1 ip6 daddr { ::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001::/32, 2002::/16, fc00::/7, fe80::/10, ff00::/8 } drop
+add rule inet profanus_egress run_r1 ip daddr 203.0.113.7 tcp dport 80 accept
+add rule inet profanus_egress run_r1 ip daddr 203.0.113.7 tcp dport 443 accept
+add rule inet profanus_egress run_r1 ip6 daddr 2001:4860::1 tcp dport 443 accept
+add rule inet profanus_egress run_r1 counter drop
+insert rule inet profanus_egress output socket cgroupv2 level 2 "profanus.slice/profanus-r1.scope" jump run_r1 comment "profanus-run-r1"
 """
 
 GOLDEN_PASSIVE = """\
-add chain inet profanus run_r_2
-add rule inet profanus run_r_2 ip daddr 127.0.0.53 udp dport 53 accept
-add rule inet profanus run_r_2 ip daddr 127.0.0.53 tcp dport 53 accept
-add rule inet profanus run_r_2 ip daddr { 203.0.113.7, 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4 } drop
-add rule inet profanus run_r_2 ip6 daddr { 2001:4860::1, ::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001:db8::/32, fc00::/7, fe80::/10, ff00::/8 } drop
-add rule inet profanus run_r_2 tcp dport 443 accept
-add rule inet profanus run_r_2 counter drop
-insert rule inet profanus output socket cgroupv2 level 2 "profanus.slice/profanus-r.2.scope" jump run_r_2 comment "profanus-run-r.2"
+add chain inet profanus_egress run_r_d2
+add rule inet profanus_egress run_r_d2 ip daddr 127.0.0.53 udp dport 53 accept
+add rule inet profanus_egress run_r_d2 ip daddr 127.0.0.53 tcp dport 53 accept
+add rule inet profanus_egress run_r_d2 ip daddr { 203.0.113.7, 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4 } drop
+add rule inet profanus_egress run_r_d2 ip6 daddr { 2001:4860::1, ::/128, ::1/128, ::ffff:0:0/96, 64:ff9b::/96, 100::/64, 2001::/32, 2001:db8::/32, 2002::/16, fc00::/7, fe80::/10, ff00::/8 } drop
+add rule inet profanus_egress run_r_d2 tcp dport 443 accept
+add rule inet profanus_egress run_r_d2 counter drop
+insert rule inet profanus_egress output socket cgroupv2 level 2 "profanus.slice/profanus-r.2.scope" jump run_r_d2 comment "profanus-run-r.2"
 """
 
 
@@ -297,7 +308,7 @@ class WrapperRenderTest(unittest.TestCase):
 
     def test_base_nft_tem_o_default_deny(self) -> None:
         text = _read(os.path.join(DEPLOY, "profanus.nft"))
-        self.assertIn("table inet profanus", text)
+        self.assertIn("table inet profanus_egress", text)
         self.assertIn('meta skuid { "prof-scan", "prof-passive" } counter drop', text)
 
     def test_wrapper_e_sh_posix(self) -> None:

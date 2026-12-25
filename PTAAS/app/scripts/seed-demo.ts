@@ -21,6 +21,12 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
+if (process.env.NODE_ENV === 'production') {
+  throw new Error(
+    'seed-demo é só para desenvolvimento local; recusado com NODE_ENV=production.',
+  );
+}
+
 const DEMO_PASSWORD = 'Profanus-demo-2026';
 const ORG_SLUG = 'demo-conselho';
 

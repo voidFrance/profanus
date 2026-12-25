@@ -82,7 +82,9 @@ class BrowserArgvTests(unittest.TestCase):
         self.assertIn("--unshare-net", argv)
         self.assertLess(argv.index("--unshare-net"), argv.index("/usr/bin/chromium"))
         self.assertNotIn("--no-sandbox", argv)
-        self.assertEqual(argv[argv.index("--ro-bind") + 1:argv.index("--ro-bind") + 3], ["/", "/"])
+        ro_binds = [argv[i + 1:i + 3] for i, a in enumerate(argv) if a == "--ro-bind"]
+        self.assertNotIn(["/", "/"], ro_binds)
+        self.assertIn(["/usr", "/usr"], ro_binds)
         self.assertEqual(argv[-1], "file:///srv/fx/a.html")
 
     def test_local_recusa_rede_real_e_escopo(self) -> None:

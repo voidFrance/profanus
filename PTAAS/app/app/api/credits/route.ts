@@ -77,6 +77,7 @@ export async function GET(request: Request) {
           priceCents: creditPackages.priceCents,
           credits: creditPackages.credits,
           bonusCredits: creditPackages.bonusCredits,
+          kind: creditPackages.kind,
         })
         .from(creditPackages)
         .where(eq(creditPackages.active, true))

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
-import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import { resolveClientIpFromHeaders } from './client-ip.ts';
 import type { db as dbType, DbTransaction } from '../db/client';
 
@@ -256,38 +256,39 @@ export async function resolveSessionToken(
 async function loadSessionByToken(
   token: string | undefined,
 ): Promise<AuthenticatedSession | null> {
-  const { db } = await import('../db/client');
-  const { orgs, sessions, users } = await import('../db/schema');
+  const { db, pool } = await import('../db/client');
+  const { sessions } = await import('../db/schema');
 
   return resolveSessionToken(token, {
     findByTokenHash: async (tokenHash, now) => {
-      const rows = await db
-        .select({
-          sessionId: sessions.id,
-          userId: users.id,
-          orgId: users.orgId,
-          email: users.email,
-          role: users.role,
-          orgName: orgs.name,
-          orgSlug: orgs.slug,
-          expiresAt: sessions.expiresAt,
-          absoluteExpiresAt: sessions.absoluteExpiresAt,
-          revokedAt: sessions.revokedAt,
-          lastSeen: sessions.lastSeen,
-        })
-        .from(sessions)
-        .innerJoin(users, eq(sessions.userId, users.id))
-        .innerJoin(orgs, eq(users.orgId, orgs.id))
-        .where(
-          and(
-            eq(sessions.tokenHash, tokenHash),
-            isNull(sessions.revokedAt),
-            gt(sessions.expiresAt, now),
-            gt(sessions.absoluteExpiresAt, now),
-          ),
-        )
-        .limit(1);
-      return rows[0] ?? null;
+      const res = await pool.query<{
+        session_id: string;
+        user_id: string;
+        org_id: string;
+        email: string;
+        role: string;
+        org_name: string;
+        org_slug: string;
+        expires_at: Date;
+        absolute_expires_at: Date;
+        revoked_at: Date | null;
+        last_seen: Date | null;
+      }>('SELECT * FROM auth_lookup_session($1::bytea, $2::timestamptz)', [tokenHash, now]);
+      const r = res.rows[0];
+      if (!r) return null;
+      return {
+        sessionId: r.session_id,
+        userId: r.user_id,
+        orgId: r.org_id,
+        email: r.email,
+        role: r.role,
+        orgName: r.org_name,
+        orgSlug: r.org_slug,
+        expiresAt: new Date(r.expires_at),
+        absoluteExpiresAt: new Date(r.absolute_expires_at),
+        revokedAt: r.revoked_at ? new Date(r.revoked_at) : null,
+        lastSeen: r.last_seen ? new Date(r.last_seen) : null,
+      };
     },
     touchSession: async (sessionId, lastSeen, expiresAt) => {
       await db
@@ -408,33 +409,36 @@ export async function resolveApiKeyToken(
   const parsed = parseApiKeyToken(token);
   if (!parsed) return null;
 
-  const { db, withTenant } = await import('../db/client');
+  const { pool, withTenant } = await import('../db/client');
   const { apiKeys } = await import('../db/schema');
   const tokenHash = hashApiKeyToken(token);
 
-  const rows = await db
-    .select({
-      keyId: apiKeys.id,
-      orgId: apiKeys.orgId,
-      userId: apiKeys.userId,
-      name: apiKeys.name,
-      prefix: apiKeys.prefix,
-      scopes: apiKeys.scopes,
-      expiresAt: apiKeys.expiresAt,
-      revokedAt: apiKeys.revokedAt,
-      lastUsedAt: apiKeys.lastUsedAt,
-    })
-    .from(apiKeys)
-    .where(
-      and(
-        eq(apiKeys.keyHash, tokenHash),
-        isNull(apiKeys.revokedAt),
-        or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, now)),
-      ),
-    )
-    .limit(1);
+  const res = await pool.query<{
+    key_id: string;
+    org_id: string;
+    user_id: string | null;
+    name: string;
+    prefix: string;
+    scopes: string[];
+    expires_at: Date | null;
+    revoked_at: Date | null;
+    last_used_at: Date | null;
+  }>('SELECT * FROM auth_lookup_api_key($1::bytea, $2::timestamptz)', [tokenHash, now]);
 
-  const row = rows[0];
+  const found = res.rows[0];
+  const row = found
+    ? {
+        keyId: found.key_id,
+        orgId: found.org_id,
+        userId: found.user_id,
+        name: found.name,
+        prefix: found.prefix,
+        scopes: found.scopes,
+        expiresAt: found.expires_at ? new Date(found.expires_at) : null,
+        revokedAt: found.revoked_at ? new Date(found.revoked_at) : null,
+        lastUsedAt: found.last_used_at ? new Date(found.last_used_at) : null,
+      }
+    : undefined;
   if (!row || row.prefix !== parsed.prefix || !isApiKeyActive(row, now)) {
     return null;
   }

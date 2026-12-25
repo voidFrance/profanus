@@ -55,7 +55,10 @@ export class InsufficientBalanceError extends Error {
 
 /** O bit de papel global é do usuário, não da org. */
 export async function isAdminUser(userId: string): Promise<boolean> {
-  const res = await pool.query('SELECT is_admin FROM users WHERE id = $1', [userId]);
+  const res = await pool.query<{ is_admin: boolean }>(
+    'SELECT auth_lookup_user_is_admin($1::uuid) AS is_admin',
+    [userId],
+  );
   return res.rows[0]?.is_admin === true;
 }
 

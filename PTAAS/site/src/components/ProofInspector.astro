@@ -1,0 +1,316 @@
+---
+import { PROOF_STAGES } from "@/data/site";
+---
+
+<aside class="pf-inspector" data-inspector data-evervault data-hover="false" data-hero-enter aria-label="Exemplo interativo do fluxo de prova">
+  <div class="pf-inspector-frame">
+    <div class="pf-evervault-layer" aria-hidden="true">
+      <div class="pf-evervault-matrix" data-evervault-matrix></div>
+    </div>
+    <div class="pf-border-beam" aria-hidden="true"></div>
+    <div class="pf-inspector-head">
+      <div class="pf-inspector-title">
+        <span class="pf-inspector-dot" aria-hidden="true"></span>
+        <span>cadeia-de-prova</span>
+      </div>
+      <span class="pf-inspector-badge" data-inspector-badge data-tone={PROOF_STAGES[1].tone}>
+        {PROOF_STAGES[1].status}
+      </span>
+    </div>
+
+    <div class="pf-inspector-tabs" role="tablist" aria-label="Etapas da evidência">
+      <span class="pf-tab-indicator" data-tab-indicator aria-hidden="true"></span>
+      {PROOF_STAGES.map((stage) => {
+        const selected = stage.id === PROOF_STAGES[1].id;
+        return (
+          <button
+            type="button"
+            role="tab"
+            id={`pf-tab-${stage.id}`}
+            aria-selected={selected ? "true" : "false"}
+            aria-controls={`pf-panel-${stage.id}`}
+            data-active={selected ? "true" : "false"}
+            data-stage-id={stage.id}
+            data-index={stage.index}
+            data-status={stage.status}
+            data-tone={stage.tone}
+            data-footer={stage.footer}
+            class="pf-inspector-tab"
+          >
+            <span class="pf-inspector-tab-idx">{stage.index}</span>
+            <span class="pf-inspector-tab-lbl">{stage.label}</span>
+          </button>
+        );
+      })}
+    </div>
+
+    <div class="pf-inspector-panels">
+      {PROOF_STAGES.map((stage) => (
+        <div
+          id={`pf-panel-${stage.id}`}
+          role="tabpanel"
+          aria-labelledby={`pf-tab-${stage.id}`}
+          data-panel-id={stage.id}
+          hidden={stage.id !== PROOF_STAGES[1].id}
+          class="pf-inspector-body"
+        >
+          <p class="pf-inspector-step">Etapa {stage.index} de 04</p>
+          <h2>{stage.title}</h2>
+          <p class="pf-inspector-summary">{stage.summary}</p>
+          <dl class="pf-inspector-rows">
+            {stage.rows.map((row) => (
+              <div class="pf-inspector-row" data-hot={"hot" in row && row.hot ? "true" : undefined}>
+                <dt>{row.k}</dt>
+                <dd>{row.v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+
+    <div class="pf-inspector-foot">
+      <span data-inspector-foot>{PROOF_STAGES[1].footer}</span>
+      <span data-inspector-foot-idx class="tabular">{PROOF_STAGES[1].index}/04</span>
+    </div>
+  </div>
+</aside>
+
+<style>
+  .pf-inspector {
+    width: 100%;
+    max-width: 560px;
+    justify-self: end;
+  }
+  .pf-inspector-frame {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-void-600);
+    background: var(--color-void-900);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  }
+  .pf-evervault-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 220ms var(--ease-smooth);
+    -webkit-mask-image: radial-gradient(240px circle at var(--ex, 50%) var(--ey, 50%), #000 0%, transparent 72%);
+    mask-image: radial-gradient(240px circle at var(--ex, 50%) var(--ey, 50%), #000 0%, transparent 72%);
+  }
+  .pf-inspector[data-hover="true"] .pf-evervault-layer {
+    opacity: 0.42;
+  }
+  .pf-evervault-matrix {
+    padding: 8px;
+    color: var(--color-ember-text);
+    font: 500 10px / 1.45 var(--font-mono);
+    letter-spacing: 0.08em;
+    word-break: break-all;
+    user-select: none;
+  }
+  .pf-border-beam {
+    position: absolute;
+    top: 0;
+    left: -35%;
+    width: 35%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--color-ember-hot), var(--color-ember), transparent);
+    pointer-events: none;
+    z-index: 3;
+    animation: pf-beam 4.2s linear infinite;
+  }
+  @keyframes pf-beam {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(420%); }
+  }
+  .pf-inspector-head,
+  .pf-inspector-tabs,
+  .pf-inspector-panels,
+  .pf-inspector-foot {
+    position: relative;
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pf-border-beam { animation: none; display: none; }
+    .pf-evervault-layer { display: none; }
+  }
+  .pf-inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 22px 0 18px;
+    border-bottom: 1px solid var(--color-void-700);
+    background: var(--color-void-850);
+    font: 500 12px / 1 var(--font-mono);
+  }
+  .pf-inspector-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-alabaster-300);
+  }
+  .pf-inspector-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--color-ember);
+  }
+  .pf-inspector-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--color-line-ui);
+    color: var(--color-alabaster-300);
+    font: 500 11px / 1 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .pf-inspector-badge[data-tone="ok"] {
+    border-color: color-mix(in srgb, var(--color-sev-ok) 45%, transparent);
+    background: color-mix(in srgb, var(--color-sev-ok) 10%, transparent);
+    color: var(--color-sev-ok);
+  }
+  .pf-inspector-badge[data-tone="ember"] {
+    border-color: color-mix(in srgb, var(--color-ember) 50%, transparent);
+    background: var(--color-ember-wash);
+    color: var(--color-ember-text);
+  }
+  .pf-inspector-tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--color-void-700);
+    background: var(--color-void-950);
+  }
+  .pf-tab-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: var(--color-ember);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .pf-inspector-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 54px;
+    padding: 10px 12px;
+    border: 0;
+    border-right: 1px solid var(--color-void-700);
+    background: transparent;
+    color: var(--color-alabaster-400);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      color var(--motion-dur-2) var(--ease-smooth),
+      background-color var(--motion-dur-2) var(--ease-smooth);
+  }
+  .pf-inspector-tab:last-of-type { border-right: 0; }
+  .pf-inspector-tab:hover {
+    color: var(--color-alabaster-100);
+    background: var(--color-void-850);
+  }
+  .pf-inspector-tab[data-active="true"] {
+    color: var(--color-alabaster-100);
+    background: var(--color-ember-wash);
+  }
+  .pf-inspector-tab-idx {
+    font: 500 11px / 1 var(--font-mono);
+    color: var(--color-alabaster-400);
+  }
+  .pf-inspector-tab[data-active="true"] .pf-inspector-tab-idx {
+    color: var(--color-ember-text);
+  }
+  .pf-inspector-tab-lbl {
+    font: 600 13px / 1.2 var(--font-text);
+  }
+  .pf-inspector-body {
+    padding: 22px 20px 20px;
+  }
+  .pf-inspector-step {
+    margin: 0;
+    color: var(--color-ember-text);
+    font: 500 11px / 1.4 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .pf-inspector-body h2 {
+    margin: 6px 0 0;
+    font: 600 19px / 1.28 var(--font-text);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .pf-inspector-summary {
+    margin: 8px 0 0;
+    color: var(--color-alabaster-300);
+    font: 400 14px / 1.55 var(--font-text);
+  }
+  .pf-inspector-rows {
+    margin: 20px 0 0;
+    border-top: 1px solid var(--color-void-700);
+  }
+  .pf-inspector-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 11px 10px;
+    border-bottom: 1px solid var(--color-void-700);
+    font: 400 12.5px / 1.45 var(--font-mono);
+  }
+  .pf-inspector-row dt {
+    color: var(--color-alabaster-400);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .pf-inspector-row dd {
+    margin: 0;
+    color: var(--color-alabaster-100);
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+  .pf-inspector-row[data-hot="true"] {
+    background: var(--color-ember-wash);
+    border-color: color-mix(in srgb, var(--color-ember) 35%, transparent);
+  }
+  .pf-inspector-row[data-hot="true"] dt {
+    color: var(--color-ember-text);
+  }
+  .pf-inspector-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    padding: 0 18px;
+    border-top: 1px solid var(--color-void-700);
+    background: var(--color-void-950);
+    color: var(--color-alabaster-400);
+    font: 400 11px / 1.4 var(--font-mono);
+  }
+  @media (max-width: 1023px) {
+    .pf-inspector {
+      max-width: 720px;
+      justify-self: start;
+    }
+  }
+  @media (max-width: 639px) {
+    .pf-inspector-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pf-inspector-row {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+  }
+</style>

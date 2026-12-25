@@ -239,6 +239,24 @@ export interface FindingDetail {
   evidence: FindingEvidenceItem[];
 }
 
+/** Normaliza caminho de evidência para nunca vazar diretórios absolutos do servidor. */
+export function publicEvidencePath(rawPath: string, runId: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) return '';
+  const normalized = trimmed.replace(/\\/g, '/');
+  if (!normalized.startsWith('/') && !/^[A-Za-z]:\//.test(normalized)) {
+    return normalized;
+  }
+  const marker = `/${runId}/`;
+  const idx = normalized.lastIndexOf(marker);
+  if (idx >= 0) {
+    const rel = normalized.slice(idx + marker.length);
+    if (rel) return rel;
+  }
+  const parts = normalized.split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? '';
+}
+
 /** Detalhe completo de um achado. `null` quando não existe na org (RLS). */
 export async function getFindingDetail(
   orgId: string,
@@ -300,7 +318,7 @@ export async function getFindingDetail(
         endpoint: row.endpoint,
         confidence: row.confidence,
         title: row.title,
-        evidencePath: row.evidencePath,
+        evidencePath: publicEvidencePath(row.evidencePath, row.runId),
         description: row.description,
         impact: row.impact,
         remediation: row.remediation,
@@ -320,7 +338,10 @@ export async function getFindingDetail(
         finishedAt: row.runFinishedAt,
         counters: row.runCounters,
       },
-      evidence: evidenceRows,
+      evidence: evidenceRows.map((item) => ({
+        ...item,
+        path: publicEvidencePath(item.path, row.runId),
+      })),
     };
   });
 }

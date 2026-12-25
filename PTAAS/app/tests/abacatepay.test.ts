@@ -375,8 +375,14 @@ test(
       `);
     });
 
-    const first = await pool.query<{ result: Record<string, unknown> }>(
+    const missingAmt = await pool.query<{ result: Record<string, unknown> }>(
       `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb) AS result`,
+      [gatewayPaymentId],
+    );
+    assert.equal(missingAmt.rows[0]?.result.outcome, 'amount_mismatch');
+
+    const first = await pool.query<{ result: Record<string, unknown> }>(
+      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb, 9900) AS result`,
       [gatewayPaymentId],
     );
     assert.equal(first.rows[0]?.result.outcome, 'confirmed');
@@ -384,14 +390,14 @@ test(
 
     // Reentrega do mesmo webhook não duplica créditos
     const second = await pool.query<{ result: Record<string, unknown> }>(
-      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb) AS result`,
+      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb, 9900) AS result`,
       [gatewayPaymentId],
     );
     assert.equal(second.rows[0]?.result.outcome, 'already_approved');
     assert.equal(second.rows[0]?.result.balance, 340);
 
     const notFound = await pool.query<{ result: Record<string, unknown> }>(
-      `SELECT credit_confirm_payment('abacatepay', 'pix_inexistente', '{}'::jsonb) AS result`,
+      `SELECT credit_confirm_payment('abacatepay', 'pix_inexistente', '{}'::jsonb, 9900) AS result`,
     );
     assert.equal(notFound.rows[0]?.result.outcome, 'not_found');
 

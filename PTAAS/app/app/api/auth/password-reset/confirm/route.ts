@@ -67,9 +67,9 @@ export async function POST(request: Request): Promise<Response> {
       if (!linha) return false;
 
       // users tem FORCE RLS: sem app.org_id o UPDATE afetaria zero linhas e a
-      // rota devolveria 200 sem trocar a senha. Descobre a org antes de escrever.
+      // rota devolveria 200 sem trocar a senha. Descobre a org via função estreita.
       const dono = await tx.execute(sql`
-        select org_id from users where id = ${linha.user_id}
+        select auth_lookup_user_org_by_id(${linha.user_id}::uuid) as org_id
       `);
       const orgId = (dono.rows as unknown as { org_id: string }[])[0]?.org_id;
       if (!orgId) throw new Error('usuario do token sem org');

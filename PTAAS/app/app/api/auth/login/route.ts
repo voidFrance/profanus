@@ -1,11 +1,9 @@
 import { buildCsrfCookieOptions, CSRF_COOKIE_NAME, generateCsrfToken } from '@/lib/csrf';
 import { revokeOtherSessions } from '@/lib/auth';
-import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/db/client';
-import { orgs, users } from '@/db/schema';
+import { pool } from '@/db/client';
 import {
   buildSessionCookieOptions,
   resolveClientIp,
@@ -73,22 +71,28 @@ export async function POST(request: Request) {
   }
 
   try {
-    const rows = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        role: users.role,
-        orgId: users.orgId,
-        passwordHash: users.passwordHash,
-        orgName: orgs.name,
-        orgSlug: orgs.slug,
-      })
-      .from(users)
-      .innerJoin(orgs, eq(users.orgId, orgs.id))
-      .where(eq(users.email, email.toLowerCase()))
-      .limit(1);
+    const res = await pool.query<{
+      id: string;
+      email: string;
+      role: string;
+      org_id: string;
+      password_hash: string;
+      org_name: string;
+      org_slug: string;
+    }>('SELECT * FROM auth_lookup_user_by_email($1)', [email.toLowerCase()]);
 
-    const user = rows[0];
+    const row = res.rows[0];
+    const user = row
+      ? {
+          id: row.id,
+          email: row.email,
+          role: row.role,
+          orgId: row.org_id,
+          passwordHash: row.password_hash,
+          orgName: row.org_name,
+          orgSlug: row.org_slug,
+        }
+      : undefined;
     if (!user) {
       await verifyPassword(DUMMY_ARGON2_HASH, password);
       await recordLoginFailure(email);

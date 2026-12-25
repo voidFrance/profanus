@@ -14,6 +14,8 @@ out/
 PTAAS/app/tmp/
 PTAAS/app/.opencode/
 .codegraph/
+# Pesquisa local (prints e notas): não versionar
+research/
 
 # Python
 __pycache__/
@@ -49,6 +51,8 @@ Thumbs.db
 
 .next-overhaul/
 .next-orbit/
+.next-audit/
+.next-premium/
 
 # Saída local de varreduras do engine (evidência, relatórios, progresso)
 ev/

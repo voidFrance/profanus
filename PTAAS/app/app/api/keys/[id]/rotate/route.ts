@@ -68,6 +68,7 @@ export async function POST(
             isNull(apiKeys.revokedAt),
           ),
         )
+        .for('update')
         .limit(1);
 
       if (!previous) return null;

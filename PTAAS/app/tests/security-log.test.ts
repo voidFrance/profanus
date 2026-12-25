@@ -48,3 +48,17 @@ test('injecao de log fica inofensiva', () => {
   assert.equal(lines[0]!.includes('fake'), true);
   assert.equal(JSON.parse(lines[0]!.replace('[sec] ', '')).ev, 'trap');
 });
+
+test('secLog redige token do portal em /p/<token> para todos os eventos', () => {
+  const tok = 'v1.eyJvIjoiYWFhIn0.SECRET';
+  const lines = capture(() => {
+    secLog({ ev: 'trap', route: `/p/${tok}` });
+    secLog({ ev: 'bad_host', route: `/p/${tok}/report` });
+    secLog({ ev: 'rate_limit', route: `//p/${tok}?x=1` });
+  });
+  assert.equal(lines.length, 3);
+  for (const line of lines) {
+    assert.equal(line.includes(tok), false);
+    assert.equal(JSON.parse(line.replace('[sec] ', '')).route, '/p/[redacted]');
+  }
+});

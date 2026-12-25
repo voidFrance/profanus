@@ -71,7 +71,8 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict) -> list[tuple[str, tu
         live.step("witness", f"reexecutando prova: {c.title[:60]}")
         v = witness.verify(c.witness, ctx.state.get("http_full"),
                            timeout=int(getattr(ctx.limits, "timeout", 20) or 20),
-                           oast=ctx.state.get("oast"), driver=ctx.state.get("browser"))
+                           oast=ctx.state.get("oast"), driver=ctx.state.get("browser"),
+                           scope=ctx.state.get("scope"))
         c.verdict = v
         c.proof = "witness"
         seq.append(("witness", (v.ok, v.reason)))

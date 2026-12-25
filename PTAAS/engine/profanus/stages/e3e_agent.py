@@ -22,7 +22,8 @@ import time
 import urllib.parse
 
 from .. import agent, plan, scope as scope_mod, witness
-from ..contract import Candidate, Coverage, CoverageRow, Observation, StageResult, Witness, write_evidence
+from ..contract import (Candidate, Coverage, CoverageRow, Observation, StageResult, Witness,
+                        redact_data, write_evidence)
 from ..ratelimit import TokenBucket
 
 import secrets
@@ -105,10 +106,26 @@ def _tools(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
         driver = ctx.state.get("browser")
         if driver is None:
             return "sem browser neste run"
-        sc = ctx.state.get("scope")
-        if sc is not None and not scope_mod.method_allowed(sc, "GET"):
-            return "GET fora dos metodos autorizados"
         url = str(args.get("url") or "")
+        try:
+            parts = urllib.parse.urlsplit(url)
+            port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+        except ValueError:
+            return "url invalida"
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+            return "browser do agente permite apenas http/https"
+        sc = ctx.state.get("scope")
+        if sc is not None:
+            if not scope_mod.method_allowed(sc, "GET"):
+                return "GET fora dos metodos autorizados"
+            if not scope_mod.host_allowed(sc, parts.hostname.lower()):
+                return "host fora do escopo"
+            if sc.get("ports") and port not in sc["ports"]:
+                return "porta fora do escopo"
+            if not scope_mod.url_allowed(sc, url):
+                return "url excluida pelo escopo"
+        elif parts.hostname.lower() in ("127.0.0.1", "localhost", "::1"):
+            return "loopback recusado pelo agente"
         dom, status, secs, err = driver(url, timeout=max(20, timeout))
         if not status:
             return "sem resposta do browser (%s)" % (err or "timeout")
@@ -188,8 +205,9 @@ def run(ctx):
     proposals, trace = agent.explore(llm, tools, contexts, budget)
 
     tag = hashlib.sha256((ctx.run_id + str(time.time())).encode()).hexdigest()[:12]
+    safe_trace = redact_data(dict(trace, context=contexts))
     ev = write_evidence(ctx, "e3e-trace-%s.json" % tag,
-                        json.dumps(dict(trace, context=contexts), ensure_ascii=False,
+                        json.dumps(safe_trace, ensure_ascii=False,
                                    indent=1)[:400_000], stage="e3e")
     res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
     for p in proposals:

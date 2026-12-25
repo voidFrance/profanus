@@ -1,0 +1,784 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import NavDock from "@/components/NavDock.astro";
+import Footer from "@/components/Footer.astro";
+import { BENEFITS, CLIENTS, PLANS, QUESTIONS, STEPS } from "@/data/site";
+---
+
+<BaseLayout>
+  <NavDock />
+
+  <main id="conteudo" tabindex="-1">
+    <!-- 1. HERO: linguagem 100% humana + cartão visual de resumo -->
+    <section class="pf-hero" aria-labelledby="intro">
+      <div class="pf-hero-glow" aria-hidden="true"></div>
+      <div class="pf-wrap pf-hero-grid">
+        <div class="pf-intro">
+          <p class="pf-eyebrow pf-live-eyebrow" data-hero-enter>
+            <span class="pf-live-pulse" aria-hidden="true"></span>
+            <span>Segurança sem complicação para</span>
+            <span class="pf-word-rotate" data-word-rotate aria-live="off">seu site</span>
+          </p>
+          <h1 id="intro" data-hero-enter>
+            Descubra se o seu site pode ser invadido antes que aconteça.
+          </h1>
+          <p class="pf-lead" data-hero-enter>
+            Testamos seu site, loja online ou sistema sem derrubar nada. No final,
+            você recebe um resumo claro dizendo o que está em risco e como resolver primeiro.
+          </p>
+          <div class="pf-actions" data-hero-enter>
+            <a href="/registro" class="pf-btn-primary pf-specular" data-spotlight>
+              <span>Começar agora</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </a>
+            <a href="#relatorio" class="pf-btn-secondary pf-specular" data-spotlight>
+              Ver exemplo de relatório
+            </a>
+          </div>
+          <p class="pf-trust-note" data-hero-enter>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 2.5c2.9 2 5.6 2.5 8 3v6c0 4.4-3 7.5-8 10-5-2.5-8-5.6-8-10v-6c2.4-.5 5.1-1 8-3Z" />
+              <path d="m8.5 11.5 2.5 2.4 4.7-4.8" />
+            </svg>
+            Só testamos depois que você confirmar que o site é seu.
+          </p>
+        </div>
+
+        <!-- Cartão de resumo visual (baseado no layout criado no pen.dev) -->
+        <aside class="pf-summary-card" data-hero-enter aria-label="Exemplo de resumo de segurança">
+          <header class="pf-summary-head">
+            <strong>Resumo de Segurança · Exemplo</strong>
+            <span class="pf-summary-badge">Atenção alta</span>
+          </header>
+          <h2>Dados de clientes podem ser vistos por outra pessoa</h2>
+
+          <div class="pf-summary-block">
+            <p class="pf-summary-label">O que pode acontecer</p>
+            <p>
+              Um visitante mal-intencionado poderia acessar pedidos e contatos que
+              não pertencem a ele.
+            </p>
+          </div>
+
+          <div class="pf-summary-block">
+            <p class="pf-summary-label">Como resolver</p>
+            <p>
+              Sua equipe garante que cada cliente veja somente os próprios dados.
+              Depois, conferimos de novo se ficou resolvido.
+            </p>
+          </div>
+
+          <div class="pf-summary-foot">
+            <span class="pf-summary-ok">✓ Seu site permaneceu no ar durante o teste</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2. CONFIANÇA: marquee fluido de empresas brasileiras -->
+    <section class="pf-clients" aria-labelledby="clients-title">
+      <div class="pf-wrap">
+        <h2 id="clients-title" class="pf-clients-title">
+          Empresas brasileiras que já protegem seus sites com o Profanus
+        </h2>
+      </div>
+      <div class="pf-marquee">
+        <ul class="pf-marquee-track" data-marquee-track>
+          {[...CLIENTS, ...CLIENTS].map((client, idx) => (
+            <li aria-hidden={idx >= CLIENTS.length ? "true" : undefined}>
+              <a
+                href={client.url}
+                title={client.about}
+                target="_blank"
+                rel="noopener noreferrer"
+                tabindex={idx >= CLIENTS.length ? -1 : undefined}
+              >
+                <img src={client.logo} alt="" width="28" height="28" loading="lazy" />
+                <span>{client.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- 3. O QUE VOCÊ RECEBE: 3 blocos humanos -->
+    <section class="pf-section pf-soft-band" aria-labelledby="benefits-title">
+      <div class="pf-wrap">
+        <p class="pf-eyebrow">O que você recebe</p>
+        <h2 id="benefits-title" class="pf-h2">Segurança feita para quem toca o negócio</h2>
+
+        <div class="pf-benefits-grid" data-bento-grid>
+          {BENEFITS.map((item) => (
+            <article class="pf-benefit-card pf-spotlight" data-bento-card data-spotlight>
+              <span class="pf-benefit-tag">{item.tag}</span>
+              <h3>{item.title}</h3>
+              <p>{item.copy}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. EXEMPLO DE RELATÓRIO: acordeon claro e legível -->
+    <section id="relatorio" class="pf-section" aria-labelledby="report-title">
+      <div class="pf-wrap pf-report-grid">
+        <div>
+          <p class="pf-eyebrow">Exemplo real do formato</p>
+          <h2 id="report-title" class="pf-h2">Veja como um risco aparece para você</h2>
+          <p class="pf-body-copy">
+            Sem siglas confusas e sem páginas intermináveis. Clique em cada item ao
+            lado para entender como entregamos cada descoberta.
+          </p>
+          <a href="/registro" class="pf-btn-primary pf-specular" data-spotlight>
+            Quero testar meu site
+          </a>
+        </div>
+
+        <article class="pf-sheet" data-pass-lamina aria-labelledby="sample-title">
+          <header>
+            <strong>Profanus · Exemplo fictício</strong>
+            <span class="pf-summary-badge">Atenção alta</span>
+          </header>
+          <h3 id="sample-title">Clientes podem ver pedidos que não são deles</h3>
+          <details open>
+            <summary>Por que isso é importante</summary>
+            <p>
+              Informações de compra, telefone ou endereço podem ficar visíveis para
+              terceiros, prejudicando a confiança no seu negócio.
+            </p>
+          </details>
+          <details>
+            <summary>O que encontramos</summary>
+            <p>
+              Na simulação, uma conta comum conseguiu abrir um pedido pertencente a
+              outra pessoa. Nenhum dado real foi exposto.
+            </p>
+          </details>
+          <details>
+            <summary>O que pedir para sua equipe fazer</summary>
+            <p>
+              Bloquear o acesso para que cada cliente só veja os próprios pedidos.
+              Quando ajustarem, fazemos uma nova checagem para confirmar.
+            </p>
+          </details>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. COMO FUNCIONA: 3 passos simples com barra de progresso no scroll -->
+    <section id="como-funciona" class="pf-section pf-soft-band" aria-labelledby="processo-title">
+      <div class="pf-wrap">
+        <p class="pf-eyebrow">Passo a passo</p>
+        <h2 id="processo-title" class="pf-h2">Como funciona em 3 passos simples</h2>
+
+        <div class="pf-process-track" aria-hidden="true">
+          <span class="pf-process-sweep" data-process-sweep></span>
+        </div>
+
+        <ol class="pf-steps">
+          {STEPS.map((step) => (
+            <li class="pf-spotlight" data-spotlight>
+              <span class="pf-step-num">Passo {step.index} · {step.tag}</span>
+              <h3>{step.title}</h3>
+              <p>{step.copy}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- 6. PLANOS -->
+    <section id="planos" class="pf-section" aria-labelledby="planos-title">
+      <div class="pf-wrap">
+        <div class="pf-plans-head">
+          <div>
+            <p class="pf-eyebrow">Preços claros</p>
+            <h2 id="planos-title" class="pf-h2">Planos simples e transparentes</h2>
+          </div>
+
+          <div class="pf-billing" role="radiogroup" aria-label="Período de cobrança" data-billing-group>
+            <span class="pf-billing-pill" data-billing-pill aria-hidden="true"></span>
+            <button type="button" role="radio" aria-checked="true" data-mode="monthly">Mensal</button>
+            <button type="button" role="radio" aria-checked="false" data-mode="annual">Anual −20%</button>
+          </div>
+        </div>
+
+        <div class="pf-plans-grid">
+          {PLANS.map((plan) => (
+            <article
+              class="pf-plan pf-spotlight"
+              data-spotlight
+              data-featured={plan.featured ? "true" : undefined}
+            >
+              <div class="pf-plan-top">
+                <h3>{plan.name}</h3>
+                {plan.featured && <span class="pf-plan-badge">Recomendado</span>}
+              </div>
+              <p class="pf-plan-pitch">{plan.pitch}</p>
+              <div class="pf-plan-price">
+                {plan.credits === null ? (
+                  <>
+                    <strong class="pf-price-custom">Cota sob medida</strong>
+                    <span class="pf-plan-amount-custom">Valor em contrato</span>
+                  </>
+                ) : (
+                  <>
+                    <strong class="pf-plan-credits tabular">
+                      {plan.credits.toLocaleString("pt-BR")} <em>créditos</em>
+                    </strong>
+                    <div class="pf-plan-amount">
+                      <span
+                        class="tabular"
+                        data-price-monthly={plan.monthly}
+                        data-price-annual={plan.annual}
+                      >
+                        R$ {plan.monthly}
+                      </span>
+                      <span class="pf-plan-note" data-price-note>/mês no plano mensal</span>
+                    </div>
+                  </>
+                )}
+              </div>
+              <ul>
+                {plan.bullets.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+              <a
+                href={plan.href}
+                class={plan.featured ? "pf-btn-primary pf-specular pf-plan-cta" : "pf-btn-secondary pf-specular pf-plan-cta"}
+                data-spotlight
+                target={plan.href.startsWith("http") ? "_blank" : undefined}
+                rel={plan.href.startsWith("http") ? "noopener noreferrer" : undefined}
+              >
+                {plan.cta}
+              </a>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. DÚVIDAS FREQUENTES -->
+    <section id="perguntas" class="pf-section pf-soft-band" aria-labelledby="perguntas-title">
+      <div class="pf-wrap pf-faq-wrap">
+        <div>
+          <p class="pf-eyebrow">Dúvidas comuns</p>
+          <h2 id="perguntas-title" class="pf-h2">Perguntas frequentes</h2>
+        </div>
+        <div class="pf-faq-list">
+          {QUESTIONS.map((q) => (
+            <details>
+              <summary>
+                <span>{q.question}</span>
+                <span class="pf-faq-plus" aria-hidden="true">+</span>
+              </summary>
+              <p>{q.answer}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. CHAMADA FINAL -->
+    <section id="pedido" class="pf-section" aria-labelledby="pedido-title">
+      <div class="pf-wrap pf-cta-box">
+        <div>
+          <p class="pf-eyebrow">Pronto para começar?</p>
+          <h2 id="pedido-title" class="pf-h2">Proteja o seu site com tranquilidade.</h2>
+          <p class="pf-body-copy">
+            Crie sua conta em poucos minutos, confirme que o site é seu e receba sua
+            primeira verificação em português simples.
+          </p>
+        </div>
+        <a href="/registro" class="pf-btn-primary pf-specular" data-spotlight>
+          <span>Proteger meu site</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 12h14m-6-6 6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<style>
+  .pf-hero {
+    position: relative;
+    padding-top: 72px;
+    border-bottom: 1px solid var(--color-void-700);
+    overflow: clip;
+  }
+  .pf-hero-glow {
+    position: absolute;
+    top: -120px;
+    right: -120px;
+    width: 620px;
+    height: 620px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--color-ember) 14%, transparent), transparent 68%);
+    pointer-events: none;
+  }
+  .pf-hero-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+    align-items: center;
+    gap: clamp(32px, 5vw, 72px);
+    min-height: min(740px, calc(100svh - 72px));
+    padding-block: clamp(48px, 6vw, 84px);
+  }
+  .pf-live-eyebrow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-text);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .pf-live-pulse {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--color-ember);
+  }
+  .pf-live-pulse::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 1px solid var(--color-ember);
+    border-radius: 9999px;
+    animation: pf-pulse-ring 2.2s ease-out infinite;
+  }
+  @keyframes pf-pulse-ring {
+    0% { transform: scale(0.7); opacity: 0.85; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+  .pf-word-rotate {
+    display: inline-block;
+    color: var(--color-alabaster-100);
+  }
+  .pf-intro h1 {
+    max-width: 15ch;
+    margin: 18px 0 0;
+    font: 700 clamp(38px, 4.4vw, 62px) / 1.06 var(--font-display);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .pf-lead {
+    max-width: 48ch;
+    margin: 22px 0 0;
+    color: var(--color-alabaster-300);
+    font: 400 clamp(17px, 1.3vw, 19px) / 1.58 var(--font-text);
+  }
+  .pf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 30px;
+  }
+  .pf-trust-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 22px 0 0;
+    color: var(--color-alabaster-400);
+    font: 400 14px / 1.5 var(--font-text);
+  }
+  .pf-trust-note svg { color: var(--color-ember-text); flex: none; }
+
+  /* Cartão de resumo visual (papel claro sobre escuro) */
+  .pf-summary-card {
+    padding: clamp(24px, 3vw, 34px);
+    border-radius: 16px;
+    background: var(--color-paper);
+    color: var(--color-paper-ink);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+  .pf-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-paper-ink) 18%, transparent);
+    font-size: 13px;
+  }
+  .pf-summary-badge {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #fce4e2;
+    color: #a8191a;
+    font: 700 12px / 1 var(--font-text);
+    white-space: nowrap;
+  }
+  .pf-summary-card h2 {
+    margin: 20px 0 18px;
+    font: 700 clamp(21px, 2vw, 25px) / 1.22 var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .pf-summary-block {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--color-paper-200);
+    margin-top: 10px;
+  }
+  .pf-summary-label {
+    margin: 0 0 4px;
+    color: var(--color-paper-ink);
+    font: 700 13px / 1.4 var(--font-text);
+  }
+  .pf-summary-block p:last-child {
+    margin: 0;
+    color: var(--color-paper-ink-2);
+    font: 400 14.5px / 1.52 var(--font-text);
+  }
+  .pf-summary-foot {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid color-mix(in srgb, var(--color-paper-ink) 15%, transparent);
+    font: 600 13px / 1.4 var(--font-text);
+    color: #0f6a3f;
+  }
+
+  /* Efeitos ópticos sutis (zero magnetismo) */
+  .pf-specular { position: relative; overflow: hidden; }
+  .pf-specular::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(140px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.2), transparent 70%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-smooth);
+  }
+  .pf-specular:hover::after { opacity: 1; }
+  .pf-spotlight { position: relative; overflow: hidden; }
+  .pf-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--color-ember) 10%, transparent), transparent 65%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms var(--ease-smooth);
+  }
+  .pf-spotlight:hover::before { opacity: 1; }
+  .pf-spotlight > * { position: relative; z-index: 1; }
+
+  /* Clientes */
+  .pf-clients { padding-block: 44px; overflow: clip; }
+  .pf-clients-title {
+    margin: 0;
+    text-align: center;
+    color: var(--color-alabaster-400);
+    font: 500 14px / 1.4 var(--font-text);
+  }
+  .pf-marquee {
+    margin-top: 24px;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .pf-marquee-track {
+    display: flex;
+    width: max-content;
+    gap: 52px;
+    margin: 0;
+    padding: 0 26px;
+    list-style: none;
+  }
+  .pf-clients a {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--color-alabaster-300);
+    font: 600 19px / 1 var(--font-text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .pf-clients img { filter: grayscale(1); opacity: 0.8; border-radius: 4px; transition: filter 160ms, opacity 160ms; }
+  .pf-clients a:hover { color: var(--color-alabaster-100); }
+  .pf-clients a:hover img { filter: none; opacity: 1; }
+
+  .pf-soft-band { background: var(--color-void-900); }
+
+  /* Benefícios */
+  .pf-benefits-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 40px;
+  }
+  .pf-benefit-card {
+    padding: 28px;
+    border: 1px solid var(--color-void-700);
+    border-radius: 14px;
+    background: var(--color-void-950);
+  }
+  .pf-benefit-tag {
+    color: var(--color-ember-text);
+    font: 600 13px / 1 var(--font-text);
+  }
+  .pf-benefit-card h3 {
+    margin: 14px 0 10px;
+    font: 700 21px / 1.25 var(--font-display);
+  }
+  .pf-benefit-card p {
+    margin: 0;
+    color: var(--color-alabaster-300);
+    font: 400 15px / 1.6 var(--font-text);
+  }
+
+  /* Exemplo de relatório */
+  .pf-report-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(32px, 6vw, 80px);
+    align-items: start;
+  }
+  .pf-body-copy {
+    max-width: 46ch;
+    margin: 16px 0 26px;
+    color: var(--color-alabaster-300);
+    font: 400 17px / 1.6 var(--font-text);
+  }
+  .pf-sheet {
+    padding: clamp(24px, 3vw, 38px);
+    border-radius: 16px;
+    background: var(--color-paper);
+    color: var(--color-paper-ink);
+  }
+  .pf-sheet header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-paper-ink) 18%, transparent);
+    font-size: 13px;
+  }
+  .pf-sheet h3 {
+    margin: 20px 0 18px;
+    font: 700 clamp(22px, 2.2vw, 28px) / 1.2 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  .pf-sheet details { border-top: 1px solid color-mix(in srgb, var(--color-paper-ink) 16%, transparent); }
+  .pf-sheet summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 54px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .pf-sheet summary::-webkit-details-marker { display: none; }
+  .pf-sheet summary::after { content: "+"; font-size: 20px; }
+  .pf-sheet details[open] summary::after { content: "−"; }
+  .pf-sheet details p {
+    margin: 0;
+    padding-bottom: 18px;
+    color: var(--color-paper-ink-2);
+    font-size: 15px;
+    line-height: 1.58;
+  }
+
+  /* Passos */
+  .pf-process-track {
+    position: relative;
+    height: 3px;
+    margin-top: 40px;
+    border-radius: 99px;
+    background: var(--color-void-700);
+    overflow: hidden;
+  }
+  .pf-process-sweep {
+    position: absolute;
+    inset: 0;
+    background: var(--color-ember);
+    transform-origin: left center;
+  }
+  .pf-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pf-steps li {
+    padding: 28px;
+    border: 1px solid var(--color-void-700);
+    border-radius: 14px;
+    background: var(--color-void-950);
+  }
+  .pf-step-num {
+    color: var(--color-ember-text);
+    font: 700 13px / 1 var(--font-text);
+  }
+  .pf-steps h3 {
+    margin: 16px 0 10px;
+    font: 700 22px / 1.25 var(--font-display);
+  }
+  .pf-steps p {
+    margin: 0;
+    color: var(--color-alabaster-300);
+    font: 400 15px / 1.6 var(--font-text);
+  }
+
+  /* Planos */
+  .pf-plans-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .pf-billing {
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    padding: 4px;
+    border: 1px solid var(--color-line-ui);
+    border-radius: 10px;
+    background: var(--color-void-900);
+  }
+  .pf-billing-pill {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    border-radius: 7px;
+    background: var(--color-ember-wash);
+    border: 1px solid color-mix(in srgb, var(--color-ember) 45%, transparent);
+    pointer-events: none;
+  }
+  .pf-billing button {
+    position: relative;
+    z-index: 1;
+    min-height: 38px;
+    padding: 0 16px;
+    border: 0;
+    background: transparent;
+    color: var(--color-alabaster-300);
+    font: 600 14px / 1 var(--font-text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pf-billing button[aria-checked="true"] { color: var(--color-alabaster-100); }
+  .pf-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 36px;
+  }
+  .pf-plan {
+    display: flex;
+    flex-direction: column;
+    padding: 26px;
+    border: 1px solid var(--color-void-700);
+    border-radius: 14px;
+    background: var(--color-void-900);
+  }
+  .pf-plan[data-featured="true"] {
+    border: 2px solid var(--color-ember);
+    background: var(--color-void-850);
+  }
+  .pf-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pf-plan h3 { margin: 0; font: 700 22px / 1.2 var(--font-display); }
+  .pf-plan-badge { color: var(--color-ember-text); font: 600 12px / 1 var(--font-text); }
+  .pf-plan-pitch { min-height: 44px; margin: 10px 0 0; color: var(--color-alabaster-300); font-size: 14.5px; line-height: 1.5; }
+  .pf-plan-price { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--color-void-700); }
+  .pf-plan-price strong { font: 700 28px / 1.1 var(--font-display); }
+  .pf-plan-credits em { font: 500 15px / 1 var(--font-text); font-style: normal; color: var(--color-alabaster-300); }
+  .pf-plan-price .pf-price-custom { font-size: 22px; }
+  .pf-plan-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--color-alabaster-100); font: 600 15px / 1.3 var(--font-text); }
+  .pf-plan-amount .pf-plan-note,
+  .pf-plan-amount-custom { color: var(--color-alabaster-400); font: 400 13px / 1.3 var(--font-text); }
+  .pf-plan ul { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 24px; padding: 0; list-style: none; color: var(--color-alabaster-300); font-size: 14.5px; }
+  .pf-plan li { display: flex; align-items: baseline; gap: 8px; }
+  .pf-plan li::before { content: "✓"; color: var(--color-ember-text); font-weight: 700; }
+  .pf-plan-cta { margin-top: auto; width: 100%; min-height: 44px; }
+
+  /* FAQ */
+  .pf-faq-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: start;
+  }
+  .pf-faq-list { border-top: 1px solid var(--color-void-700); }
+  .pf-faq-list details { border-bottom: 1px solid var(--color-void-700); }
+  .pf-faq-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 66px;
+    padding-block: 16px;
+    font: 600 18px / 1.35 var(--font-text);
+    cursor: pointer;
+    list-style: none;
+  }
+  .pf-faq-list summary::-webkit-details-marker { display: none; }
+  .pf-faq-list summary:hover { color: var(--color-ember-text); }
+  .pf-faq-plus {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--color-line-ui);
+    border-radius: 6px;
+    color: var(--color-ember-text);
+    font-size: 19px;
+    transition: transform var(--motion-dur-2) var(--ease-snap);
+  }
+  .pf-faq-list details[open] .pf-faq-plus { transform: rotate(45deg); }
+  .pf-faq-list details p { max-width: 64ch; margin: 0; padding-bottom: 20px; color: var(--color-alabaster-300); font-size: 15.5px; line-height: 1.62; }
+
+  /* CTA Final */
+  .pf-cta-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .pf-section {
+    scroll-margin-top: 72px;
+  }
+  .pf-plan:hover {
+    border-color: var(--color-line-ui);
+  }
+  .pf-plan[data-featured="true"]:hover {
+    border-color: var(--color-ember-hot);
+  }
+  @media (max-width: 1120px) {
+    .pf-plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1023px) {
+    .pf-hero-grid, .pf-report-grid, .pf-faq-wrap, .pf-benefits-grid, .pf-steps {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 639px) {
+    .pf-plans-grid { grid-template-columns: 1fr; }
+    .pf-actions { flex-direction: column; }
+    .pf-actions a, .pf-cta-box .pf-btn-primary { width: 100%; }
+    .pf-billing button { padding: 0 12px; font-size: 13px; }
+  }
+</style>

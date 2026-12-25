@@ -162,7 +162,27 @@ function sha256File(file) {
 
 function isInsideDir(dir, candidate) {
   const relative = path.relative(path.resolve(dir), path.resolve(candidate));
-  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+/** Abre ficheiro regular sem seguir symlinks e devolve { digest, bytes } atomicamente. */
+function sha256AndSizeNoFollow(file) {
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  const fd = fs.openSync(file, flags);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) return null;
+    const hash = crypto.createHash('sha256');
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    for (;;) {
+      const read = fs.readSync(fd, buffer, 0, buffer.length, null);
+      if (read <= 0) break;
+      hash.update(buffer.subarray(0, read));
+    }
+    return { digest: hash.digest('hex'), bytes: stat.size };
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /** Arquivo regular (sem symlink) cujo realpath continua dentro do run. */
@@ -275,6 +295,9 @@ function readConfig(argv) {
 
   const hmacSecret = strEnv('PROFANUS_HMAC', '') || strEnv('PROFANUS_HMAC_SECRET', '');
   if (!hmacSecret) throw new Error('PROFANUS_HMAC em falta (app/.env ou ambiente)');
+  if (production && hmacSecret.length < 32) {
+    throw new Error('PROFANUS_HMAC demasiado curto (mínimo 32 caracteres em produção)');
+  }
 
   const baseUrl = strEnv('PROFANUS_BASE_URL', 'http://127.0.0.1:3000');
   const callbackUrl = assertLocalUrl(
@@ -404,7 +427,7 @@ async function claimInTx(client, orgId) {
     `
     SELECT ${CLAIM_COLUMNS}
       FROM runs r
-      JOIN assets a ON a.id = r.asset_id
+      JOIN assets a ON a.id = r.asset_id AND a.org_id = r.org_id
      WHERE r.state = 'pending'
        AND ($1::uuid IS NULL OR r.org_id = $1::uuid)
        AND NOT EXISTS (
@@ -525,20 +548,32 @@ async function updateRunDirect(pool, orgId, runId, state, counters) {
       `,
       [runId, orgId, state, JSON.stringify(counters ?? {})],
     );
-    // Run terminou em error fora da rota do callback: devolve os créditos aqui,
+    // Run terminou em error fora da rota do callback: devolve os créditos (apenas live),
     // na mesma transação (credit_close_run é idempotente; 'done' não re-refunda).
     if (state === 'error' && (res.rowCount ?? 0) > 0) {
-      const closed = await client.query(
-        "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
-        [runId, orgId],
-      );
-      const amount = Number(closed.rows[0]?.amount ?? 0);
-      if (amount > 0) {
-        log('info', 'credit.refunded', { runId, orgId, amount });
+      const modeRes = await client.query('SELECT mode FROM runs WHERE id = $1::uuid AND org_id = $2::uuid', [runId, orgId]);
+      if (modeRes.rows[0]?.mode !== 'fixture') {
+        const closed = await client.query(
+          "SELECT credit_close_run($1::uuid, 'error', $2::uuid) AS amount",
+          [runId, orgId],
+        );
+        const amount = Number(closed.rows[0]?.amount ?? 0);
+        if (amount > 0) {
+          log('info', 'credit.refunded', { runId, orgId, amount });
+        }
       }
     }
     return res.rowCount;
   });
+}
+
+/** Converte um caminho absoluto dentro do run em caminho relativo seguro; null se escapar. */
+function relativeEvidencePath(runDir, targetPath) {
+  const rel = path.relative(path.resolve(runDir), path.resolve(targetPath));
+  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    return null;
+  }
+  return rel.replace(/\\/g, '/');
 }
 
 /** Regista o manifesto de evidência na tabela evidence (idempotente por run+path). */
@@ -548,7 +583,10 @@ async function persistEvidence(pool, orgId, runId, runDir, files, rlog) {
   await withOrg(pool, orgId, async (client) => {
     for (const entry of files.slice(0, 2000)) {
       if (!entry || typeof entry !== 'object') continue;
-      const declaredPath = path.resolve(text(entry.path, 4096));
+      const rawPath = text(entry.path, 4096);
+      const declaredPath = path.isAbsolute(rawPath)
+        ? path.resolve(rawPath)
+        : path.resolve(runDir, rawPath);
       if (!isInsideDir(runDir, declaredPath)) {
         rlog.write('warn', 'evidence.outside_run', { path: declaredPath });
         continue;
@@ -558,17 +596,27 @@ async function persistEvidence(pool, orgId, runId, runDir, files, rlog) {
         rlog.write('warn', 'evidence.file_missing', { path: declaredPath });
         continue;
       }
-      const digest = sha256File(safePath);
+      const fileInfo = sha256AndSizeNoFollow(safePath);
+      if (!fileInfo) {
+        rlog.write('warn', 'evidence.not_regular_file', { path: declaredPath });
+        continue;
+      }
+      const { digest, bytes } = fileInfo;
       const declaredDigest = text(entry.sha256, 128).toLowerCase();
       if (declaredDigest && declaredDigest !== digest) {
-        rlog.write('warn', 'evidence.sha256_mismatch', {
+        rlog.write('error', 'evidence.sha256_mismatch', {
           path: declaredPath,
           manifest: declaredDigest,
           computed: digest,
         });
+        throw new Error(`evidence sha256 mismatch: ${relativeEvidencePath(runDir, safePath) ?? 'file'}`);
       }
-      const bytes = fs.statSync(declaredPath).size;
-      const mime = mimeFor(declaredPath);
+      const storedPath = relativeEvidencePath(runDir, safePath);
+      if (!storedPath) {
+        rlog.write('warn', 'evidence.outside_run', { path: safePath });
+        continue;
+      }
+      const mime = mimeFor(safePath);
       const res = await client.query(
         `
         INSERT INTO evidence (org_id, run_id, path, sha256, mime, bytes)
@@ -577,7 +625,7 @@ async function persistEvidence(pool, orgId, runId, runDir, files, rlog) {
                SELECT 1 FROM evidence WHERE run_id = $2::uuid AND path = $3
          )
         `,
-        [orgId, runId, declaredPath, digest, mime, bytes],
+        [orgId, runId, storedPath, digest, mime, bytes],
       );
       inserted += res.rowCount ?? 0;
     }
@@ -694,6 +742,10 @@ function startEngine({ config, args, rlog }) {
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
   // Grafo de segurança (profanus-kb): sem repassar na whitelist, o motor degrada em silêncio.
   if (process.env.PROFANUS_KB) childEnv.PROFANUS_KB = process.env.PROFANUS_KB;
+  // LLM opcional do motor (e3e_agent / OpenAIChat exige https://).
+  for (const k of ['PROFANUS_LLM_URL', 'PROFANUS_LLM_KEY', 'PROFANUS_LLM_MODEL', 'PROFANUS_LLM_PROVIDER']) {
+    if (process.env[k]) childEnv[k] = process.env[k];
+  }
   // O motor recusa offline sem esta flag (cli.py); o worker já a exigiu para o run fixture.
   if (config.allowFixtureRuns) childEnv.PROFANUS_ALLOW_FIXTURE_RUNS = '1';
 
@@ -940,7 +992,10 @@ function buildFindings(runJson, manifest, runDir, rlog) {
   const manifestHash = new Map();
   for (const entry of files) {
     if (entry && typeof entry.path === 'string' && typeof entry.sha256 === 'string') {
-      manifestHash.set(path.resolve(entry.path), entry.sha256);
+      const resolved = path.isAbsolute(entry.path)
+        ? path.resolve(entry.path)
+        : path.resolve(runDir, entry.path);
+      manifestHash.set(resolved, entry.sha256);
     }
   }
 
@@ -981,6 +1036,7 @@ function buildFindings(runJson, manifest, runDir, rlog) {
       }
     }
 
+    const relEvidencePath = relativeEvidencePath(runDir, evidencePath) ?? 'run.json';
     findings.push({
       severity,
       cwe: stringList(item.cwe),
@@ -988,7 +1044,7 @@ function buildFindings(runJson, manifest, runDir, rlog) {
       endpoint: text(item.endpoint, 2048),
       confidence,
       title: text(item.title, 500) || 'Achado sem título',
-      evidencePath: evidencePath.slice(0, 1024),
+      evidencePath: relEvidencePath.slice(0, 1024),
       // Campos extra: o callback atual valida-os fora (zod strip) e a tabela findings
       // ainda não tem coluna para eles. Vão também para worker-summary.json.
       sha256: digest ?? '',
@@ -1014,7 +1070,9 @@ function pickEvidencePath(item, byStage, runDir) {
   for (const candidate of candidates) {
     if (typeof candidate !== 'string' || candidate === '' || candidate.length > 1024) continue;
     try {
-      const absolute = path.resolve(candidate);
+      const absolute = path.isAbsolute(candidate)
+        ? path.resolve(candidate)
+        : path.resolve(runDir, candidate);
       if (!isInsideDir(runDir, absolute)) continue;
       const safePath = realFileInside(runDir, absolute);
       if (safePath) return safePath;
@@ -1313,6 +1371,18 @@ async function processRun(config, pool, row) {
     status: stageStatus(phase.result),
   }));
 
+  const reportedScopeSha =
+    typeof runJson?.scope_sha256 === 'string' && HEX64.test(runJson.scope_sha256.toLowerCase())
+      ? runJson.scope_sha256.toLowerCase()
+      : null;
+  const scopeShaMismatch = reportedScopeSha !== row.scope_sha256.toLowerCase();
+  if (scopeShaMismatch) {
+    rlog.write('error', 'scope.sha256_mismatch', {
+      expected: row.scope_sha256,
+      received: reportedScopeSha,
+    });
+  }
+
   let lastDelivered = false;
   for (const [index, phase] of phases.entries()) {
     const isLast = index === phases.length - 1;
@@ -1320,7 +1390,9 @@ async function processRun(config, pool, row) {
     const phaseState = status === 'failed' ? 'error' : 'done';
     const coverage = aggregateCoverage(phase.result);
     const finalState =
-      phaseState === 'error' || evidencePersistFailed || stageFailedExit ? 'error' : phaseState;
+      phaseState === 'error' || evidencePersistFailed || stageFailedExit || scopeShaMismatch
+        ? 'error'
+        : phaseState;
     const payload = {
       runId: row.id,
       orgId: row.org_id,
@@ -1339,6 +1411,7 @@ async function processRun(config, pool, row) {
               callback_failed: callbackFailures.count,
               ...(phaseStatuses.some((p) => p.status === 'degraded') ? { degraded: 1 } : {}),
               ...(evidencePersistFailed ? { evidence_persist_failed: 1 } : {}),
+              ...(scopeShaMismatch ? { scope_sha_mismatch: 1 } : {}),
               ...(stageFailedExit ? { engine_exit_6: 1 } : {}),
               ...(Number.isInteger(outcome.code) ? { engine_exit_code: outcome.code } : {}),
             }
@@ -1353,9 +1426,7 @@ async function processRun(config, pool, row) {
       ...(isLast
         ? {
             engineExitCode: Number.isInteger(outcome.code) ? outcome.code : -1,
-            ...(typeof runJson?.scope_sha256 === 'string'
-              ? { scopeSha256: runJson.scope_sha256.toLowerCase() }
-              : {}),
+            scopeSha256: reportedScopeSha ?? '0'.repeat(64),
             evidenceCount,
             phases: phaseStatuses,
           }
@@ -1475,6 +1546,8 @@ async function workerLoop(name, config, pool, getOrgIds, onceState, bypassRls) {
       } catch (inner) {
         log('error', 'run.crash_update_failed', { runId: row.id, error: inner.message });
       }
+    } finally {
+      callbackSeq.delete(row.id);
     }
 
     onceState.count += 1;
@@ -1585,6 +1658,18 @@ async function main() {
   } catch (err) {
     log('error', 'worker.recover_extra_failed', { error: err.message });
   }
+
+  const maintenanceTimer = config.once
+    ? null
+    : setInterval(async () => {
+        try {
+          await pruneNonces(pool, log);
+          await recoverStale(pool, getOrgIds, config.staleSec, bypassRls, log);
+        } catch (err) {
+          log('warn', 'worker.maintenance_failed', { error: err.message });
+        }
+      }, 60 * 60 * 1000);
+  maintenanceTimer?.unref?.();
 
   const onceState = { count: 0 };
   for (let i = 0; i < config.concurrency; i += 1) {

@@ -17,10 +17,15 @@ HOST=${HOST:-tisme}
 ENGINE_USER=${ENGINE_USER:-profanus}   # User= do profanus-worker.service
 SSH_USER=${SSH_USER:-tisme}            # user do sudoers = user com que o motor faz ssh
 SUDO_PASS=${SUDO_PASS:-}              # vazio = sudo pede no terminal
+case "$HOST" in ''|-*|*[!A-Za-z0-9._@:-]*) echo "HOST invalido"; exit 1 ;; esac
+case "$ENGINE_USER" in ''|-*|*[!A-Za-z0-9._-]*) echo "ENGINE_USER invalido"; exit 1 ;; esac
+case "$SSH_USER" in ''|-*|*[!A-Za-z0-9._-]*) echo "SSH_USER invalido"; exit 1 ;; esac
 case "${1:-install}" in --check|check) ACTION=check ;; *) ACTION=install ;; esac
 
 ssh -o BatchMode=yes "$HOST" true || { echo "sem ssh para $HOST"; exit 1; }
 TMP=$(ssh -o BatchMode=yes "$HOST" 'mktemp -d /tmp/profanus-egress.XXXXXX')
+case "$TMP" in /tmp/profanus-egress.*) ;; *) echo "mktemp remoto falhou"; exit 1 ;; esac
+trap 'ssh -o BatchMode=yes "$HOST" "rm -rf -- '\''$TMP'\''" >/dev/null 2>&1 || true' EXIT
 
 # os ficheiros vao sempre: no --check servem para comparar com o que esta instalado
 for f in profanus-egress profanus.nft; do
@@ -225,14 +230,15 @@ fi
 if [ "$FALTAS" -eq 0 ]; then printf '\n== tudo no lugar ==\n'; else printf '\n== %s peca(s) em falta ==\n' "$FALTAS"; fi
 REMOTE
 
-ssh -o BatchMode=yes "$HOST" "chmod 0755 '$TMP' '$TMP/payload.sh' 2>/dev/null; chmod 0755 '$TMP/profanus-egress' '$TMP/profanus.nft' 2>/dev/null; true"
+ssh -o BatchMode=yes "$HOST" "chmod 0700 '$TMP' '$TMP/payload.sh' 2>/dev/null; chmod 0644 '$TMP/profanus.nft' 2>/dev/null; chmod 0755 '$TMP/profanus-egress' 2>/dev/null; true"
 
 printf '== %s | motor corre como %s | ssh do motor como %s | %s ==\n' \
     "$HOST" "$ENGINE_USER" "$SSH_USER" "$ACTION"
 
 RUN="env HOST='$HOST' ENGINE_USER='$ENGINE_USER' SSH_USER='$SSH_USER' ACTION='$ACTION' TMPX='$TMP' sh '$TMP/payload.sh'"
 if [ -n "$SUDO_PASS" ]; then
-    ssh -o BatchMode=yes "$HOST" "printf '%s\n' '$SUDO_PASS' | sudo -S -p '' $RUN"
+    # Senha enviada apenas via stdin (nunca interpolada no comando remoto).
+    printf '%s\n' "$SUDO_PASS" | ssh -o BatchMode=yes "$HOST" "sudo -S -p '' $RUN"
 elif [ "$ACTION" = check ]; then
     # o --check tambem corre como root: le /etc/sudoers.d, o ~/.ssh do motor e chama nft -c;
     # sem root esses checks dao falso negativo (foi o que aconteceu a 08/12/2026).

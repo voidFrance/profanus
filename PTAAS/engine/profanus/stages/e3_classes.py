@@ -393,11 +393,14 @@ def run(ctx):
 
     # 1) classes que saem do mesmo GET (cabecalhos, CORS, cookies)
     live.step("headers", f"verificando cabeçalhos, CORS e cookies em {len(urls)} alvo(s)")
+    from ..contract import redact_data as _redact_data, redact_url as _redact_url
     for url in urls:
         st, hdrs, body = _get(url, timeout=timeout, http=http)
+        safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", url.split("//")[-1])[:120]
         snap = write_evidence(
-            ctx, "e3-http-" + url.split("//")[-1].replace("/", "_") + ".json",
-            json.dumps({"url": url, "status": st, "headers": hdrs}, indent=1), stage="e3")
+            ctx, "e3-http-" + safe_name + ".json",
+            json.dumps(_redact_data({"url": _redact_url(url), "status": st, "headers": hdrs}),
+                       indent=1), stage="e3")
         res.evidence.append(snap)
         heads = _headers_checks(url, st, hdrs, snap["path"])
         cors = _cors_check(url, snap["path"], http)

@@ -261,6 +261,11 @@ async function runCallbackTx(
       throw new CallbackAbort('state_conflict');
     }
 
+    if (runRow.state === 'cancelled') {
+      await markNonceStatus(tx, nonce, 200);
+      return { status: 'idempotent' as const };
+    }
+
     const existingCoverage = await tx
       .select({ id: coverage.id })
       .from(coverage)
@@ -268,6 +273,7 @@ async function runCallbackTx(
       .limit(1);
 
     if (existingCoverage.length > 0) {
+      await markNonceStatus(tx, nonce, 200);
       return { status: 'idempotent' as const };
     }
 

@@ -224,31 +224,11 @@ _SHARED: Any = "__unset__"
 
 
 def _shared_query() -> Any:
-    """O `kb_query.py` do proprio repositorio do grafo, se estiver la.
+    """Desativado por seguranca: nao executa kb_query.py externo via exec_module.
 
-    A cell profanus-kb le o grafo por esse ficheiro; o motor importa a mesma
-    `lastro()` daqui, para o numero do relatorio e o numero da cell nao poderem
-    divergir. Sem o ficheiro (um deploy que leve so o graph.json) o motor usa a
-    sua propria implementacao - ele nunca depende do repositorio estar completo.
+    O motor usa apenas a implementacao interna pura em Python sobre graph.json.
     """
-    global _SHARED
-    if _SHARED != "__unset__":
-        return _SHARED
-    _SHARED = None
-    path = resolve_path()
-    if not path:
-        return None
-    candidato = os.path.join(os.path.dirname(os.path.abspath(path)), "kb_query.py")
-    if not os.path.isfile(candidato):
-        return None
-    try:
-        spec = importlib.util.spec_from_file_location("profanus_kb_query", candidato)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)  # type: ignore[union-attr]
-        _SHARED = mod
-    except Exception:  # noqa: BLE001 - um kb_query quebrado nao derruba o motor
-        _SHARED = None
-    return _SHARED
+    return None
 
 
 class KB:

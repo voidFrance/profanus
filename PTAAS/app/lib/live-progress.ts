@@ -1,5 +1,6 @@
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, readdir, realpath } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
+import { evidenceRoot } from "./evidence-dir";
 
 /** Um passo do motor: a ferramenta que está a correr e desde quando. */
 export interface LiveStep {
@@ -20,15 +21,12 @@ export interface LivePhase {
 }
 
 const ORDER = ["e0", "e1", "e2", "e3", "e4", "e5"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseDate(value: unknown): Date | null {
   if (!value) return null;
   const date = new Date(String(value));
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function evidenceRoot(): string {
-  return process.env.PROFANUS_EVIDENCE_DIR ?? "/var/lib/profanus/evidence";
 }
 
 /**
@@ -39,19 +37,34 @@ function evidenceRoot(): string {
  * ficheiro ilegível a meio da escrita é ignorado — o passo seguinte traz a versão boa.
  */
 export async function readLivePhases(runId: string): Promise<LivePhase[]> {
-  const base = join(evidenceRoot(), runId, "progress");
+  if (!UUID_RE.test(runId)) return [];
+  let rootReal: string;
+  let baseReal: string;
+  try {
+    rootReal = await realpath(evidenceRoot());
+    baseReal = await realpath(resolve(rootReal, runId, "progress"));
+  } catch {
+    return [];
+  }
+  const rel = relative(rootReal, baseReal);
+  if (!rel || rel === ".." || rel.startsWith("../") || rel.startsWith("..\\")) {
+    return [];
+  }
   let names: string[];
   try {
-    names = await readdir(base);
+    names = await readdir(baseReal);
   } catch {
     return [];
   }
 
   const out: LivePhase[] = [];
   for (const name of names) {
-    if (!name.endsWith(".live.json")) continue;
+    if (!name.endsWith(".live.json") || name.includes("/") || name.includes("\\")) continue;
     try {
-      const raw = JSON.parse(await readFile(join(base, name), "utf8")) as {
+      const fileReal = await realpath(join(baseReal, name));
+      const fRel = relative(baseReal, fileReal);
+      if (!fRel || fRel === ".." || fRel.startsWith("../") || fRel.startsWith("..\\")) continue;
+      const raw = JSON.parse(await readFile(fileReal, "utf8")) as {
         stage?: unknown;
         state?: unknown;
         started_at?: unknown;

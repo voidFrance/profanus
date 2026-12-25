@@ -224,12 +224,17 @@ class _SameHostRedirect(HTTPRedirectHandler):
 def _http_get(url: str, timeout: int = 20) -> tuple[int, str]:
     """GET pelo netguard (IP fixado) e pelo seguidor unico de redirects (<=3 saltos, cada um
     revalidado). Alvo interno, DNS fora do escopo, salto recusado ou https->http: (0, "")."""
+    sc = scope_mod.active()
+    if not scope_mod.method_allowed(sc, "GET") or not scope_mod.url_allowed(sc, url):
+        return 0, ""
     try:
         status, _hdrs, payload, final = netguard.fetch_following(
             url, timeout=timeout, headers={"User-Agent": UA}, max_bytes=MAX_BODY)
     except netguard.SsrfBlocked:
         return 0, ""
     except Exception:                       # noqa: BLE001 — timeout/DNS/TLS ficam contidos
+        return 0, ""
+    if not scope_mod.url_allowed(sc, final):
         return 0, ""
     if urlsplit(url).scheme == "https" and urlsplit(final).scheme != "https":
         return 0, ""                        # nunca desce de https para http

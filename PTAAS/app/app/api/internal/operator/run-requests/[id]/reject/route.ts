@@ -44,7 +44,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const claim = await claimNonce(tx, signed.nonce, 'operator-reject', signed.rawBody);
       if (claim !== 'fresh') return claim;
       const locked = await tx.execute(
-        sql`SELECT state FROM run_requests WHERE id = ${id}::uuid FOR UPDATE`,
+        sql`SELECT state FROM run_requests WHERE id = ${id}::uuid AND org_id = ${orgId}::uuid FOR UPDATE`,
       );
       const row = locked.rows[0] as { state: string } | undefined;
       if (!row) return 'not_found' as const;

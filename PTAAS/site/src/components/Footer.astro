@@ -1,0 +1,118 @@
+---
+import { SITE } from "@/data/site";
+
+const LINKS = [
+  { label: "Preços", href: "/#planos" },
+  { label: "Perguntas", href: "/#perguntas" },
+  { label: "Documentação", href: "/docs" },
+  { label: "Entrar", href: "/login" },
+  { label: "Termos", href: "/termos" },
+  { label: "Privacidade", href: "/privacidade" },
+  { label: "Segurança", href: "/seguranca" },
+] as const;
+---
+
+<footer class="pf-footer">
+  <div class="pf-wrap pf-footer-row">
+    <div class="pf-footer-meta">
+      <a href="/" class="pf-footer-brand">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 2 20 6v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-4Z" />
+          <path d="m8.8 12.2 2.2 2.2 4.3-4.6" />
+        </svg>
+        <span>{SITE.name}</span>
+      </a>
+      <p>© 2026 {SITE.name} · CNPJ {SITE.cnpj} · verificação apenas com posse comprovada</p>
+      <address>
+        <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+        <a href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener noreferrer">
+          WhatsApp {SITE.whatsappLabel}
+        </a>
+      </address>
+    </div>
+
+    <nav aria-label="Rodapé">
+      <ul>
+        {LINKS.map((link) => (
+          <li><a href={link.href}>{link.label}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .pf-footer {
+    border-top: 1px solid var(--color-void-700);
+    padding-block: 40px;
+  }
+  .pf-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .pf-footer-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pf-footer-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    color: var(--color-alabaster-100);
+    font: 700 17px / 1 var(--font-display);
+    text-decoration: none;
+  }
+  .pf-footer-brand svg { color: var(--color-ember); }
+  .pf-footer-meta p,
+  address {
+    margin: 0;
+    color: var(--color-alabaster-400);
+    font: 400 12px / 1.5 var(--font-mono);
+    font-style: normal;
+  }
+  address {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    color: var(--color-alabaster-300);
+  }
+  address a {
+    color: inherit;
+    text-decoration: none;
+  }
+  address a:hover {
+    color: var(--color-alabaster-100);
+    text-decoration: underline;
+    text-decoration-color: var(--color-ember);
+    text-underline-offset: 4px;
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    color: var(--color-alabaster-300);
+    font: 500 12px / 1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-decoration: none;
+  }
+  nav a:hover {
+    color: var(--color-alabaster-100);
+    text-decoration: underline;
+    text-decoration-color: var(--color-ember);
+    text-underline-offset: 6px;
+  }
+</style>

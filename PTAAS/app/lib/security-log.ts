@@ -18,6 +18,7 @@ export type SecEvent = {
 
 const MAX_FIELD = 200;
 const CTRL = /[\u0000-\u001f\u007f]/g;
+const PORTAL_PATH_PREFIX_RE = /^\/+p(?:\/|$|\?|#)/i;
 
 /** Tira caracteres de controlo (CR/LF/TAB/ESC) e corta o tamanho: sem CRLF, sem log forjado. */
 export function sanitize(value: unknown, max = MAX_FIELD): string {
@@ -25,12 +26,19 @@ export function sanitize(value: unknown, max = MAX_FIELD): string {
   return String(value).replace(CTRL, ' ').slice(0, max);
 }
 
+/** Redige tokens de URL do portal (`/p/<token>`) antes de gravar `route` no log. */
+export function redactRoute(value: unknown): string {
+  const clean = sanitize(value, MAX_FIELD);
+  if (PORTAL_PATH_PREFIX_RE.test(clean)) return '/p/[redacted]';
+  return clean.slice(0, 120);
+}
+
 const counters = new Map<string, number>();
 
 export function secLog(event: SecEvent): void {
   const rec: Record<string, string | number> = { t: new Date().toISOString(), ev: sanitize(event.ev, 32) };
   if (event.ip !== undefined) rec['ip'] = sanitize(event.ip, 64);
-  if (event.route !== undefined) rec['route'] = sanitize(event.route, 120);
+  if (event.route !== undefined) rec['route'] = redactRoute(event.route);
   if (event.status !== undefined) rec['status'] = event.status;
   if (event.tier !== undefined) rec['tier'] = sanitize(event.tier, 32);
   if (event.reason !== undefined) rec['reason'] = sanitize(event.reason, 80);

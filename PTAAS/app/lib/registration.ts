@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
-import { db, type DbTransaction } from '../db/client.ts';
+import { db, pool, type DbTransaction } from '../db/client.ts';
 import { orgs, pendingRegistrations, users } from '../db/schema.ts';
 import { hashPassword } from './auth.ts';
 import { ensureWallet } from './credits.ts';
@@ -34,10 +34,13 @@ function slugify(name: string): string {
   return `${base || 'org'}-${suffix}`;
 }
 
-/** Procura global por e-mail: a policy users_auth_lookup permite sem app.org_id. */
+/** Procura global por e-mail via função SECURITY DEFINER estreita (0021). */
 export async function findUserByEmail(email: string): Promise<{ id: string } | undefined> {
-  const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-  return rows[0];
+  const res = await pool.query<{ id: string }>(
+    'SELECT id FROM auth_lookup_user_by_email($1)',
+    [email],
+  );
+  return res.rows[0];
 }
 
 /**
@@ -162,11 +165,10 @@ export async function completePendingRegistration(
     if (!pending) return null;
 
     // Outra pessoa pode ter concluído o cadastro entre o pedido e o clique.
-    const [existing] = await tx
-      .select({ id: users.id, orgId: users.orgId })
-      .from(users)
-      .where(eq(users.email, pending.email))
-      .limit(1);
+    const existingRes = await tx.execute(
+      sql`SELECT id, org_id AS "orgId" FROM auth_lookup_user_by_email(${pending.email})`,
+    );
+    const existing = existingRes.rows[0] as { id: string; orgId: string } | undefined;
     if (existing) {
       return { orgId: existing.orgId, userId: existing.id, alreadyRegistered: true };
     }

@@ -156,11 +156,12 @@ def run(ctx):
         if not hits:
             continue
         last = hits[-1] if hits else {}
+        from ..contract import redact_data
         ev = write_evidence(ctx, "e3c-%s.json" % hashlib.sha256(target.encode()).hexdigest()[:12],
-                            json.dumps({"url": target, "sink": sinks, "how": how,
+                            json.dumps(redact_data({"url": target, "sink": sinks, "how": how,
                                         "param": param, "status": status, "seconds": secs,
                                         "error": err, "callbacks": hits[:3],
-                                        "dom_excerpt": (dom or "")[:1200]},
+                                        "dom_excerpt": (dom or "")[:1200]}),
                                        ensure_ascii=False, indent=1)[:200_000], stage="e3c")
         res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
         titulo = "DOM XSS — o payload executa no browser (call-back confirmado)"

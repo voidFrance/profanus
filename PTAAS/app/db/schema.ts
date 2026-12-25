@@ -497,6 +497,8 @@ export const creditPackages = pgTable('credit_packages', {
   bonusCredits: integer('bonus_credits').notNull().default(0),
   active: boolean('active').notNull().default(true),
   sort: integer('sort').notNull().default(0),
+  /** plan = plano mensal; pack = pacote avulso de créditos. */
+  kind: text('kind').notNull().default('pack'),
 });
 
 /**

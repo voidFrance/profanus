@@ -50,11 +50,16 @@ def now() -> float:
     return time.time()
 
 
+MAX_READ_BYTES = 2 * 1024 * 1024  # teto por passagem (evita OOM em rajada de log)
+
+
 def allowed(ip: str) -> bool:
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return True                      # nao e IP: nao arriscamos banir
+    if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped is not None:
+        a = a.ipv4_mapped
     return any(a in n for n in ALLOW)
 
 
@@ -79,24 +84,28 @@ def find_log() -> str | None:
 
 
 def read_events(path: str, from_offset: int) -> tuple[list[dict], int]:
-    """Le so o que e novo (guarda o offset), para nao recontar o passado."""
+    """Le so o que e novo (guarda o offset, sem seguir symlinks e com teto de memoria)."""
     try:
-        size = os.path.getsize(path)
-        if size < from_offset:            # rotacao
-            from_offset = 0
-        with open(path, "rb") as f:
-            f.seek(from_offset)
-            chunk = f.read()
-            new_off = f.tell()
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     except OSError:
         return [], from_offset
+    try:
+        st = os.fstat(fd)
+        if st.st_size < from_offset:      # rotacao
+            from_offset = 0
+        os.lseek(fd, from_offset, os.SEEK_SET)
+        chunk = os.read(fd, MAX_READ_BYTES)
+        new_off = from_offset + len(chunk)
+    except OSError:
+        return [], from_offset
+    finally:
+        os.close(fd)
     out = []
     for line in chunk.decode("utf-8", "replace").splitlines():
-        i = line.find("[sec] ")
-        if i < 0:
+        if not line.startswith("[sec] "):
             continue
         try:
-            out.append(json.loads(line[i + 6:]))
+            out.append(json.loads(line[6:]))
         except Exception:
             continue
     return out, new_off
@@ -132,8 +141,11 @@ def decide(st: dict) -> list[dict]:
     bans = []
     for ip, hits in list(st["hits"].items()):
         hits = [h for h in hits if h[0] >= cut]
+        if not hits:
+            st["hits"].pop(ip, None)
+            continue
         st["hits"][ip] = hits
-        if not hits or allowed(ip):
+        if allowed(ip):
             continue
         per = {}
         for ts, ev in hits:

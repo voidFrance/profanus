@@ -18,7 +18,7 @@ for f in /etc/profanus/profanus.env "$HOME/Projects/profanus/PTAAS/app/.env"; do
 done
 [ -n "$K" ] || { echo "sem RESEND_API_KEY (nem no ambiente, nem em /etc/profanus/profanus.env)"; exit 2; }
 
-CORPO=$(curl -s --max-time 20 -H "Authorization: Bearer $K" https://api.resend.com/domains)
+CORPO=$(printf 'Authorization: Bearer %s\n' "$K" | curl -s --max-time 20 -H @- https://api.resend.com/domains)
 ESTADO=$(printf '%s' "$CORPO" | python3 -c '
 import json, sys
 alvo = sys.argv[1]

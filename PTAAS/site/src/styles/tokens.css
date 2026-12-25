@@ -1,0 +1,264 @@
+@import "tailwindcss";
+
+@theme static {
+  /* Void — superfícies quentes */
+  --color-void-950: #0a0909;
+  --color-void-900: #100e0e;
+  --color-void-850: #171414;
+  --color-void-800: #1f1b1b;
+  --color-void-700: #2b2525;
+  --color-void-600: #463d3c;
+  --color-line-ui: #6e6462;
+
+  /* Texto */
+  --color-alabaster-100: #ede8e3;
+  --color-alabaster-300: #b0a8a4;
+  --color-alabaster-400: #948b87;
+
+  /* Acento único */
+  --color-ember: #ec2f24;
+  --color-ember-hot: #ff7a45;
+  --color-blood: #b41612;
+  --color-ember-text: #ff5a4a;
+  --color-on-ember: #0a0909;
+  --color-on-blood: #fbfaf7;
+  --color-ember-wash: color-mix(in srgb, #ec2f24 10%, #0a0909);
+
+  /* Severidade */
+  --color-sev-ok: #3ddc84;
+  --color-sev-high: #ff8a4c;
+
+  /* Família papel (ficha do relatório) */
+  --color-paper: #ece7e1;
+  --color-paper-200: #e2dcd5;
+  --color-paper-line: #7d7470;
+  --color-paper-ink: #120f0e;
+  --color-paper-ink-2: #5c5450;
+  --color-paper-accent: #a8191a;
+
+  /* Fontes */
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-text: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Raios */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-card: 12px;
+}
+
+:root {
+  --measure: min(1280px, 100% - 2 * clamp(16px, 5vw, 80px));
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-dur-1: 90ms;
+  --motion-dur-2: 140ms;
+  --motion-dur-3: 240ms;
+  --motion-dur-4: 360ms;
+  --motion-dur-5: 600ms;
+  color-scheme: dark;
+}
+
+.theme-light {
+  --color-void-950: #d4cec5;
+  --color-void-900: #ded8ce;
+  --color-void-850: #d8d2c9;
+  --color-void-800: #cbc4bb;
+  --color-void-700: #b7aea3;
+  --color-void-600: #9d9389;
+  --color-line-ui: #6f665f;
+  --color-alabaster-100: #1b1615;
+  --color-alabaster-300: #4d4542;
+  --color-alabaster-400: #4a423e;
+  --color-ember: #bf241b;
+  --color-ember-hot: #a31812;
+  --color-blood: #8c140f;
+  --color-ember-text: #99140f;
+  --color-on-ember: #fbfaf7;
+  --color-on-blood: #fbfaf7;
+  --color-ember-wash: color-mix(in srgb, #bf241b 9%, #ded8ce);
+  --color-sev-ok: #0f6a3f;
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-void-950);
+  color: var(--color-alabaster-100);
+  font-family: var(--font-text);
+  scroll-padding-top: 84px;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--color-void-950);
+  color: var(--color-alabaster-100);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Lenis smooth scroll hygiene */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+.pf-wrap {
+  width: var(--measure);
+  margin-inline: auto;
+}
+
+.pf-section {
+  position: relative;
+  padding-block: clamp(72px, 9vw, 128px);
+  border-top: 1px solid var(--color-void-700);
+}
+
+.pf-eyebrow {
+  margin: 0;
+  color: var(--color-ember-text);
+  font: 500 12px / 1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pf-h2 {
+  margin: 12px 0 0;
+  font: 600 clamp(30px, 3.8vw, 52px) / 1.04 var(--font-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.pf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-ember);
+  color: var(--color-on-ember);
+  font: 600 15px / 1 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-dur-2) var(--ease-smooth),
+    color var(--motion-dur-2) var(--ease-smooth),
+    transform var(--motion-dur-1) var(--ease-snap);
+}
+.pf-btn-primary:hover {
+  background: var(--color-ember-hot);
+}
+.pf-btn-primary:active {
+  background: var(--color-blood);
+  color: var(--color-on-blood);
+  transform: translateY(1px);
+}
+
+.pf-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--color-line-ui);
+  border-radius: var(--radius-sm);
+  background: var(--color-void-900);
+  color: var(--color-alabaster-100);
+  font: 600 15px / 1 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-dur-2) var(--ease-smooth),
+    background-color var(--motion-dur-2) var(--ease-smooth),
+    transform var(--motion-dur-1) var(--ease-snap);
+}
+.pf-btn-secondary:hover {
+  border-color: var(--color-alabaster-300);
+  background: var(--color-void-850);
+}
+.pf-btn-secondary:active {
+  background: var(--color-ember-wash);
+  transform: translateY(1px);
+}
+
+:is(a, button, summary):focus-visible {
+  outline: 2px solid var(--color-ember-hot);
+  outline-offset: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-btn-primary,
+  .pf-btn-secondary {
+    transition: none;
+  }
+}
+
+/* Smooth Cursor Ring (zero magnetismo) */
+.pf-smooth-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--color-ember) 70%, transparent);
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0;
+  transition:
+    opacity 180ms var(--ease-smooth),
+    width 180ms var(--ease-smooth),
+    height 180ms var(--ease-smooth),
+    background-color 180ms var(--ease-smooth);
+}
+.pf-smooth-cursor[data-visible="true"] {
+  opacity: 1;
+}
+.pf-smooth-cursor[data-hover="true"] {
+  width: 44px;
+  height: 44px;
+  background: color-mix(in srgb, var(--color-ember) 10%, transparent);
+}
+
+/* Click Spark canvas */
+.pf-spark-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 95;
+}
+
+/* Terminal ao vivo */
+.pf-term-line {
+  display: flex;
+  gap: 10px;
+  font: 400 13px / 1.55 var(--font-mono);
+  color: var(--color-alabaster-300);
+}
+.pf-term-line[data-tone="ok"] .pf-term-tag { color: var(--color-sev-ok); }
+.pf-term-line[data-tone="ember"] .pf-term-tag { color: var(--color-ember-text); }
+.pf-term-line[data-tone="ember"] { color: var(--color-alabaster-100); }
+.pf-term-tag { flex: none; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-smooth-cursor,
+  .pf-spark-canvas {
+    display: none;
+  }
+}

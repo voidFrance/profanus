@@ -1,73 +1,137 @@
+/* Impressão digital em três planos: evidência, hash e relatório. */
 .pf-fingerprint {
+  position: relative;
+  isolation: isolate;
   display: block;
   width: 100%;
+  max-width: 520px;
   aspect-ratio: 1;
-  position: relative;
-  pointer-events: auto;
-  cursor: pointer;
-  background-image: radial-gradient(var(--color-void-700) 1px, transparent 1px);
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--color-alabaster-100);
+  background-color: transparent;
+  background-image: radial-gradient(circle, var(--color-void-700) 1px, transparent 1.2px);
   background-position: center;
-  background-size: 16px 16px;
+  background-size: 18px 18px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.pf-fingerprint input {
+.pf-fingerprint::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border: 1px solid color-mix(in srgb, var(--color-void-700) 70%, transparent);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+
+.pf-print-stage {
   position: absolute;
   inset: 0;
-  margin: 0;
-  width: 100%;
-  height: calc(100% + 32px);
-  z-index: 1;
-  cursor: inherit;
-  opacity: 0;
-}
-
-.pf-fingerprint svg {
   display: block;
-  width: 100%;
-  height: 100%;
+  perspective: 1100px;
+  transform-style: preserve-3d;
 }
 
-.pf-fingerprint input:checked + svg {
-  --print-core: var(--color-alabaster-100);
-  --print-edge: var(--color-ember-hot);
+.pf-print-layer {
+  --layer-lift: 0px;
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  color: var(--color-alabaster-100);
+  transform: rotateX(57deg) rotateZ(-32deg) translateZ(var(--layer-lift));
+  transform-origin: 50% 54%;
+  transform-style: preserve-3d;
+  transition:
+    transform var(--motion-dur-4) var(--ease-smooth),
+    color var(--motion-dur-2) var(--ease-smooth);
 }
 
-.pf-fingerprint input:focus-visible + svg {
+.pf-print-base {
+  --layer-lift: -30px;
+  color: var(--color-void-600);
+}
+.pf-print-core {
+  --layer-lift: 0px;
+  color: var(--color-ember);
+}
+.pf-print-top {
+  --layer-lift: 30px;
+  color: var(--color-alabaster-100);
+}
+
+.pf-fingerprint[data-expanded="true"] .pf-print-base { --layer-lift: -84px }
+.pf-fingerprint[data-expanded="true"] .pf-print-core { color: var(--color-ember-hot) }
+.pf-fingerprint[data-expanded="true"] .pf-print-top { --layer-lift: 84px }
+
+.pf-fingerprint:is(:hover, :focus-visible) .pf-print-core {
+  color: var(--color-ember-hot);
+}
+
+.pf-print-key {
+  position: absolute;
+  z-index: 2;
+  padding: 4px 8px;
+  border: 1px solid var(--color-void-700);
+  background: var(--color-void-900);
+  color: var(--color-alabaster-300);
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pf-print-key-top { top: 18%; right: 1% }
+.pf-print-key-core { top: 43%; right: 0 }
+.pf-print-key-base { bottom: 20%; left: 1% }
+
+.pf-print-control {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line-ui);
+  background: var(--color-void-900);
+  color: var(--color-alabaster-100);
+  font: 500 12px/1 var(--font-mono);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    color var(--motion-dur-2) var(--ease-smooth),
+    border-color var(--motion-dur-2) var(--ease-smooth),
+    background-color var(--motion-dur-2) var(--ease-smooth);
+}
+
+.pf-fingerprint:is(:hover, :focus-visible) .pf-print-control {
+  border-color: var(--color-ember-text);
+  color: var(--color-ember-text);
+}
+.pf-fingerprint:active .pf-print-control { transform: translate(-50%, 1px) }
+
+.pf-fingerprint:focus-visible {
   outline: 2px solid var(--color-ember-hot);
   outline-offset: 4px;
 }
 
-.pf-contrast {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 12px/32px var(--font-mono);
-  color: var(--color-text-dim);
+@media (max-width: 639px) {
+  .pf-fingerprint { max-width: 460px; justify-self: center }
+  .pf-print-key { font-size: 10px }
+  .pf-print-key-top { right: 0 }
+  .pf-print-key-base { left: 0 }
 }
-.pf-contrast::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border: 1px solid currentColor;
-}
-.pf-fingerprint:is(:hover, :focus-within) .pf-contrast { color: var(--color-text) }
-.pf-fingerprint input:checked ~ .pf-contrast::before {
-  background: var(--color-ember-text);
-  box-shadow: inset 0 0 0 2px var(--color-void-950);
-}
-.pf-fingerprint:active { opacity: .8 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .pf-fingerprint[data-in] .pf-fingerprint-beam,
-  .pf-fingerprint input:checked + svg .pf-fingerprint-beam {
-    animation: pf-illuminate var(--motion-dur-5) var(--ease-smooth);
+@media (prefers-reduced-motion: reduce) {
+  .pf-print-layer,
+  .pf-print-control {
+    transition: none;
   }
-}
-
-@keyframes pf-illuminate {
-  from { transform: translateY(0) }
-  to { transform: translateY(580px) }
 }

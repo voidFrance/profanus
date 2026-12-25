@@ -1,9 +1,8 @@
 import crypto from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/db/client';
-import { users } from '@/db/schema';
+import { db, pool } from '@/db/client';
 import { apiError, internalError } from '@/lib/api-error';
 import { CsrfError, requireCsrfForRequest } from '@/lib/csrf';
 import { resolveClientIpFromHeaders } from '@/lib/client-ip';
@@ -45,9 +44,14 @@ function baseUrl(): string {
 
 /** 429 com a janela que falta, igual em todos os limites. */
 function tooMany(resetAt: Date): Response {
-  return apiError('rate_limited', 'Too many reset requests', 429, {
-    'Retry-After': String(Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000))),
-  });
+  const retryAfter = String(Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000)));
+  return apiError(
+    'rate_limited',
+    'Too many reset requests',
+    429,
+    undefined,
+    { 'Retry-After': retryAfter },
+  );
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -73,8 +77,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!byIp.ok) return tooMany(byIp.resetAt);
 
   try {
-    const rows = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-    const user = rows[0];
+    const res = await pool.query<{ id: string }>(
+      'SELECT id FROM auth_lookup_user_by_email($1)',
+      [email],
+    );
+    const user = res.rows[0];
 
     if (user) {
       const token = crypto.randomBytes(32).toString('base64url');

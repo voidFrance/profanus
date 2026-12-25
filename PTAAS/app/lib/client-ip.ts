@@ -68,11 +68,20 @@ function isValidIp(value: string): boolean {
   return isValidIpv4(value) || isValidIpv6(value);
 }
 
-/** IP do cliente com a política de proxy acima; `'unknown'` se nada houver. */
+/**
+ * IP do cliente com a política de proxy acima; `'unknown'` se nada houver ou
+ * se o valor não for um IPv4/IPv6 válido.
+ *
+ * Apenas o proxy de confiança (Caddy, que sobrescreve `X-Real-IP` e
+ * `X-Forwarded-For` com `{client_ip}`) deve preencher estes cabeçalhos; o Next
+ * escuta apenas em loopback (`127.0.0.1:3100`).
+ */
 export function resolveClientIpFromHeaders(headers: IpHeaderBag): string {
   const real = headers.get('x-real-ip')?.trim();
-  if (real) return real;
-  return lastForwardedHop(headers.get('x-forwarded-for')) ?? 'unknown';
+  if (real && isValidIp(real)) return real;
+  const forwarded = lastForwardedHop(headers.get('x-forwarded-for'));
+  if (forwarded && isValidIp(forwarded)) return forwarded;
+  return 'unknown';
 }
 
 /**

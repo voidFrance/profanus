@@ -26,9 +26,9 @@ ON CONFLICT (code) DO UPDATE
       active = EXCLUDED.active,
       sort = EXCLUDED.sort;
 
--- 2. Confirmação atômica e idempotente de um pagamento pendente.
+-- 2. Confirmação atômica e idempotente de um pagamento pendente ou expirado/falho.
 -- Credita a carteira e grava o movimento 'purchase' no ledger numa única
--- transação com FOR UPDATE na linha de credit_payments.
+-- transação com FOR UPDATE na linha de credit_payments (approved/refunded são terminais).
 DROP FUNCTION IF EXISTS credit_confirm_payment(text, text, jsonb);
 
 CREATE OR REPLACE FUNCTION credit_confirm_payment(
@@ -75,7 +75,7 @@ BEGIN
     );
   END IF;
 
-  IF v_status <> 'pending' THEN
+  IF v_status NOT IN ('pending', 'failed') THEN
     RETURN jsonb_build_object(
       'outcome', 'invalid_state',
       'paymentId', v_payment_id,

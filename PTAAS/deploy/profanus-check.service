@@ -6,7 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=root
+User=profanus
 WorkingDirectory=/srv/profanus
 Environment=npm_config_cache=/tmp/profanus-npm-cache
 ExecStart=/usr/bin/bash /srv/profanus/scripts/check-updates.sh

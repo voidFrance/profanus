@@ -5,6 +5,7 @@ dos pedidos. Um `TokenBucket` partilhado (por etapa) mantem a promessa de `--rps
 """
 from __future__ import annotations
 
+import math
 import threading
 import time
 
@@ -12,12 +13,24 @@ import time
 class TokenBucket:
     """Um token por `1/rps` segundos, com margem de 5 ms."""
 
-    def __init__(self, rps: float):
+    def __init__(self, rps: float, max_rps: float | None = None):
+        fallback = 5.0
+        if max_rps is not None:
+            try:
+                cap = float(max_rps)
+                if math.isfinite(cap) and cap > 0:
+                    fallback = min(fallback, cap)
+            except (TypeError, ValueError):
+                pass
         try:
             rate = float(rps)
         except (TypeError, ValueError):
-            rate = 5.0
-        self.rps = rate if rate > 0 else 5.0
+            rate = fallback
+        if not math.isfinite(rate) or rate <= 0:
+            rate = fallback
+        if max_rps is not None and math.isfinite(float(max_rps)) and float(max_rps) > 0:
+            rate = min(rate, float(max_rps))
+        self.rps = rate
         self._tokens = 1.0
         self._last = time.monotonic()
         self._lock = threading.Lock()

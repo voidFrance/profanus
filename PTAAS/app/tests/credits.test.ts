@@ -46,12 +46,10 @@ async function seedOrgWithWallet(balance: number) {
   await pool.query(
     `INSERT INTO orgs (id, name, slug) VALUES ('${A}'::uuid, 'Org Creditos', 'org-creditos')`,
   );
-  // Runs de teste primeiro (cascata limpa reservations), depois o ledger e os assets.
+  // Runs e credit_transactions da org já são removidos em cascata pelo DELETE FROM orgs acima;
+  // credit_transactions é append-only (rls não tem DELETE direto).
   await withTenant(A, (tx) =>
     tx.execute(sql`DELETE FROM runs WHERE id::text LIKE ${RUN_PREFIX + '%'}`),
-  );
-  await withTenant(A, (tx) =>
-    tx.execute(sql`DELETE FROM credit_transactions WHERE reference LIKE ${RUN_PREFIX + '%'}`),
   );
   await withTenant(A, (tx) =>
     tx.execute(sql`DELETE FROM assets WHERE value = 'credits.example'`),
@@ -220,11 +218,18 @@ test('guard: run done nao volta a error nem re-refunda (contrato do updateRunDir
   );
   assert.equal(guard.rowCount, 0);
 
-  // Corrida tardia de fechamento: reserva ja settled → 0, saldo intacto.
-  const close = await withTenant(A, (tx) =>
-    tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid) AS amount`),
+  // Corrida tardia de fechamento: 0021 endureceu credit_close_run para recusar
+  // estorno de run já 'done' (exceção explícita em vez de no-op silencioso).
+  await assert.rejects(
+    () =>
+      withTenant(A, (tx) =>
+        tx.execute(sql`SELECT credit_close_run(${runId}::uuid, 'error', ${A}::uuid) AS amount`),
+      ),
+    (err: unknown) => {
+      const msg = err instanceof Error ? `${err.message} ${err.cause instanceof Error ? err.cause.message : ''}` : String(err);
+      return /nao e possivel estornar um run done/.test(msg);
+    },
   );
-  assert.equal(Number(firstRow(close).amount), 0);
 
   assert.equal(await balanceOf(A), 85);
 });

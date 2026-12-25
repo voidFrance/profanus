@@ -67,11 +67,12 @@ export default async function CreditosPage() {
           id="como-title"
           className="font-mono text-micro uppercase text-alabaster-400"
         >
-          Comprar créditos via Pix
+          Adicionar créditos via Pix
         </h2>
         <p className="mt-2 max-w-prose text-body leading-relaxed text-alabaster-300">
-          Escolha o pacote e gere o QR Code Pix na hora. Os créditos entram na
-          carteira assim que o pagamento é confirmado.
+          Compre créditos avulsos (pacotes prontos ou quantidade personalizada)
+          ou contrate um plano mensal. Os créditos entram na carteira assim que
+          o Pix é confirmado.
         </p>
         <PixCheckout
           packages={data.packages}

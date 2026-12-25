@@ -14,8 +14,13 @@ REPO_DIR="$(cd "$APP_DIR/.." && pwd)"
 PORT="${PROFANUS_SMOKE_PORT:-3210}"
 BASE_URL="http://127.0.0.1:${PORT}"
 EVIDENCE_DIR="${PROFANUS_EVIDENCE_DIR:-$REPO_DIR/ev/runs}"
-LOG_DIR="${PROFANUS_CI_LOG_DIR:-/tmp/opencode/w09-ci-$(date +%Y%m%d-%H%M%S)}"
-mkdir -p "$LOG_DIR"
+if [[ -n "${PROFANUS_CI_LOG_DIR:-}" ]]; then
+  LOG_DIR="$PROFANUS_CI_LOG_DIR"
+  mkdir -p -m 0700 "$LOG_DIR"
+else
+  LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/profanus-ci-XXXXXX")"
+  chmod 0700 "$LOG_DIR"
+fi
 
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 SERVER_PID=""

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  budgetFor, classify, gate, hostileCount, isApiClient, isHostile, markHostile, TRAP_PATH,
+  budgetFor, classify, gate, headerBag, hostileCount, isApiClient, isHostile, markHostile, TRAP_PATH,
 } from '../lib/bots.ts';
 import { classOf } from '../lib/edge-limit.ts';
 
@@ -99,13 +99,26 @@ test('gate: bot sem cookie em /api/assets -> 401', () => {
   }
 });
 
-test('gate: bot com CHAVE DE API passa (Bearer e sessao, sem cookie)', () => {
+test('gate: bot com CHAVE DE API via headerBag passa (Bearer e sessao, sem cookie)', () => {
+  const bag = headerBag(new Headers({
+    authorization: 'Bearer pf_0123456789ab_abcdefghijklmnopqrstuvwxyz',
+  }));
   const d = gate({
     pathname: '/api/assets', method: 'GET', ip: '198.51.100.5',
     ua: 'python-requests/2.32',
-    headers: { authorization: 'Bearer pf_0123456789ab_abcdefghijklmnopqrstuvwxyz' },
+    headers: bag,
   });
   assert.equal(d.action, 'pass', 'chave de API nao pode ser barrada como bot sem sessao');
+});
+
+test('gate: bot com cookie falso ou __Host-sess vazio leva 401', () => {
+  for (const cookie of ['foo=bar', '__Host-sess=', 'x__Host-sess=abc']) {
+    const d = gate({
+      pathname: '/api/assets', method: 'GET', ip: '198.51.100.6',
+      ua: 'python-requests/2.32', headers: { cookie },
+    });
+    assert.equal(d.action, 'deny', `cookie falso deve ser recusado: ${cookie}`);
+  }
 });
 
 test('gate: bot COM cookie passa com orcamento de bot', () => {

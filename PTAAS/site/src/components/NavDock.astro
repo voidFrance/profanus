@@ -1,0 +1,351 @@
+---
+import { NAV_LINKS, SITE } from "@/data/site";
+---
+
+<header class="pf-nav" data-scrolled="false">
+  <div class="pf-nav-row">
+    <a href="/" class="pf-brand" aria-label={SITE.name}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M12 2 20 6v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-4Z" />
+        <path d="m8.8 12.2 2.2 2.2 4.3-4.6" />
+      </svg>
+      <span>{SITE.name}</span>
+    </a>
+
+    <nav id="pf-links" class="pf-nav-links" aria-label="Principal" data-open="false">
+      {NAV_LINKS.map((link) => (
+        <a href={link.href} class="pf-nav-link">{link.label}</a>
+      ))}
+      <div class="pf-mobile-account">
+        <a href="/login" class="pf-login">Entrar</a>
+        <a href="/registro" class="pf-btn-primary pf-nav-cta-sm">Criar conta</a>
+        <button
+          type="button"
+          class="pf-mobile-theme-btn"
+          data-theme-toggle
+          aria-label="Usar tema claro"
+        >
+          <svg class="pf-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+          <svg class="pf-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+          </svg>
+          <span data-theme-label>Usar tema claro</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="pf-account">
+      <button
+        type="button"
+        class="pf-theme-btn"
+        data-theme-toggle
+        aria-label="Usar tema claro"
+      >
+        <svg class="pf-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+        <svg class="pf-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        </svg>
+      </button>
+      <a href="/login" class="pf-login">Entrar</a>
+      <a href="/registro" class="pf-btn-primary pf-nav-cta-sm">
+        Proteger meu site
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M5 12h14m-6-6 6 6-6 6" />
+        </svg>
+      </a>
+    </div>
+
+    <button
+      type="button"
+      class="pf-menu-btn"
+      data-menu-toggle
+      aria-expanded="false"
+      aria-controls="pf-links"
+      aria-label="Abrir menu"
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M3 7h18M3 12h18M3 17h18" />
+      </svg>
+    </button>
+  </div>
+  <div class="pf-scroll-rail" data-scroll-progress aria-hidden="true"></div>
+</header>
+
+<style>
+  .pf-nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    border-bottom: 1px solid var(--color-void-700);
+    background: color-mix(in srgb, var(--color-void-950) 88%, transparent);
+    backdrop-filter: blur(10px);
+    transition:
+      background-color var(--motion-dur-3) var(--ease-smooth),
+      border-color var(--motion-dur-3) var(--ease-smooth);
+  }
+  .pf-nav[data-scrolled="true"] {
+    background: color-mix(in srgb, var(--color-void-950) 96%, transparent);
+    border-bottom-color: var(--color-void-600);
+  }
+  .pf-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--measure);
+    min-height: 72px;
+    margin-inline: auto;
+    transition: min-height var(--motion-dur-3) var(--ease-smooth);
+  }
+  .pf-nav[data-scrolled="true"] .pf-nav-row {
+    min-height: 60px;
+  }
+  .pf-scroll-rail {
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-ember), var(--color-ember-hot));
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+  .pf-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--color-alabaster-100);
+    font: 700 18px / 1 var(--font-display);
+    letter-spacing: -0.025em;
+    text-decoration: none;
+  }
+  .pf-brand svg {
+    color: var(--color-ember);
+  }
+  .pf-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pf-nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+    color: var(--color-alabaster-300);
+    font: 500 14px / 1 var(--font-text);
+    text-decoration: none;
+    transition: color var(--motion-dur-2) var(--ease-smooth);
+  }
+  .pf-nav-link::after {
+    content: "";
+    position: absolute;
+    inset: auto 12px 6px;
+    height: 2px;
+    background: var(--color-ember);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--motion-dur-2) var(--ease-smooth);
+  }
+  .pf-nav-link:hover {
+    color: var(--color-alabaster-100);
+  }
+  .pf-nav-link:hover::after {
+    transform: scaleX(1);
+  }
+  .pf-account {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pf-login {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+    color: var(--color-alabaster-300);
+    font: 500 14px / 1 var(--font-text);
+    text-decoration: none;
+  }
+  .pf-login:hover {
+    color: var(--color-alabaster-100);
+  }
+  .pf-nav-cta-sm {
+    min-height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .pf-theme-btn,
+  .pf-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--color-alabaster-300);
+    cursor: pointer;
+    transition: color var(--motion-dur-2) var(--ease-smooth);
+  }
+  .pf-theme-btn:hover,
+  .pf-menu-btn:hover {
+    color: var(--color-alabaster-100);
+  }
+  .pf-icon-moon { display: none; }
+  :global(.theme-light) .pf-icon-sun { display: none; }
+  :global(.theme-light) .pf-icon-moon { display: block; }
+  .pf-mobile-account,
+  .pf-menu-btn {
+    display: none;
+  }
+
+  @media (max-width: 1023px) {
+    .pf-account { display: none; }
+    .pf-menu-btn { display: grid; }
+    .pf-nav-links {
+      position: absolute;
+      inset: 100% 0 auto;
+      display: none;
+      max-height: calc(100dvh - 60px);
+      overflow-y: auto;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 16px 20px 24px;
+      border-bottom: 1px solid var(--color-void-600);
+      background: var(--color-void-950);
+    }
+    .pf-nav-links[data-open="true"] {
+      display: flex;
+    }
+    .pf-nav-link {
+      min-height: 48px;
+      padding-inline: 0;
+      border-bottom: 1px solid var(--color-void-700);
+      font-size: 16px;
+    }
+    .pf-nav-link::after { display: none; }
+    .pf-mobile-account {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .pf-mobile-account .pf-login {
+      justify-content: center;
+      border: 1px solid var(--color-line-ui);
+      border-radius: var(--radius-sm);
+    }
+    .pf-mobile-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      border: 1px solid var(--color-void-700);
+      border-radius: var(--radius-sm);
+      background: var(--color-void-900);
+      color: var(--color-alabaster-300);
+      font: 500 14px / 1 var(--font-text);
+      cursor: pointer;
+    }
+    .pf-mobile-theme-btn:hover {
+      color: var(--color-alabaster-100);
+      border-color: var(--color-line-ui);
+    }
+  }
+</style>
+
+<script>
+  let cleanupNav: (() => void) | null = null;
+
+  function setupNav() {
+    cleanupNav?.();
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const toggle = document.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+    const links = document.querySelector<HTMLElement>("#pf-links");
+    const themeBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]"));
+    const themeLabels = Array.from(document.querySelectorAll<HTMLElement>("[data-theme-label]"));
+    const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+    const syncThemeUi = () => {
+      const isLight = document.documentElement.classList.contains("theme-light");
+      const label = isLight ? "Usar tema escuro" : "Usar tema claro";
+      themeBtns.forEach((btn) => btn.setAttribute("aria-label", label));
+      themeLabels.forEach((el) => {
+        el.textContent = label;
+      });
+      if (themeMeta) themeMeta.content = isLight ? "#d4cec5" : "#0a0909";
+    };
+    syncThemeUi();
+
+    themeBtns.forEach((btn) => {
+      btn.addEventListener(
+        "click",
+        () => {
+          const next = document.documentElement.classList.contains("theme-light") ? "dark" : "light";
+          document.documentElement.dataset.theme = next;
+          document.documentElement.classList.toggle("theme-light", next === "light");
+          document.cookie = `pf-theme=${next}; path=/; max-age=31536000; SameSite=Lax`;
+          syncThemeUi();
+        },
+        { signal },
+      );
+    });
+
+    if (toggle && links) {
+      const close = (returnFocus = false) => {
+        links.dataset.open = "false";
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", "Abrir menu");
+        if (returnFocus) toggle.focus();
+      };
+      toggle.addEventListener(
+        "click",
+        () => {
+          const open = links.dataset.open === "true";
+          if (open) close();
+          else {
+            links.dataset.open = "true";
+            toggle.setAttribute("aria-expanded", "true");
+            toggle.setAttribute("aria-label", "Fechar menu");
+          }
+        },
+        { signal },
+      );
+      links.addEventListener(
+        "click",
+        (e) => {
+          if ((e.target as Element).closest("a")) close();
+        },
+        { signal },
+      );
+      document.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key === "Escape" && links.dataset.open === "true") close(true);
+        },
+        { signal },
+      );
+      document.addEventListener(
+        "click",
+        (e) => {
+          if (links.dataset.open !== "true") return;
+          const target = e.target as Node;
+          if (!links.contains(target) && !toggle.contains(target)) close();
+        },
+        { signal },
+      );
+    }
+
+    cleanupNav = () => ac.abort();
+  }
+  document.addEventListener("astro:page-load", setupNav);
+</script>

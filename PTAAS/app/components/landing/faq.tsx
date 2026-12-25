@@ -29,11 +29,12 @@ export const QUESTIONS = [
 export function Faq() {
   return (
     <SectionShell id="perguntas" titleId="perguntas-title" className="border-t border-void-700">
+      <p className="pf-eyebrow">Dúvidas</p>
       <h2
         id="perguntas-title"
         data-reveal
         style={{ "--d": 1 } as CSSProperties}
-        className="font-display text-h2 font-bold uppercase text-alabaster-100"
+        className="mt-3 font-display text-h2 font-bold uppercase text-alabaster-100"
       >
         Perguntas frequentes
       </h2>

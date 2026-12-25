@@ -23,9 +23,14 @@ def http_probe(timeout: int = 20) -> Probe:
     """Probe por omissão: GET com User-Agent próprio; devolve (status, corpo).
 
     Uma só resolução, com o IP fixado (netguard.open_pinned); redirects não são seguidos:
-    um 3xx é a resposta. Alvo interno ou DNS fora do escopo: (0, "").
+    um 3xx é a resposta. Alvo interno ou DNS/escopo fora do autorizado: (0, "").
     """
+    from . import scope as scope_mod
+
     def _p(url: str) -> tuple[int, str]:
+        sc = scope_mod.active()
+        if not scope_mod.method_allowed(sc, "GET") or not scope_mod.url_allowed(sc, url):
+            return 0, ""
         try:
             status, _hdrs, payload = netguard.open_pinned(
                 url, timeout=timeout, headers={"User-Agent": "profanus/0.1"})

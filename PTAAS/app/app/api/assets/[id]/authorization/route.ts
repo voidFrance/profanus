@@ -14,20 +14,41 @@ import { CsrfError, requireCsrf } from '@/lib/csrf';
 import { bodyErrorResponse, LIMITS, readJson } from '@/lib/limits';
 import { limitIpAndUser, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { parseParams } from '@/lib/validate';
+import {
+  isAttackClassToken,
+  isHttpMethodToken,
+  normalizeMethodOrClass,
+} from '@/lib/attack-classes';
 
 const paramsSchema = z.object({ id: z.string().uuid() });
 
 const MAX_WINDOW_MS = 366 * 24 * 60 * 60 * 1000;
 
+const PRINTABLE_ASCII = /^[\x20-\x7e]+$/;
+
 const declareSchema = z.object({
   // Conferido fora do zod: a ausência é 409 authorization_missing, não 400.
   declaredPowers: z.boolean().optional(),
   notifiedProvider: z.boolean(),
-  methods: z.array(z.string().trim().min(1).max(64)).min(1).max(20),
+  methods: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .regex(PRINTABLE_ASCII, 'ASCII apenas')
+        .refine(
+          (val) => isHttpMethodToken(val) || isAttackClassToken(val),
+          'Verbo HTTP ou classe de ataque desconhecida',
+        ),
+    )
+    .min(1)
+    .max(40),
   maxRps: z.number().int().min(1).max(100),
   windowFrom: z.iso.datetime({ offset: true }),
   windowTo: z.iso.datetime({ offset: true }),
-  exclusions: z.array(z.string().trim().min(1).max(255)).max(100).default([]),
+  exclusions: z.array(z.string().trim().min(1).max(255).regex(PRINTABLE_ASCII, 'ASCII apenas')).max(100).default([]),
 });
 
 class NotFound extends Error {}
@@ -163,6 +184,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         .where(and(eq(authorizations.assetId, assetId), isNull(authorizations.revokedAt)))
         .returning({ id: authorizations.id });
 
+      const normalizedMethods = [
+        ...new Set(input.methods.map(normalizeMethodOrClass).filter(Boolean)),
+      ].sort();
+      const normalizedExclusions = [
+        ...new Set(input.exclusions.map((item) => item.trim()).filter(Boolean)),
+      ].sort();
+
       const [row] = await tx
         .insert(authorizations)
         .values({
@@ -176,8 +204,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           windowFrom,
           windowTo,
           maxRps: input.maxRps,
-          methods: input.methods,
-          exclusions: input.exclusions,
+          methods: normalizedMethods,
+          exclusions: normalizedExclusions,
           termsVersion: terms.version,
           letterVersion: await resolveLetterVersion(terms.version),
           acceptedAt: now,

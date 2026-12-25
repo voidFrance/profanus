@@ -61,11 +61,22 @@ def routes(dom: str, base: str) -> list[str]:
     return out
 
 
-def bundles(dom: str, base: str) -> list[str]:
-    """Os `.js` que a pagina carrega (o bundle da app esta la)."""
+def bundles(dom: str, base: str, scope: dict | None = None) -> list[str]:
+    """Os `.js` que a pagina carrega, restritos ao mesmo host (e escopo quando ativo)."""
+    from . import scope as scope_mod
+    sc = scope if scope is not None else scope_mod.active()
+    base_host = (urllib.parse.urlsplit(base).hostname or "").lower().rstrip(".")
     out: list[str] = []
     for m in re.finditer(r"(?i)src\s*=\s*[\"']([^\"']+\.js[^\"']*)[\"']", dom or ""):
         url = urllib.parse.urljoin(base, m.group(1).strip())
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme.lower() not in ("http", "https"):
+            continue
+        host = (parts.hostname or "").lower().rstrip(".")
+        if not host or (sc is None and host != base_host):
+            continue
+        if sc is not None and (not scope_mod.host_allowed(sc, host) or not scope_mod.url_allowed(sc, url)):
+            continue
         if url not in out:
             out.append(url)
     return out

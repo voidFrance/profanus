@@ -45,17 +45,19 @@ class Oast:
             return self.domain
         if tisme.OFFLINE:
             return ""
-        tag = secrets.token_hex(4)
-        self.log = "/tmp/profanus-oast-%s.log" % tag
-        self.out = "/tmp/profanus-oast-%s.jsonl" % tag
-        self.run = "oast-" + tag
+        tag = secrets.token_hex(8)
+        self.dir = "/tmp/profanus-oast-%s" % tag
+        self.log = self.dir + "/oast.log"
+        self.out = self.dir + "/oast.jsonl"
+        self.run = "oast-" + tag[:8]
         client = "interactsh-client -json -o {out} -pi {pi}".format(out=shlex.quote(self.out),
                                                                     pi=int(self.poll))
         # O wrapper fica vivo enquanto o cliente viver (as regras de rede vao com ele);
-        # `stop` pede-lhe que pare o scope. Sem bind/wrapper: EgressUnavailable, sem cliente.
-        cmd = ("rm -f {log} {out}; setsid nohup {wrapped} > {log} 2>&1 < /dev/null & sleep 9; "
+        # `stop` pede-lhe que pare o scope e apaga o diretorio 0700.
+        cmd = ("umask 077; rm -rf -- {d}; mkdir -m 0700 -p {d}; "
+               "setsid nohup {wrapped} > {log} 2>&1 < /dev/null & sleep 9; "
                "grep -oE '{re}' {log} | head -1; tail -n 3 {log}").format(
-                   log=shlex.quote(self.log), out=shlex.quote(self.out),
+                   d=shlex.quote(self.dir), log=shlex.quote(self.log),
                    wrapped=tisme.wrapped(client, "passive", run=self.run),
                    re=DOMAIN_RE.pattern)
         try:
@@ -74,8 +76,10 @@ class Oast:
     def stop(self) -> None:
         if not self.log or tisme.OFFLINE:
             return
+        cleanup = "rm -rf -- " + shlex.quote(getattr(self, "dir", "")) if getattr(self, "dir", "") else "true"
         try:
-            tisme.run(tisme.stop_cmd(self.run) + " >/dev/null 2>&1; true", timeout=30)
+            tisme.run(tisme.stop_cmd(self.run) + " >/dev/null 2>&1; " + cleanup + " >/dev/null 2>&1; true",
+                      timeout=30)
         except Exception:                            # noqa: BLE001
             pass
 
