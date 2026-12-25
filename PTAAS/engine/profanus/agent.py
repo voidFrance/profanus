@@ -24,6 +24,8 @@ import selectors
 import shutil
 import subprocess
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -79,6 +81,26 @@ class Proposal:
         verifier = str(w.get("verifier") or "body_contains")
         if verifier not in AGENT_VERIFIERS:
             return False, "verificador desconhecido: " + verifier
+        if verifier in ("header_absent", "header_value", "header_regex", "header_weak") and not str(exp.get("header") or "").strip():
+            return False, f"verifier {verifier} exige expect.header"
+        if verifier == "body_contains" and not str(exp.get("contains") or "").strip():
+            return False, "verifier body_contains exige expect.contains nao vazio"
+        if verifier == "marker_echo" and not str(exp.get("marker") or "").strip():
+            return False, "verifier marker_echo exige expect.marker"
+        if verifier in ("verbatim", "context") and not str(exp.get("needle") or "").strip():
+            return False, f"verifier {verifier} exige expect.needle"
+        if verifier == "location_host" and not str(exp.get("host") or "").strip():
+            return False, "verifier location_host exige expect.host"
+        if verifier == "cookie_flag" and not str(exp.get("cookie") or "").strip():
+            return False, "verifier cookie_flag exige expect.cookie"
+        if verifier == "status" and exp.get("status") is None:
+            return False, "verifier status exige expect.status"
+        if verifier == "cors_reflect" and not (str(exp.get("origin") or "").strip() or exp.get("wildcard_with_credentials")):
+            return False, "verifier cors_reflect exige expect.origin ou wildcard_with_credentials"
+        if verifier == "bool_diff":
+            cmp_obj = w.get("compare")
+            if not isinstance(cmp_obj, dict) or not str((cmp_obj.get("request") or {}).get("url") or ""):
+                return False, "verifier bool_diff exige witness.compare.request.url"
         if not str(self.endpoint or req.get("url") or ""):
             return False, "endpoint vazio"
         return True, ""
@@ -184,14 +206,39 @@ class OpenAIChat(LLM):
         return body
 
     def ask(self, messages: list[dict]) -> str:
+        parsed = urllib.parse.urlsplit(self.url)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" and host not in ("127.0.0.1", "localhost", "::1"):
+            raise RuntimeError("PROFANUS_LLM_URL deve usar https:// para enviar a chave")
         body = json.dumps(self.request_body(messages)).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer " + self.key})
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            data = json.loads(r.read().decode("utf-8", "replace"))
         try:
-            return str(data["choices"][0]["message"]["content"] or "")
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = e.read(300).decode("utf-8", "replace")
+            except Exception:
+                pass
+            raise RuntimeError(f"HTTP {e.code} do LLM: {detail[:200]}") from e
+        try:
+            choice = data["choices"][0]
+            msg = choice["message"]
+            content = msg.get("content")
+            if isinstance(content, list):
+                content = "".join(
+                    str(part.get("text") or "") if isinstance(part, dict) else str(part)
+                    for part in content
+                )
+            text = str(content or "")
+            if not text.strip():
+                reason = choice.get("finish_reason") or "?"
+                rc_len = len(str(msg.get("reasoning_content") or ""))
+                raise RuntimeError(f"resposta vazia do LLM (finish_reason={reason}, reasoning={rc_len})")
+            return text
         except (KeyError, IndexError, TypeError) as e:
             raise RuntimeError("resposta sem choices: " + repr(e)[:80]) from e
 
@@ -340,64 +387,86 @@ def llm_for_e3e(profile: str = "") -> LLM | None:
 
 # --- o laco ----------------------------------------------------------------
 
-SYSTEM = """Es um explorador de um motor de pentest. Nao decides nada: propos candidatos e o
-motor verifica-os. Cada resposta e UM objecto JSON, nada mais:
+SYSTEM = """Es um agente de verificacao tecnica de seguranca. Cada resposta e UM unico objecto JSON, sem texto fora do JSON:
 
-  {"thought": "...", "tool": "http",     "args": {"method": "GET", "url": "...", "headers": {}, "body": ""}}
-  {"thought": "...", "tool": "browser",  "args": {"url": "..."}}
-  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-..."], "payload": "...", "severity": "high", "witness": {"request": {"method": "POST", "url": "...", "headers": {}, "body": "..."}, "expect": {"contains": "...", "status": 200}, "control": {"request": {...}, "expect": {...}}}}}
+  {"thought": "...", "tool": "http",    "args": {"method": "GET", "url": "...", "headers": {}, "body": ""}}
+  {"thought": "...", "tool": "browser", "args": {"url": "..."}}
+  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-..."], "payload": "...", "severity": "high", "witness": {"verifier": "body_contains", "request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}, "control": {"request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}}}}}
   {"thought": "...", "tool": "done",    "args": {}}
 
-Regras: uma accao por turno; o witness tem de reexecutar sozinho (pedido exacto, o que tem
-de ser verdade, e um controlo que tem de FALHAR); usa os valores que ja viste nas respostas
-(tokens, ids) e nao inventes. Se nao vale a pena mais nada, responde com "done".
+Verificadores aceites em witness.verifier (e campos obrigatorios em expect):
+- body_contains: {"contains": "texto_exato", "status": 200} (status opcional)
+- status: {"status": 200} (ou lista [200, 403])
+- header_absent / header_weak: {"header": "nome-header"} (header_weak aceita "regex")
+- header_value / header_regex: {"header": "nome-header", "value": "..."} ou {"header": "...", "regex": "..."}
+- framing: {} (verifica ausencia de X-Frame-Options/frame-ancestors)
+- cookie_flag: {"cookie": "nome", "flag": "secure", "present": false}
+- cors_reflect: {"origin": "https://exemplo.invalid"} ou {"wildcard_with_credentials": true}
+- location_host: {"host": "exemplo.invalid"}
+- marker_echo: {"marker": "texto", "raw": true}
+- verbatim / context: {"needle": "texto"} (context aceita "payload_context": "html")
+- error_signature: {} (assinatura de erro de BD)
+- bool_diff: {"min_delta": 20} (exige tambem witness.compare.request)
 
-Exemplo de uma proposta boa (o pedido que se repete e o controlo que nao da o mesmo):
+Regras:
+1. Uma accao por turno. Use primeiro as rotas reais fornecidas em url_base_ativa, rotas_api_reais e rotas_paginas_reais.
+2. O transporte HTTP NAO segue redirects automaticamente: se receber 301/302/307/308, leia o header `location` e faca o GET para a URL indicada (se estiver no host permitido).
+3. Cada proposta exige `control.request` DIFERENTE de `request`, com o MESMO `expect` que deve FALHAR no controle.
+4. Nunca invente rotas ou achados: baseie cada proposta nos status, headers, cookies e corpos reais recebidos.
+5. Quando terminar de verificar os caminhos promissores, responda com "done"."""
 
-{"thought": "o /pay aceita qty negativo e credita", "tool": "propose", "args": {
-  "title": "Quantidade negativa credita a conta", "endpoint": "http://alvo/pay",
-  "cwe": ["CWE-1284"], "severity": "high", "payload": "token=abc&qty=-5",
-  "witness": {
-    "request": {"method": "POST", "url": "http://alvo/pay",
-                "headers": {"Content-Type": "application/x-www-form-urlencoded"},
-                "body": "token=abc&qty=-5"},
-    "expect": {"contains": "\"charged\":-50", "status": 200},
-    "control": {"request": {"method": "POST", "url": "http://alvo/pay",
-                            "headers": {"Content-Type": "application/x-www-form-urlencoded"},
-                            "body": "token=abc&qty=1"},
-                "expect": {"contains": "\"charged\":-50", "status": 200}}}}}
 
-Repara: o controlo e o MESMO pedido com um valor benigno, e o `expect` dele e o do
-testemunho (tem de falhar). Um expect sobre um valor que muda a cada pedido (um saldo, um
-contador) nao serve — o motor reexecuta duas vezes."""
-
-_JSON = re.compile(r"\{.*\}", re.S)
+def system_prompt(has_browser: bool = True) -> str:
+    if has_browser:
+        return SYSTEM
+    return "\n".join(
+        line for line in SYSTEM.splitlines()
+        if '"tool": "browser"' not in line
+    ) + "\nNota: nao ha browser disponivel neste run; use apenas http, propose e done."
 
 
 def parse_action(reply: str) -> tuple[dict | None, str]:
-    """O objecto JSON da resposta (ou a razao por que nao ha um)."""
+    """Extrai o primeiro objecto JSON valido com `tool` da resposta."""
     text = (reply or "").strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text).strip()
-    m = _JSON.search(text)
-    if not m:
+    if not text:
         return None, "nao ha um objecto JSON na resposta"
-    try:
-        obj = json.loads(m.group(0))
-    except ValueError as e:
-        return None, "JSON invalido: " + str(e)[:80]
-    if not isinstance(obj, dict):
-        return None, "a resposta nao e um objecto"
-    tool = str(obj.get("tool") or "")
+    decoder = json.JSONDecoder()
+    first_err = ""
+    found_obj: dict | None = None
+    found_any_brace = False
+    idx = 0
+    while idx < len(text):
+        pos = text.find("{", idx)
+        if pos < 0:
+            break
+        found_any_brace = True
+        try:
+            obj, end = decoder.raw_decode(text, pos)
+        except ValueError as e:
+            if not first_err:
+                first_err = str(e)[:80]
+            idx = pos + 1
+            continue
+        if isinstance(obj, dict) and "tool" in obj:
+            found_obj = obj
+            break
+        idx = max(pos + 1, end)
+    if found_obj is None:
+        if found_any_brace and first_err:
+            if "Unterminated" in first_err or text.count("{") > text.count("}"):
+                return None, "nao ha um objecto JSON na resposta"
+            return None, "JSON invalido: " + first_err
+        return None, "nao ha um objecto JSON na resposta"
+    tool = str(found_obj.get("tool") or "")
     if tool not in ("http", "browser", "propose", "done"):
         return None, "ferramenta desconhecida: " + (tool or "(vazia)")
-    args = obj.get("args")
+    args = found_obj.get("args")
     if args is None:
         args = {}
     if not isinstance(args, dict):
         return None, "args tem de ser um objecto"
-    obj["args"] = args
-    return obj, ""
+    found_obj["args"] = args
+    return found_obj, ""
 
 
 def _proposal_from(args: dict) -> tuple[Proposal | None, str]:
@@ -414,7 +483,7 @@ def _proposal_from(args: dict) -> tuple[Proposal | None, str]:
 
 
 def explore(llm: LLM, tools: dict[str, Callable[[dict], str]], context: str,
-            budget: Budget | None = None) -> tuple[list[Proposal], dict]:
+            budget: Budget | None = None, system: str = "") -> tuple[list[Proposal], dict]:
     """O laco: pergunta, valida, executa, conta. Para quando o orcamento acaba ou o modelo diz done.
 
     Devolve (propostas, trace). O trace e a evidencia de como se chegou ali — vai para o run.
@@ -425,7 +494,8 @@ def explore(llm: LLM, tools: dict[str, Callable[[dict], str]], context: str,
                               "budget": {"steps": b.steps, "tool_calls": b.tool_calls,
                                          "seconds": b.seconds},
                               "steps": [], "stopped": "", "model": getattr(llm, "name", "?")}
-    messages = [{"role": "system", "content": SYSTEM},
+    sys_msg = system or system_prompt(has_browser="browser" in tools)
+    messages = [{"role": "system", "content": sys_msg},
                 {"role": "user", "content": "O que ja se sabe:\n" + (context or "")}]
     proposals: list[Proposal] = []
     calls = 0
@@ -450,6 +520,7 @@ def explore(llm: LLM, tools: dict[str, Callable[[dict], str]], context: str,
                                                         "com UM objecto JSON, como no inicio." % why})
             trace["steps"].append({"step": steps, "error": why})
             continue
+        retried = False
         tool = str(action["tool"])
         args = action["args"]
         row: dict[str, Any] = {"step": steps, "tool": tool, "thought": str(action.get("thought") or "")[:300]}

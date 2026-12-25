@@ -61,7 +61,8 @@ class ToolTests(unittest.TestCase):
             act("done"),
         ])
         res = e3e_agent.run(ctx)
-        self.assertEqual(calls, [])
+        forbidden = [u for u in calls if any(x in u for x in ("evil.test", "127.0.0.1", "169.254.169.254")) or u.endswith("/a")]
+        self.assertEqual(forbidden, [])
         self.assertEqual(res.candidates, [])
 
     def test_host_do_ativo_chama_o_transporte_e_o_trace_nao_guarda_corpo(self) -> None:
@@ -69,7 +70,9 @@ class ToolTests(unittest.TestCase):
 
         def http(url, timeout=20, **_kw):
             calls.append(url)
-            return 200, {"set-cookie": "sid=secret"}, b"Bearer abcdefghij"
+            if url.endswith("/a"):
+                return 200, {"set-cookie": "sid=secret; HttpOnly; Secure", "x-frame-options": "DENY"}, b"Bearer abcdefghij"
+            return 404, {}, b""
 
         ctx = _ctx()
         ctx.state["http_full"] = http
@@ -78,12 +81,45 @@ class ToolTests(unittest.TestCase):
             act("done"),
         ])
         e3e_agent.run(ctx)
-        self.assertEqual(calls, ["https://alvo.test/a"])
+        self.assertIn("https://alvo.test/a", calls)
         trace = ctx.state["e3e_trace"]
         dumped = json.dumps(trace)
         self.assertNotIn("abcdefghij", dumped)
-        self.assertNotIn("resultado", json.dumps(trace.get("steps")))
-        self.assertTrue(all("result" not in step for step in trace["steps"]))
+        self.assertNotIn("secret", dumped)
+        all_steps = [s for sub in trace.get("subagents", []) for s in sub.get("steps", [])]
+        self.assertTrue(all_steps)
+        self.assertTrue(all("result" not in step for step in all_steps))
+
+    def test_seed_segue_redirect_para_www_e_expoe_headers(self) -> None:
+        def http(url, timeout=20, **_kw):
+            if url == "https://alvo.test/":
+                return 308, {"Location": "https://www.alvo.test/"}, b""
+            if url == "https://www.alvo.test/":
+                return 200, {
+                    "X-Frame-Options": "DENY",
+                    "Set-Cookie": "sid=supersecret; HttpOnly; Secure; SameSite=Lax",
+                }, b'<a href="/login">Login</a><script src="/_next/static/app.js"></script>'
+            if url == "https://www.alvo.test/_next/static/app.js":
+                return 200, {}, b'fetch("/api/health"); fetch("/api/users");'
+            return 404, {}, b""
+
+        ctx = _ctx()
+        ctx.state["http_full"] = http
+        self.assertIn("www.alvo.test", agent_scope.hosts_of(ctx))
+        from profanus.ratelimit import TokenBucket
+        seed = e3e_agent._fast_seed_surface(ctx, http, 5, TokenBucket(100))
+        self.assertEqual(seed["live_base"], "https://www.alvo.test")
+        self.assertEqual(seed["home_status"], 200)
+        self.assertEqual(seed["home_headers"].get("x-frame-options"), "DENY")
+        self.assertIn("sid=[redacted]; HttpOnly; Secure; SameSite=Lax", seed["home_cookies"])
+        self.assertNotIn("supersecret", seed["home_cookies"])
+        self.assertIn("/api/health", seed["api_routes"])
+        self.assertIn("/login", seed["page_routes"])
+
+        tools = e3e_agent._tools(ctx, http, 5, TokenBucket(100))
+        self.assertNotIn("browser", tools)
+        out = tools["http"]({"url": "https://alvo.test/"})
+        self.assertIn("location: https://www.alvo.test/", out)
 
 
 class ProposalScopeTests(unittest.TestCase):
@@ -142,5 +178,5 @@ class FastModelTests(unittest.TestCase):
         self.assertIsNotNone(llm)
         assert llm is not None
         self.assertEqual(llm.model, agent.FAST_MODEL)
-        self.assertEqual(llm.reasoning, "off")
+        self.assertEqual(llm.reasoning, "low")
         self.assertNotIn("kimi", llm.model)

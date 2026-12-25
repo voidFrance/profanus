@@ -52,9 +52,9 @@ def http_full(url: str, timeout: int = 20, origin: str | None = None,
                                  method=(method or "GET").upper())
     try:
         with _OPENER.open(req, timeout=timeout) as r:
-            return r.status, _hdrs(r.headers), r.read(200_000)
+            return r.status, _hdrs(r.headers), r.read(600_000)
     except urllib.error.HTTPError as e:                 # 3xx/4xx/5xx sao resposta valida
-        return e.code, _hdrs(e.headers), e.read(200_000)
+        return e.code, _hdrs(e.headers), e.read(600_000)
     except Exception:                                    # noqa: BLE001 — timeout/DNS
         return 0, {}, b""
 
@@ -265,7 +265,14 @@ def _v_status(expect: dict, resp: dict) -> tuple[bool, str]:
 
 
 def _v_body_contains(expect: dict, resp: dict) -> tuple[bool, str]:
+    if "status" in expect and expect.get("status") is not None:
+        want = expect["status"]
+        wants = [int(w) for w in (want if isinstance(want, list) else [want]) if w is not None]
+        if wants and resp["status"] not in wants:
+            return False, "status " + str(resp["status"]) + " (esperava " + str(wants) + ")"
     needle = str(expect.get("contains") or "")
+    if not needle:
+        return False, "sem texto esperado"
     return (needle in _text(resp)), ("contem " if needle in _text(resp) else "nao contem ") + needle[:60]
 
 
@@ -485,7 +492,7 @@ def _one(w: Witness, http: Callable | None, timeout: int, oast=None, driver=None
         ok, why = check(w.verifier, exp, r)
         return {"ok": bool(ok), "why": why, "status": r["status"], "sha": r["sha"],
                 "excerpt": r["excerpt"], "elapsed": r.get("elapsed"), "hit": bool(r["hit"])}
-    other = fetch(w.compare.get("request") or {}, http, timeout) if w.compare else None
+    other = fetch(w.compare.get("request") or {}, http, timeout) if isinstance(w.compare, dict) else None
     base = None
     if exp.get("baseline_url"):
         base = fetch({"method": "GET", "url": str(exp["baseline_url"])}, http, timeout)

@@ -29,11 +29,54 @@ def redact(text: str) -> str:
     return _SECRET.sub(lambda m: (m.group(1) or m.group(2) or m.group(3) or m.group(4) or "") + "[redacted]", text)
 
 
+def redact_data(obj):
+    """Redige recursivamente strings em estruturas JSON antes de gravar o trace."""
+    if isinstance(obj, str):
+        return redact(obj)
+    if isinstance(obj, list):
+        return [redact_data(x) for x in obj]
+    if isinstance(obj, dict):
+        return {str(k): redact_data(v) for k, v in obj.items()}
+    return obj
+
+
+def format_cookie_flags(cookies: list[str] | None) -> str:
+    """Mostra nome e flags de seguranca do Set-Cookie sem expor o valor da sessao."""
+    lines: list[str] = []
+    for raw in cookies or []:
+        parts = [p.strip() for p in str(raw).split(";") if p.strip()]
+        if not parts:
+            continue
+        name = parts[0].split("=", 1)[0].strip()[:60]
+        flags = [p[:40] for p in parts[1:]]
+        suffix = ("; " + "; ".join(flags)) if flags else ""
+        lines.append(f"set-cookie: {name}=[redacted]{suffix}")
+    return "\n".join(lines)
+
+
+def _is_bare_domain(value: str) -> bool:
+    if not value or "://" in value or "/" in value or ":" in value:
+        return False
+    try:
+        ipaddress.ip_address(value)
+        return False
+    except ValueError:
+        return "." in value and not value.startswith(".")
+
+
 def hosts_of(ctx) -> set[str]:
     hosts: set[str] = set()
-    value = str(getattr(getattr(ctx, "asset", None), "value", "") or "").strip()
+    asset = getattr(ctx, "asset", None)
+    kind = str(getattr(asset, "kind", "") or "").strip().lower()
+    value = str(getattr(asset, "value", "") or "").strip().rstrip(".")
     if value:
         hosts.add(value)
+        if kind == "domain" and _is_bare_domain(value):
+            low = value.lower()
+            if low.startswith("www.") and low.count(".") >= 2:
+                hosts.add(value[4:])
+            elif not low.startswith("www."):
+                hosts.add("www." + value)
     e0 = ctx.state.get("e0") if getattr(ctx, "state", None) is not None else None
     for obs in getattr(e0, "observations", None) or []:
         if getattr(obs, "kind", "") != "host":

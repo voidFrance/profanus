@@ -29,15 +29,32 @@ from ..ratelimit import TokenBucket
 
 import secrets
 
-BUDGET = {"avulso": agent.Budget(steps=6, tool_calls=14, seconds=75),
-          "quick": agent.Budget(steps=6, tool_calls=14, seconds=75),
-          "standard": agent.Budget(steps=8, tool_calls=20, seconds=120),
-          "deep": agent.Budget(steps=12, tool_calls=30, seconds=180)}
+BUDGET = {"avulso": agent.Budget(steps=10, tool_calls=18, seconds=90),
+          "quick": agent.Budget(steps=10, tool_calls=18, seconds=90),
+          "standard": agent.Budget(steps=12, tool_calls=24, seconds=120),
+          "deep": agent.Budget(steps=16, tool_calls=32, seconds=180)}
 MAX_ENDPOINTS = 60
 
-_NOISE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".css")
-_ROUTE_RE = re.compile(r"""(?:href|src|action)=["']([^"'#]+)["']|["'](/api/[a-zA-Z0-9_./{}-]+)["']|["'](/(?:login|register|signup|admin|dashboard|onboarding|checkout|debug|preview|graphql|docs|swagger|openapi)[a-zA-Z0-9_./{}-]*)["']""")
-_JS_RE = re.compile(r"""src=["']([^"']+\.js(?:\?[^"']*)?)["']""")
+_NOISE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".css", ".webmanifest")
+_ROUTE_RE = re.compile(
+    r"""(?:href|src|action)=["']([^"'#]+)["']"""
+    r"""|["'`](/api/[a-zA-Z0-9_./{}:-]+)["'`]"""
+    r"""|["'](/(?:login|register|signup|admin|dashboard|onboarding|checkout|debug|preview|exemplo|graphql|docs|swagger|openapi|termos|privacidade)[a-zA-Z0-9_./{}:-]*)["']"""
+)
+_JS_RE = re.compile(r"""(?:src=["']|["'])((?:/_next/static/|/assets/|/static/)[^"'\s>\\]+\.js(?:\?[^"'\s>\\]*)?)""")
+_FORM_RE = re.compile(r"""<form[^>]*>.*?</form>""", re.I | re.S)
+_ATTR_RE = re.compile(r"""(action|method|name)=["']([^"']*)["']""", re.I)
+_VISIBLE_HEADERS = (
+    "location", "content-type", "server", "x-powered-by",
+    "strict-transport-security", "content-security-policy",
+    "content-security-policy-report-only", "x-frame-options",
+    "x-content-type-options", "referrer-policy", "permissions-policy",
+    "cross-origin-opener-policy", "cross-origin-embedder-policy",
+    "cross-origin-resource-policy", "access-control-allow-origin",
+    "access-control-allow-credentials", "access-control-allow-methods",
+    "access-control-allow-headers", "www-authenticate", "cache-control",
+    "x-matched-path", "x-vercel-cache", "x-redirect-by", "via",
+)
 
 
 def _is_noise_url(url: str) -> bool:
@@ -48,92 +65,169 @@ def _is_noise_url(url: str) -> bool:
     return path.endswith(_NOISE_EXT)
 
 
+def _safe_headers(headers: dict | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for k, v in (headers or {}).items():
+        kl = str(k).lower()
+        if kl in ("set-cookie", "authorization", "cookie"):
+            continue
+        if kl in _VISIBLE_HEADERS or kl.startswith(("x-", "access-control-", "content-security-")):
+            out[kl] = agent_scope.redact(str(v))[:600]
+    return out
+
+
+def _fetch_follow(url: str, allowed: set[str], http, timeout: int, bucket: TokenBucket, max_hops: int = 5) -> tuple[str, dict, list[str]]:
+    """Executa GET via witness.fetch seguindo ate max_hops redirects dentro do escopo."""
+    cur = url
+    chain: list[str] = []
+    last: dict = {"status": 0, "headers": {}, "cookies": [], "text": "", "len": 0}
+    for _ in range(max_hops + 1):
+        ok, _ = agent_scope.url_allowed(cur, allowed)
+        if not ok:
+            break
+        bucket.take()
+        r = witness.fetch({"method": "GET", "url": cur}, http, timeout)
+        last = r
+        st = int(r.get("status") or 0)
+        chain.append(f"{st} {cur}")
+        if st in (301, 302, 303, 307, 308):
+            loc = str((r.get("headers") or {}).get("location") or "").strip()
+            if not loc:
+                break
+            nxt = urllib.parse.urljoin(cur, loc)
+            ok_nxt, _ = agent_scope.url_allowed(nxt, allowed)
+            if not ok_nxt or nxt == cur:
+                break
+            cur = nxt
+            continue
+        break
+    return cur, last, chain
+
+
 def _fast_seed_surface(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
-    """Coleta leve em paralelo (<8s) para alimentar os subagentes IA com rotas REAIS."""
-    target = ctx.asset.value.strip()
+    """Coleta leve usando witness.fetch + redirects em escopo para alimentar os subagentes IA."""
+    target = ctx.asset.value.strip().rstrip(".")
+    allowed = agent_scope.hosts_of(ctx)
     if ctx.asset.kind == "ip":
-        bases = [f"http://{target}", f"https://{target}"]
+        bases = [f"http://{target}/", f"https://{target}/"]
+    elif target.lower().startswith("www."):
+        bases = [f"https://{target}/", f"https://{target[4:]}/"]
     else:
-        bases = [f"https://{target}", f"https://www.{target}" if not target.startswith("www.") else f"https://{target}"]
+        bases = [f"https://{target}/", f"https://www.{target}/"]
 
     live_base = ""
     home_headers: dict[str, str] = {}
+    home_cookies: str = ""
     home_body = ""
     home_status = 0
+    redirect_chain: list[str] = []
     for b in bases:
-        try:
-            bucket.take()
-            r = http("GET", b + "/", {}, "", min(timeout, 8))
-            st = int(r.get("status") or 0)
-            if 200 <= st < 400:
-                live_base = str(r.get("url") or b).rstrip("/")
-                parsed = urllib.parse.urlsplit(live_base)
+        final_url, r, chain = _fetch_follow(b, allowed, http, min(timeout, 8), bucket)
+        st = int(r.get("status") or 0)
+        if 200 <= st < 500:
+            parsed = urllib.parse.urlsplit(final_url)
+            if parsed.scheme and parsed.netloc:
                 live_base = f"{parsed.scheme}://{parsed.netloc}"
-                home_headers = {str(k).lower(): str(v) for k, v in (r.get("headers") or {}).items()}
-                home_body = str(r.get("body") or "")[:200_000]
-                home_status = st
+            home_headers = _safe_headers(r.get("headers"))
+            home_cookies = agent_scope.format_cookie_flags(r.get("cookies"))
+            home_body = str(r.get("text") or "")[:450_000]
+            home_status = st
+            redirect_chain = chain
+            if 200 <= st < 400:
                 break
-        except Exception:
-            continue
 
     if not live_base:
-        live_base = bases[0]
+        parsed = urllib.parse.urlsplit(bases[0])
+        live_base = f"{parsed.scheme}://{parsed.netloc}"
 
     api_routes: set[str] = set()
     page_routes: set[str] = set()
+    forms: list[str] = []
     js_urls: list[str] = []
+    base_netloc = urllib.parse.urlsplit(live_base).netloc
 
     def _scan_text(txt: str) -> None:
         for m in _ROUTE_RE.finditer(txt):
             cand = m.group(1) or m.group(2) or m.group(3) or ""
-            if not cand or cand.startswith("data:") or cand.startswith("javascript:") or cand.startswith("mailto:"):
+            if not cand or cand.startswith(("data:", "javascript:", "mailto:", "tel:")) or "${" in cand:
                 continue
+            cand = cand.replace("\\/", "/")
             full = urllib.parse.urljoin(live_base + "/", cand)
-            if urllib.parse.urlsplit(full).netloc != urllib.parse.urlsplit(live_base).netloc:
+            if urllib.parse.urlsplit(full).netloc != base_netloc:
                 continue
             if _is_noise_url(full):
                 continue
             p = urllib.parse.urlsplit(full).path
+            if not p or "${" in p or "$" in p or "{" in p and "}" not in p:
+                continue
             if p.startswith("/api/"):
                 api_routes.add(p)
+            elif p.startswith("/_next/"):
+                if p.endswith(".js") and full not in js_urls:
+                    js_urls.append(full)
             elif len(p) <= 120:
                 page_routes.add(p)
+        for jm in _JS_RE.finditer(txt):
+            jcand = jm.group(1).replace("\\/", "/")
+            jfull = urllib.parse.urljoin(live_base + "/", jcand)
+            if urllib.parse.urlsplit(jfull).netloc == base_netloc and jfull not in js_urls:
+                js_urls.append(jfull)
+        if "<form" in txt.lower():
+            for fm in _FORM_RE.finditer(txt):
+                attrs = _ATTR_RE.findall(fm.group(0))
+                act = next((v for k, v in attrs if k.lower() == "action"), "")
+                met = next((v.upper() for k, v in attrs if k.lower() == "method"), "GET")
+                names = [v for k, v in attrs if k.lower() == "name"][:8]
+                desc = f"{met} {act or '/'} inputs={','.join(names)}"
+                if desc not in forms and len(forms) < 12:
+                    forms.append(desc)
 
     _scan_text(home_body)
-    for jm in _JS_RE.finditer(home_body):
-        jfull = urllib.parse.urljoin(live_base + "/", jm.group(1))
-        if urllib.parse.urlsplit(jfull).netloc == urllib.parse.urlsplit(live_base).netloc:
-            if jfull not in js_urls:
-                js_urls.append(jfull)
 
-    # Lê robots.txt, sitemap.xml e até 4 JS bundles principais para achar rotas /api/*
+    # Le robots.txt e sitemap.xml
     for extra_path in ("/robots.txt", "/sitemap.xml"):
-        try:
-            r = http("GET", live_base + extra_path, {}, "", min(timeout, 6))
-            if int(r.get("status") or 0) == 200:
-                txt = str(r.get("body") or "")[:60_000]
-                _scan_text(txt)
-                for lm in re.findall(r"https?://[^\s<>\"]+", txt):
-                    if urllib.parse.urlsplit(lm).netloc == urllib.parse.urlsplit(live_base).netloc and not _is_noise_url(lm):
-                        p = urllib.parse.urlsplit(lm).path
-                        (api_routes if p.startswith("/api/") else page_routes).add(p)
-        except Exception:
-            pass
+        _, r, _ = _fetch_follow(live_base + extra_path, allowed, http, min(timeout, 6), bucket, max_hops=2)
+        if int(r.get("status") or 0) == 200:
+            txt = str(r.get("text") or "")[:60_000]
+            _scan_text(txt)
+            for lm in re.findall(r"https?://[^\s<>\"']+", txt):
+                if urllib.parse.urlsplit(lm).netloc == base_netloc and not _is_noise_url(lm):
+                    p = urllib.parse.urlsplit(lm).path
+                    (api_routes if p.startswith("/api/") else page_routes).add(p)
+            for dm in re.findall(r"(?im)^(?:disallow|allow):\s*(/[^\s#]+)", txt):
+                if not _is_noise_url(dm):
+                    (api_routes if dm.startswith("/api/") else page_routes).add(dm)
 
-    for jurl in js_urls[:4]:
-        try:
-            r = http("GET", jurl, {}, "", min(timeout, 6))
-            if int(r.get("status") or 0) == 200:
-                _scan_text(str(r.get("body") or "")[:180_000])
-        except Exception:
-            pass
+    # Inspeciona ate 6 paginas-chave descobertas (ex: /login, /onboarding, /exemplo) para capturar JS e forms
+    key_pages = [p for p in sorted(page_routes) if p not in ("/", "/termos", "/privacidade", "/sitemap.xml")][:6]
+    for p in key_pages:
+        _, r, _ = _fetch_follow(live_base + p, allowed, http, min(timeout, 6), bucket, max_hops=2)
+        if 200 <= int(r.get("status") or 0) < 400:
+            _scan_text(str(r.get("text") or "")[:250_000])
+
+    # Inspeciona ate 30 JS bundles em paralelo para extrair rotas /api/*
+    def _fetch_js(jurl: str) -> str:
+        ok_j, _ = agent_scope.url_allowed(jurl, allowed)
+        if not ok_j:
+            return ""
+        bucket.take()
+        rj = witness.fetch({"method": "GET", "url": jurl}, http, min(timeout, 6))
+        return str(rj.get("text") or "")[:300_000] if int(rj.get("status") or 0) == 200 else ""
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for body_txt in pool.map(_fetch_js, js_urls[:30]):
+            if body_txt:
+                _scan_text(body_txt)
 
     return {
         "live_base": live_base,
         "home_status": home_status,
+        "redirect_chain": redirect_chain,
         "home_headers": home_headers,
-        "api_routes": sorted(api_routes)[:30],
-        "page_routes": sorted(page_routes)[:30],
+        "home_cookies": home_cookies,
+        "forms": forms,
+        "api_routes": sorted(api_routes)[:40],
+        "page_routes": sorted(page_routes)[:40],
         "js_count": len(js_urls),
     }
 
@@ -216,10 +310,7 @@ def context_of(ctx) -> str:
 
 
 def _tools(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
-    """As duas ferramentas do plano: um terminal (http) e um browser. Nada mais.
-
-    O host, o método e os cabeçalhos de sessão são do motor. O modelo não os escolhe.
-    """
+    """Ferramentas do explorador (http, e browser apenas quando disponivel neste run)."""
     allowed = agent_scope.hosts_of(ctx)
 
     def do_http(args: dict) -> str:
@@ -230,23 +321,36 @@ def _tools(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
         r = witness.fetch(prepared, http, timeout)
         if not r.get("status"):
             return "sem resposta (%s)" % (r.get("error") or "timeout")
-        head = "status %s, %s bytes\n" % (r["status"], r.get("len"))
-        return agent_scope.redact(head + (r.get("text") or "")[:2500])
+        lines = ["status %s, %s bytes, %.2fs" % (r["status"], r.get("len"), float(r.get("elapsed") or 0.0))]
+        hdrs = _safe_headers(r.get("headers"))
+        if hdrs:
+            lines.append("headers:")
+            for k, v in sorted(hdrs.items()):
+                lines.append(f"  {k}: {v}")
+        cookies = agent_scope.format_cookie_flags(r.get("cookies"))
+        if cookies:
+            lines.append(cookies)
+        body = (r.get("text") or "")[:2500]
+        if body:
+            lines.append("body:")
+            lines.append(body)
+        return agent_scope.redact("\n".join(lines))
 
-    def do_browser(args: dict) -> str:
-        driver = ctx.state.get("browser")
-        if driver is None:
-            return "sem browser neste run"
-        url = str((args or {}).get("url") or "")
-        ok, why = agent_scope.url_allowed(url, allowed)
-        if not ok:
-            return "recusado: " + why
-        dom, status, secs, err = driver(url, timeout=max(20, timeout))
-        if not status:
-            return "sem resposta do browser (%s)" % (err or "timeout")
-        return agent_scope.redact("status %s em %.1fs\n%s" % (status, secs, (dom or "")[:2500]))
+    tools: dict = {"http": do_http}
+    if ctx.state.get("browser") is not None:
+        def do_browser(args: dict) -> str:
+            driver = ctx.state.get("browser")
+            url = str((args or {}).get("url") or "")
+            ok, why = agent_scope.url_allowed(url, allowed)
+            if not ok:
+                return "recusado: " + why
+            dom, status, secs, err = driver(url, timeout=max(20, timeout))
+            if not status:
+                return "sem resposta do browser (%s)" % (err or "timeout")
+            return agent_scope.redact("status %s em %.1fs\n%s" % (status, secs, (dom or "")[:2500]))
+        tools["browser"] = do_browser
 
-    return {"http": do_http, "browser": do_browser}
+    return tools
 
 
 def _rows(note: str, tested: int = 0, failed: int = 0, na: str = "") -> list[CoverageRow]:
@@ -276,7 +380,7 @@ def _candidate(p: agent.Proposal, ev: dict, trace_tag: str) -> Candidate:
                       note="trace %s; %s" % (trace_tag, (p.note or "")[:300]),
                       agent=True),
         witness=wit, proof="witness",
-        dedup_key=hashlib.sha256(("e3e|" + host + "|" + p.title).encode()).hexdigest()[:16])
+        dedup_key=hashlib.sha256(("e3e|" + host + "|" + str(p.endpoint or "") + "|" + p.title).encode()).hexdigest()[:16])
 
 
 def run(ctx):
@@ -306,15 +410,20 @@ def run(ctx):
                               seconds=min(budget.seconds, left))
 
     seed = _fast_seed_surface(ctx, http, timeout, bucket)
+    allowed_list = sorted(agent_scope.hosts_of(ctx))
     base_context_lines = [
         f"alvo: {ctx.asset.kind}={ctx.asset.value}",
+        f"hosts_permitidos: {', '.join(allowed_list)}",
         f"url_base_ativa: {seed['live_base']} (HTTP {seed['home_status']})",
-        f"headers_home: {json.dumps(seed['home_headers'], ensure_ascii=False)[:1800]}",
+        f"redirects_seed: {' -> '.join(seed['redirect_chain']) if seed['redirect_chain'] else '-'}",
+        f"headers_home: {json.dumps(seed['home_headers'], ensure_ascii=False)[:2200]}",
+        f"cookies_home: {seed['home_cookies'] or 'nenhum'}",
+        f"forms_encontrados ({len(seed['forms'])}): " + ("; ".join(seed["forms"]) or "nenhum"),
         f"rotas_api_reais ({len(seed['api_routes'])}): " + (", ".join(seed["api_routes"]) or "nenhuma encontrada ainda"),
         f"rotas_paginas_reais ({len(seed['page_routes'])}): " + (", ".join(seed["page_routes"]) or "nenhuma encontrada ainda"),
         f"js_bundles_vistos: {seed['js_count']}",
-        f"modelo: {agent.FAST_MODEL} | reasoning_effort: low",
-        "IMPORTANTE: ignore /_next/image e assets estaticos. Use tool='propose' assim que confirmar qualquer falha real com request+expect+control.",
+        f"modelo: {agent.FAST_MODEL} | reasoning_effort: {getattr(llm, 'reasoning', 'low')}",
+        "IMPORTANTE: comece direto em url_base_ativa (ex.: " + seed['live_base'] + "). Ignore /_next/image e assets estaticos. Use tool='propose' com verifier valido + request + expect + control sempre que confirmar falha real.",
     ]
     extra_ctx = context_of(ctx)
     if extra_ctx:
@@ -323,10 +432,11 @@ def run(ctx):
     ctx.state["e3e_context"] = base_context
 
     tools = _tools(ctx, http, timeout, bucket)
+    sys_msg = agent.system_prompt(has_browser="browser" in tools)
 
     def _run_subagent(name: str, directive: str) -> tuple[str, list[agent.Proposal], dict]:
         sub_ctx = f"MISSAO ({name}): {directive}\n\n{base_context}"
-        props, tr = agent.explore(llm, tools, sub_ctx, budget)
+        props, tr = agent.explore(llm, tools, sub_ctx, budget, system=sys_msg)
         tr["subagent"] = name
         tr.pop("context", None)
         for step in tr.get("steps") or []:
@@ -343,15 +453,16 @@ def run(ctx):
     sub_traces: list[dict] = []
     # Roda os 4 subagentes em paralelo com deepseek fast abliterated (effort=low).
     with ThreadPoolExecutor(max_workers=len(SUBAGENTS)) as pool:
-        futs = [pool.submit(_run_subagent, name, directive) for name, directive in SUBAGENTS]
+        futs = {pool.submit(_run_subagent, name, directive): name for name, directive in SUBAGENTS}
         for fut in as_completed(futs):
+            sub_name = futs[fut]
             try:
                 name, props, tr = fut.result()
                 sub_traces.append(tr)
                 for p in props:
                     all_proposals.append((name, p))
             except Exception as exc:
-                sub_traces.append({"subagent": "unknown", "error": f"{type(exc).__name__}: {exc}", "steps_used": 0, "calls_used": 0, "seconds_used": 0})
+                sub_traces.append({"subagent": sub_name, "error": f"{type(exc).__name__}: {exc}", "steps_used": 0, "calls_used": 0, "seconds_used": 0})
 
     tag = hashlib.sha256((ctx.run_id + str(time.time())).encode()).hexdigest()[:12]
     allowed = agent_scope.hosts_of(ctx)
@@ -377,8 +488,14 @@ def run(ctx):
         "reasoning_effort": getattr(llm, "reasoning", "low"),
         "seed": {
             "live_base": seed["live_base"],
+            "home_status": seed["home_status"],
+            "redirect_chain": seed["redirect_chain"],
             "api_routes": len(seed["api_routes"]),
+            "api_sample": seed["api_routes"][:15],
             "page_routes": len(seed["page_routes"]),
+            "page_sample": seed["page_routes"][:15],
+            "forms": len(seed["forms"]),
+            "js_count": seed["js_count"],
         },
         "subagents": sub_traces,
         "steps_used": total_steps,
@@ -388,7 +505,7 @@ def run(ctx):
         "stopped": f"{len(sub_traces)} subagentes concluídos",
     }
     ev = write_evidence(ctx, "e3e-trace-%s.json" % tag,
-                        json.dumps(trace, ensure_ascii=False, indent=1)[:400_000], stage="e3e")
+                        json.dumps(agent_scope.redact_data(trace), ensure_ascii=False, indent=1)[:400_000], stage="e3e")
     res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
     for sub_name, p in kept:
         cand = _candidate(p, ev, tag)
