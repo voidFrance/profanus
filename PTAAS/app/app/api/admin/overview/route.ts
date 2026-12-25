@@ -7,6 +7,7 @@
  */
 import { NextResponse } from 'next/server';
 import { adminOverview, isAdminRequest } from '@/lib/admin';
+import { isAdminIpAllowed, resolveAdminClientIp } from '@/lib/admin-ip';
 import { apiError, forbidden, internalError, unauthorized } from '@/lib/api-error';
 import {
   ForbiddenError,
@@ -18,6 +19,9 @@ import {
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function GET(request: Request) {
+  if (!isAdminIpAllowed(resolveAdminClientIp(request.headers))) {
+    return apiError('not_found', 'Not found', 404);
+  }
   let auth: RequestAuth | Response;
   try {
     auth = await requireRequestAuth(request, { scope: 'read' });

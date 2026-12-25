@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ADMIN_PAGE_MAX, adminRuns, decodeCursor, isAdminRequest } from '@/lib/admin';
+import { isAdminIpAllowed, resolveAdminClientIp } from '@/lib/admin-ip';
 import { apiError, badRequest, forbidden, internalError, unauthorized } from '@/lib/api-error';
 import {
   ForbiddenError,
@@ -25,6 +26,9 @@ const Query = z.object({
 });
 
 export async function GET(request: Request) {
+  if (!isAdminIpAllowed(resolveAdminClientIp(request.headers))) {
+    return apiError('not_found', 'Not found', 404);
+  }
   let auth: RequestAuth | Response;
   try {
     auth = await requireRequestAuth(request, { scope: 'read' });

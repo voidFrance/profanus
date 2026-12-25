@@ -4,6 +4,7 @@ import { classOf, clientIp, take, type RlClass } from './lib/edge-limit';
 import { gate, headerBag, isHostile, markHostile } from './lib/bots';
 import { secLog } from './lib/security-log';
 import { canaryFor, isLimitExempt, tarpitFor, trapFor } from './lib/deception';
+import { isAdminIpAllowed, isAdminPath, resolveAdminClientIp } from './lib/admin-ip';
 
 /**
  * Erro de primeira linha. Em /api/* segue o contrato `{code,message}`; nas páginas
@@ -62,6 +63,16 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.href.length > 8192) {
     secLog({ ev: 'uri_too_long', ip: clientIp(request), status: 414 });
     return gateError(pathname, 414, 'bad_request', 'URI too long');
+  }
+
+  // Painel e APIs de operador: quando PROFANUS_ADMIN_ALLOWED_IPS está definido,
+  // responde 404 para qualquer IP fora da allowlist antes de tocar na app/BD.
+  if (isAdminPath(pathname)) {
+    const adminIp = resolveAdminClientIp(request.headers);
+    if (!isAdminIpAllowed(adminIp)) {
+      secLog({ ev: 'admin_ip_denied', ip: adminIp, route: pathname, status: 404 });
+      return gateError(pathname, 404, 'not_found', 'Not found');
+    }
   }
 
   const ip = clientIp(request);
