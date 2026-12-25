@@ -214,6 +214,46 @@ test('final_evidence_count_above_rows_gets_409_and_writes_nothing', { skip: !HAS
   assert.equal((await runRow(runId)).state, 'done');
 });
 
+test('live_done_before_final_still_closes_run_with_findings_and_coverage', { skip: !HAS_DB }, async () => {
+  const runId = await seedRun('live', true);
+  // pollProgress marca e5 como done (counters vazios) antes do callback final chegar.
+  const live = await callback({
+    runId, orgId: ORG, stage: 'e5', state: 'done', final: false,
+    findings: [], coverage: { tested: 0, skipped: 0 }, counters: {},
+  });
+  assert.equal(live.status, 200, JSON.stringify(live.body));
+  const fin = await callback(
+    finalOk(runId, {
+      stage: 'e5',
+      coverage: { tested: 7, skipped: 1, note: 'ok' },
+      counters: { 'e5.seconds': 0.03, findings_total: 1 },
+      findings: [{ severity: 'low', confidence: 'proved', title: 'F', evidencePath: 'e/r.json' }],
+    }),
+  );
+  assert.equal(fin.status, 200, JSON.stringify(fin.body));
+  assert.equal(fin.body.idempotent, false);
+  assert.equal((await runRow(runId)).state, 'done');
+  assert.equal(await reservation(runId), 'settled');
+  const cov = await q<{ tested: number; skipped: number; note: string }>(
+    `SELECT tested, skipped, note FROM coverage WHERE run_id='${runId}' AND stage='e5'`,
+  );
+  assert.equal(cov.length, 1);
+  assert.deepEqual([cov[0]!.tested, cov[0]!.skipped, cov[0]!.note], [7, 1, 'ok']);
+  const f = await q<{ n: number }>(`SELECT count(*)::int n FROM findings WHERE run_id='${runId}'`);
+  assert.equal(f[0]!.n, 1);
+  // live done atrasado depois do final não pode zerar a cobertura nem reabrir o run.
+  const late = await callback({
+    runId, orgId: ORG, stage: 'e5', state: 'done', final: false,
+    findings: [], coverage: { tested: 0, skipped: 0 }, counters: {},
+  });
+  assert.equal(late.status, 200);
+  assert.equal(late.body.idempotent, true);
+  const covAfter = await q<{ tested: number }>(
+    `SELECT tested FROM coverage WHERE run_id='${runId}' AND stage='e5'`,
+  );
+  assert.equal(covAfter[0]!.tested, 7);
+});
+
 test('fixture_final_never_settles_or_refunds', { skip: !HAS_DB }, async () => {
   const before = await balance();
   const ok = await seedRun('fixture', false);

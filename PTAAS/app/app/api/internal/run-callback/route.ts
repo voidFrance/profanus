@@ -75,13 +75,13 @@ class CallbackAbort extends Error {
 /** Ordinal da fase: e0→0, e1→1, e2→2, e3→3, e3e→4, e4→5, e5→6; 'worker' vai para o fim. */
 function phaseOrdinal(stage: string): number {
   const order: Record<string, number> = {
-    e3e: 0,
-    e4: 1,
-    e5: 2,
-    e0: 10,
-    e1: 11,
-    e2: 12,
-    e3: 13,
+    e0: 0,
+    e1: 1,
+    e2: 2,
+    e3: 3,
+    e3e: 4,
+    e4: 5,
+    e5: 6,
   };
   if (stage in order) return order[stage]!;
   const m = /^e(\d)$/.exec(stage);
@@ -244,16 +244,31 @@ async function runCallbackTx(
       .limit(1);
 
     const existingPhaseRes = await tx.execute(sql`
-      SELECT state FROM phases
+      SELECT state, counters FROM phases
       WHERE run_id = ${data.runId}::uuid AND name = ${data.stage}
       LIMIT 1
     `);
-    const existingPhaseState = (existingPhaseRes.rows[0] as { state: string } | undefined)?.state;
+    const existingPhase = existingPhaseRes.rows[0] as
+      | { state: string; counters: Record<string, number> | null }
+      | undefined;
+    const existingPhaseState = existingPhase?.state;
     const isTransitionFromActive =
       (existingPhaseState === 'running' || existingPhaseState === 'pending') &&
       (data.state === 'done' || data.state === 'error' || isFinal);
 
-    if (existingCoverage.length > 0 && !isTransitionFromActive) {
+    // O progresso ao vivo grava coverage + fase(done) com counters vazios antes do
+    // callback final da fase. Esse callback (authoritative, com counters/totais)
+    // ainda tem de atualizar cobertura/contadores e, na última fase, fechar o run
+    // e gravar os achados. Só um callback já finalizado ou um run já fechado é replay.
+    const liveDoneOnly =
+      existingPhaseState === 'done' &&
+      Object.keys(existingPhase?.counters ?? {}).length === 0;
+    const authoritative = isFinal || Object.keys(data.counters ?? {}).length > 0;
+    const runAlreadyClosed =
+      runRow.state === 'done' || runRow.state === 'error' || runRow.state === 'cancelled';
+    const overwriteLiveDone = liveDoneOnly && authoritative && !runAlreadyClosed;
+
+    if (existingCoverage.length > 0 && !isTransitionFromActive && !overwriteLiveDone) {
       return { status: 'idempotent' as const };
     }
 

@@ -5,7 +5,7 @@ import type { RunPhaseItem } from "../lib/queries/runs.ts";
 
 register(new URL("./esm-alias-loader.mjs", import.meta.url));
 
-const { humanCounters, phaseWindows } = (await import(
+const { humanCounters, phaseWindows, fullPipelinePhases, readablePhase } = (await import(
   "../app/(app)/runs/_components/run-model.ts"
 )) as typeof import("../app/(app)/runs/_components/run-model.ts");
 
@@ -42,6 +42,12 @@ test("relógio das fases segue a ordem do motor, não o carimbo do callback", ()
   assert.equal(coleta?.start?.toISOString(), RUN_START.toISOString());
   assert.ok(classes?.start && classes.start.getTime() > (coleta?.end?.getTime() ?? 0));
   assert.equal(classes?.ms, 602000);
+});
+
+test("pipeline completo aparece na UI, do e0 ao e5", () => {
+  const names = fullPipelinePhases([]).map((phase) => phase.name);
+  assert.deepEqual(names, ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"]);
+  assert.equal(readablePhase("desconhecida", 4).code, "E3E");
 });
 
 test("contador degradado sai em português e o zero some", () => {

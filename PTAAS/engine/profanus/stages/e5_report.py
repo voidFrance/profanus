@@ -210,11 +210,14 @@ def _coverage_matrix(ctx: Context) -> str:
     return "\n".join(out)
 
 
-def _coverage_table(ctx: Context) -> str:
+def _coverage_table(ctx: Context, e5_coverage: list[Coverage] | None = None) -> str:
     rows = ["| etapa | ferramenta | testado | saltado | nota |", "|---|---|---|---|---|"]
-    for name in ("e0", "e1", "e2", "e3", "e4", "e5"):
-        stage_result = ctx.state.get(name)
-        coverage = list(getattr(stage_result, "coverage", None) or [])
+    for name in ("e0", "e1", "e2", "e3", "e3e", "e4", "e5"):
+        if name == "e5" and e5_coverage is not None:
+            coverage = list(e5_coverage)
+        else:
+            stage_result = ctx.state.get(name)
+            coverage = list(getattr(stage_result, "coverage", None) or [])
         if not coverage:
             rows.append("| " + name + " | - | 0 | 0 | etapa não correu |")
             continue
@@ -521,6 +524,8 @@ def run(ctx: Context) -> StageResult:
     findings: list[Finding] = _sorted(list(ctx.state.get("e5_findings") or []))
     os.makedirs(ctx.workdir, exist_ok=True)
 
+    e5_coverage = [Coverage(stage="e5", tool="report", tested=len(findings), skipped=0,
+                            note="report.md, report.json, report.sarif")]
     md = [
         _front_matter(ctx, findings),
         "# Relatório de verificação — " + ctx.asset.value, "",
@@ -534,7 +539,7 @@ def run(ctx: Context) -> StageResult:
         "## Achados", "",
     ]
     md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])
-    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx), "", METHOD, _kb_note()]
+    md += ["", "## Cobertura", "", _coverage_matrix(ctx), "", _coverage_table(ctx, e5_coverage), "", METHOD, _kb_note()]
     text = "\n".join(md)
 
     ctx.state["metrics"] = _metrics_dict(ctx, findings)
@@ -577,7 +582,6 @@ def run(ctx: Context) -> StageResult:
     for path in (md_path, json_path, os.path.join(ctx.workdir, "report.sarif")):
         res.evidence.append(prove_file(path, stage="e5"))
 
-    res.coverage.append(Coverage(stage="e5", tool="report", tested=len(findings), skipped=0,
-                                 note="report.md, report.json, report.sarif"))
+    res.coverage.append(e5_coverage[0])
     res.seconds = round(time.time() - t0, 3)
     return res
