@@ -98,6 +98,11 @@ function AccountFields({
 }
 
 const AVULSO_CREDITS = 50;
+const PROFILE_LABEL = {
+  quick: "Rápida",
+  standard: "Padrão",
+  deep: "Profunda",
+} as const;
 
 export function ScanIntent({ assetId }: { assetId: string }) {
   const [mode, setMode] = useState<"scan" | "avulso">("scan");
@@ -218,7 +223,7 @@ export function ScanIntent({ assetId }: { assetId: string }) {
               onClick={() => setProfile(item)}
               className={`h-9 border px-3 font-mono text-micro ${profile === item ? "border-ember bg-ember-wash text-alabaster-100" : "border-line-ui text-alabaster-300"}`}
             >
-              {item}
+              {PROFILE_LABEL[item]}
             </button>
           ))}
         </div>

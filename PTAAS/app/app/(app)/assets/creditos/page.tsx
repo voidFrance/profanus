@@ -27,9 +27,9 @@ export const metadata: Metadata = { title: "Créditos · Alvos" };
 
 const PROFILES = [
   { key: "run.avulso", label: "Avulso" },
-  { key: "run.quick", label: "Quick" },
-  { key: "run.standard", label: "Standard" },
-  { key: "run.deep", label: "Deep" },
+  { key: "run.quick", label: "Rápida" },
+  { key: "run.standard", label: "Padrão" },
+  { key: "run.deep", label: "Profunda" },
 ] as const;
 
 export default async function AssetsCreditosPage() {

@@ -110,6 +110,52 @@ export function planCreditCount(plan: Plan): string | null {
   return plan.credits === null ? null : int.format(plan.credits);
 }
 
+/**
+ * Custo por execução exibido na página pública. Espelha o seed de
+ * db/migrations/0004_credits.sql e a atualização de run.avulso em 0023.
+ */
+export const CREDIT_RUN_COSTS = {
+  quick: 5,
+  standard: 15,
+  deep: 40,
+  avulso: 50,
+} as const;
+
+export const CREDIT_RUN_PROFILES = [
+  {
+    code: "quick",
+    label: "Rápida",
+    credits: CREDIT_RUN_COSTS.quick,
+    description: "Checagem enxuta da superfície, com menos endpoints e parâmetros.",
+  },
+  {
+    code: "standard",
+    label: "Padrão",
+    credits: CREDIT_RUN_COSTS.standard,
+    description: "Varredura completa, com mais endpoints e parâmetros testados.",
+  },
+  {
+    code: "deep",
+    label: "Profunda",
+    credits: CREDIT_RUN_COSTS.deep,
+    description: "Cobertura ampliada, com navegador, SPA e mais parâmetros.",
+  },
+  {
+    code: "avulso",
+    label: "Teste avulso",
+    credits: CREDIT_RUN_COSTS.avulso,
+    description: "Uma rodada isolada, fora da assinatura.",
+  },
+] as const;
+
+/** Quantas varreduras de cada perfil cabem na cota mensal do plano. */
+export function planCreditYield(plan: Plan): string | null {
+  const credits = plan.credits;
+  if (credits === null) return null;
+  const runs = (cost: number) => Math.floor(credits / cost);
+  return `${runs(CREDIT_RUN_COSTS.quick)} rápidas, ${runs(CREDIT_RUN_COSTS.standard)} padrão ou ${runs(CREDIT_RUN_COSTS.deep)} profundas`;
+}
+
 /** Cupom da loja na AbacatePay. 35% no preço do plano e no pacote de créditos. */
 export const PLAN_COUPON = { code: "30PROFANUS", percent: 35 } as const;
 

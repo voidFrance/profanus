@@ -1,9 +1,6 @@
 import { BillingPeriodProvider } from "@/app/precos/billing";
 import {
   PLANS,
-  planAnnualEquivalentBrl,
-  avulsoCreditLine,
-  planCouponPriceLabel,
   planCreditCount,
   planCta,
   planPriceLabel,
@@ -11,6 +8,7 @@ import {
   type Plan,
 } from "@/app/precos/plans";
 import { CupomFaixa } from "@/components/landing/cupom-faixa";
+import { CreditGuide } from "@/components/landing/credit-guide";
 import { Icone } from "../icones";
 import { Secao } from "../secao";
 import { BotaoDoPlano, ChavePeriodo, NoPeriodo } from "./planos-periodo";
@@ -23,8 +21,6 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
   const titulo = `planos-${plano.code}`;
   const precos = emCadaPeriodo((periodo) => planPriceLabel(plano, periodo));
   const creditos = planCreditCount(plano);
-  const equivalente = planAnnualEquivalentBrl(plano);
-  const cupom = emCadaPeriodo((periodo) => planCouponPriceLabel(plano, periodo));
   const classes = ["planos-cartao", plano.featured && "planos-destaque"];
 
   return (
@@ -44,18 +40,9 @@ function Cartao({ plano, numero }: { plano: Plan; numero: number }) {
         {creditos ? <NoPeriodo {...precos} /> : "Sob consulta"}
       </p>
       <div className="planos-conta">
-        {equivalente ? (
-          <p className="planos-equivale">
-            <NoPeriodo mensal={null} anual={`Equivale a ${equivalente}`} />
-          </p>
-        ) : null}
         <p className="planos-creditos">
           {creditos ? `${creditos} créditos por mês` : <NoPeriodo {...precos} />}
         </p>
-        <p className="planos-creditos">
-          <NoPeriodo {...cupom} />
-        </p>
-        <p className="planos-creditos">{avulsoCreditLine()}</p>
       </div>
       <ul className="planos-lista" role="list">
         {plano.bullets.map((item) => (
@@ -100,10 +87,7 @@ export function Planos() {
             ))}
           </div>
         </BillingPeriodProvider>
-        <p className="planos-nota">
-          Cada teste consome créditos conforme o perfil escolhido. A cobrança começa após a confirmação de
-          posse do domínio.
-        </p>
+        <CreditGuide className="planos-creditos-ajuda" />
       </div>
     </Secao>
   );

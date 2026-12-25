@@ -5,6 +5,9 @@ import {
   isBillingPeriod,
   AVULSO_CREDITS,
   avulsoCreditLine,
+  CREDIT_RUN_COSTS,
+  CREDIT_RUN_PROFILES,
+  planCreditYield,
   planCouponPriceLabel,
   planAnnualEquivalentBrl,
   planCta,
@@ -81,6 +84,23 @@ test("30PROFANUS tira 35% de cada plano, inclusive o piso do Enterprise", () => 
 test("teste avulso custa um pacote de 50 créditos", () => {
   assert.equal(AVULSO_CREDITS, 50);
   assert.equal(avulsoCreditLine(), "Teste avulso · 50 créditos");
+});
+
+test("créditos explicam quantas varreduras cabem em cada plano", () => {
+  assert.deepEqual(CREDIT_RUN_COSTS, { quick: 5, standard: 15, deep: 40, avulso: 50 });
+  assert.deepEqual(
+    CREDIT_RUN_PROFILES.map((profile) => [profile.code, profile.label]),
+    [
+      ["quick", "Rápida"],
+      ["standard", "Padrão"],
+      ["deep", "Profunda"],
+      ["avulso", "Teste avulso"],
+    ],
+  );
+  assert.equal(planCreditYield(plan("essencial")), "68 rápidas, 22 padrão ou 8 profundas");
+  assert.equal(planCreditYield(plan("continuo")), "180 rápidas, 60 padrão ou 22 profundas");
+  assert.equal(planCreditYield(plan("operado")), "520 rápidas, 173 padrão ou 65 profundas");
+  assert.equal(planCreditYield(plan("enterprise")), null);
 });
 
 test("créditos e limites de alvos permanecem inalterados", () => {

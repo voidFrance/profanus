@@ -114,6 +114,7 @@
     border-bottom: 1px solid var(--linha);
     color: var(--texto-apoio);
     font-size: 0.9375rem;
+    font-weight: 700;
     line-height: 1.3125rem;
   }
 
@@ -140,6 +141,29 @@
   .planos-creditos {
     color: var(--texto-forte);
     font-weight: 700;
+  }
+  .planos-creditos-ajuda {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 20px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--vermelho-claro);
+    background: transparent;
+    color: var(--vermelho-claro);
+    font: 700 0.75rem/1.25rem var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .planos-creditos-ajuda:hover {
+    border-color: var(--texto-forte);
+    color: var(--texto-forte);
+  }
+  .planos-creditos-ajuda:focus-visible {
+    outline: 2px solid var(--vermelho-claro);
+    outline-offset: 4px;
   }
   .planos-equivale {
     order: 1;

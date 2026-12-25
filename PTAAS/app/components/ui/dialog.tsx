@@ -8,6 +8,8 @@ export interface DialogProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Largura opcional do painel; por omissão, max-w-lg. */
+  panelClassName?: string;
 }
 
 const FOCUSABLE =
@@ -25,7 +27,13 @@ function getFocusable(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Dialog({ open, onClose, title, children }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  panelClassName,
+}: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -124,7 +132,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
         aria-labelledby={titleId}
         data-state={closing ? "closed" : "open"}
         tabIndex={-1}
-        className={`${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain chamfer border border-void-600 bg-void-900 p-5`}
+        className={`${panelClassName ?? "max-w-lg"} ${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full overflow-y-auto overscroll-contain chamfer border border-void-600 bg-void-900 p-5`}
       >
         <div className="mb-4 flex items-center justify-between border-b border-void-700 pb-3">
           <h2 id={titleId} className="text-micro font-medium uppercase text-text-primary">

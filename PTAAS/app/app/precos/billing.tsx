@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { CupomFaixa } from "@/components/landing/cupom-faixa";
+import { CreditGuide } from "@/components/landing/credit-guide";
 import { GsapButtonContent } from "@/components/ui/button-motion";
 import {
   PLANS,
-  avulsoCreditLine,
-  planAnnualEquivalentBrl,
-  planCouponPriceLabel,
   planCreditCount,
   planCta,
   planPriceLabel,
@@ -94,7 +92,6 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
         {PLANS.map((plan, idx) => {
           const cta = planCta(plan, period);
           const credits = planCreditCount(plan);
-          const equivalent = period === "anual" ? planAnnualEquivalentBrl(plan) : null;
           const price = planPriceLabel(plan, period);
           const indexLabel = String(idx + 1).padStart(2, "0");
           return (
@@ -127,7 +124,7 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
                   </span>
                 )}
               </div>
-              <p className={`mt-2 font-text text-sm leading-5 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
+              <p className={`mt-2 font-text text-sm font-bold leading-5 ${plan.featured ? "text-on-ember" : "text-alabaster-300"}`}>
                 {plan.pitch}
               </p>
               <div className={`mt-5 min-h-22 border-t pt-4 ${plan.featured ? "border-on-ember/40" : "border-void-700"}`}>
@@ -135,19 +132,8 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
                   <span className="sr-only">{plan.name} </span>
                   {credits ? price : "Sob consulta"}
                 </p>
-                <p className={`mt-1 font-mono text-micro font-bold leading-5 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
-                  {planCouponPriceLabel(plan, period)}
-                </p>
                 <p className={`mt-1 font-text text-base font-bold leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
                   {credits ? `${credits} créditos por mês` : price}
-                  {equivalent && (
-                    <span className={plan.featured ? "block font-bold" : "block font-bold text-ember"}>
-                      Equivale a {equivalent}
-                    </span>
-                  )}
-                </p>
-                <p className={`mt-1 font-text text-base font-bold leading-6 ${plan.featured ? "text-on-ember" : "text-alabaster-100"}`}>
-                  {avulsoCreditLine()}
                 </p>
               </div>
               <ul className={`mt-4 flex flex-1 flex-col gap-3 border-t py-5 font-text text-base leading-6 ${plan.featured ? "border-on-ember/40 text-on-ember" : "border-void-700 text-alabaster-200"}`}>
@@ -184,9 +170,7 @@ export function PlanComparison({ heading: Heading }: { heading: "h2" | "h3" }) {
           );
         })}
       </div>
-      <p className="mt-5 max-w-[80ch] text-pretty font-text text-base leading-6 text-alabaster-300">
-        Cada teste consome créditos conforme o perfil escolhido. A cobrança começa após a confirmação de posse do domínio.
-      </p>
+      <CreditGuide className="mt-5 inline-flex min-h-11 items-center border border-line-ui bg-void-900 px-4 font-mono text-micro font-semibold uppercase text-alabaster-100 transition-colors duration-140 ease-out hover-fine:border-ember focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-text" />
     </>
   );
 }
