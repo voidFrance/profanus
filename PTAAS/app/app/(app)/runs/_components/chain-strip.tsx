@@ -31,7 +31,7 @@ export function ChainStrip({ steps, stalled = false }: { steps: ChainStep[]; sta
       <h2 id="chain-title" className="mb-3 text-body font-medium text-alabaster-300">
         Cadeia da varredura
       </h2>
-      <ol className="grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col overflow-x-auto pb-1">
+      <ol className="grid auto-cols-[minmax(6.5rem,1fr)] grid-flow-col overflow-x-auto pb-1">
         {steps.map((step, index) => {
           const previous = index > 0 ? steps[index - 1] : undefined;
           const isLast = index === steps.length - 1;

@@ -27,9 +27,10 @@ from ..ratelimit import TokenBucket
 
 import secrets
 
-BUDGET = {"quick": agent.Budget(steps=4, tool_calls=8, seconds=90),
-          "standard": agent.Budget(steps=8, tool_calls=24, seconds=240),
-          "deep": agent.Budget(steps=14, tool_calls=48, seconds=480)}
+BUDGET = {"avulso": agent.Budget(steps=4, tool_calls=8, seconds=60),
+          "quick": agent.Budget(steps=4, tool_calls=8, seconds=60),
+          "standard": agent.Budget(steps=8, tool_calls=24, seconds=180),
+          "deep": agent.Budget(steps=12, tool_calls=40, seconds=360)}
 MAX_ENDPOINTS = 60
 
 
@@ -153,10 +154,11 @@ def run(ctx):
     res = StageResult(stage="e3e")
     http = ctx.state.get("http_full")
     timeout = ctx.limits.timeout
+    profile = str(getattr(ctx.limits, "profile", "standard") or "standard").lower()
     # `"llm" in state` com valor None e uma decisao explicita: "nao ha modelo". Sem a chave,
     # procura-se um (nodecode sem chave, ou a API por env).
     # Produção não herda o nodecode da máquina: ou o teste passou um modelo, ou é o fast.
-    llm = ctx.state["llm"] if "llm" in ctx.state else agent.llm_for_e3e()
+    llm = ctx.state["llm"] if "llm" in ctx.state else agent.llm_for_e3e(profile)
     if llm is None:
         res.coverage.append(Coverage(stage="e3e", tool="agent", tested=0,
                                      note="sem LLM configurado (PROFANUS_LLM_KEY ou REFUSELESS_API_KEY)"))
@@ -169,7 +171,6 @@ def run(ctx):
         return res
 
     bucket = TokenBucket(ctx.limits.rps)
-    profile = str(getattr(ctx.limits, "profile", "standard") or "standard").lower()
     budget = BUDGET.get(profile, BUDGET["standard"])
     deadline = float(ctx.state.get("deadline") or 0)
     if deadline:

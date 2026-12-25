@@ -307,17 +307,35 @@ def default_llm() -> LLM | None:
     return None
 
 
-def llm_for_e3e() -> LLM | None:
+_REASONING_EFFORTS = frozenset({"off", "low", "medium", "high", "xhigh", "max"})
+_PROFILE_EFFORT = {
+    "avulso": "low",
+    "quick": "low",
+    "standard": "medium",
+    "deep": "high",
+}
+
+
+def reasoning_for_profile(profile: str = "") -> str:
+    """Resolve reasoning_effort do Refuseless: env explícita ou mapa por perfil."""
+    env_val = (os.environ.get("PROFANUS_LLM_REASONING") or "").strip().lower()
+    if env_val in _REASONING_EFFORTS:
+        return env_val
+    return _PROFILE_EFFORT.get((profile or "").strip().lower(), "low")
+
+
+def llm_for_e3e(profile: str = "") -> LLM | None:
     """O explorador de produção. Não procura nodecode e não troca de modelo.
 
     A chave vem de PROFANUS_LLM_KEY ou REFUSELESS_API_KEY. O id fica fixo no
-    fast abliterado, mesmo que PROFANUS_LLM_MODEL aponte para outro.
+    fast abliterado; reasoning_effort escala por perfil (avulso/quick=low,
+    standard=medium, deep=high).
     """
     key = os.environ.get("PROFANUS_LLM_KEY") or os.environ.get("REFUSELESS_API_KEY") or ""
     if not key:
         return None
     url = os.environ.get("PROFANUS_LLM_URL") or FAST_URL
-    return OpenAIChat(url=url, key=key, model=FAST_MODEL, reasoning="off")
+    return OpenAIChat(url=url, key=key, model=FAST_MODEL, reasoning=reasoning_for_profile(profile))
 
 
 # --- o laco ----------------------------------------------------------------

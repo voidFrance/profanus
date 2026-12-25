@@ -18,6 +18,7 @@ import {
   PHASE_STATE_LABEL,
   buildTelemetry,
   formatMs,
+  fullPipelinePhases,
   phaseFaultCount,
   phaseWindows,
   readablePhase,
@@ -42,12 +43,14 @@ export default async function RunDetailPage({
 
   const { run, asset, phases, coverage, findings, findingsCount, critCount } = detail;
   const now = Date.now();
-  const donePhases = phases.filter((phase) => phase.state === "done").length;
+  const pipeline = fullPipelinePhases(phases);
+  const donePhases = pipeline.filter((phase) => phase.state === "done").length;
   const running = run.state === "running";
+  const pending = run.state === "pending";
   const stalled = isRunUnresponsive(run.state, run.startedAt, now);
-  const activePhase = phases.find((phase) => phase.state === "running");
+  const activePhase = pipeline.find((phase) => phase.state === "running");
 
-  const windows = phaseWindows(phases, run.startedAt, now);
+  const windows = phaseWindows(pipeline, run.startedAt, now);
   const chainSteps: ChainStep[] = [
     {
       id: "alvo",
@@ -56,7 +59,7 @@ export default async function RunDetailPage({
       stateLabel: asset.verifiedAt ? "verificado" : "por verificar",
       duration: null,
     },
-    ...phases.map((phase) => {
+    ...pipeline.map((phase) => {
       const faults = phaseFaultCount(phase);
       const withFaults = phase.state === "done" && faults > 0;
       return {
@@ -68,16 +71,16 @@ export default async function RunDetailPage({
           : withFaults
             ? "com falhas"
             : PHASE_STATE_LABEL[phase.state],
-        duration: formatMs(windows.get(phase.id)?.ms ?? null),
+        duration: phase.state === "pending" ? null : formatMs(windows.get(phase.id)?.ms ?? null),
       };
     }),
   ];
 
-  const telemetry = buildTelemetry(phases, now, run.startedAt);
+  const telemetry = buildTelemetry(pipeline, now, run.startedAt);
 
   return (
     <div className="fx-stagger space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <nav
             aria-label="Caminho"
@@ -113,10 +116,10 @@ export default async function RunDetailPage({
                 <span className="text-sev-critical"> · {critCount} críticos</span>
               ) : null}
             </span>
-            <LiveRefresh running={running && !stalled} />
+            <LiveRefresh running={(running || pending) && !stalled} />
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-start gap-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           {stalled ? (
             <StalledRunStatus startedAt={run.startedAt} />
           ) : running ? (
@@ -124,7 +127,7 @@ export default async function RunDetailPage({
               status="running"
               name="varredura"
               argument={activePhase ? readablePhase(activePhase.name, activePhase.ordinal).label : undefined}
-              progress={phases.length ? donePhases / phases.length : 0}
+              progress={pipeline.length ? donePhases / pipeline.length : 0}
               startedAt={run.startedAt ? new Date(run.startedAt).toISOString() : null}
             />
           ) : (
@@ -145,16 +148,10 @@ export default async function RunDetailPage({
             Fases
           </h2>
           <span className="font-mono text-micro tabular-nums text-alabaster-400">
-            <LiveCount value={donePhases} />/{phases.length}
+            <LiveCount value={donePhases} />/{pipeline.length}
           </span>
         </div>
-        {phases.length === 0 ? (
-          <p className="frame px-5 py-8 text-body text-alabaster-400">
-            O motor ainda não reportou fases para esta varredura.
-          </p>
-        ) : (
-          <PhaseTimeline phases={phases} now={now} runStartedAt={run.startedAt} stalled={stalled} />
-        )}
+        <PhaseTimeline phases={pipeline} now={now} runStartedAt={run.startedAt} stalled={stalled} />
       </section>
 
       <TelemetryPanel lines={telemetry} />

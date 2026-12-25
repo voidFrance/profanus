@@ -96,6 +96,36 @@ export function formatMs(ms: number | null): string {
   return ms === null ? "—" : formatDuration(new Date(0), new Date(ms));
 }
 
+const PIPELINE_ORDER = ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"] as const;
+
+/** Expande as fases persistidas para o pipeline completo real (mostra as futuras como pendentes). */
+export function fullPipelinePhases(phases: RunPhaseItem[]): RunPhaseItem[] {
+  const byName = new Map<string, RunPhaseItem>();
+  for (const phase of phases) {
+    byName.set(phase.name.trim().toLowerCase(), phase);
+  }
+  const ordered: RunPhaseItem[] = PIPELINE_ORDER.map((stage, ordinal) => {
+    const existing = byName.get(stage);
+    if (existing) {
+      byName.delete(stage);
+      return { ...existing, ordinal };
+    }
+    return {
+      id: `pending:${stage}`,
+      name: stage,
+      ordinal,
+      state: "pending",
+      startedAt: null,
+      finishedAt: null,
+      counters: {},
+    };
+  });
+  for (const extra of byName.values()) {
+    ordered.push(extra);
+  }
+  return ordered;
+}
+
 export interface PhaseWindow {
   start: Date | null;
   end: Date | null;

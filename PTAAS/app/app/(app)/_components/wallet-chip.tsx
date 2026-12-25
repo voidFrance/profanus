@@ -28,12 +28,12 @@ export function WalletChip({
       className="wallet-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
     >
       <AnimatedIcon name="wallet" idle={false} size={20} className="wallet-chip__icon" />
-      <span className="wallet-chip__text">
-        <span className="wallet-chip__amount font-mono text-body tabular-nums">
+      <span className="wallet-chip__text min-w-0">
+        <span className="wallet-chip__amount whitespace-nowrap font-mono text-body tabular-nums">
           {amount}
         </span>
-        <span className="font-mono text-micro uppercase text-alabaster-400">
-          Adicionar créditos
+        <span className="whitespace-nowrap font-mono text-micro uppercase text-alabaster-400">
+          Comprar créditos
         </span>
       </span>
       <span aria-hidden="true" className="wallet-chip__plus font-mono text-body">

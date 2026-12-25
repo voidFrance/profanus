@@ -9,7 +9,6 @@ import {
   phaseWindows,
   readablePhase,
 } from "@/app/(app)/runs/_components/run-model";
-import { ScanMeter } from "@/components/hud/readout";
 
 const KIND: Record<RunPhaseItem["state"], StatusKind> = {
   pending: "queued",
@@ -76,7 +75,7 @@ export function PhaseTimeline({
         return (
           <li
             key={phase.id}
-            className="phase-row grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_9.5rem_minmax(120px,220px)]"
+            className="phase-row grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_9.5rem_minmax(136px,196px)]"
             data-state={phase.state}
           >
             {/* nó + segmento do trilho */}
@@ -122,14 +121,21 @@ export function PhaseTimeline({
               {end && start ? <span className="text-alabaster-400"> – {clockUtc(end)}</span> : null}
             </p>
 
-            {/* duração + barra relativa */}
-            <div className="col-start-2 -mt-4 mb-6 flex items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[3px]">
+            {/* duração + barra relativa (sem texto redundante colidindo com o relógio) */}
+            <div className="col-start-2 -mt-4 mb-6 flex min-w-0 items-center gap-3 sm:col-start-auto sm:mt-0 sm:mb-0 sm:self-start sm:pt-[5px]">
               {isRunning && !stalled ? (
-                <span className="flex-1">
-                  <ScanMeter value={share} label={`${name} em curso`} cells={12} />
+                <span
+                  role="progressbar"
+                  aria-label={`${name} em curso`}
+                  className="relative h-1.5 min-w-12 flex-1 overflow-hidden bg-void-800"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-2/5 animate-pulse bg-state-running motion-reduce:animate-none"
+                  />
                 </span>
               ) : (
-                <span aria-hidden="true" className="relative h-1.5 flex-1 overflow-hidden bg-void-800">
+                <span aria-hidden="true" className="relative h-1.5 min-w-12 flex-1 overflow-hidden bg-void-800">
                   {share > 0 ? (
                     <span
                       className={`absolute inset-y-0 ${withFaults ? "bg-state-error" : "bg-alabaster-200"}`}
@@ -138,8 +144,8 @@ export function PhaseTimeline({
                   ) : null}
                 </span>
               )}
-              <span className="min-w-14 whitespace-nowrap text-right font-mono text-micro tabular-nums text-alabaster-300">
-                {ms !== null && ms > 0 ? formatMs(ms) : ""}
+              <span className="w-16 shrink-0 whitespace-nowrap text-right font-mono text-micro tabular-nums text-alabaster-300">
+                {ms !== null && ms > 0 ? formatMs(ms) : "—"}
               </span>
             </div>
           </li>

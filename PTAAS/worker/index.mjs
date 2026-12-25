@@ -593,7 +593,14 @@ function pipeLines(stream, onLine) {
  * Corre o motor. Devolve uma promessa que nunca rejeita: erros de spawn/exit/timeout
  * vêm no resultado para o chamador decidir o estado do run.
  */
-function startEngine({ config, args, rlog }) {
+function reasoningForProfile(profile) {
+  const norm = String(profile || '').trim().toLowerCase();
+  if (norm === 'deep') return 'high';
+  if (norm === 'standard') return 'medium';
+  return 'low';
+}
+
+function startEngine({ config, args, profile, rlog }) {
   const started = Date.now();
   // O motor não precisa dos segredos do worker (DATABASE_URL/HMAC): passa só o
   // ambiente mínimo. SSH_AUTH_SOCK/HOME ficam para o modo --remote tisme.
@@ -609,12 +616,13 @@ function startEngine({ config, args, rlog }) {
   };
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
   // O explorador (e3e) precisa da chave. Não herda DATABASE_URL nem HMAC, e o
-  // id do modelo fica fixo no fast abliterado — o env do worker não o troca.
+  // id do modelo fica fixo no fast abliterado; o effort escala pelo perfil.
   const llmKey = process.env.PROFANUS_LLM_KEY || process.env.REFUSELESS_API_KEY || '';
   if (llmKey) {
     childEnv.PROFANUS_LLM_KEY = llmKey;
     childEnv.PROFANUS_LLM_URL = process.env.PROFANUS_LLM_URL || 'https://api.refuseless.com/v1/chat/completions';
     childEnv.PROFANUS_LLM_MODEL = 'deepseek-v4.1-flash-abliterated-fast';
+    childEnv.PROFANUS_LLM_REASONING = reasoningForProfile(profile);
   }
 
   let child;
@@ -1126,7 +1134,7 @@ async function processRun(config, pool, row) {
   const progressTimer = setInterval(pollProgress, 2000);
   progressTimer.unref?.();
 
-  const engine = startEngine({ config, args, rlog });
+  const engine = startEngine({ config, args, profile: row.profile ?? 'standard', rlog });
   const outcome = await engine.done;
   liveStopped = true;
   clearInterval(progressTimer);
