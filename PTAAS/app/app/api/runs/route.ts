@@ -231,7 +231,7 @@ export async function POST(request: Request) {
       if (err.code === 'insufficient_credits') {
         return apiError('insufficient_credits', err.message, 409, err.detail);
       }
-      return apiError(err.code, err.message, 409, err.detail);
+      return apiError('conflict', err.message, 409, { ...err.detail, code: err.code });
     }
     if (err instanceof IdempotencyConflictError) {
       return apiError('idempotency_conflict', err.message, 409);
