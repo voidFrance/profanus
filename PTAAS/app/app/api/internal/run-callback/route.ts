@@ -72,8 +72,18 @@ class CallbackAbort extends Error {
   }
 }
 
-/** Ordinal da fase: e0→0 … e5→5; 'worker' e nomes livres vão para o fim. */
+/** Ordinal da fase: e0→0, e1→1, e2→2, e3→3, e3e→4, e4→5, e5→6; 'worker' vai para o fim. */
 function phaseOrdinal(stage: string): number {
+  const order: Record<string, number> = {
+    e0: 0,
+    e1: 1,
+    e2: 2,
+    e3: 3,
+    e3e: 4,
+    e4: 5,
+    e5: 6,
+  };
+  if (stage in order) return order[stage]!;
   const m = /^e(\d)$/.exec(stage);
   return m ? Number(m[1]) : 50;
 }
@@ -233,17 +243,38 @@ async function runCallbackTx(
       .where(and(eq(coverage.runId, data.runId), eq(coverage.stage, data.stage)))
       .limit(1);
 
-    if (existingCoverage.length > 0) {
+    const existingPhaseRes = await tx.execute(sql`
+      SELECT state FROM phases
+      WHERE run_id = ${data.runId}::uuid AND name = ${data.stage}
+      LIMIT 1
+    `);
+    const existingPhaseState = (existingPhaseRes.rows[0] as { state: string } | undefined)?.state;
+    const isTransitionFromActive =
+      (existingPhaseState === 'running' || existingPhaseState === 'pending') &&
+      (data.state === 'done' || data.state === 'error' || isFinal);
+
+    if (existingCoverage.length > 0 && !isTransitionFromActive) {
       return { status: 'idempotent' as const };
     }
 
-    await tx.insert(coverage).values({
-      runId: data.runId,
-      stage: data.stage,
-      tested: data.coverage?.tested ?? 0,
-      skipped: data.coverage?.skipped ?? 0,
-      note: data.coverage?.note ?? null,
-    });
+    if (existingCoverage.length === 0) {
+      await tx.insert(coverage).values({
+        runId: data.runId,
+        stage: data.stage,
+        tested: data.coverage?.tested ?? 0,
+        skipped: data.coverage?.skipped ?? 0,
+        note: data.coverage?.note ?? null,
+      });
+    } else if (data.coverage) {
+      await tx
+        .update(coverage)
+        .set({
+          tested: data.coverage.tested,
+          skipped: data.coverage.skipped,
+          note: data.coverage.note ?? null,
+        })
+        .where(eq(coverage.id, existingCoverage[0]!.id));
+    }
 
     const phaseFinishedAt =
       data.state === 'done' || data.state === 'error' ? new Date() : null;

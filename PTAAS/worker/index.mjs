@@ -28,7 +28,7 @@ const CALLBACK_BACKOFF_BASE_MS = 500;
 const ASSET_KINDS = new Set(['domain', 'ip', 'repo', 'image']);
 const SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
 const CONFIDENCES = new Set(['proved', 'version', 'info']);
-const STAGE_ORDER = ['e0', 'e1', 'e2', 'e3', 'e4', 'e5'];
+const STAGE_ORDER = ['e0', 'e1', 'e2', 'e3', 'e3e', 'e4', 'e5'];
 const MAX_FINDINGS = 500;
 const MAX_JSON_BYTES = 64 * 1024 * 1024;
 
@@ -670,16 +670,40 @@ function startEngine({ config, args, rlog }) {
 
 /* --------------------------------------------------------------- callback */
 
-function signBody(secret, ts, body) {
-  return crypto.createHmac('sha256', secret).update(String(ts), 'utf8').update('.', 'utf8').update(body, 'utf8').digest('hex');
+const callbackSeq = new Map();
+const HEX64 = /^[0-9a-f]{64}$/;
+
+function nextSeq(runId) {
+  const seq = callbackSeq.get(runId) ?? 0;
+  callbackSeq.set(runId, seq + 1);
+  return seq;
+}
+
+function callbackNonce(runId, stage, seq, body) {
+  const digest = crypto.createHash('sha256').update(body, 'utf8').digest('hex').slice(0, 12);
+  const safeStage = String(stage || 'w').replace(/[^0-9a-zA-Z_-]/g, '').slice(0, 16) || 'w';
+  return `${String(runId).slice(0, 36)}:${safeStage}:${seq}:${digest}`.slice(0, 120);
+}
+
+function signBody(secret, ts, nonce, body) {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(String(ts), 'utf8')
+    .update('.', 'utf8')
+    .update(nonce, 'utf8')
+    .update('.', 'utf8')
+    .update(body, 'utf8')
+    .digest('hex');
 }
 
 /**
- * Envia um callback assinado. Máx. 5 tentativas, backoff exponencial com jitter.
- * 401 replay é repetível: o nãoce do servidor é o timestamp (1 por segundo).
+ * Envia um callback assinado com HMAC (ts.nonce.body). Máx. 5 tentativas, backoff com jitter.
+ * O nonce é fixo por callback (reenvio = idempotente no servidor).
  */
 async function postCallback(config, rlog, payload) {
-  const body = JSON.stringify(payload);
+  const seq = nextSeq(payload.runId);
+  const body = JSON.stringify({ ...payload, seq });
+  const nonce = callbackNonce(payload.runId, payload.stage, seq, body);
   let lastError = 'sem tentativas';
 
   for (let attempt = 1; attempt <= CALLBACK_MAX_ATTEMPTS; attempt += 1) {
@@ -687,7 +711,8 @@ async function postCallback(config, rlog, payload) {
     const headers = {
       'content-type': 'application/json',
       'x-prof-ts': String(ts),
-      'x-prof-sig': signBody(config.hmacSecret, ts, body),
+      'x-prof-nonce': nonce,
+      'x-prof-sig': signBody(config.hmacSecret, ts, nonce, body),
     };
 
     let retryAfterMs = Math.min(
@@ -950,6 +975,8 @@ async function failRun({ config, pool, row, rlog, reason, details, counters }) {
     stage: 'worker',
     state: 'error',
     final: true,
+    evidenceCount: 0,
+    ...(HEX64.test(String(row.scope_sha256 ?? '')) ? { scopeSha256: row.scope_sha256 } : {}),
     counters: {
       engine_failed: 1,
       errors: 1,
@@ -1037,8 +1064,73 @@ async function processRun(config, pool, row) {
     args: [...args],
   });
 
+  const stageList = config.stages.split(',').map((s) => s.trim()).filter(Boolean);
+  const progressDir = path.join(runDir, 'progress');
+  const sentRunning = new Set();
+  const sentLiveDone = new Set();
+  let liveChain = Promise.resolve();
+  let liveStopped = false;
+
+  const enqueueLivePhase = (stageName, stageState) => {
+    liveChain = liveChain
+      .then(async () => {
+        if (liveStopped) return;
+        const ok = await postCallback(config, rlog, {
+          runId: row.id,
+          orgId: row.org_id,
+          stage: stageName,
+          state: stageState,
+          final: false,
+          counters: {},
+          findings: [],
+          coverage: { tested: 0, skipped: 0 },
+        });
+        if (ok.ok) {
+          rlog.write('info', 'progress.live', { stage: stageName, state: stageState });
+        }
+      })
+      .catch((err) => {
+        rlog.write('warn', 'progress.live_failed', { stage: stageName, state: stageState, error: err.message });
+      });
+  };
+
+  if (stageList.length > 0) {
+    sentRunning.add(stageList[0]);
+    enqueueLivePhase(stageList[0], 'running');
+  }
+
+  const pollProgress = () => {
+    if (liveStopped) return;
+    let files;
+    try {
+      files = fs.readdirSync(progressDir);
+    } catch {
+      return;
+    }
+    const doneSet = new Set(
+      files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)),
+    );
+    for (const [idx, st] of stageList.entries()) {
+      if (doneSet.has(st) && !sentLiveDone.has(st)) {
+        sentLiveDone.add(st);
+        enqueueLivePhase(st, 'done');
+        const nextStage = stageList[idx + 1];
+        if (nextStage && !doneSet.has(nextStage) && !sentRunning.has(nextStage)) {
+          sentRunning.add(nextStage);
+          enqueueLivePhase(nextStage, 'running');
+        }
+      }
+    }
+  };
+
+  const progressTimer = setInterval(pollProgress, 2000);
+  progressTimer.unref?.();
+
   const engine = startEngine({ config, args, rlog });
   const outcome = await engine.done;
+  liveStopped = true;
+  clearInterval(progressTimer);
+  await liveChain;
   rlog.write(outcome.spawnError || outcome.code !== 0 || outcome.timedOut ? 'error' : 'info', 'engine.exit', {
     code: outcome.code ?? null,
     signal: outcome.signal ?? null,
@@ -1087,6 +1179,43 @@ async function processRun(config, pool, row) {
 
   const stages = orderedStages(runJson);
   const findings = buildFindings(runJson, manifest, runDir, rlog);
+
+  let evidenceInserted = 0;
+  if (manifest && Array.isArray(manifest.files) && manifest.files.length > 0) {
+    try {
+      evidenceInserted = await persistEvidence(
+        pool,
+        row.org_id,
+        row.id,
+        runDir,
+        manifest.files,
+        rlog,
+      );
+      rlog.write('info', 'evidence.persisted', {
+        manifestFiles: manifest.files.length,
+        inserted: evidenceInserted,
+      });
+      const linked = await linkEvidenceToFindings(pool, row.org_id, row.id, rlog);
+      if (linked > 0) rlog.write('info', 'evidence.linked', { linked });
+    } catch (err) {
+      rlog.write('error', 'evidence.persist_failed', { error: err.message });
+    }
+  }
+
+  let evidenceCount = 0;
+  try {
+    const evRes = await withOrg(pool, row.org_id, (client) =>
+      client.query('SELECT count(*)::int AS n FROM evidence WHERE run_id = $1::uuid', [row.id]),
+    );
+    evidenceCount = Number(evRes.rows[0]?.n ?? 0);
+  } catch (err) {
+    rlog.write('warn', 'evidence.count_failed', { error: err.message });
+  }
+
+  const reportedScopeSha = HEX64.test(String(row.scope_sha256 ?? ''))
+    ? String(row.scope_sha256)
+    : '0'.repeat(64);
+
   const totals = {
     observations_total: 0,
     candidates_total: 0,
@@ -1122,6 +1251,13 @@ async function processRun(config, pool, row) {
       state: phaseState,
       // O run fecha no último callback; os anteriores só fecham a fase.
       final: isLast,
+      ...(isLast
+        ? {
+            engineExitCode: Number.isInteger(outcome.code) ? outcome.code : -1,
+            scopeSha256: reportedScopeSha,
+            evidenceCount,
+          }
+        : {}),
       counters: {
         ...stageCounters(phase.name, phase.result),
         ...(isLast
@@ -1160,28 +1296,7 @@ async function processRun(config, pool, row) {
       lastDelivered = true;
     }
   }
-
-  let evidenceInserted = 0;
-  if (lastDelivered && manifest && Array.isArray(manifest.files) && manifest.files.length > 0) {
-    try {
-      evidenceInserted = await persistEvidence(
-        pool,
-        row.org_id,
-        row.id,
-        runDir,
-        manifest.files,
-        rlog,
-      );
-      rlog.write('info', 'evidence.persisted', {
-        manifestFiles: manifest.files.length,
-        inserted: evidenceInserted,
-      });
-      const linked = await linkEvidenceToFindings(pool, row.org_id, row.id, rlog);
-      if (linked > 0) rlog.write('info', 'evidence.linked', { linked });
-    } catch (err) {
-      rlog.write('error', 'evidence.persist_failed', { error: err.message });
-    }
-  }
+  callbackSeq.delete(row.id);
 
   const summary = {
     runId: row.id,

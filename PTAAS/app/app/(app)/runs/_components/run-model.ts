@@ -11,6 +11,7 @@ const PHASE_LABEL: Record<string, string> = {
   e1: "Superfície",
   e2: "Dependências",
   e3: "Classes",
+  e3e: "Agente IA",
   e4: "Confirmação",
   e5: "Relatório",
 };
@@ -29,13 +30,12 @@ export interface PhaseIdentity {
 
 /** Nome legível a partir do nome/ordinal reais do motor; sem rótulo quando não há mapeamento. */
 export function readablePhase(name: string, ordinal: number | null): PhaseIdentity {
-  const match = /^e([0-5])$/i.exec(name.trim());
-  const key = match
-    ? `e${match[1]}`
-    : ordinal !== null && ordinal >= 0 && ordinal <= 5
-      ? `e${ordinal}`
-      : null;
-
+  const lower = name.trim().toLowerCase();
+  if (lower in PHASE_LABEL) {
+    return { label: PHASE_LABEL[lower]!, code: lower.toUpperCase() };
+  }
+  const byOrd = ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"];
+  const key = ordinal !== null && ordinal >= 0 && ordinal < byOrd.length ? byOrd[ordinal]! : null;
   if (!key) return { label: name, code: null };
   return { label: PHASE_LABEL[key] ?? name, code: key.toUpperCase() };
 }
