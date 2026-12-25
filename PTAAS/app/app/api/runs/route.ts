@@ -19,8 +19,15 @@ import {
 } from '@/lib/ratelimit';
 import { parseBodyLimited } from '@/lib/validate';
 import { LIMITS } from '@/lib/limits';
+import { AuthorizationGateError } from '@/lib/authorization';
 import { IntakeError } from '@/lib/intake';
-import { createRunRequest, OpenRequestExistsError } from '@/lib/run-requests';
+import {
+  createDirectRun,
+  createRunRequest,
+  FulfillError,
+  OpenRequestExistsError,
+  runApprovalMode,
+} from '@/lib/run-requests';
 import {
   IdempotencyConflictError,
   InvalidIdempotencyKeyError,
@@ -35,6 +42,9 @@ const createRunSchema = z.object({
   assetId: z.string().uuid(),
   /** Orçamento do motor (e o custo em créditos): avulso 50 / quick 5 / standard 15 / deep 40. */
   profile: z.enum(['avulso', 'quick', 'standard', 'deep']).default('standard'),
+  /** scan (default) ou retest de um run anterior do mesmo ativo. */
+  kind: z.enum(['scan', 'retest']).default('scan'),
+  retestOf: z.string().uuid().optional(),
   /** O que o dono quer testar. Ausente = superfície pública, o run de hoje. */
   intake: z.unknown().optional(),
 });
@@ -145,8 +155,47 @@ export async function POST(request: Request) {
 
   const { orgId, actorId } = auth;
 
-  // Contrato A4: POST /api/runs nunca cria run nem reserva créditos; só abre um pedido
-  // que o operador aceita (ou recusa) fora da banda.
+  if (runApprovalMode() === 'operator') {
+    // Modo operador (PROFANUS_RUN_APPROVAL=operator): abre pedido para aprovação fora da banda.
+    try {
+      const result = await withIdempotency({
+        orgId,
+        route: 'runs.create',
+        key: idempotencyKey,
+        requestHash: requestHashOf(parsed.data),
+        run: (tx) =>
+          createRunRequest(tx, {
+            orgId,
+            assetId: parsed.data.assetId,
+            profile: parsed.data.profile,
+            kind: parsed.data.kind,
+            retestOf: parsed.data.retestOf,
+            requestedBy: actorId,
+            intake: parsed.data.intake,
+          }),
+      });
+
+      if (result.value === null) return notFound('Asset not found');
+
+      return NextResponse.json(
+        { requestId: result.value.id, state: result.value.state },
+        { status: 202, headers: NO_STORE },
+      );
+    } catch (err) {
+      if (err instanceof IntakeError) {
+        return apiError('validation_failed', err.message, 400, { field: err.field });
+      }
+      if (err instanceof OpenRequestExistsError) {
+        return apiError('conflict', err.message, 409, { code: 'open_request_exists' });
+      }
+      if (err instanceof IdempotencyConflictError) {
+        return apiError('idempotency_conflict', err.message, 409);
+      }
+      return internalError();
+    }
+  }
+
+  // Modo auto (default): valida termos, posse, autorização, limites e créditos e cria o run direto.
   try {
     const result = await withIdempotency({
       orgId,
@@ -154,12 +203,13 @@ export async function POST(request: Request) {
       key: idempotencyKey,
       requestHash: requestHashOf(parsed.data),
       run: (tx) =>
-        createRunRequest(tx, {
+        createDirectRun(tx, {
           orgId,
           assetId: parsed.data.assetId,
           profile: parsed.data.profile,
-          kind: 'scan',
-          requestedBy: actorId,
+          kind: parsed.data.kind,
+          retestOf: parsed.data.retestOf,
+          actorId,
           intake: parsed.data.intake,
         }),
     });
@@ -167,15 +217,21 @@ export async function POST(request: Request) {
     if (result.value === null) return notFound('Asset not found');
 
     return NextResponse.json(
-      { requestId: result.value.id, state: result.value.state },
-      { status: 202, headers: { ...NO_STORE, Deprecation: 'true' } },
+      { runId: result.value.runId, state: 'pending', scopeSha256: result.value.scopeSha256 },
+      { status: result.replayed ? 200 : 201, headers: NO_STORE },
     );
   } catch (err) {
     if (err instanceof IntakeError) {
       return apiError('validation_failed', err.message, 400, { field: err.field });
     }
-    if (err instanceof OpenRequestExistsError) {
-      return apiError('conflict', err.message, 409, { code: 'open_request_exists' }, { Deprecation: 'true' });
+    if (err instanceof AuthorizationGateError) {
+      return apiError(err.code, err.message, 409, err.detail);
+    }
+    if (err instanceof FulfillError) {
+      if (err.code === 'insufficient_credits') {
+        return apiError('insufficient_credits', err.message, 409, err.detail);
+      }
+      return apiError(err.code, err.message, 409, err.detail);
     }
     if (err instanceof IdempotencyConflictError) {
       return apiError('idempotency_conflict', err.message, 409);
