@@ -56,7 +56,7 @@ export function RerunButton({ assetId, retestOf }: { assetId: string; retestOf?:
       <Button variant="primary" size="md" loading={busy} disabled={requested} onClick={rerun}>
         {requested ? "Pedido registrado" : "Refazer o teste"}
       </Button>
-      <p role="status" className={`max-w-[40ch] text-micro tracking-normal empty:hidden sm:text-right ${requested ? "text-alabaster-300" : "text-sev-critical"}`}>
+      <p role="status" className={`max-w-[28ch] text-micro tracking-normal empty:hidden sm:text-right ${requested ? "text-alabaster-300" : "text-sev-critical"}`}>
         {requested ? "A mesma prova entra de novo quando o pedido for aceito." : message}
       </p>
     </div>

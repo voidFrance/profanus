@@ -18,7 +18,8 @@ import {
   PHASE_STATE_LABEL,
   buildTelemetry,
   formatMs,
-  phaseDurationMs,
+  phaseFaultCount,
+  phaseWindows,
   readablePhase,
 } from "@/app/(app)/runs/_components/run-model";
 import { getSession } from "@/lib/auth";
@@ -46,6 +47,7 @@ export default async function RunDetailPage({
   const stalled = isRunUnresponsive(run.state, run.startedAt, now);
   const activePhase = phases.find((phase) => phase.state === "running");
 
+  const windows = phaseWindows(phases, run.startedAt, now);
   const chainSteps: ChainStep[] = [
     {
       id: "alvo",
@@ -54,16 +56,24 @@ export default async function RunDetailPage({
       stateLabel: asset.verifiedAt ? "verificado" : "por verificar",
       duration: null,
     },
-    ...phases.map((phase) => ({
-      id: phase.id,
-      label: readablePhase(phase.name, phase.ordinal).label,
-      state: phase.state,
-      stateLabel: stalled && phase.state === "running" ? "sem resposta" : PHASE_STATE_LABEL[phase.state],
-      duration: formatMs(phaseDurationMs(phase, now)),
-    })),
+    ...phases.map((phase) => {
+      const faults = phaseFaultCount(phase);
+      const withFaults = phase.state === "done" && faults > 0;
+      return {
+        id: phase.id,
+        label: readablePhase(phase.name, phase.ordinal).label,
+        state: withFaults ? "error" : phase.state,
+        stateLabel: stalled && phase.state === "running"
+          ? "sem resposta"
+          : withFaults
+            ? "com falhas"
+            : PHASE_STATE_LABEL[phase.state],
+        duration: formatMs(windows.get(phase.id)?.ms ?? null),
+      };
+    }),
   ];
 
-  const telemetry = buildTelemetry(phases, now);
+  const telemetry = buildTelemetry(phases, now, run.startedAt);
 
   return (
     <div className="fx-stagger space-y-8">
@@ -106,7 +116,7 @@ export default async function RunDetailPage({
             <LiveRefresh running={running && !stalled} />
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-start gap-3">
           {stalled ? (
             <StalledRunStatus startedAt={run.startedAt} />
           ) : running ? (
@@ -143,7 +153,7 @@ export default async function RunDetailPage({
             O motor ainda não reportou fases para esta varredura.
           </p>
         ) : (
-          <PhaseTimeline phases={phases} now={now} stalled={stalled} />
+          <PhaseTimeline phases={phases} now={now} runStartedAt={run.startedAt} stalled={stalled} />
         )}
       </section>
 
