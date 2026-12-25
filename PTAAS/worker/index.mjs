@@ -28,7 +28,7 @@ const CALLBACK_BACKOFF_BASE_MS = 500;
 const ASSET_KINDS = new Set(['domain', 'ip', 'repo', 'image']);
 const SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
 const CONFIDENCES = new Set(['proved', 'version', 'info']);
-const STAGE_ORDER = ['e3e', 'e4', 'e5'];
+const STAGE_ORDER = ['e0', 'e1', 'e2', 'e3', 'e3e', 'e4', 'e5'];
 const MAX_FINDINGS = 500;
 const MAX_JSON_BYTES = 64 * 1024 * 1024;
 
