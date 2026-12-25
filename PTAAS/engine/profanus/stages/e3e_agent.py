@@ -29,10 +29,10 @@ from ..ratelimit import TokenBucket
 
 import secrets
 
-BUDGET = {"avulso": agent.Budget(steps=10, tool_calls=18, seconds=90),
-          "quick": agent.Budget(steps=10, tool_calls=18, seconds=90),
-          "standard": agent.Budget(steps=12, tool_calls=24, seconds=120),
-          "deep": agent.Budget(steps=16, tool_calls=32, seconds=180)}
+BUDGET = {"avulso": agent.Budget(steps=16, tool_calls=30, seconds=180),
+          "quick": agent.Budget(steps=14, tool_calls=24, seconds=150),
+          "standard": agent.Budget(steps=20, tool_calls=40, seconds=240),
+          "deep": agent.Budget(steps=28, tool_calls=56, seconds=360)}
 MAX_ENDPOINTS = 60
 
 _NOISE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".css", ".webmanifest")
@@ -451,7 +451,8 @@ def run(ctx):
 
     all_proposals: list[tuple[str, agent.Proposal]] = []
     sub_traces: list[dict] = []
-    # Roda os 4 subagentes em paralelo com deepseek fast abliterated (effort=low).
+    effort = getattr(llm, "reasoning", "low")
+    # Roda os 4 subagentes em paralelo com deepseek fast abliterated.
     with ThreadPoolExecutor(max_workers=len(SUBAGENTS)) as pool:
         futs = {pool.submit(_run_subagent, name, directive): name for name, directive in SUBAGENTS}
         for fut in as_completed(futs):
@@ -519,8 +520,8 @@ def run(ctx):
                                               "seconds": trace["seconds_used"],
                                               "api_routes": len(seed["api_routes"]),
                                               "proposals": len(kept)}))
-    note = "4 subagentes (%s, effort=low): %d passos, %d chamadas, %d rotas /api, %d proposta(s) em %.1fs" % (
-        agent.FAST_MODEL, total_steps, total_calls, len(seed["api_routes"]), len(kept), trace["seconds_used"])
+    note = "4 subagentes (%s, effort=%s): %d passos, %d chamadas, %d rotas /api, %d proposta(s) em %.1fs" % (
+        agent.FAST_MODEL, effort, total_steps, total_calls, len(seed["api_routes"]), len(kept), trace["seconds_used"])
     res.coverage.append(Coverage(stage="e3e", tool="multi-agent", tested=len(sub_traces), note=note))
     ctx.state["coverage_rows"] = plan.merge_rows(ctx.state.get("coverage_rows") or [],
                                                  _rows(note, tested=len(sub_traces), failed=len(kept)))

@@ -43,9 +43,10 @@ próxima ação. Responde APENAS com um objeto JSON:
   {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-..."], "severity": "high", "witness": {"verifier": "header_absent", "request": {"method": "GET", "url": "..."}, "expect": {"header": "strict-transport-security"}, "control": {"request": {"method": "GET", "url": "..."}, "expect": {"contains": "x"}}}}}
   {"thought": "...", "tool": "done", "args": {}}
 
-Etapas (ferramenta stage.run): e0, e1, e2, e3, e3e. e4/e5 são fechados automaticamente pelo
-runtime, não os chames. Ordem recomendada: e0 → e1 → e2 → e3 → e3e → done. Executa as etapas
-permitidas antes de responder done; cada etapa só se chama uma vez.
+Executa as etapas listadas em "etapas_permitidas" (por omissão só `e3e`; se outras etapas
+estiverem permitidas, podes usá-las). e4/e5 são fechados automaticamente pelo runtime, não os
+chames. Cada etapa só se chama uma vez. Depois de executar as etapas permitidas e propor
+achados reais com prova, responde done.
 
 Verificadores aceites em witness.verifier (campos em expect): body_contains (contains),
 status (status), header_absent/header_weak (header), header_value/header_regex (header+value/regex),

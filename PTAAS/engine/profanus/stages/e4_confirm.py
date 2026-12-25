@@ -140,7 +140,11 @@ def _gate_sequence(ctx: Context, c: Candidate, seen: dict):
         yield "witness", (True, "sem testemunho: prova por " + (c.proof or "desconhecida"))
     if c.endpoint and c.payload and getattr(c, "witness", None) is None:
         yield "baseline", gates.baseline_diff(c.endpoint, c.payload, probe)
-    yield "reproduces", gates.reproduces(c, probe)
+    # Quando witness.verify() já reexecutou 2/2 no alvo (com controlo 0/2),
+    # não refazer hash cego do HTML/redirect dinâmico (falso-negativo em SSR/Next.js).
+    verdict = getattr(c, "verdict", None)
+    repro_probe = None if (verdict is not None and getattr(verdict, "ok", False)) else probe
+    yield "reproduces", gates.reproduces(c, repro_probe)
 
 
 def run(ctx: Context) -> StageResult:

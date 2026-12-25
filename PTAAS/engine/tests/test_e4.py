@@ -68,6 +68,58 @@ class E4Tests(unittest.TestCase):
         c.reachability = "proved"
         self.assertEqual(e4_confirm.contextual(c), "critical")
 
+    def test_witness_ok_nao_cai_por_html_dinamico_no_reproduces(self) -> None:
+        from profanus.contract import Witness
+        calls = {"n": 0}
+
+        def dynamic_probe(_url: str) -> tuple[int, str]:
+            calls["n"] += 1
+            return 200, f"<html>nonce-{calls['n']}</html>"
+
+        def http_full(url: str, timeout: int = 20, origin=None):
+            if "ctrl=1" in url:
+                return 200, {"x-content-type-options": "nosniff"}, b"ok"
+            return 308, {}, b"Redirecting..."
+
+        c = Candidate(
+            stage="e3e",
+            title="Redirect sem X-Content-Type-Options",
+            cwe=["CWE-693"],
+            endpoint="http://x.test/",
+            payload="GET / HTTP/1.1",
+            severity="low",
+            confidence="proved",
+            reachability="proved",
+            evidence={"response_path": self.resp, "evidence_path": self.resp},
+            witness=Witness(
+                kind="http",
+                verifier="header_absent",
+                request={"method": "GET", "url": "http://x.test/"},
+                expect={"header": "x-content-type-options"},
+                control={
+                    "request": {"method": "GET", "url": "http://x.test/?ctrl=1"},
+                    "expect": {"header": "x-content-type-options"},
+                },
+                samples=2,
+            ),
+            proof="witness",
+        )
+        ctx = types.SimpleNamespace(
+            run_id="t",
+            asset=Asset(kind="domain", value="x.test"),
+            workdir=self.tmp,
+            limits=Limits(),
+            state={
+                "e3e": types.SimpleNamespace(candidates=[c]),
+                "probe": dynamic_probe,
+                "http_full": http_full,
+            },
+        )
+        e4_confirm.run(ctx)
+        findings = ctx.state["e5_findings"]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(calls["n"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

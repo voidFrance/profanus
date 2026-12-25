@@ -270,9 +270,6 @@ function readConfig(argv) {
   const rps = Number(strEnv('PROFANUS_ENGINE_RPS', '5'));
   if (!Number.isFinite(rps) || rps <= 0) throw new Error('PROFANUS_ENGINE_RPS inválido');
 
-  const stages = strEnv('PROFANUS_ENGINE_STAGES', STAGE_ORDER.join(','));
-  if (!/^[a-z0-9_,]+$/i.test(stages)) throw new Error('PROFANUS_ENGINE_STAGES inválido');
-
   const remote = strEnv('PROFANUS_ENGINE_REMOTE', 'offline');
   if (!['offline', 'fixtures', 'tisme'].includes(remote)) {
     throw new Error(`PROFANUS_ENGINE_REMOTE inválido: ${remote}`);
@@ -284,6 +281,12 @@ function readConfig(argv) {
   if (!['', 'agent'].includes(orchestrator)) {
     throw new Error(`PROFANUS_ENGINE_ORCHESTRATOR inválido: ${orchestrator}`);
   }
+
+  // Quando o orquestrador Refuseless está ativo sem override explícito, roda só o
+  // agente (e3e) + verificação determinística (e4) + relatório (e5).
+  const defaultStages = orchestrator === 'agent' ? 'e3e,e4,e5' : STAGE_ORDER.join(',');
+  const stages = strEnv('PROFANUS_ENGINE_STAGES', defaultStages);
+  if (!/^[a-z0-9_,]+$/i.test(stages)) throw new Error('PROFANUS_ENGINE_STAGES inválido');
 
   if (!fileExists(path.join(appDir, 'package.json'))) {
     throw new Error(`app dir inválido (sem package.json): ${appDir}`);
@@ -604,8 +607,8 @@ function pipeLines(stream, onLine) {
 function reasoningForProfile(profile) {
   const norm = String(profile || '').trim().toLowerCase();
   if (norm === 'deep') return 'high';
-  if (norm === 'standard') return 'medium';
-  return 'low';
+  if (norm === 'quick') return 'low';
+  return 'medium';
 }
 
 function startEngine({ config, args, profile, rlog }) {
