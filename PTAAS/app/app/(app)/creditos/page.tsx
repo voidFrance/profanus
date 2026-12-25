@@ -17,9 +17,19 @@ export const metadata: Metadata = { title: "Créditos" };
  * purchase | bonus | reservation | settlement | refund | adjustment.
  */
 
-export default async function CreditosPage() {
+export default async function CreditosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pacote?: string | string[] }>;
+}) {
   const session = await getSession();
   if (!session) redirect("/login");
+
+  const params = await searchParams;
+  const initialPackageCode =
+    typeof params.pacote === "string" && params.pacote.trim().length > 0
+      ? params.pacote.trim()
+      : undefined;
 
   const data = await getCreditSummary(session.orgId);
   // Sem plano na carteira: referência = última compra (extrato, mais recente primeiro) ou 100.
@@ -76,6 +86,7 @@ export default async function CreditosPage() {
         <PixCheckout
           packages={data.packages}
           gatewayEnabled={isAbacatePayConfigured()}
+          initialPackageCode={initialPackageCode}
         />
       </section>
 

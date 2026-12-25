@@ -119,10 +119,32 @@ test("créditos e limites de alvos permanecem inalterados", () => {
   );
 });
 
-test("cadastro mantém o destino; CTA de proposta leva plano e período", () => {
+test("maxTargets define o limite numérico de cada plano", () => {
+  assert.deepEqual(
+    PLANS.map((item) => [item.code, item.maxTargets]),
+    [
+      ["essencial", 5],
+      ["continuo", 20],
+      ["operado", 100],
+      ["enterprise", undefined],
+    ],
+  );
+});
+
+test("cadastro leva plano e período; CTA de proposta leva plano e período", () => {
   assert.equal(planCta(plan("continuo")).label, "Quero o Contínuo");
-  assert.equal(planCta(plan("continuo"), "anual").href, "/registro");
-  assert.equal(planCta(plan("operado"), "mensal").href, "/registro");
+  assert.equal(
+    planCta(plan("continuo"), "anual").href,
+    "/registro?plano=continuo&periodo=anual",
+  );
+  assert.equal(
+    planCta(plan("operado"), "mensal").href,
+    "/registro?plano=operado&periodo=mensal",
+  );
+  assert.equal(
+    planCta(plan("essencial")).href,
+    "/registro?plano=essencial&periodo=mensal",
+  );
   assert.equal(
     planCta(plan("enterprise"), "anual").href,
     "/precos?plano=enterprise&periodo=anual#proposta",

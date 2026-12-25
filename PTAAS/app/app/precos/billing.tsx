@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useMemo, useState, type ReactNode } from "react";
 import { CupomFaixa } from "@/components/landing/cupom-faixa";
 import { CreditGuide } from "@/components/landing/credit-guide";
 import { GsapButtonContent } from "@/components/ui/button-motion";
@@ -44,11 +44,12 @@ export function useBillingPeriod(): BillingPeriodContextValue {
 
 export function BillingPeriodToggle({ name }: { name: string }) {
   const { period, setPeriod } = useBillingPeriod();
+  const badgeId = useId();
   return (
     <fieldset className="relative mt-3 inline-grid w-full max-w-full grid-cols-2 overflow-visible border border-void-600 bg-void-950 p-0.5 sm:w-auto">
       <legend className="sr-only">Período de cobrança</legend>
       <span
-        id="plano-anual-selo"
+        id={badgeId}
         className="pointer-events-none absolute left-1/4 top-0 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap border border-ember bg-void-950 px-2 py-0.5 font-mono text-[11px] leading-4 text-ember-text"
       >
         2 meses grátis
@@ -61,7 +62,7 @@ export function BillingPeriodToggle({ name }: { name: string }) {
             value={value}
             checked={period === value}
             onChange={() => setPeriod(value)}
-            aria-describedby={value === "anual" ? "plano-anual-selo" : undefined}
+            aria-describedby={value === "anual" ? badgeId : undefined}
             className="peer sr-only"
           />
           <span className="flex min-h-11 w-full items-center justify-center px-3 font-mono text-[13px] font-semibold text-alabaster-300 transition-[background-color,color,scale] duration-120 ease-out hover-fine:text-alabaster-100 active:scale-[0.97] peer-checked:bg-ember peer-checked:text-on-ember peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ember-text motion-reduce:active:scale-100 sm:px-6">

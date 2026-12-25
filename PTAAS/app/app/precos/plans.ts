@@ -26,6 +26,8 @@ export interface Plan {
   readonly startingPriceBrl?: number;
   /** Piso comercial anual para planos sob consulta. */
   readonly annualStartingPriceBrl?: number;
+  /** Limite máximo de alvos do plano; undefined = sem limite. */
+  readonly maxTargets?: number;
   readonly bullets: readonly string[];
   readonly featured: boolean;
   /** signup = cadastro self-serve; sales = pedido de proposta (só sem preço fixo). */
@@ -35,7 +37,7 @@ export interface Plan {
 export interface PlanCta {
   readonly label: string;
   readonly href:
-    | "/registro"
+    | `/registro?plano=${PlanCode}&periodo=${BillingPeriod}`
     | `/precos?plano=${PlanCode}&periodo=${BillingPeriod}#proposta`;
 }
 
@@ -45,8 +47,10 @@ export function planCta(
 ): PlanCta {
   switch (plan.cta) {
     case "signup":
-      // O cadastro ainda não recebe o plano escolhido; mantém o destino atual.
-      return { label: `Quero o ${plan.name}`, href: "/registro" };
+      return {
+        label: `Quero o ${plan.name}`,
+        href: `/registro?plano=${plan.code}&periodo=${period}`,
+      };
     case "sales":
       return {
         label: "Falar com vendas",
@@ -205,6 +209,7 @@ export const PLANS: readonly Plan[] = [
     credits: 340,
     priceBrl: 99,
     annualPriceBrl: 990,
+    maxTargets: 5,
     bullets: [
       "5 alvos",
       "varredura semanal",
@@ -221,6 +226,7 @@ export const PLANS: readonly Plan[] = [
     credits: 900,
     priceBrl: 199,
     annualPriceBrl: 1990,
+    maxTargets: 20,
     bullets: [
       "20 alvos",
       "varredura diária",
@@ -237,6 +243,7 @@ export const PLANS: readonly Plan[] = [
     credits: 2600,
     priceBrl: 899,
     annualPriceBrl: 8990,
+    maxTargets: 100,
     bullets: [
       "100 alvos",
       "varredura a cada 6 horas",

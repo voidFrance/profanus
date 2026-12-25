@@ -293,9 +293,16 @@ export async function quotePixCharge(
     throw couponRefusal(body) ?? new AbacatePayApiError('O gateway recusou o cupom', 502);
   }
   const data = isRecord(body.data) ? body.data : null;
-  const after = data ? positiveInteger(data.amountAfterDiscount) : null;
-  if (!after || after < 100) {
+  const rawAfter = data?.amountAfterDiscount;
+  const after = typeof rawAfter === 'number' && Number.isInteger(rawAfter) ? rawAfter : null;
+  if (after === null || !Number.isInteger(after)) {
     throw couponRefusal(body) ?? new AbacatePayApiError('O gateway recusou o cupom', 502);
+  }
+  if (after < 100) {
+    throw couponRefusal(body) ?? new AbacatePayApiError('Esse cupom não pode ser usado neste valor.', 400);
+  }
+  if (after > amountCents) {
+    throw new AbacatePayApiError('Valor com desconto inválido retornado pelo gateway.', 502);
   }
   return after;
 }

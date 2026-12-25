@@ -32,6 +32,17 @@ interface FieldErrors {
 /** Teto só contra lixo digitado; escopo maior que isto é conversa de Enterprise. */
 const MAX_TARGETS = 10_000;
 
+function suggestPlanForTargets(count: number) {
+  return (
+    PLANS.find((p) => p.maxTargets === undefined || count <= p.maxTargets) ??
+    PLANS[PLANS.length - 1]!
+  );
+}
+
+function normalizeCoupon(value: string): string {
+  return value.trim().toUpperCase();
+}
+
 function composeMessage(
   plan: PlanCode,
   period: BillingPeriod,
@@ -39,16 +50,20 @@ function composeMessage(
   company: string,
   cnpj: string,
   targets: number,
+  coupon: string,
 ): string {
   const chosen = PLANS.find((p) => p.code === plan)!;
-  return [
+  const lines = [
     `Olá, quero uma proposta do plano ${chosen.name}.`,
     `Período: ${period}`,
     `Nome: ${name}`,
     `Empresa: ${company}`,
     `CNPJ: ${cnpj}`,
     `Domínios previstos: ${targets}`,
-  ].join("\n");
+  ];
+  const normalizedCoupon = normalizeCoupon(coupon);
+  if (normalizedCoupon) lines.push(`Cupom: ${normalizedCoupon}`);
+  return lines.join("\n");
 }
 
 /** Lê ?plano= e ?periodo= sem tirar o formulário do HTML estático. */
@@ -77,9 +92,20 @@ export function ProposalForm() {
   const [company, setCompany] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [targets, setTargets] = useState("");
+  const [coupon, setCoupon] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sentHref, setSentHref] = useState<string | null>(null);
   const cnpjValid = isValidCnpj(cnpj);
+  const selectedPlan = PLANS.find((p) => p.code === plan)!;
+  const parsedTargets = /^\d+$/.test(targets.trim()) ? Number(targets.trim()) : NaN;
+  const exceedsPlanTargets =
+    selectedPlan.maxTargets !== undefined &&
+    Number.isInteger(parsedTargets) &&
+    parsedTargets > selectedPlan.maxTargets &&
+    parsedTargets <= MAX_TARGETS;
+  const suggestedPlan = exceedsPlanTargets
+    ? suggestPlanForTargets(parsedTargets)
+    : null;
 
   function clearError(field: keyof FieldErrors) {
     if (!errors[field]) return;
@@ -120,6 +146,7 @@ export function ProposalForm() {
         company.trim(),
         formatCnpj(cnpj),
         count,
+        coupon,
       ),
     );
     setSentHref(href);
@@ -234,22 +261,50 @@ export function ProposalForm() {
           }}
         />
 
-        <Field
-          className="max-sm:h-11 max-sm:text-base"
-          id="proposta-targets"
-          label="Quantos domínios"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="5"
-          hint="Informe apenas a quantidade. Você cadastra os domínios na sua conta."
-          required
-          value={targets}
-          error={errors.targets}
-          onChange={(e) => {
-            setTargets(e.target.value);
-            clearError("targets");
-          }}
-        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <Field
+            className="max-sm:h-11 max-sm:text-base"
+            id="proposta-targets"
+            label="Quantos domínios"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="5"
+            hint="Informe apenas a quantidade. Você cadastra os domínios na sua conta."
+            required
+            value={targets}
+            error={errors.targets}
+            onChange={(e) => {
+              setTargets(e.target.value);
+              clearError("targets");
+            }}
+          />
+          {exceedsPlanTargets && suggestedPlan ? (
+            <p
+              role="status"
+              className="border border-ember/60 bg-void-900 px-3 py-2 text-micro normal-case tracking-normal leading-5 text-alabaster-200"
+            >
+              O plano {selectedPlan.name} cobre até {selectedPlan.maxTargets} alvos. Para{" "}
+              {parsedTargets.toLocaleString("pt-BR")} domínios, considere o{" "}
+              {suggestedPlan.name}.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="sm:col-span-2">
+          <Field
+            className="uppercase max-sm:h-11 max-sm:text-base"
+            id="proposta-coupon"
+            label="Cupom (opcional)"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="Código do cupom"
+            maxLength={32}
+            value={coupon}
+            hint="Se você tem um cupom, ele será incluído na mensagem."
+            onChange={(e) => setCoupon(e.target.value.toUpperCase())}
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 border-t border-void-700 pt-5">

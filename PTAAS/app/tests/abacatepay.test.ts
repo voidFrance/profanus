@@ -412,6 +412,105 @@ test('cupom entra na cobrança e a cotação guarda o valor com desconto', async
   }
 });
 
+test('quotePixCharge: valida limites (< 100 -> 400, > amountCents -> 502) e cupom genérico SHIPORDIE', async () => {
+  const prevKey = process.env.ABACATEPAY_API_KEY;
+  const prevUrl = process.env.ABACATEPAY_API_URL;
+  process.env.ABACATEPAY_API_KEY = 'abc_test_key';
+  process.env.ABACATEPAY_API_URL = 'https://api.abacatepay.test';
+  try {
+    // Menor que R$ 1,00 em HTTP 200 -> 400
+    await assert.rejects(
+      () =>
+        quotePixCharge(
+          5000,
+          'MUITODESCONTO',
+          (async () =>
+            new Response(JSON.stringify({ data: { amountAfterDiscount: 50 } }), {
+              status: 200,
+            })) as typeof fetch,
+        ),
+      (err: unknown) =>
+        err instanceof AbacatePayApiError &&
+        err.status === 400 &&
+        err.message === 'Esse cupom não pode ser usado neste valor.',
+    );
+
+    // Zero em HTTP 200 -> 400
+    await assert.rejects(
+      () =>
+        quotePixCharge(
+          5000,
+          'FREE100',
+          (async () =>
+            new Response(JSON.stringify({ data: { amountAfterDiscount: 0 } }), {
+              status: 200,
+            })) as typeof fetch,
+        ),
+      (err: unknown) =>
+        err instanceof AbacatePayApiError &&
+        err.status === 400 &&
+        err.message === 'Esse cupom não pode ser usado neste valor.',
+    );
+
+    // Overcharge (> amountCents) -> 502
+    await assert.rejects(
+      () =>
+        quotePixCharge(
+          5000,
+          'OVERCHARGE',
+          (async () =>
+            new Response(JSON.stringify({ data: { amountAfterDiscount: 5500 } }), {
+              status: 200,
+            })) as typeof fetch,
+        ),
+      (err: unknown) =>
+        err instanceof AbacatePayApiError &&
+        err.status === 502 &&
+        err.message === 'Valor com desconto inválido retornado pelo gateway.',
+    );
+
+    // Ausente / não-inteiro -> 502
+    await assert.rejects(
+      () =>
+        quotePixCharge(
+          5000,
+          'INVALIDO',
+          (async () =>
+            new Response(JSON.stringify({ data: { amountAfterDiscount: 1234.5 } }), {
+              status: 200,
+            })) as typeof fetch,
+        ),
+      (err: unknown) => err instanceof AbacatePayApiError && err.status === 502,
+    );
+
+    // Cupom genérico SHIPORDIE (25% off em R$ 199,00 = R$ 149,25)
+    let seenUrl = '';
+    const after = await quotePixCharge(
+      19900,
+      'SHIPORDIE',
+      (async (input: string | URL | Request) => {
+        seenUrl = String(input);
+        return new Response(
+          JSON.stringify({
+            data: { amount: 19900, coupon: 'SHIPORDIE', discount: 4975, amountAfterDiscount: 14925 },
+          }),
+          { status: 200 },
+        );
+      }) as typeof fetch,
+    );
+    assert.equal(after, 14925);
+    assert.equal(
+      seenUrl,
+      'https://api.abacatepay.test/v2/transparents/quote?amount=19900&coupon=SHIPORDIE',
+    );
+  } finally {
+    if (prevKey === undefined) delete process.env.ABACATEPAY_API_KEY;
+    else process.env.ABACATEPAY_API_KEY = prevKey;
+    if (prevUrl === undefined) delete process.env.ABACATEPAY_API_URL;
+    else process.env.ABACATEPAY_API_URL = prevUrl;
+  }
+});
+
 test(
   'SQL credit_confirm_payment: credita carteira e é idempotente em reentrega',
   { skip: !HAS_DB },
@@ -442,8 +541,17 @@ test(
       `);
     });
 
-    const first = await pool.query<{ result: Record<string, unknown> }>(
+    // Chamada sem p_expected_amount_cents (NULL) deve falhar fechado
+    const missingAmount = await pool.query<{ result: Record<string, unknown> }>(
       `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb) AS result`,
+      [gatewayPaymentId],
+    );
+    assert.equal(missingAmount.rows[0]?.result.outcome, 'amount_mismatch');
+    assert.equal(missingAmount.rows[0]?.result.expectedAmountCents, 9900);
+    assert.equal(missingAmount.rows[0]?.result.receivedAmountCents, null);
+
+    const first = await pool.query<{ result: Record<string, unknown> }>(
+      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb, 9900) AS result`,
       [gatewayPaymentId],
     );
     assert.equal(first.rows[0]?.result.outcome, 'confirmed');
@@ -451,18 +559,74 @@ test(
 
     // Reentrega do mesmo webhook não duplica créditos
     const second = await pool.query<{ result: Record<string, unknown> }>(
-      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb) AS result`,
+      `SELECT credit_confirm_payment('abacatepay', $1, '{"webhook":true}'::jsonb, 9900) AS result`,
       [gatewayPaymentId],
     );
     assert.equal(second.rows[0]?.result.outcome, 'already_approved');
     assert.equal(second.rows[0]?.result.balance, 340);
 
     const notFound = await pool.query<{ result: Record<string, unknown> }>(
-      `SELECT credit_confirm_payment('abacatepay', 'pix_inexistente', '{}'::jsonb) AS result`,
+      `SELECT credit_confirm_payment('abacatepay', 'pix_inexistente', '{}'::jsonb, 9900) AS result`,
     );
     assert.equal(notFound.rows[0]?.result.outcome, 'not_found');
 
     await pool.query(`DELETE FROM orgs WHERE id = $1::uuid`, [TEST_ORG]);
+  },
+);
+
+test(
+  'SQL credit_confirm_payment: aceita confirmação tardia a partir de failed',
+  { skip: !HAS_DB },
+  async (t) => {
+    const fnExists = await pool.query(
+      `SELECT to_regprocedure('public.credit_confirm_payment(text,text,jsonb,integer)') IS NOT NULL AS ok`,
+    );
+    if (!fnExists.rows[0]?.ok) {
+      t.skip('migration 0030_checkout_hardening.sql ainda não aplicada nesta base');
+      return;
+    }
+
+    await pool.query(`DELETE FROM orgs WHERE slug = 'org-abacate-test'`);
+    await pool.query(
+      `INSERT INTO orgs (id, name, slug) VALUES ($1::uuid, 'Org Abacate', 'org-abacate-test')`,
+      [TEST_ORG],
+    );
+
+    try {
+      const gatewayPaymentId = `pix_late_${Date.now()}`;
+      await withTenant(TEST_ORG, async (tx) => {
+        await tx.execute(sql`
+          INSERT INTO credit_wallets (org_id, balance) VALUES (${TEST_ORG}::uuid, 0)
+          ON CONFLICT (org_id) DO UPDATE SET balance = 0
+        `);
+        await tx.execute(sql`
+          INSERT INTO credit_payments (org_id, gateway, gateway_payment_id, package_code, amount_cents, credits_granted, status)
+          VALUES (${TEST_ORG}::uuid, 'abacatepay', ${gatewayPaymentId}, 'essencial', 9900, 340, 'failed')
+        `);
+      });
+
+      const mismatch = await confirmAbacatePayment(gatewayPaymentId, { webhook: 'late_bad' }, 100);
+      assert.equal(mismatch.outcome, 'amount_mismatch');
+
+      const confirmed = await confirmAbacatePayment(gatewayPaymentId, { webhook: 'late_paid' }, 9900);
+      assert.equal(confirmed.outcome, 'confirmed');
+      assert.equal(confirmed.creditsGranted, 340);
+      assert.equal(confirmed.balance, 340);
+
+      await withTenant(TEST_ORG, async (tx) => {
+        const p = await tx.execute(
+          sql`SELECT status FROM credit_payments WHERE gateway_payment_id = ${gatewayPaymentId}`,
+        );
+        assert.equal((p.rows[0] as { status: string }).status, 'approved');
+
+        const w = await tx.execute(
+          sql`SELECT balance FROM credit_wallets WHERE org_id = ${TEST_ORG}::uuid`,
+        );
+        assert.equal(Number((w.rows[0] as { balance: number }).balance), 340);
+      });
+    } finally {
+      await pool.query(`DELETE FROM orgs WHERE id = $1::uuid`, [TEST_ORG]);
+    }
   },
 );
 

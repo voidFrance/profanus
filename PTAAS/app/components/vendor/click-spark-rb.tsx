@@ -201,11 +201,12 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         burst.y + Math.sin(spark.angle) * distance + drop(burst.settings, seconds)
       ];
 
-      const drawSpark = (ctx: CanvasRenderingContext2D, burst: Burst, spark: Spark, elapsed: number) => {
+      const drawSpark = (ctx: CanvasRenderingContext2D, burst: Burst, spark: Spark, rawElapsed: number) => {
         const s = burst.settings;
+        const elapsed = Math.max(0, rawElapsed);
         const life = reduced ? REDUCED_MS : s.duration * spark.life;
         const p = elapsed / life;
-        if (p >= 1) return false;
+        if (!Number.isFinite(p) || p >= 1) return false;
         const e = reduced ? 0.55 : s.ease(clamp(p, 0, 1));
         const seconds = reduced ? 0 : elapsed / 1000;
         const distance = s.radius * spark.reach * e;
@@ -259,10 +260,13 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
             ctx.lineTo(hx - nx * spreadWidth, hy - ny * spreadWidth);
             ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = spark.color;
-            ctx.beginPath();
-            ctx.arc(hx, hy, width * 0.5 * spreadWidth, 0, Math.PI * 2);
-            ctx.fill();
+            const capRadius = Math.max(0, width * 0.5 * spreadWidth);
+            if (Number.isFinite(capRadius) && capRadius > 0) {
+              ctx.fillStyle = spark.color;
+              ctx.beginPath();
+              ctx.arc(hx, hy, capRadius, 0, Math.PI * 2);
+              ctx.fill();
+            }
           };
           if (spark.glow > 0) paint(3.2, fade * 0.16 * spark.glow);
           paint(1, fade);
@@ -271,12 +275,16 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
 
         if (s.shape === 'dot') {
           const [x, y] = position(burst, spark, distance, seconds);
-          const radius = width * 1.25 * (1 - 0.5 * e);
+          const radius = Math.max(0, width * 1.25 * (1 - 0.5 * e));
+          if (!Number.isFinite(radius) || radius <= 0) return true;
           if (spark.glow > 0) {
-            ctx.globalAlpha = fade * 0.18 * spark.glow;
-            ctx.beginPath();
-            ctx.arc(x, y, radius * 2.6, 0, Math.PI * 2);
-            ctx.fill();
+            const glowRadius = Math.max(0, radius * 2.6);
+            if (Number.isFinite(glowRadius) && glowRadius > 0) {
+              ctx.globalAlpha = fade * 0.18 * spark.glow;
+              ctx.beginPath();
+              ctx.arc(x, y, glowRadius, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           ctx.globalAlpha = fade;
           ctx.beginPath();
@@ -287,14 +295,17 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
 
         const [x, y] = position(burst, spark, distance, seconds);
         const twinkle = reduced ? 1 - p : Math.pow(Math.sin(Math.PI * clamp(p * 1.1, 0, 1)), 0.7);
-        const radius = s.size * 0.6 * spark.scale * twinkle;
+        const radius = Math.max(0, s.size * 0.6 * spark.scale * twinkle);
         const rotation = spark.angle + spark.spin * p * Math.PI * 0.5;
-        if (radius <= 0.05) return true;
+        if (!Number.isFinite(radius) || radius <= 0.05) return true;
         if (spark.glow > 0) {
-          ctx.globalAlpha = fade * 0.2 * spark.glow;
-          ctx.beginPath();
-          ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
-          ctx.fill();
+          const glowRadius = Math.max(0, radius * 1.1);
+          if (Number.isFinite(glowRadius) && glowRadius > 0) {
+            ctx.globalAlpha = fade * 0.2 * spark.glow;
+            ctx.beginPath();
+            ctx.arc(x, y, glowRadius, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.globalAlpha = fade;
         starPath(ctx, x, y, radius, rotation);
@@ -302,12 +313,15 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         return true;
       };
 
-      const drawRing = (ctx: CanvasRenderingContext2D, burst: Burst, elapsed: number) => {
+      const drawRing = (ctx: CanvasRenderingContext2D, burst: Burst, rawElapsed: number) => {
         const s = burst.settings;
+        const elapsed = Math.max(0, rawElapsed);
         const life = reduced ? REDUCED_MS : s.duration * 0.8;
         const p = elapsed / life;
-        if (p >= 1) return false;
-        const radius = 2 + s.radius * 0.6 * (reduced ? 0.6 : EASINGS['ease-out'](p));
+        if (!Number.isFinite(p) || p >= 1) return false;
+        const eased = reduced ? 0.6 : EASINGS['ease-out'](clamp(p, 0, 1));
+        const radius = Math.max(0, 2 + s.radius * 0.6 * eased);
+        if (!Number.isFinite(radius) || radius <= 0) return true;
         ctx.globalAlpha = Math.pow(1 - p, 2) * 0.7;
         ctx.strokeStyle = burst.sparks[0]?.color ?? s.colors[0] ?? '#ffffff';
         ctx.lineWidth = Math.max(0.5, s.width * (1 - p) * 0.9);
@@ -326,7 +340,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
       const frame = (now: number) => {
         raf = 0;
         for (const burst of [...bursts]) {
-          const elapsed = now - burst.start;
+          const elapsed = Math.max(0, now - burst.start);
           const ctx = burst.ctx;
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.clearRect(0, 0, burst.canvas.width, burst.canvas.height);

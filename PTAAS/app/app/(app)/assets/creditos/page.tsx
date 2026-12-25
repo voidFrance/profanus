@@ -153,7 +153,7 @@ export default async function AssetsCreditosPage() {
                   </DataTd>
                   <DataTd className="py-2.5 text-right">
                     <Link
-                      href={"/creditos" as Route}
+                      href={`/creditos?pacote=${encodeURIComponent(pack.code)}` as Route}
                       className={buttonClasses({ variant: "outline", size: "sm" })}
                     >
                       Solicitar
