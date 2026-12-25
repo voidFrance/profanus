@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { csrfHeaders } from "@/app/(app)/assets/csrf";
 import { Frame } from "@/components/hud/frame";
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -17,13 +17,23 @@ import {
   type CreditFormField,
 } from "../_lib/format";
 
+export interface SelectedOrgSummary {
+  id: string;
+  name: string;
+}
+
 export interface CreditAdjustmentFormProps {
-  onAdjusted: () => void | Promise<void>;
+  onAdjusted: (result?: { orgId: string; balance: number }) => void | Promise<void>;
+  selectedOrg?: SelectedOrgSummary | null | undefined;
+  selectionSeq?: number | undefined;
+  onOrgIdChange?: ((orgId: string) => void) | undefined;
+  resolveOrgName?: ((orgId: string) => string | null) | undefined;
 }
 
 interface CreditAdjustmentReceipt {
   id: number;
   orgId: string;
+  orgName: string | null;
   delta: number;
   balance: number;
   reason: string;
@@ -132,6 +142,10 @@ function formatSignedDelta(delta: number): string {
 
 export function CreditAdjustmentForm({
   onAdjusted,
+  selectedOrg = null,
+  selectionSeq = 0,
+  onOrgIdChange,
+  resolveOrgName,
 }: CreditAdjustmentFormProps) {
   const [orgId, setOrgId] = useState("");
   const [direction, setDirection] = useState<CreditDirection>("grant");
@@ -150,12 +164,29 @@ export function CreditAdjustmentForm({
   const orgIdRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const lastSelectionSeqRef = useRef(selectionSeq);
+
+  useEffect(() => {
+    if (selectionSeq === lastSelectionSeqRef.current) return;
+    lastSelectionSeqRef.current = selectionSeq;
+    if (!selectedOrg) return;
+    setOrgId(selectedOrg.id);
+    setFieldErrors((prev) => {
+      if (prev.orgId === undefined) return prev;
+      const next: CreditFormErrors = { ...prev };
+      delete next.orgId;
+      return next;
+    });
+    setSubmitError(null);
+    amountRef.current?.focus();
+  }, [selectedOrg, selectionSeq]);
 
   const reasonId = useId();
   const reasonErrorId = `${reasonId}-error`;
   const reasonHintId = `${reasonId}-hint`;
 
   const signedDelta = computeSignedDelta(direction, amount);
+  const matchedOrgName = resolveOrgName?.(orgId.trim()) ?? null;
   const hasReasonError = Boolean(fieldErrors.reason);
   const reasonDescribedBy = hasReasonError ? reasonErrorId : reasonHintId;
 
@@ -246,13 +277,16 @@ export function CreditAdjustmentForm({
         setReceipt({
           id: nextFeedbackId(),
           orgId: validation.payload.orgId,
+          orgName: resolveOrgName?.(validation.payload.orgId) ?? null,
           delta: validation.payload.delta,
           balance,
           reason: validation.payload.reason,
         });
         setAmount("");
         setReason("");
-        void Promise.resolve(onAdjusted()).catch(() => {});
+        void Promise.resolve(
+          onAdjusted({ orgId: validation.payload.orgId, balance }),
+        ).catch(() => {});
         return;
       }
 
@@ -384,7 +418,7 @@ export function CreditAdjustmentForm({
                 </strong>
               </p>
               <p className="break-words font-mono text-micro tabular-nums text-alabaster-400">
-                ORG {receipt.orgId} · LANÇAMENTO{" "}
+                ORG {receipt.orgName ? `${receipt.orgName} (${receipt.orgId})` : receipt.orgId} · LANÇAMENTO{" "}
                 {formatSignedDelta(receipt.delta)} CRÉDITOS · MOTIVO:{" "}
                 {receipt.reason}
               </p>
@@ -416,23 +450,50 @@ export function CreditAdjustmentForm({
             </div>
           ) : null}
 
-          <Field
-            ref={orgIdRef}
-            label="ID da organização (UUID)"
-            name="orgId"
-            placeholder="00000000-0000-0000-0000-000000000000"
-            autoComplete="off"
-            spellCheck={false}
-            required
-            disabled={isSubmitting}
-            value={orgId}
-            onChange={(event) => {
-              setOrgId(event.target.value);
-              clearFieldError("orgId");
-            }}
-            error={fieldErrors.orgId}
-            hint="UUID exato da organização cuja carteira será ajustada."
-          />
+          <div className="space-y-2">
+            {matchedOrgName ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border border-void-700 border-l-2 border-l-ember bg-void-950 px-3 py-2 font-mono text-micro">
+                <span className="min-w-0 truncate text-alabaster-100">
+                  <span className="mr-2 uppercase text-alabaster-400">
+                    Organização:
+                  </span>
+                  <strong className="font-semibold">{matchedOrgName}</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setOrgId("");
+                    onOrgIdChange?.("");
+                    clearFieldError("orgId");
+                    orgIdRef.current?.focus();
+                  }}
+                  className="cursor-pointer uppercase text-alabaster-400 underline decoration-void-600 underline-offset-4 transition-colors duration-(--motion-dur-1) hover-fine:text-alabaster-100 hover-fine:decoration-ember focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Trocar
+                </button>
+              </div>
+            ) : null}
+            <Field
+              ref={orgIdRef}
+              label="ID da organização (UUID)"
+              name="orgId"
+              placeholder="00000000-0000-0000-0000-000000000000"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              disabled={isSubmitting}
+              value={orgId}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                setOrgId(nextValue);
+                onOrgIdChange?.(nextValue);
+                clearFieldError("orgId");
+              }}
+              error={fieldErrors.orgId}
+              hint="Selecione uma organização na lista abaixo ou informe o UUID."
+            />
+          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <fieldset

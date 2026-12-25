@@ -10,12 +10,16 @@ import {
   formatInt,
   formatPendingAge,
   formatPendingNote,
+  filterAdminOrgs,
+  isAdminOrgItem,
+  isAdminOrgsPageData,
   isAdminOverviewData,
   isQueueStale,
   isValidUuid,
   normalizeRunsByState,
   parsePositiveInt,
   validateCreditForm,
+  type AdminOrgItem,
   type AdminOverviewData,
 } from "./format.ts";
 
@@ -410,5 +414,58 @@ describe("isAdminOverviewData", () => {
     );
     assert.equal(isAdminOverviewData(makeOverview({ runsByState: [] })), false);
     assert.equal(isAdminOverviewData(makeOverview({ runsByState: null })), false);
+  });
+});
+
+function makeOrg(
+  overrides: Partial<Record<keyof AdminOrgItem, unknown>> = {},
+): Record<string, unknown> {
+  return {
+    id: VALID_UUID,
+    name: "Fellas",
+    slug: "fellas-5ad670",
+    balance: 120,
+    runs30d: 4,
+    lastRun: { at: "2026-12-25T20:00:00.000Z", state: "done" },
+    createdAt: "2026-12-25T19:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("isAdminOrgItem / isAdminOrgsPageData", () => {
+  it("aceita página válida com lastRun null ou preenchido", () => {
+    assert.equal(isAdminOrgItem(makeOrg()), true);
+    assert.equal(isAdminOrgItem(makeOrg({ lastRun: null })), true);
+    assert.equal(
+      isAdminOrgsPageData({ items: [makeOrg()], nextCursor: null }),
+      true,
+    );
+    assert.equal(
+      isAdminOrgsPageData({ items: [], nextCursor: "abc123" }),
+      true,
+    );
+  });
+
+  it("rejeita payloads inválidos", () => {
+    assert.equal(isAdminOrgItem(makeOrg({ balance: Number.NaN })), false);
+    assert.equal(isAdminOrgItem(makeOrg({ id: "" })), false);
+    assert.equal(isAdminOrgItem(makeOrg({ lastRun: { at: "", state: "done" } })), false);
+    assert.equal(isAdminOrgsPageData({ items: "bad", nextCursor: null }), false);
+    assert.equal(isAdminOrgsPageData({ items: [makeOrg()], nextCursor: 123 }), false);
+  });
+});
+
+describe("filterAdminOrgs", () => {
+  const sample: AdminOrgItem[] = [
+    makeOrg({ id: "11111111-1111-4111-8111-111111111111", name: "Fellas", slug: "fellas-5ad670" }) as unknown as AdminOrgItem,
+    makeOrg({ id: "22222222-2222-4222-8222-222222222222", name: "Fonteza", slug: "fonteza-856119" }) as unknown as AdminOrgItem,
+  ];
+
+  it("filtra por nome, slug ou uuid sem diferenciar maiúsculas", () => {
+    assert.equal(filterAdminOrgs(sample, "").length, 2);
+    assert.deepEqual(filterAdminOrgs(sample, "fell").map((o) => o.name), ["Fellas"]);
+    assert.deepEqual(filterAdminOrgs(sample, "856119").map((o) => o.name), ["Fonteza"]);
+    assert.deepEqual(filterAdminOrgs(sample, "22222222-").map((o) => o.name), ["Fonteza"]);
+    assert.equal(filterAdminOrgs(sample, "inexistente").length, 0);
   });
 });
