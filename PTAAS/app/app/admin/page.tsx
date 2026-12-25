@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { isAdminUser } from "@/lib/admin";
+import { isAdminIpAllowed, resolveAdminClientIp } from "@/lib/admin-ip";
 import { getSession } from "@/lib/auth";
 import { AdminConsole } from "./_components/admin-console";
 
@@ -12,6 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
+  const reqHeaders = await headers();
+  if (!isAdminIpAllowed(resolveAdminClientIp(reqHeaders))) {
+    notFound();
+  }
   const session = await getSession();
   if (!session) {
     redirect("/login");

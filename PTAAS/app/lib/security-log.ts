@@ -8,7 +8,8 @@ export type SecEvent = {
     | 'bad_host'
     | 'uri_too_long'
     | 'misdirected_host'
-    | 'csrf_reject';
+    | 'csrf_reject'
+    | 'admin_ip_denied';
   ip?: string;
   route?: string;
   status?: number;

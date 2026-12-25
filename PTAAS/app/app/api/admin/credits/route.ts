@@ -17,6 +17,7 @@ import {
   OrgNotFoundError,
 } from '@/lib/admin';
 import { apiError, forbidden, internalError, unauthorized } from '@/lib/api-error';
+import { isAdminIpAllowed, resolveAdminClientIp } from '@/lib/admin-ip';
 import {
   ForbiddenError,
   requireRequestAuth,
@@ -52,6 +53,9 @@ const Body = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isAdminIpAllowed(resolveAdminClientIp(request.headers))) {
+    return apiError('not_found', 'Not found', 404);
+  }
   let auth: RequestAuth | Response;
   try {
     auth = await requireRequestAuth(request, { scope: 'write' });
