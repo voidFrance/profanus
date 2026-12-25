@@ -99,7 +99,14 @@ export async function middleware(request: NextRequest) {
   }
 
   // O runtime de dev do Next usa /_next/* para HMR: nao passa pelo limite.
-  if (!pathname.startsWith('/_next/') && !isLimitExempt(pathname)) {
+  const isAuthEdgeRoute =
+    pathname.startsWith('/api/auth/login') ||
+    pathname.startsWith('/api/auth/register') ||
+    pathname.startsWith('/api/auth/password-reset') ||
+    pathname.startsWith('/api/auth/verify-email');
+  const skipEdgeLimit =
+    process.env.PROFANUS_DISABLE_RATE_LIMIT === '1' && !isAuthEdgeRoute;
+  if (!pathname.startsWith('/_next/') && !isLimitExempt(pathname) && !skipEdgeLimit) {
     const base: RlClass = classOf(pathname, request.method);
     const cfg: RlClass = { max: Math.min(base.max, decision.limit.max), windowSec: base.windowSec };
     const tier = decision.classification.verdict + (decision.limit.max === 6 ? '+hostile' : '');

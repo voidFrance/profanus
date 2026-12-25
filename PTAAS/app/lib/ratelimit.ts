@@ -417,8 +417,19 @@ export interface RouteRateLimitInput {
   now?: Date;
 }
 
+function isOperationalRateLimitDisabled(): boolean {
+  return process.env.PROFANUS_DISABLE_RATE_LIMIT === '1';
+}
+
+function unlimitedResult(now: Date = new Date()): RateLimitResult {
+  return { ok: true, remaining: 999_999, resetAt: new Date(now.getTime() + 60_000) };
+}
+
 /** Limite por rota + identidade (chave de API, utilizador ou IP). */
 export async function limitRoute(input: RouteRateLimitInput): Promise<RateLimitResult> {
+  if (isOperationalRateLimitDisabled()) {
+    return unlimitedResult(input.now ?? new Date());
+  }
   return limit(
     `route:${input.scope}:${input.subject}`,
     input.max,
@@ -435,6 +446,9 @@ export async function limitApiKey(
   windowSec: number,
   now: Date = new Date(),
 ): Promise<RateLimitResult> {
+  if (isOperationalRateLimitDisabled()) {
+    return unlimitedResult(now);
+  }
   return limitRoute({ scope, subject: `key:${keyId}`, max, windowSec, now });
 }
 
@@ -443,6 +457,9 @@ export async function limitApiKey(
  */
 export async function limitIpAndUser(input: IpUserRateLimitInput): Promise<RateLimitResult> {
   const now = input.now ?? new Date();
+  if (isOperationalRateLimitDisabled()) {
+    return unlimitedResult(now);
+  }
   const userResult = await limit(
     `${input.scope}:user:${input.userId}`,
     input.userMax,
