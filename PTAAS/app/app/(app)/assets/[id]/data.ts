@@ -23,6 +23,7 @@ export interface AssetDetail {
     value: string;
     verifyToken: string;
     verifiedAt: Date | null;
+    verificationExpiresAt: Date | null;
     createdAt: Date;
   };
   runs: AssetRunItem[];
@@ -55,6 +56,7 @@ export async function getAssetDetail(
         value: assets.value,
         verifyToken: assets.verifyToken,
         verifiedAt: assets.verifiedAt,
+        verificationExpiresAt: assets.verificationExpiresAt,
         createdAt: assets.createdAt,
       })
       .from(assets)

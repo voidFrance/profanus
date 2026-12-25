@@ -1,7 +1,10 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { csrfHeaders } from "../csrf";
 
 const CLASSES = [
@@ -104,7 +107,14 @@ const PROFILE_LABEL = {
   deep: "Profunda",
 } as const;
 
-export function ScanIntent({ assetId }: { assetId: string }) {
+export function ScanIntent({
+  assetId,
+  onRequestReverify,
+}: {
+  assetId: string;
+  onRequestReverify?: () => void;
+}) {
+  const router = useRouter();
   const [mode, setMode] = useState<"scan" | "avulso">("scan");
   const [classes, setClasses] = useState<ClassId[]>(["public"]);
   const [profile, setProfile] = useState<"quick" | "standard" | "deep">("standard");
@@ -125,6 +135,8 @@ export function ScanIntent({ assetId }: { assetId: string }) {
   const [raceBody, setRaceBody] = useState("amount=1");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [errorCode, setErrorCode] = useState("");
+  const [acceptAt, setAcceptAt] = useState<string | null>(null);
 
   const on = (id: ClassId) => classes.includes(id);
   const toggle = (id: ClassId) => {
@@ -135,6 +147,8 @@ export function ScanIntent({ assetId }: { assetId: string }) {
   const submit = async () => {
     setState("sending");
     setMessage("");
+    setErrorCode("");
+    setAcceptAt(null);
     const bodyPayload = mode === "avulso"
       ? { assetId, profile: "avulso" }
       : {
@@ -165,16 +179,30 @@ export function ScanIntent({ assetId }: { assetId: string }) {
         headers: { "content-type": "application/json", ...csrfHeaders() },
         body: JSON.stringify(bodyPayload),
       });
-      const body = (await response.json().catch(() => null)) as { message?: string; requestId?: string } | null;
+      const body = (await response.json().catch(() => null)) as {
+        code?: string;
+        message?: string;
+        runId?: string;
+        requestId?: string;
+        acceptAt?: string;
+      } | null;
       if (!response.ok) {
         setState("error");
+        setErrorCode(body?.code ?? "");
+        setAcceptAt(body?.acceptAt ?? null);
         setMessage(body?.message ?? "Não foi possível pedir a varredura.");
+        return;
+      }
+      if (body?.runId) {
+        router.push(`/runs/${body.runId}` as Route);
+        router.refresh();
         return;
       }
       setState("done");
       setMessage(`Pedido ${body?.requestId ?? ""} registrado. A varredura entra na fila depois da confirmação.`);
     } catch {
       setState("error");
+      setErrorCode("network");
       setMessage("Não foi possível pedir a varredura.");
     }
   };
@@ -323,9 +351,51 @@ export function ScanIntent({ assetId }: { assetId: string }) {
           {mode === "avulso" ? "Pedir teste avulso" : "Pedir varredura"}
         </Button>
         {message ? (
-          <p role={state === "error" ? "alert" : "status"} className={state === "error" ? "text-body text-crit" : "text-body text-alabaster-300"}>
-            {message}
-          </p>
+          <div className="flex flex-col items-start gap-2.5">
+            <p role={state === "error" ? "alert" : "status"} className={state === "error" ? "text-body text-crit" : "text-body text-alabaster-300"}>
+              {message}
+            </p>
+            {state === "error" && (errorCode === "ownership_unproven" || /posse|verifique o ativo/i.test(message)) ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (onRequestReverify) {
+                    onRequestReverify();
+                    return;
+                  }
+                  document.getElementById("asset-verify-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                Verificar domínio novamente
+              </Button>
+            ) : null}
+            {state === "error" && (errorCode === "authorization_missing" || errorCode === "authorization_expired") ? (
+              <a
+                href="#asset-auth-title"
+                className={buttonClasses({ variant: "outline", size: "sm" })}
+              >
+                Declarar autorização
+              </a>
+            ) : null}
+            {state === "error" && errorCode === "insufficient_credits" ? (
+              <Link
+                href="/creditos"
+                className={buttonClasses({ variant: "outline", size: "sm" })}
+              >
+                Comprar créditos
+              </Link>
+            ) : null}
+            {state === "error" && errorCode === "consent_required" ? (
+              <Link
+                href={(acceptAt ?? "/termos") as Route}
+                className={buttonClasses({ variant: "outline", size: "sm" })}
+              >
+                Aceitar os termos
+              </Link>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </section>

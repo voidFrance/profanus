@@ -123,21 +123,32 @@ export function AssetActions({
   value,
   verifyToken,
   verifiedAtLabel,
+  verificationExpired = false,
 }: {
   assetId: string;
   kind: string;
   value: string;
   verifyToken: string;
   verifiedAtLabel: string | null;
+  verificationExpired?: boolean;
 }) {
   const router = useRouter();
   const isDomain = kind === "domain";
-  const [verified, setVerified] = useState(verifiedAtLabel !== null);
+  const [verified, setVerified] = useState(verifiedAtLabel !== null && !verificationExpired);
+  const [reverifyOpen, setReverifyOpen] = useState(verificationExpired);
   const [method, setMethod] = useState<Method>(isDomain ? "dns" : "file");
   const [provider, setProvider] = useState(PROVIDERS[0]?.id ?? "outro");
   const [verifyState, setVerifyState] = useState<VerifyState>("idle");
   const [message, setMessage] = useState("");
   const [retries, setRetries] = useState(0);
+
+  const openReverify = () => {
+    setReverifyOpen(true);
+    setVerified(false);
+    window.setTimeout(() => {
+      document.getElementById("asset-verify-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
 
   const record = txtRecord(verifyToken);
   const host = value.includes(":") && !value.startsWith("[") ? `[${value}]` : value;
@@ -166,6 +177,7 @@ export function AssetActions({
 
       if (body?.state === "verified") {
         setVerified(true);
+        setReverifyOpen(false);
         setVerifyState("verified");
         router.refresh();
         return;
@@ -204,13 +216,14 @@ export function AssetActions({
     URL.revokeObjectURL(url);
   };
 
-  if (verified) {
+  if (verified && !reverifyOpen) {
     return (
       <div className="space-y-6">
         <section
           key="verified"
+          id="asset-verify-section"
           aria-labelledby="ownership-title"
-          className="fx-enter flex flex-wrap items-center justify-between gap-4 frame px-5 py-4"
+          className="fx-enter flex flex-wrap items-center justify-between gap-4 frame px-5 py-4 scroll-mt-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <OwnershipBadge verified />
@@ -220,14 +233,14 @@ export function AssetActions({
               </h2>
               <p className="mt-0.5 text-micro text-alabaster-400">
                 {verifiedAtLabel
-                  ? `Confirmado em ${verifiedAtLabel}. Não precisa fazer de novo.`
+                  ? `Confirmado em ${verifiedAtLabel}.`
                   : "Já pode rodar varreduras neste alvo."}
               </p>
             </div>
           </div>
           <p className="break-all font-mono text-micro text-alabaster-400">{value}</p>
         </section>
-        <ScanIntent assetId={assetId} />
+        <ScanIntent assetId={assetId} onRequestReverify={openReverify} />
       </div>
     );
   }
@@ -258,15 +271,18 @@ export function AssetActions({
   );
 
   return (
-    <section aria-labelledby="ownership-title" className="frame p-5">
+    <section id="asset-verify-section" aria-labelledby="ownership-title" className="frame p-5 scroll-mt-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl">
           <h2 id="ownership-title" className="text-h3 font-semibold text-alabaster-100">
-            Confirme que {isDomain ? "o domínio" : "o endereço"} é seu
+            {verificationExpired
+              ? `Verifique ${isDomain ? "o domínio" : "o endereço"} novamente`
+              : `Confirme que ${isDomain ? "o domínio" : "o endereço"} é seu`}
           </h2>
           <p className="mt-1 text-body text-alabaster-300">
-            Só fazemos varreduras em alvos que você comprova ser dono. Leva uns 5 minutos e é feito
-            uma vez só.
+            {verificationExpired
+              ? "A prova de posse anterior venceu. Revalide o registro DNS ou o arquivo abaixo para liberar novas varreduras."
+              : "Só fazemos varreduras em alvos que você comprova ser dono. Leva uns 5 minutos e é feito uma vez só."}
           </p>
         </div>
         <OwnershipBadge verified={false} />

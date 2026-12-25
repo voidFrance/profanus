@@ -36,6 +36,9 @@ export default async function AssetDetailPage({
 
   const { asset, runs, findingsCount, critCount } = detail;
   const verifiedAtLabel = asset.verifiedAt ? formatDetected(asset.verifiedAt) : null;
+  const verificationExpired =
+    asset.verifiedAt !== null &&
+    (asset.verificationExpiresAt === null || asset.verificationExpiresAt.getTime() <= Date.now());
   const kindLabel = KIND_LABEL[asset.kind] ?? asset.kind;
 
   return (
@@ -57,7 +60,7 @@ export default async function AssetDetailPage({
         <div className="bg-void-900 px-4 py-3.5">
           <dt className="font-mono text-micro uppercase text-alabaster-400">Posse</dt>
           <dd className="mt-1.5">
-            <OwnershipBadge verified={asset.verifiedAt !== null} />
+            <OwnershipBadge verified={asset.verifiedAt !== null && !verificationExpired} />
           </dd>
         </div>
         <div className="bg-void-900 px-4 py-3.5">
@@ -86,6 +89,7 @@ export default async function AssetDetailPage({
         value={asset.value}
         verifyToken={asset.verifyToken}
         verifiedAtLabel={verifiedAtLabel}
+        verificationExpired={verificationExpired}
       />
 
       <AuthorizationPanel orgId={session.orgId} assetId={asset.id} />
