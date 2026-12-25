@@ -4,6 +4,7 @@ import "@/components/landing/historia/estilo/historia.css";
 import { NavDock } from "@/components/site/nav-dock";
 import { QUESTIONS } from "@/components/landing/faq";
 import { Footer } from "@/components/landing/footer";
+import { ShipOrDieModal } from "@/components/landing/shipordie-modal";
 import { Historia, Sinal } from "@/components/landing/historia/historia";
 import { Cenario } from "@/components/landing/historia/secoes/cenario";
 import { Chamada } from "@/components/landing/historia/secoes/chamada";
@@ -65,6 +66,7 @@ export default async function Home() {
       <div className="relative z-10">
         <Footer />
       </div>
+      <ShipOrDieModal />
     </div>
   );
 }
