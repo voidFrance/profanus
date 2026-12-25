@@ -11,7 +11,7 @@ const PHASE_LABEL: Record<string, string> = {
   e1: "Superfície",
   e2: "Dependências",
   e3: "Classes",
-  e3e: "Agente IA",
+  e3e: "Subagentes IA",
   e4: "Confirmação",
   e5: "Relatório",
 };
@@ -34,7 +34,7 @@ export function readablePhase(name: string, ordinal: number | null): PhaseIdenti
   if (lower in PHASE_LABEL) {
     return { label: PHASE_LABEL[lower]!, code: lower.toUpperCase() };
   }
-  const byOrd = ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"];
+  const byOrd = ["e3e", "e4", "e5"];
   const key = ordinal !== null && ordinal >= 0 && ordinal < byOrd.length ? byOrd[ordinal]! : null;
   if (!key) return { label: name, code: null };
   return { label: PHASE_LABEL[key] ?? name, code: key.toUpperCase() };
@@ -118,7 +118,7 @@ export function formatMs(ms: number | null): string {
   return ms === null ? "—" : formatDuration(new Date(0), new Date(ms));
 }
 
-const PIPELINE_ORDER = ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"] as const;
+const PIPELINE_ORDER = ["e3e", "e4", "e5"] as const;
 
 /** Expande as fases persistidas para o pipeline completo real (mostra as futuras como pendentes). */
 export function fullPipelinePhases(phases: RunPhaseItem[]): RunPhaseItem[] {

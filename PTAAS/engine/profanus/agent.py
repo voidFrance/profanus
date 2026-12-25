@@ -317,11 +317,11 @@ _PROFILE_EFFORT = {
 
 
 def reasoning_for_profile(profile: str = "") -> str:
-    """Resolve reasoning_effort do Refuseless: env explícita ou mapa por perfil."""
+    """Resolve reasoning_effort do Refuseless: env explícita ou low por padrão."""
     env_val = (os.environ.get("PROFANUS_LLM_REASONING") or "").strip().lower()
     if env_val in _REASONING_EFFORTS:
         return env_val
-    return _PROFILE_EFFORT.get((profile or "").strip().lower(), "low")
+    return "low"
 
 
 def llm_for_e3e(profile: str = "") -> LLM | None:

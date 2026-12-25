@@ -75,13 +75,13 @@ class CallbackAbort extends Error {
 /** Ordinal da fase: e0→0, e1→1, e2→2, e3→3, e3e→4, e4→5, e5→6; 'worker' vai para o fim. */
 function phaseOrdinal(stage: string): number {
   const order: Record<string, number> = {
-    e0: 0,
-    e1: 1,
-    e2: 2,
-    e3: 3,
-    e3e: 4,
-    e4: 5,
-    e5: 6,
+    e3e: 0,
+    e4: 1,
+    e5: 2,
+    e0: 10,
+    e1: 11,
+    e2: 12,
+    e3: 13,
   };
   if (stage in order) return order[stage]!;
   const m = /^e(\d)$/.exec(stage);

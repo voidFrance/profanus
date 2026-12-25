@@ -16,8 +16,10 @@ Opt-in: nao esta no STAGES de omissao (um agente custa tempo e tokens).
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
+import re
 import time
 import urllib.parse
 
@@ -27,11 +29,139 @@ from ..ratelimit import TokenBucket
 
 import secrets
 
-BUDGET = {"avulso": agent.Budget(steps=4, tool_calls=8, seconds=60),
-          "quick": agent.Budget(steps=4, tool_calls=8, seconds=60),
-          "standard": agent.Budget(steps=8, tool_calls=24, seconds=180),
-          "deep": agent.Budget(steps=12, tool_calls=40, seconds=360)}
+BUDGET = {"avulso": agent.Budget(steps=6, tool_calls=14, seconds=75),
+          "quick": agent.Budget(steps=6, tool_calls=14, seconds=75),
+          "standard": agent.Budget(steps=8, tool_calls=20, seconds=120),
+          "deep": agent.Budget(steps=12, tool_calls=30, seconds=180)}
 MAX_ENDPOINTS = 60
+
+_NOISE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".css")
+_ROUTE_RE = re.compile(r"""(?:href|src|action)=["']([^"'#]+)["']|["'](/api/[a-zA-Z0-9_./{}-]+)["']|["'](/(?:login|register|signup|admin|dashboard|onboarding|checkout|debug|preview|graphql|docs|swagger|openapi)[a-zA-Z0-9_./{}-]*)["']""")
+_JS_RE = re.compile(r"""src=["']([^"']+\.js(?:\?[^"']*)?)["']""")
+
+
+def _is_noise_url(url: str) -> bool:
+    low = url.lower()
+    if "/_next/image" in low or "/_next/opengraph-image" in low:
+        return True
+    path = urllib.parse.urlsplit(low).path
+    return path.endswith(_NOISE_EXT)
+
+
+def _fast_seed_surface(ctx, http, timeout: int, bucket: TokenBucket) -> dict:
+    """Coleta leve em paralelo (<8s) para alimentar os subagentes IA com rotas REAIS."""
+    target = ctx.asset.value.strip()
+    if ctx.asset.kind == "ip":
+        bases = [f"http://{target}", f"https://{target}"]
+    else:
+        bases = [f"https://{target}", f"https://www.{target}" if not target.startswith("www.") else f"https://{target}"]
+
+    live_base = ""
+    home_headers: dict[str, str] = {}
+    home_body = ""
+    home_status = 0
+    for b in bases:
+        try:
+            bucket.take()
+            r = http("GET", b + "/", {}, "", min(timeout, 8))
+            st = int(r.get("status") or 0)
+            if 200 <= st < 400:
+                live_base = str(r.get("url") or b).rstrip("/")
+                parsed = urllib.parse.urlsplit(live_base)
+                live_base = f"{parsed.scheme}://{parsed.netloc}"
+                home_headers = {str(k).lower(): str(v) for k, v in (r.get("headers") or {}).items()}
+                home_body = str(r.get("body") or "")[:200_000]
+                home_status = st
+                break
+        except Exception:
+            continue
+
+    if not live_base:
+        live_base = bases[0]
+
+    api_routes: set[str] = set()
+    page_routes: set[str] = set()
+    js_urls: list[str] = []
+
+    def _scan_text(txt: str) -> None:
+        for m in _ROUTE_RE.finditer(txt):
+            cand = m.group(1) or m.group(2) or m.group(3) or ""
+            if not cand or cand.startswith("data:") or cand.startswith("javascript:") or cand.startswith("mailto:"):
+                continue
+            full = urllib.parse.urljoin(live_base + "/", cand)
+            if urllib.parse.urlsplit(full).netloc != urllib.parse.urlsplit(live_base).netloc:
+                continue
+            if _is_noise_url(full):
+                continue
+            p = urllib.parse.urlsplit(full).path
+            if p.startswith("/api/"):
+                api_routes.add(p)
+            elif len(p) <= 120:
+                page_routes.add(p)
+
+    _scan_text(home_body)
+    for jm in _JS_RE.finditer(home_body):
+        jfull = urllib.parse.urljoin(live_base + "/", jm.group(1))
+        if urllib.parse.urlsplit(jfull).netloc == urllib.parse.urlsplit(live_base).netloc:
+            if jfull not in js_urls:
+                js_urls.append(jfull)
+
+    # Lê robots.txt, sitemap.xml e até 4 JS bundles principais para achar rotas /api/*
+    for extra_path in ("/robots.txt", "/sitemap.xml"):
+        try:
+            r = http("GET", live_base + extra_path, {}, "", min(timeout, 6))
+            if int(r.get("status") or 0) == 200:
+                txt = str(r.get("body") or "")[:60_000]
+                _scan_text(txt)
+                for lm in re.findall(r"https?://[^\s<>\"]+", txt):
+                    if urllib.parse.urlsplit(lm).netloc == urllib.parse.urlsplit(live_base).netloc and not _is_noise_url(lm):
+                        p = urllib.parse.urlsplit(lm).path
+                        (api_routes if p.startswith("/api/") else page_routes).add(p)
+        except Exception:
+            pass
+
+    for jurl in js_urls[:4]:
+        try:
+            r = http("GET", jurl, {}, "", min(timeout, 6))
+            if int(r.get("status") or 0) == 200:
+                _scan_text(str(r.get("body") or "")[:180_000])
+        except Exception:
+            pass
+
+    return {
+        "live_base": live_base,
+        "home_status": home_status,
+        "home_headers": home_headers,
+        "api_routes": sorted(api_routes)[:30],
+        "page_routes": sorted(page_routes)[:30],
+        "js_count": len(js_urls),
+    }
+
+
+SUBAGENTS: list[tuple[str, str]] = [
+    (
+        "recon_surface",
+        "SUBAGENTE RECON: Mapeie rotas reais (/api/*, /admin, /onboarding, /debug, /preview, /graphql, /.well-known, docs). "
+        "Ignore imagens (/_next/image, .webp, .css). Teste endpoints promissores e proponha imediatamente qualquer exposicao "
+        "real de dados, rota de debug/dev ativa ou arquivo sensivel com witness completo.",
+    ),
+    (
+        "injection_xss_ssrf",
+        "SUBAGENTE INJECAO: Nos endpoints reais (/api/*, query params, forms), teste XSS refletido, SQLi, SSRF, open redirect, "
+        "path traversal/LFI e SSTI. Assim que provar diferenca real entre payload e controle, chame tool='propose' com witness completo.",
+    ),
+    (
+        "api_auth_logic",
+        "SUBAGENTE API & LOGICA: Audite endpoints de API (/api/*, /api/dev/*, /api/onboarding/*), auth, enumeracao, bypass, "
+        "CORS com credenciais e vazamento de dados sem sessao. Prove cada achado com request + expect + control em tool='propose'.",
+    ),
+    (
+        "headers_misconfig",
+        "SUBAGENTE HEADERS & CONFIG: Verifique imediatamente os headers reais recebidos (CSP, HSTS, X-Frame-Options, "
+        "X-Content-Type-Options, Referrer-Policy, Permissions-Policy), flags de cookies (Secure/HttpOnly/SameSite) e arquivos "
+        "/.env, /.git/config, /swagger.json, /openapi.json. Emita tool='propose' com witness de cada falha real.",
+    ),
+]
 
 
 def context_of(ctx) -> str:
@@ -155,9 +285,6 @@ def run(ctx):
     http = ctx.state.get("http_full")
     timeout = ctx.limits.timeout
     profile = str(getattr(ctx.limits, "profile", "standard") or "standard").lower()
-    # `"llm" in state` com valor None e uma decisao explicita: "nao ha modelo". Sem a chave,
-    # procura-se um (nodecode sem chave, ou a API por env).
-    # Produção não herda o nodecode da máquina: ou o teste passou um modelo, ou é o fast.
     llm = ctx.state["llm"] if "llm" in ctx.state else agent.llm_for_e3e(profile)
     if llm is None:
         res.coverage.append(Coverage(stage="e3e", tool="agent", tested=0,
@@ -174,54 +301,112 @@ def run(ctx):
     budget = BUDGET.get(profile, BUDGET["standard"])
     deadline = float(ctx.state.get("deadline") or 0)
     if deadline:
-        left = max(5.0, deadline - time.time())
+        left = max(10.0, deadline - time.time())
         budget = agent.Budget(steps=budget.steps, tool_calls=budget.tool_calls,
                               seconds=min(budget.seconds, left))
 
-    contexts = context_of(ctx)
-    ctx.state["e3e_context"] = contexts
+    seed = _fast_seed_surface(ctx, http, timeout, bucket)
+    base_context_lines = [
+        f"alvo: {ctx.asset.kind}={ctx.asset.value}",
+        f"url_base_ativa: {seed['live_base']} (HTTP {seed['home_status']})",
+        f"headers_home: {json.dumps(seed['home_headers'], ensure_ascii=False)[:1800]}",
+        f"rotas_api_reais ({len(seed['api_routes'])}): " + (", ".join(seed["api_routes"]) or "nenhuma encontrada ainda"),
+        f"rotas_paginas_reais ({len(seed['page_routes'])}): " + (", ".join(seed["page_routes"]) or "nenhuma encontrada ainda"),
+        f"js_bundles_vistos: {seed['js_count']}",
+        f"modelo: {agent.FAST_MODEL} | reasoning_effort: low",
+        "IMPORTANTE: ignore /_next/image e assets estaticos. Use tool='propose' assim que confirmar qualquer falha real com request+expect+control.",
+    ]
+    extra_ctx = context_of(ctx)
+    if extra_ctx:
+        base_context_lines.append(extra_ctx)
+    base_context = "\n".join(base_context_lines)
+    ctx.state["e3e_context"] = base_context
+
     tools = _tools(ctx, http, timeout, bucket)
-    proposals, trace = agent.explore(llm, tools, contexts, budget)
+
+    def _run_subagent(name: str, directive: str) -> tuple[str, list[agent.Proposal], dict]:
+        sub_ctx = f"MISSAO ({name}): {directive}\n\n{base_context}"
+        props, tr = agent.explore(llm, tools, sub_ctx, budget)
+        tr["subagent"] = name
+        tr.pop("context", None)
+        for step in tr.get("steps") or []:
+            step.pop("result", None)
+            args = step.get("args")
+            if isinstance(args, dict):
+                if "body" in args:
+                    args["body"] = "[omitted]"
+                if "headers" in args:
+                    args["headers"] = "[omitted]"
+        return name, props, tr
+
+    all_proposals: list[tuple[str, agent.Proposal]] = []
+    sub_traces: list[dict] = []
+    # Roda os 4 subagentes em paralelo com deepseek fast abliterated (effort=low).
+    with ThreadPoolExecutor(max_workers=len(SUBAGENTS)) as pool:
+        futs = [pool.submit(_run_subagent, name, directive) for name, directive in SUBAGENTS]
+        for fut in as_completed(futs):
+            try:
+                name, props, tr = fut.result()
+                sub_traces.append(tr)
+                for p in props:
+                    all_proposals.append((name, p))
+            except Exception as exc:
+                sub_traces.append({"subagent": "unknown", "error": f"{type(exc).__name__}: {exc}", "steps_used": 0, "calls_used": 0, "seconds_used": 0})
 
     tag = hashlib.sha256((ctx.run_id + str(time.time())).encode()).hexdigest()[:12]
     allowed = agent_scope.hosts_of(ctx)
-    for step in trace.get("steps") or []:
-        step.pop("result", None)
-        args = step.get("args")
-        if isinstance(args, dict):
-            if "body" in args:
-                args["body"] = "[omitted]"
-            if "headers" in args:
-                args["headers"] = "[omitted]"
-    kept: list[agent.Proposal] = []
-    for p in proposals:
+    seen_dedup: set[str] = set()
+    kept: list[tuple[str, agent.Proposal]] = []
+    for sub_name, p in all_proposals:
         ok, why = agent_scope.witness_urls_ok(p.witness, allowed)
         if not ok:
-            res.observations.append(Observation(stage="e3e", tool="scope", target=p.endpoint,
+            res.observations.append(Observation(stage="e3e", tool=f"scope:{sub_name}", target=p.endpoint,
                                                kind="signal", data={"title": p.title, "dropped": why}))
             continue
-        kept.append(p)
-    trace["proposals"] = len(kept)
-    trace.pop("context", None)
+        dk = f"{p.endpoint}|{p.title}".lower()
+        if dk in seen_dedup:
+            continue
+        seen_dedup.add(dk)
+        kept.append((sub_name, p))
+
+    total_steps = sum(int(t.get("steps_used") or 0) for t in sub_traces)
+    total_calls = sum(int(t.get("calls_used") or 0) for t in sub_traces)
+    trace = {
+        "mode": "multi-agent-parallel",
+        "model": agent.FAST_MODEL,
+        "reasoning_effort": getattr(llm, "reasoning", "low"),
+        "seed": {
+            "live_base": seed["live_base"],
+            "api_routes": len(seed["api_routes"]),
+            "page_routes": len(seed["page_routes"]),
+        },
+        "subagents": sub_traces,
+        "steps_used": total_steps,
+        "calls_used": total_calls,
+        "seconds_used": round(time.time() - t0, 2),
+        "proposals": len(kept),
+        "stopped": f"{len(sub_traces)} subagentes concluídos",
+    }
     ev = write_evidence(ctx, "e3e-trace-%s.json" % tag,
                         json.dumps(trace, ensure_ascii=False, indent=1)[:400_000], stage="e3e")
     res.evidence.append(dict(ev, response_path=ev.get("path"), evidence_path=ev.get("path")))
-    for p in kept:
-        res.candidates.append(_candidate(p, ev, tag))
-    res.observations.append(Observation(stage="e3e", tool=getattr(llm, "name", "llm"),
+    for sub_name, p in kept:
+        cand = _candidate(p, ev, tag)
+        cand.evidence["subagent"] = sub_name
+        res.candidates.append(cand)
+    res.observations.append(Observation(stage="e3e", tool=f"multi-agent:{getattr(llm, 'name', 'llm')}",
                                         target=ctx.asset.value, kind="signal",
-                                        data={"steps": trace.get("steps_used"),
-                                              "calls": trace.get("calls_used"),
-                                              "seconds": trace.get("seconds_used"),
-                                              "stopped": trace.get("stopped"),
-                                              "proposals": len(proposals)}))
-    note = "%s: %d passos, %d chamadas, %.1fs; %d proposta(s); parou: %s" % (
-        getattr(llm, "name", "llm"), trace.get("steps_used", 0), trace.get("calls_used", 0),
-        float(trace.get("seconds_used") or 0), len(proposals), trace.get("stopped") or "-")
-    res.coverage.append(Coverage(stage="e3e", tool=getattr(llm, "name", "llm"),
-                                 tested=1, note=note))
+                                        data={"subagents": len(sub_traces),
+                                              "steps": total_steps,
+                                              "calls": total_calls,
+                                              "seconds": trace["seconds_used"],
+                                              "api_routes": len(seed["api_routes"]),
+                                              "proposals": len(kept)}))
+    note = "4 subagentes (%s, effort=low): %d passos, %d chamadas, %d rotas /api, %d proposta(s) em %.1fs" % (
+        agent.FAST_MODEL, total_steps, total_calls, len(seed["api_routes"]), len(kept), trace["seconds_used"])
+    res.coverage.append(Coverage(stage="e3e", tool="multi-agent", tested=len(sub_traces), note=note))
     ctx.state["coverage_rows"] = plan.merge_rows(ctx.state.get("coverage_rows") or [],
-                                                 _rows(note, tested=1, failed=len(proposals)))
+                                                 _rows(note, tested=len(sub_traces), failed=len(kept)))
     ctx.state["e3e_trace"] = trace
     res.seconds = round(time.time() - t0, 2)
     return res

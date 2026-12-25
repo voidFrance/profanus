@@ -108,12 +108,12 @@ export function ShipOrDieModal() {
               type="button"
               onClick={dismiss}
               aria-label="Fechar aviso do cupom"
-              className="absolute right-4 top-4 z-20 flex size-9 items-center justify-center border border-[#2a2a30] bg-[#16161a] text-[#a1a1aa] transition-colors hover:border-white hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ff2e43]"
+              className="absolute right-3 top-3 z-20 flex size-8 items-center justify-center border border-[#2a2a30] bg-[#16161a] text-[#a1a1aa] transition-colors hover:border-white hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ff2e43] sm:right-4 sm:top-4 sm:size-9"
             >
               <Icon name="x" className="size-4" />
             </button>
 
-            <div className="relative z-10 flex flex-col items-center text-center">
+            <div className="relative z-10 flex flex-col items-center pt-5 text-center sm:pt-0">
               <span className="inline-flex items-center gap-2 border border-[#ff2e43]/60 bg-[#ff2e43]/15 px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-white">
                 <span aria-hidden="true" className="size-1.5 animate-pulse bg-[#ff2e43]" />
                 Válido até amanhã · 26/12
@@ -140,6 +140,7 @@ export function ShipOrDieModal() {
               >
                 <SplitFlapText
                   text={COUPON}
+                  padTo={9}
                   flipDuration={0.28}
                   stagger={0.045}
                   flipsPerChar={3}
@@ -149,7 +150,7 @@ export function ShipOrDieModal() {
                   tileRadius={4}
                   gap={4}
                   glare={0.22}
-                  fontSize="clamp(1.25rem, 4.4vw, 1.9rem)"
+                  fontSize="clamp(1.2rem, 4.8vw, 1.9rem)"
                   align="center"
                   intro
                   loop={false}
@@ -162,7 +163,7 @@ export function ShipOrDieModal() {
                   whileHover={{ scale: 1.015 }}
                   whileTap={{ scale: 0.985 }}
                   onClick={() => void copyCoupon()}
-                  className="relative flex h-11 flex-1 items-center justify-center gap-2 overflow-hidden border border-[#ff2e43] bg-[#ff2e43] px-4 font-mono text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#ff4255] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff2e43]"
+                  className="relative flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2 overflow-hidden border border-[#ff2e43] bg-[#ff2e43] px-4 py-3 font-mono text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#ff4255] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff2e43] sm:w-auto sm:flex-1"
                 >
                   <SpecularEdge intensity={0.85} idleIntensity={0.3} />
                   <Icon name={copied ? "check" : "copy"} className="relative z-10 size-4" />
@@ -172,7 +173,7 @@ export function ShipOrDieModal() {
                 <Link
                   href="/precos"
                   onClick={dismiss}
-                  className="flex h-11 flex-1 items-center justify-center gap-2 border border-[#3f3f46] bg-[#16161a] px-4 font-mono text-xs font-medium uppercase tracking-wide text-white transition-colors hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff2e43]"
+                  className="flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2 border border-[#3f3f46] bg-[#16161a] px-4 py-3 font-mono text-xs font-medium uppercase tracking-wide text-white transition-colors hover:border-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff2e43] sm:w-auto sm:flex-1"
                 >
                   Ver planos
                   <Icon name="arrow-right" className="size-4" />
