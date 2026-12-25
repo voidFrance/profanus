@@ -860,3 +860,51 @@ test(
     }
   },
 );
+
+test('checkPixCharge: busca /v2/transparents/get quando /check vem PAID sem amount', async () => {
+  const prevKey = process.env.ABACATEPAY_API_KEY;
+  const prevUrl = process.env.ABACATEPAY_API_URL;
+  process.env.ABACATEPAY_API_KEY = 'abc_test_key';
+  process.env.ABACATEPAY_API_URL = 'https://api.abacatepay.test';
+
+  try {
+    const calledUrls: string[] = [];
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      calledUrls.push(url);
+      if (url.includes('/v2/transparents/check')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            error: null,
+            data: { id: 'pix_no_amount', status: 'PAID', expiresAt: '2026-12-25T23:28:46.147Z' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v2/transparents/get')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            error: null,
+            data: { id: 'pix_no_amount', status: 'PAID', amount: 3250 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await checkPixCharge('pix_no_amount', mockFetch);
+    assert.equal(result.status, 'PAID');
+    assert.equal(result.amountCents, 3250);
+    assert.equal(calledUrls.length, 2);
+    assert.match(calledUrls[0] ?? '', /\/v2\/transparents\/check\?id=pix_no_amount$/);
+    assert.match(calledUrls[1] ?? '', /\/v2\/transparents\/get\?id=pix_no_amount$/);
+  } finally {
+    if (prevKey === undefined) delete process.env.ABACATEPAY_API_KEY;
+    else process.env.ABACATEPAY_API_KEY = prevKey;
+    if (prevUrl === undefined) delete process.env.ABACATEPAY_API_URL;
+    else process.env.ABACATEPAY_API_URL = prevUrl;
+  }
+});

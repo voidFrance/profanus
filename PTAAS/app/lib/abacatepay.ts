@@ -344,7 +344,31 @@ export async function checkPixCharge(
 
   const status = nonEmptyString(body.data.status) ?? 'PENDING';
   const expiresAt = nonEmptyString(body.data.expiresAt);
-  const amountCents = positiveInteger(body.data.amount);
+  let amountCents = positiveInteger(body.data.amount);
+
+  // A API v2 /v2/transparents/check devolve só { id, status, expiresAt } (sem `amount`).
+  // Quando estiver PAID sem `amount`, buscamos o valor autoritativo em /v2/transparents/get.
+  if (amountCents === null && status.toUpperCase() === 'PAID') {
+    const getUrl = `${apiBaseUrl()}/v2/transparents/get?id=${encodeURIComponent(gatewayPaymentId)}`;
+    try {
+      const getRes = await fetchImpl(getUrl, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+      });
+      if (getRes.ok) {
+        const getBody: unknown = await getRes.json().catch(() => null);
+        if (isRecord(getBody) && isRecord(getBody.data)) {
+          amountCents = positiveInteger(getBody.data.amount);
+        }
+      }
+    } catch {
+      // Falha transitória: mantém null (fail-closed) em vez de inventar valor.
+    }
+  }
 
   return { status, expiresAt, amountCents, raw: body };
 }

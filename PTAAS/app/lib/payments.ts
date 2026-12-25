@@ -437,13 +437,17 @@ export async function getPixPaymentStatus(
       const check = await checkPixCharge(existing.gatewayPaymentId);
       const normalized = check.status.toUpperCase();
       if (normalized === 'PAID') {
-        const confirm = await confirmAbacatePayment(
-          existing.gatewayPaymentId,
-          { check: check.raw },
-          check.amountCents,
-        );
-        if (confirm.outcome === 'amount_mismatch') {
-          amountMismatch = true;
+        // Sem amount autoritativo (falha transitória no /get), aguarda o próximo poll
+        // ou webhook em vez de gravar falso amount_mismatch na auditoria.
+        if (check.amountCents !== null) {
+          const confirm = await confirmAbacatePayment(
+            existing.gatewayPaymentId,
+            { check: check.raw },
+            check.amountCents,
+          );
+          if (confirm.outcome === 'amount_mismatch') {
+            amountMismatch = true;
+          }
         }
       } else if (
         existing.status === 'pending' &&
