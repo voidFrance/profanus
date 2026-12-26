@@ -94,7 +94,12 @@ export default async function AssetDetailPage({
         verificationExpired={verificationExpired}
       />
 
-      <AuthorizationPanel orgId={session.orgId} assetId={asset.id} />
+      <AuthorizationPanel
+        orgId={session.orgId}
+        assetId={asset.id}
+        assetValue={asset.value}
+        isVerified={asset.verifiedAt !== null && !verificationExpired}
+      />
 
       <section
         aria-labelledby="asset-runs-title"

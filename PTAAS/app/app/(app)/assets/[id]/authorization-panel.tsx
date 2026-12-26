@@ -4,6 +4,7 @@ import { withTenant } from "@/db/client";
 import { authorizations } from "@/db/schema";
 import { StatusMark, type StatusKind } from "@/components/ui/status-mark";
 import { formatDetected } from "@/lib/queries/format";
+import { AuthorizationModal } from "./authorization-modal";
 
 type AuthState = "active" | "scheduled" | "expired" | "revoked";
 
@@ -74,7 +75,17 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
  * (inclusive revogada) e link para a carta renderizada. Servidor: a carta vem de
  * /api/assets/[id]/authorization-letter, que só serve autorização não revogada.
  */
-export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; assetId: string }) {
+export async function AuthorizationPanel({
+  orgId,
+  assetId,
+  assetValue,
+  isVerified,
+}: {
+  orgId: string;
+  assetId: string;
+  assetValue: string;
+  isVerified: boolean;
+}) {
   let auth: AssetAuthorization | null;
   try {
     auth = await getAssetAuthorization(orgId, assetId);
@@ -92,10 +103,20 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
   if (!auth) {
     return (
       <section aria-labelledby="asset-auth-title" className="frame px-4 py-4">
-        <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">Autorização</h2>
-        <p className="mt-2 text-body text-alabaster-300">
-          Nenhuma autorização declarada para este alvo. Sem ela, nenhuma varredura roda.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">Autorização</h2>
+            <p className="mt-1 text-body text-alabaster-300">
+              Nenhuma autorização declarada para este alvo. Sem ela, nenhuma varredura roda.
+            </p>
+          </div>
+          <AuthorizationModal
+            assetId={assetId}
+            assetValue={assetValue}
+            isVerified={isVerified}
+            hasActiveAuth={false}
+          />
+        </div>
       </section>
     );
   }
@@ -107,8 +128,16 @@ export async function AuthorizationPanel({ orgId, assetId }: { orgId: string; as
   return (
     <section aria-labelledby="asset-auth-title" className="frame">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-void-700 px-4 py-3">
-        <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">Autorização</h2>
-        <StatusMark kind={meta.kind}>{meta.label}</StatusMark>
+        <div className="flex items-center gap-3">
+          <h2 id="asset-auth-title" className="text-body font-medium text-alabaster-100">Autorização</h2>
+          <StatusMark kind={meta.kind}>{meta.label}</StatusMark>
+        </div>
+        <AuthorizationModal
+          assetId={assetId}
+          assetValue={assetValue}
+          isVerified={isVerified}
+          hasActiveAuth={state === "active" || state === "scheduled"}
+        />
       </header>
       <p className="px-4 pt-3 text-body text-alabaster-300">
         {meta.hint}
