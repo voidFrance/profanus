@@ -35,28 +35,33 @@ _JSON = re.compile(r"\{.*\}", re.S)
 class LLMMissing(RuntimeError):
     """O orquestrador por IA foi pedido sem nenhum adaptador disponível."""
 
-SYSTEM = """És o orquestrador de um pentest autorizado. O motor executa e verifica; tu escolhes a
-próxima ação. Responde APENAS com um objeto JSON:
+SYSTEM = """És o orquestrador de um pentest autorizado (PTaaS). O motor executa, aplica o escopo e
+verifica; tu escolhes a próxima ação. Responde APENAS com um objeto JSON:
 
   {"thought": "...", "tool": "stage.run", "args": {"stage": "e0"}}
-  {"thought": "...", "tool": "kb.query", "args": {"q": "CVE-2021-23017", "depth": 1}}
-  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-..."], "severity": "high", "witness": {"verifier": "header_absent", "request": {"method": "GET", "url": "..."}, "expect": {"header": "strict-transport-security"}, "control": {"request": {"method": "GET", "url": "..."}, "expect": {"contains": "x"}}}}}
+  {"thought": "...", "tool": "kb.query", "args": {"q": "CWE-79", "depth": 1}}
+  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-79"], "severity": "high", "remediation": "Codificar a saída no contexto e aplicar CSP restritiva.", "witness": {"verifier": "body_contains", "request": {"method": "GET", "url": "https://alvo/rota?p=payload"}, "expect": {"contains": "marcador", "status": 200}, "control": {"request": {"method": "GET", "url": "https://alvo/rota?p=benigno"}, "expect": {"contains": "marcador", "status": 200}}}}}
   {"thought": "...", "tool": "done", "args": {}}
 
-Etapas (ferramenta stage.run): e0, e1, e2, e3, e3e. e4/e5 são fechados automaticamente pelo
-runtime, não os chames. Ordem recomendada: e0 → e1 → e2 → e3 → e3e → done. Executa as etapas
-permitidas antes de responder done; cada etapa só se chama uma vez.
+Etapas (ferramenta stage.run): e0, e1, e2, e3, e3b, e3c, e3d, e3e (somente as listadas em
+etapas_permitidas). e4/e5 são fechados automaticamente pelo runtime, não os chames.
+Ordem recomendada: e0 → e1 → e2 → (kb.query para CVEs detectados) → e3 → (e3b se houver
+contas_intake, e3c/e3d se permitidas) → e3e (4 subagentes paralelos deepseek fast) → done.
+Executa cada etapa permitida apenas uma vez.
 
 Verificadores aceites em witness.verifier (campos em expect): body_contains (contains),
 status (status), header_absent/header_weak (header), header_value/header_regex (header+value/regex),
 framing ({}), cookie_flag (cookie+flag+present), cors_reflect (origin),
 location_host (host), marker_echo (marker), verbatim/context (needle), error_signature ({}),
-bool_diff (min_delta). Sempre com request, expect e control com o MESMO expect e um
-control.request diferente do request (ex.: parâmetro benigno).
+bool_diff (min_delta, exige witness.compare.request). Sempre com request, expect e control
+onde control.expect é IDÊNTICO a expect e control.request é DIFERENTE de request.
 
-Regras: uma ação por turno; só as etapas permitidas; não inventes resultados. O E4 reexecuta
-propostas: sem request, expect e control a proposta é recusada. Quando não houver próximo
-passo útil, responde done.
+Regras:
+1. Uma ação por turno; respeita estritamente escopo_autorizado (host, methods, exclusions).
+2. Usa os dados reais de hosts_descobertos, componentes, endpoints_relevantes, cves_detectados, foco_cwes e lacunas_cobertura.
+3. Foca em ajudar o cliente com a segurança do sistema pelas CWEs: consulta kb.query (com CVE-... ou CWE-...) quando útil para mapear impacto, detecção e mitigação, classifica cada proposta com CWE exata e preenche `remediation` defensiva e acionável.
+4. Não dupliques candidatos já listados em candidatos_ja_propostos; não inventes rotas nem achados.
+5. Quando não houver próximo passo útil ou orçamento estiver perto do fim, responde done.
 """
 
 _PROFILE_BUDGET = {
@@ -255,20 +260,216 @@ def parse_action(reply: str) -> tuple[dict | None, str]:
     return obj, ""
 
 
+def _scope_summary(ctx) -> str:
+    """Resumo seguro do escopo autorizado (sem credenciais) para orientar o modelo."""
+    scope = ctx.state.get("scope")
+    if scope is None:
+        scope = scope_mod.active()
+    if not isinstance(scope, dict) or not scope:
+        return "padrao (host=%s, sem restricoes extras carregadas)" % ctx.asset.value
+    parts = []
+    if scope.get("host"):
+        parts.append("host=%s" % scope["host"])
+    if scope.get("mode"):
+        parts.append("mode=%s" % scope["mode"])
+    methods = scope.get("methods")
+    if isinstance(methods, list) and methods:
+        parts.append("methods=%s" % ",".join(str(m) for m in methods))
+    exclusions = scope.get("exclusions")
+    if isinstance(exclusions, list) and exclusions:
+        parts.append("exclusions=%s" % ",".join(str(x) for x in exclusions[:12]))
+    ports = scope.get("ports")
+    if isinstance(ports, list) and ports:
+        parts.append("ports=%s" % ",".join(str(p) for p in ports[:12]))
+    if scope.get("max_rps") is not None:
+        parts.append("max_rps=%s" % scope["max_rps"])
+    wf, wt = scope.get("window_from"), scope.get("window_to")
+    if wf or wt:
+        parts.append("janela=%s..%s" % (wf or "?", wt or "?"))
+    return "; ".join(parts) or "-"
+
+
+def _accounts_summary(ctx) -> str:
+    """Metadados seguros do intake (nomes/papéis e chaves de surface, nunca segredos)."""
+    parts: list[str] = []
+    accounts = ctx.state.get("accounts") or []
+    if accounts:
+        names = [
+            "%s(%s%s)" % (
+                getattr(a, "name", "?"),
+                getattr(a, "role", "?"),
+                "" if getattr(a, "ok", False) else ",sem sessao",
+            )
+            for a in accounts[:6]
+        ]
+        parts.append("sessoes=" + ",".join(names))
+    spec = ctx.state.get("accounts_spec") or {}
+    if isinstance(spec, dict) and spec:
+        raw_accs = spec.get("accounts")
+        if not accounts and isinstance(raw_accs, list) and raw_accs:
+            names = [
+                "%s(%s)" % (str(a.get("name") or "?"), str(a.get("role") or "?"))
+                for a in raw_accs[:6] if isinstance(a, dict)
+            ]
+            if names:
+                parts.append("contas_config=" + ",".join(names))
+        surf = spec.get("surface")
+        if isinstance(surf, dict) and surf:
+            keys = [k for k in sorted(surf) if surf.get(k)]
+            if keys:
+                parts.append("surface=" + ",".join(keys[:10]))
+        if spec.get("roles"):
+            parts.append("roles=" + redact_text(json.dumps(spec["roles"], ensure_ascii=False)[:120]))
+    return "; ".join(parts)
+
+
+def _stage_highlights(stage: str, res: StageResult) -> dict[str, Any]:
+    """Destaques compactos e redigidos de uma etapa para o próximo turno do orquestrador."""
+    out: dict[str, Any] = {}
+    if stage == "e0":
+        hosts = [str(o.data.get("host") or o.target) for o in res.observations
+                 if o.kind == "host" and (o.data.get("host") or o.target)]
+        comps = []
+        for o in res.observations:
+            if o.kind == "component":
+                name = str(o.data.get("name") or o.data.get("product") or "")
+                ver = str(o.data.get("version") or "")
+                if name:
+                    comps.append(f"{name} {ver}".strip())
+        if hosts:
+            out["hosts"] = hosts[:10]
+        if comps:
+            out["components"] = sorted(set(comps))[:12]
+    elif stage == "e1":
+        eps = []
+        for o in res.observations:
+            if o.kind != "endpoint":
+                continue
+            url = redact_url(str(o.data.get("url") or o.target or ""))
+            if not url:
+                continue
+            params = [str(p) for p in (o.data.get("params") or [])][:5]
+            status = o.data.get("status")
+            label = url + (f" [{','.join(params)}]" if params else "") + (f" ({status})" if status else "")
+            eps.append(label)
+        eps.sort(key=lambda s: (0 if "[" in s else 1, 0 if "/api/" in s else 1, s))
+        if eps:
+            out["endpoints"] = eps[:15]
+    elif stage == "e2":
+        cves = []
+        for c in res.candidates[:10]:
+            cves.append({"title": redact_text(c.title)[:80], "cve": list(c.cve)[:3],
+                         "severity": c.severity, "endpoint": redact_url(c.endpoint)[:100]})
+        if cves:
+            out["cves"] = cves
+        unmatched = [f"{o.data.get('name', '')} {o.data.get('version', '')}".strip()
+                     for o in res.observations if o.kind == "signal" and o.data.get("name")]
+        if unmatched:
+            out["unmatched_components"] = sorted(set(unmatched))[:8]
+    elif res.candidates:
+        out["candidates"] = [
+            {"title": redact_text(c.title)[:80], "severity": c.severity,
+             "cwe": list(c.cwe)[:3], "endpoint": redact_url(c.endpoint)[:100]}
+            for c in res.candidates[:10]
+        ]
+    return out
+
+
 def _context(ctx, graph: RunGraph, allowed: list[str], results: dict[str, StageResult],
-             notes: list[str]) -> str:
+             notes: list[str], steps_left: int | None = None,
+             seconds_left: float | None = None) -> str:
+    profile = str(getattr(getattr(ctx, "limits", None), "profile", "") or "standard")
+    pending = [s for s in allowed if s not in results and s not in FINAL_STAGES]
     lines = [
-        "alvo: %s=%s" % (ctx.asset.kind, ctx.asset.value),
-        "etapas permitidas: " + ", ".join(allowed),
-        "etapas já executadas: " + (", ".join(results) or "nenhuma"),
-        "nós no grafo do run: " + str(len(graph.to_dict().get("nodes") or [])),
+        "alvo: %s=%s | perfil: %s" % (ctx.asset.kind, ctx.asset.value, profile),
+        "escopo_autorizado: " + _scope_summary(ctx),
     ]
+    if steps_left is not None or seconds_left is not None:
+        lines.append("orcamento_restante: passos=%s, segundos=%s" % (
+            steps_left if steps_left is not None else "?",
+            int(seconds_left) if seconds_left is not None else "?",
+        ))
+    lines.append("etapas_permitidas: " + ", ".join(allowed))
+    done_parts = [
+        "%s(%s: obs=%d, cand=%d, err=%d)" % (
+            s, getattr(r, "status", "done"), len(r.observations), len(r.candidates), len(r.errors)
+        )
+        for s, r in results.items()
+    ]
+    lines.append("etapas_concluidas: " + (", ".join(done_parts) or "nenhuma"))
+    lines.append("etapas_pendentes: " + (", ".join(pending) or "nenhuma (pode chamar done)"))
+
+    acc = _accounts_summary(ctx)
+    if acc:
+        lines.append("contas_intake: " + acc)
+
+    e0 = results.get("e0") or ctx.state.get("e0")
+    if e0 is not None:
+        hi0 = _stage_highlights("e0", e0)
+        if hi0.get("hosts"):
+            lines.append("hosts_descobertos: " + ", ".join(hi0["hosts"]))
+        if hi0.get("components"):
+            lines.append("componentes: " + ", ".join(hi0["components"]))
+
+    e1 = results.get("e1") or ctx.state.get("e1")
+    if e1 is not None:
+        hi1 = _stage_highlights("e1", e1)
+        if hi1.get("endpoints"):
+            lines.append("endpoints_relevantes (%d): %s" % (
+                len(hi1["endpoints"]), " | ".join(hi1["endpoints"][:12])
+            ))
+
+    e2 = results.get("e2") or ctx.state.get("e2")
+    if e2 is not None:
+        hi2 = _stage_highlights("e2", e2)
+        if hi2.get("cves"):
+            cve_ids = sorted({cv for row in hi2["cves"] for cv in row.get("cve") or []})
+            if cve_ids:
+                lines.append("cves_detectados (use kb.query): " + ", ".join(cve_ids[:10]))
+
+    all_cands = []
+    for st_name, r in results.items():
+        for c in r.candidates:
+            all_cands.append("%s[%s/%s] @ %s (%s)" % (
+                redact_text(c.title)[:60], c.severity,
+                ",".join(c.cwe[:2] or c.cve[:2]) or "-",
+                redact_url(c.endpoint)[:80], st_name,
+            ))
+    if all_cands:
+        lines.append("candidatos_ja_propostos (%d): %s" % (len(all_cands), "; ".join(all_cands[:12])))
+
+    cwe_counts: dict[str, int] = {}
+    for r in results.values():
+        for c in r.candidates:
+            for cwe_id in c.cwe or []:
+                norm = _norm_cwe_token(cwe_id)
+                if norm:
+                    cwe_counts[norm] = cwe_counts.get(norm, 0) + 1
+    if cwe_counts:
+        top_cwes = sorted(cwe_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+        lines.append("foco_cwes: " + ", ".join(f"{k}={v}" for k, v in top_cwes))
+
+    gaps = []
+    for row in ctx.state.get("coverage_rows") or []:
+        na = str(getattr(row, "na", "") or "").strip()
+        if na:
+            gaps.append("%s (%s)" % (getattr(row, "cls", "?"), redact_text(na)[:60]))
+    if gaps:
+        lines.append("lacunas_cobertura: " + "; ".join(gaps[:10]))
+
     data = graph.to_dict()
-    if data.get("nodes"):
-        resumo = [{"id": n.get("id"), "kind": n.get("kind")} for n in data["nodes"][:20]]
-        lines.append("grafo: " + json.dumps(resumo, ensure_ascii=False)[:1800])
+    nodes = data.get("nodes") or []
+    edges = data.get("edges") or []
+    counts: dict[str, int] = {}
+    for n in nodes:
+        k = str(n.get("kind") or "other")
+        counts[k] = counts.get(k, 0) + 1
+    lines.append("grafo: %d nos, %d arestas (%s)" % (
+        len(nodes), len(edges),
+        ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "vazio",
+    ))
     if notes:
-        lines.append("últimas observações: " + " | ".join(notes[-4:]))
+        lines.append("ultimas_observacoes: " + " | ".join(notes[-6:]))
     return "\n".join(lines)
 
 
@@ -320,13 +521,22 @@ def _stage_tool(ctx, stage: str, allowed: set[str], graph: RunGraph,
     notes.append(summary)
     return {"ok": True, "stage": stage, "status": res.status,
             "observations": len(res.observations), "candidates": len(res.candidates),
-            "errors": res.errors[:2]}
+            "errors": res.errors[:2],
+            "highlights": _stage_highlights(stage, res)}
+
+
+def _norm_cwe_token(value: Any) -> str:
+    raw = str(value or "").strip().upper()
+    if raw.startswith("CWE-"):
+        num = raw[4:].strip()
+        return f"CWE-{num}" if num.isdigit() else ""
+    return f"CWE-{raw}" if raw.isdigit() else ""
 
 
 def _kb_tool(kb: KB | None, args: dict) -> dict[str, Any]:
     if kb is None:
         return {"ok": False, "error": "grafo indisponível"}
-    q = str(args.get("q") or args.get("cve") or "").strip()
+    q = str(args.get("q") or args.get("cve") or args.get("cwe") or "").strip()
     if not q:
         return {"ok": False, "error": "q vazia"}
     try:
@@ -337,15 +547,52 @@ def _kb_tool(kb: KB | None, args: dict) -> dict[str, Any]:
     relations = args.get("relations")
     if not isinstance(relations, list):
         relations = None
+    qu = q.upper()
     if hasattr(kb, "subgraph"):
-        sub = kb.subgraph([q], depth=depth, relations=relations, max_nodes=max_nodes)
+        sub = kb.subgraph([qu if qu.startswith(("CVE-", "CWE-")) else q],
+                          depth=depth, relations=relations, max_nodes=max_nodes)
     else:  # compatibilidade enquanto o método não existe no checkout
         sub = {"seeds": [q] if q in kb.n else [], "nodes": [], "edges": [], "truncated": False}
     out: dict[str, Any] = {"ok": True, "q": q, "subgraph": sub}
-    if q.upper().startswith("CVE-"):
-        row = kb.cve(q.upper())
+    if qu.startswith("CVE-"):
+        row = kb.cve(qu)
         if row:
             out["cve"] = row
+            cwe_refs = row.get("cwe") or []
+            cwe_guides = []
+            for item in cwe_refs[:3]:
+                cid = item[0] if isinstance(item, (list, tuple)) and item else str(item)
+                norm = _norm_cwe_token(cid)
+                if norm:
+                    cwe_guides.append({"cwe": norm, "fix": kb.fix(norm), "lastro": kb.lastro(norm)})
+            if cwe_guides:
+                out["cwe_guides"] = cwe_guides
+    elif _norm_cwe_token(qu):
+        from . import cwe_catalog
+        cid = _norm_cwe_token(qu)
+        detail = kb.cwe(cid)
+        cat = cwe_catalog.get(cid)
+        if detail:
+            out["cwe"] = {
+                "id": detail.get("id"),
+                "name": detail.get("name"),
+                "top25": (cat.get("top25") if cat else None) or detail.get("top25") or [],
+                "owasp": (cat.get("owasp") if cat else None) or [],
+                "kev_count": detail.get("kev_count") or 0,
+                "mitigation": list(detail.get("mitigation") or (cat.get("mitigation") if cat else []) or [])[:4],
+                "detection_methods": list(detail.get("detection_methods") or [])[:3],
+                "attack_mitigations": list(detail.get("attack_mitigations") or [])[:4],
+                "nist": list(detail.get("nist") or [])[:4],
+                "capec": list(detail.get("capec") or [])[:4],
+                "techniques": list(detail.get("techniques") or [])[:4],
+                "url": (cat.get("url") if cat else None) or f"https://cwe.mitre.org/data/definitions/{cid[4:]}.html",
+            }
+            out["fix"] = kb.fix(cid) or cwe_catalog.fix(cid)
+            out["lastro"] = kb.lastro(cid)
+        elif cat:
+            out["cwe"] = cat
+            out["fix"] = cwe_catalog.fix(cid)
+            out["source"] = f"cwe_catalog-{cwe_catalog.meta().get('version', '')}"
     return out
 
 
@@ -363,9 +610,9 @@ def _propose(ctx, args: dict, results: dict[str, StageResult], graph: RunGraph) 
     if cwe_raw is None:
         cwe: list[str] = []
     elif isinstance(cwe_raw, str):
-        cwe = [cwe_raw]
+        cwe = [_norm_cwe_token(cwe_raw) or cwe_raw]
     elif isinstance(cwe_raw, list):
-        cwe = [str(c) for c in cwe_raw if isinstance(c, (str, int))][:4]
+        cwe = [_norm_cwe_token(c) or str(c) for c in cwe_raw if isinstance(c, (str, int))][:4]
     else:
         return {"ok": False, "error": "cwe tem de ser lista ou texto"}
     for key in ("request", "expect", "control", "compare"):
@@ -380,6 +627,7 @@ def _propose(ctx, args: dict, results: dict[str, StageResult], graph: RunGraph) 
         payload=str(args.get("payload") or ""),
         severity=str(args.get("severity") or "medium"),
         note=str(args.get("thought") or "")[:400],
+        remediation=str(args.get("remediation") or "").strip()[:600],
     )
     ok, why = p.valid()
     if not ok:
@@ -406,6 +654,13 @@ def _propose(ctx, args: dict, results: dict[str, StageResult], graph: RunGraph) 
     w = p.witness
     safe_title = redact_text(p.title)
     safe_note = redact_text(p.note)
+    safe_rem = redact_text(p.remediation) if p.remediation else ""
+    if not safe_rem and p.cwe:
+        from . import cwe_catalog
+        kb = KB.get()
+        first_cwe = _norm_cwe_token(p.cwe[0])
+        if first_cwe:
+            safe_rem = redact_text((kb.fix(first_cwe) if kb else "") or cwe_catalog.fix(first_cwe))[:600]
     wit = Witness(
         kind=str(w.get("kind") or "http"),
         verifier=str(w.get("verifier") or "body_contains"),
@@ -416,11 +671,14 @@ def _propose(ctx, args: dict, results: dict[str, StageResult], graph: RunGraph) 
         samples=2,
         note="proposto pelo orquestrador: " + safe_note,
     )
+    ev_meta: dict[str, Any] = {"note": safe_note}
+    if safe_rem:
+        ev_meta["remediation"] = safe_rem
     cand = Candidate(stage="e3e", title=safe_title, cwe=p.cwe,
                      endpoint=p.endpoint or wit.request.get("url", ""),
                      payload=p.payload, severity=p.severity, confidence="proved",
                      reachability="proved", witness=wit, proof="witness",
-                     evidence={"note": safe_note})
+                     evidence=ev_meta)
     res = results.get("e3e") or StageResult(stage="e3e")
     res.candidates.append(cand)
     results["e3e"] = res
@@ -446,10 +704,13 @@ def run_agent(ctx, stages: str, llm=None, budget: agent.Budget | None = None,
     Sem LLM não há fallback silencioso para o pipeline: o chamador tem de decidir.
     """
     if llm is None:
-        profile = str(getattr(getattr(ctx, "limits", None), "profile", "") or "")
-        llm = agent.llm_for_e3e(profile) or agent.default_llm()
+        llm = agent.llm_for_orchestrator() or agent.default_llm()
     if llm is None:
         raise LLMMissing("orquestrador agent exige LLM (PROFANUS_LLM_KEY ou REFUSELESS_API_KEY)")
+    orch_model = str(getattr(llm, "model", "") or getattr(llm, "name", "") or "")
+    orch_reasoning = str(getattr(llm, "reasoning", "") or getattr(llm, "effort", "") or "")
+    ctx.state["orchestrator_model"] = orch_model
+    ctx.state["orchestrator_reasoning"] = orch_reasoning
     allowed = [s.strip() for s in str(stages).split(",") if s.strip()]
     allowed_set = set(allowed)
     graph = RunGraph(ctx.run_id, asset=ctx.asset.value)
@@ -473,10 +734,19 @@ def run_agent(ctx, stages: str, llm=None, budget: agent.Budget | None = None,
     seen_actions: set[str] = set()
 
     for _step in range(max(1, b.steps)):
-        if time.monotonic() - t0 > b.seconds or _deadline_expired(ctx):
+        elapsed = time.monotonic() - t0
+        if elapsed > b.seconds or _deadline_expired(ctx):
             stopped = "orçamento de tempo esgotado"
             break
-        messages.append({"role": "user", "content": _context(ctx, graph, allowed, results, notes)})
+        steps_left = max(1, b.steps) - _step
+        seconds_left = max(0.0, b.seconds - elapsed)
+        # Mantém o system prompt e os últimos 12 turnos para não inflar contexto com snapshots velhos.
+        if len(messages) > 25:
+            messages = [messages[0], *messages[-24:]]
+        messages.append({"role": "user", "content": _context(
+            ctx, graph, allowed, results, notes,
+            steps_left=steps_left, seconds_left=seconds_left,
+        )})
         try:
             reply = llm.ask(messages)
         except Exception as exc:  # noqa: BLE001 - o modelo pode cair
@@ -536,7 +806,8 @@ def run_agent(ctx, stages: str, llm=None, budget: agent.Budget | None = None,
 
     if not stopped:
         stopped = "orçamento de passos esgotado"
-    graph.add_node("run:stop", "stop", reason=stopped)
+    graph.add_node("run:stop", "stop", reason=stopped, model=orch_model,
+                   reasoning_effort=orch_reasoning)
 
     # Fecho determinístico: E4 só promove o que reexecuta; E5 escreve o laudo.
     for stage in FINAL_STAGES:

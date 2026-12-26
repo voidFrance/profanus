@@ -604,6 +604,10 @@ function pipeLines(stream, onLine) {
  * Corre o motor. Devolve uma promessa que nunca rejeita: erros de spawn/exit/timeout
  * vêm no resultado para o chamador decidir o estado do run.
  */
+const ORCHESTRATOR_MODEL = 'glm-5.3-flash-abliterated';
+const ORCHESTRATOR_REASONING = 'max';
+const SUBAGENT_MODEL = 'deepseek-v4.1-flash-abliterated-fast';
+
 function reasoningForProfile(profile) {
   const norm = String(profile || '').trim().toLowerCase();
   if (norm === 'deep') return 'high';
@@ -626,14 +630,21 @@ function startEngine({ config, args, profile, rlog }) {
     SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK ?? '',
   };
   if (process.env.LC_ALL) childEnv.LC_ALL = process.env.LC_ALL;
-  // O explorador (e3e) precisa da chave. Não herda DATABASE_URL nem HMAC, e o
-  // id do modelo fica fixo no fast abliterado; o effort escala pelo perfil.
+  // O orquestrador usa GLM 5.3 Flash abliterated (effort=max) e os subagentes (e3e)
+  // usam DeepSeek V4.1 Flash abliterated fast com effort escalando pelo perfil.
+  // Não herda DATABASE_URL nem HMAC.
   const llmKey = process.env.PROFANUS_LLM_KEY || process.env.REFUSELESS_API_KEY || '';
   if (llmKey) {
+    const subagentReasoning = reasoningForProfile(profile);
     childEnv.PROFANUS_LLM_KEY = llmKey;
     childEnv.PROFANUS_LLM_URL = process.env.PROFANUS_LLM_URL || 'https://api.refuseless.com/v1/chat/completions';
-    childEnv.PROFANUS_LLM_MODEL = 'deepseek-v4.1-flash-abliterated-fast';
-    childEnv.PROFANUS_LLM_REASONING = reasoningForProfile(profile);
+    childEnv.PROFANUS_ORCHESTRATOR_MODEL = ORCHESTRATOR_MODEL;
+    childEnv.PROFANUS_ORCHESTRATOR_REASONING = ORCHESTRATOR_REASONING;
+    childEnv.PROFANUS_SUBAGENT_MODEL = SUBAGENT_MODEL;
+    childEnv.PROFANUS_SUBAGENT_REASONING = subagentReasoning;
+    // Compatibilidade com os campos legados do explorador (e3e).
+    childEnv.PROFANUS_LLM_MODEL = SUBAGENT_MODEL;
+    childEnv.PROFANUS_LLM_REASONING = subagentReasoning;
   }
 
   let child;

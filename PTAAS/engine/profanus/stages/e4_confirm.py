@@ -41,6 +41,9 @@ def _to_finding(c: Candidate) -> Finding:
     data = {f: getattr(c, f) for f in SHARE}
     f = Finding(**data, remediation="", references=[],
                 instances=[c.endpoint] if c.endpoint else [])
+    rem = (c.evidence or {}).get("remediation")
+    if isinstance(rem, str) and rem.strip():
+        f.remediation = rem.strip()[:600]
     fixed = (c.evidence or {}).get("fixed_version")
     if fixed:
         f.fixed_version = str(fixed)

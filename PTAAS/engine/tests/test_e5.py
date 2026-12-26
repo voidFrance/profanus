@@ -94,7 +94,35 @@ class E5Tests(unittest.TestCase):
         self.assertIn("**Impacto:** confirmado no alvo", md)
         self.assertIn("**Correção:**", md)
         self.assertIn("https://cwe.mitre.org/data/definitions/79.html", md)
+        self.assertIn("## Plano de correção por CWE", md)
+        self.assertIn("| CWE-79 | 1 | medium |", md)
         self.assertIn("## Cobertura", md)
+
+    def test_remediation_especifica_tem_prioridade_no_plano_cwe(self) -> None:
+        f = _finding()
+        f.cwe = ["CWE-639"]
+        f.remediation = "Checar tenant_id da sessão em GET /api/orders/:id."
+        self.ctx.state["e5_findings"] = [f]
+        e5_report.run(self.ctx)
+        md = _read(self.tmp)
+        self.assertIn("## Plano de correção por CWE", md)
+        self.assertIn("| CWE-639 | 1 | medium | Checar tenant_id da sessão em GET /api/orders/:id.", md)
+        self.assertIn("https://cwe.mitre.org/data/definitions/639.html", md)
+
+    def test_catalogo_cwe_5_1_completo_e_top25_2026(self) -> None:
+        from profanus import cwe_catalog
+        meta = cwe_catalog.meta()
+        self.assertEqual(meta["version"], "5.1")
+        self.assertEqual(meta["total"], 985)
+        self.assertEqual(len(meta["top25_2026"]), 25)
+        for cid in meta["top25_2026"]:
+            self.assertIn(cid, e5_report.REMEDIATION)
+        c1478 = cwe_catalog.get("cwe-1478")
+        self.assertIsNotNone(c1478)
+        assert c1478 is not None
+        self.assertEqual(c1478["name"], "Persistence of Data with Incorrect Type")
+        self.assertTrue(cwe_catalog.fix("CWE-1478"))
+        self.assertIn("CWE-1478", e5_report.REMEDIATION)
 
     def test_evidence_path_relative_and_sha256_recomputed(self) -> None:
         evidence_dir = os.path.join(self.tmp, "ev")

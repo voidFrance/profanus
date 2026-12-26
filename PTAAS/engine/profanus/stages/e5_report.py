@@ -22,14 +22,57 @@ RANK = {name: idx for idx, name in enumerate(SEVERITIES)}
 
 LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 REMEDIATION = {
+    "CWE-20": "Validar entradas no servidor por allowlist estrita de tipo, formato, faixa e tamanho.",
+    "CWE-22": "Normalizar e validar caminhos com allowlist de diretório base; bloquear '..' e symlinks fora da raiz.",
+    "CWE-77": "Evitar montar comandos com entrada do usuário; usar APIs nativas ou allowlist estrita de argumentos.",
+    "CWE-78": "Evitar shell=True; usar argumentos parametrizados e allowlist estrita de comandos/valores.",
     "CWE-79": "Codificar a saída no contexto (HTML/atributo/JS) e aplicar CSP sem 'unsafe-inline'.",
     "CWE-89": "Consultas parametrizadas; nunca concatenar entrada em SQL.",
-    "CWE-1021": "Enviar X-Frame-Options: DENY (ou CSP frame-ancestors 'none').",
-    "CWE-693": "CSP explícita e headers de proteção ativos por omissão.",
+    "CWE-93": "Remover/rejeitar CR e LF (\\r, \\n) em valores escritos em headers HTTP.",
+    "CWE-94": "Nunca avaliar entrada do usuário como código (eval/exec/new Function); isolar e usar allowlist.",
+    "CWE-98": "Nunca passar entrada do usuário para include/require; mapear chaves fixas para arquivos permitidos.",
+    "CWE-121": "Usar funções com checagem de limite e compilação com proteções de stack (canary/ASLR/DEP).",
+    "CWE-122": "Validar tamanhos de alocação/cópia no heap e preferir linguagens ou containers memory-safe.",
+    "CWE-125": "Validar índices e limites antes de ler buffers ou arrays.",
+    "CWE-200": "Remover Server/X-Powered-By ou reduzir à versão major e evitar vazamento de dados internos.",
+    "CWE-204": "Uniformizar mensagens, status e tempo de resposta em login, cadastro e recuperação de senha.",
+    "CWE-215": "Desativar rotas/flags de debug e stack traces em produção.",
+    "CWE-269": "Aplicar princípio do menor privilégio e validar papel no servidor em cada operação.",
+    "CWE-284": "Negar por omissão e impor controle de acesso no servidor em toda rota e recurso.",
+    "CWE-285": "Validar autorização no servidor para cada ação, não apenas na interface.",
+    "CWE-287": "Exigir autenticação forte no servidor, validar sessão/assinatura e rotacionar tokens.",
+    "CWE-288": "Centralizar a autenticação e bloquear caminhos/endpoints alternativos que contornem o login.",
+    "CWE-306": "Exigir autenticação no servidor em toda funcionalidade crítica antes de executar qualquer lógica.",
+    "CWE-307": "Aplicar rate limit, backoff e bloqueio progressivo por conta e IP em autenticação.",
+    "CWE-319": "HSTS: max-age >= 15552000; includeSubDomains e redirecionar HTTP para HTTPS.",
+    "CWE-347": "Verificar assinatura criptográfica com algoritmo explícito (rejeitar alg=none e chaves ambíguas).",
+    "CWE-352": "Exigir token anti-CSRF e cookies SameSite=Lax/Strict em ações que mudam estado.",
+    "CWE-362": "Usar transações atômicas, locks ou chaves de idempotência em operações concorrentes.",
+    "CWE-416": "Invalidar referências após liberação e adotar RAII/ownership/linguagens memory-safe.",
+    "CWE-425": "Exigir autorização no backend em rotas internas/diretas; não confiar em obscuridade.",
+    "CWE-434": "Validar tipo real (conteúdo/extensão por allowlist), renomear arquivo e servir fora do webroot.",
+    "CWE-436": "Enviar X-Content-Type-Options: nosniff e Content-Type explícito.",
+    "CWE-502": "Evitar desserialização insegura de dados não confiáveis; usar JSON/schemas estritos com allowlist.",
+    "CWE-538": "Bloquear acesso público a /.env, /.git, backups e arquivos de configuração.",
+    "CWE-548": "Desativar directory listing no servidor web/reverse proxy.",
+    "CWE-601": "Validar redirecionamentos com allowlist de hosts/rotas relativas.",
     "CWE-614": "Cookie com Secure, HttpOnly e SameSite=Lax ou Strict.",
-    "CWE-319": "HSTS: max-age >= 15552000; includeSubDomains.",
+    "CWE-639": "Verificar no servidor se o usuário autenticado é dono do objeto/tenant antes de retornar ou alterar.",
+    "CWE-640": "Usar tokens de reset aleatórios, de uso único, expiração curta e validar Host contra allowlist.",
+    "CWE-693": "CSP explícita e headers de proteção ativos por omissão.",
+    "CWE-787": "Checar limites antes de escrever em buffers e ativar sanitizers/proteções de memória.",
+    "CWE-840": "Validar invariantes de negócio e estado da máquina no servidor em cada transição.",
+    "CWE-841": "Impor ordem obrigatória de etapas no servidor (nunca confiar apenas no fluxo do cliente).",
+    "CWE-862": "Impor checagem de autorização no servidor em cada endpoint/ação antes do acesso ao recurso.",
+    "CWE-863": "Revalidar permissões e escopo do usuário no servidor em cada endpoint e método.",
+    "CWE-915": "Usar allowlist explícita de campos aceitos (DTO/schema) em vez de bind direto de payload.",
+    "CWE-918": "Validar URLs de saída com allowlist de hosts/esquemas e bloquear IPs privados/metadata.",
     "CWE-942": "CORS com origem explícita; '*' nunca com credenciais.",
-    "CWE-200": "Remover Server/X-Powered-By ou reduzir à versão major.",
+    "CWE-1004": "Marcar cookies de sessão e autenticação com a flag HttpOnly.",
+    "CWE-1021": "Enviar X-Frame-Options: DENY (ou CSP frame-ancestors 'none').",
+    "CWE-1275": "Definir SameSite=Lax ou Strict nos cookies de sessão.",
+    "CWE-1336": "Nunca renderizar entrada do usuário como template; usar placeholders/auto-escape.",
+    "CWE-1478": "Validar e impor schema/tipo estrito antes de persistir dados no banco ou storage.",
 }
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -318,10 +361,16 @@ def _impact(f: Finding) -> str:
 
 
 def _remediation(f: Finding) -> str:
+    from .. import cwe_catalog
     cwe = f.cwe[0] if f.cwe else ""
     kb = KB.get()
-    text = (f.remediation or REMEDIATION.get(cwe, "")
-            or (kb.fix(cwe) if kb and cwe else "") or "Ver a referência do CWE")
+    text = (
+        f.remediation
+        or REMEDIATION.get(cwe, "")
+        or (kb.fix(cwe) if kb and cwe else "")
+        or (cwe_catalog.fix(cwe) if cwe else "")
+        or "Ver a referência do CWE"
+    )
     if f.cwe and f.cwe[0].startswith("CWE-"):
         text += " — https://cwe.mitre.org/data/definitions/" + f.cwe[0].split("-")[1] + ".html"
     return text
@@ -496,6 +545,29 @@ def _metrics_dict(ctx: Context, findings: list[Finding]) -> dict[str, Any]:
     }
 
 
+def _cwe_summary(findings: list[Finding]) -> str:
+    """Agrupa achados confirmados por CWE para priorizar correções de segurança."""
+    if not findings:
+        return ""
+    grouped: dict[str, list[Finding]] = {}
+    for f in findings:
+        cwe = f.cwe[0] if f.cwe else "sem-CWE"
+        grouped.setdefault(cwe, []).append(f)
+    ordered = sorted(
+        grouped.items(),
+        key=lambda kv: (min(RANK.get(x.severity, 9) for x in kv[1]), -len(kv[1]), kv[0]),
+    )
+    rows = [
+        "| CWE | qtd | maior severidade | correção prioritária |",
+        "|---|---:|---|---|",
+    ]
+    for cwe, items in ordered:
+        top = _sorted(items)[0]
+        fix = _remediation(top)
+        rows.append(f"| {cwe} | {len(items)} | {top.severity} | {_one_line(fix)} |")
+    return "\n".join(rows) + "\n"
+
+
 def _metrics(ctx: Context, findings: list[Finding]) -> str:
     m = _metrics_dict(ctx, findings)
     sev = "/".join(str(m["por_severidade"][s]) for s in SEVERITIES)
@@ -536,6 +608,11 @@ def run(ctx: Context) -> StageResult:
         _summary(ctx, findings), "",
         "## Métricas", "",
         _metrics(ctx, findings), "",
+    ]
+    cwe_table = _cwe_summary(findings)
+    if cwe_table:
+        md += ["## Plano de correção por CWE", "", cwe_table, ""]
+    md += [
         "## Achados", "",
     ]
     md += ([_finding_md(ctx, f) for f in findings] or ["Nenhum achado confirmado neste run.", ""])

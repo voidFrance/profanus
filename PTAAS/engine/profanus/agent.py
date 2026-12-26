@@ -58,6 +58,7 @@ class Proposal:
     payload: str = ""
     severity: str = "medium"
     note: str = ""
+    remediation: str = ""
 
     def valid(self) -> tuple[bool, str]:
         """Sem pedido, sem o que verificar e sem controlo, nao e uma proposta — e uma frase."""
@@ -128,6 +129,8 @@ AGENT_VERIFIERS = frozenset({
     "bool_diff",
 })
 FAST_MODEL = "deepseek-v4.1-flash-abliterated-fast"
+ORCHESTRATOR_MODEL = "glm-5.3-flash-abliterated"
+ORCHESTRATOR_REASONING = "max"
 FAST_URL = "https://api.refuseless.com/v1/chat/completions"
 
 # --- o protocolo -----------------------------------------------------------
@@ -364,19 +367,50 @@ _PROFILE_EFFORT = {
 
 
 def reasoning_for_profile(profile: str = "") -> str:
-    """Resolve reasoning_effort do Refuseless: env explícita ou low por padrão."""
-    env_val = (os.environ.get("PROFANUS_LLM_REASONING") or "").strip().lower()
+    """Resolve reasoning_effort dos subagentes no Refuseless: env explícita ou low por padrão."""
+    env_val = (
+        os.environ.get("PROFANUS_SUBAGENT_REASONING")
+        or os.environ.get("PROFANUS_LLM_REASONING")
+        or ""
+    ).strip().lower()
     if env_val in _REASONING_EFFORTS:
         return env_val
     return "low"
 
 
+def orchestrator_reasoning() -> str:
+    """Resolve reasoning_effort do orquestrador: env explícita ou max por padrão."""
+    env_val = (os.environ.get("PROFANUS_ORCHESTRATOR_REASONING") or "").strip().lower()
+    if env_val in _REASONING_EFFORTS:
+        return env_val
+    return ORCHESTRATOR_REASONING
+
+
+def llm_for_orchestrator() -> LLM | None:
+    """O orquestrador de produção (GLM 5.3 Flash abliterated, effort max por padrão).
+
+    A chave vem de PROFANUS_LLM_KEY ou REFUSELESS_API_KEY. Não procura nodecode e
+    mantém o modelo fixo em ORCHESTRATOR_MODEL.
+    """
+    key = os.environ.get("PROFANUS_LLM_KEY") or os.environ.get("REFUSELESS_API_KEY") or ""
+    if not key:
+        return None
+    url = os.environ.get("PROFANUS_LLM_URL") or FAST_URL
+    return OpenAIChat(
+        url=url,
+        key=key,
+        model=ORCHESTRATOR_MODEL,
+        timeout=180,
+        reasoning=orchestrator_reasoning(),
+    )
+
+
 def llm_for_e3e(profile: str = "") -> LLM | None:
-    """O explorador de produção. Não procura nodecode e não troca de modelo.
+    """Os subagentes exploradores (e3e). Não procura nodecode e não troca de modelo.
 
     A chave vem de PROFANUS_LLM_KEY ou REFUSELESS_API_KEY. O id fica fixo no
-    fast abliterado; reasoning_effort escala por perfil (avulso/quick=low,
-    standard=medium, deep=high).
+    deepseek-v4.1-flash-abliterated-fast; reasoning_effort escala por perfil
+    (avulso/quick=low, standard=medium, deep=high).
     """
     key = os.environ.get("PROFANUS_LLM_KEY") or os.environ.get("REFUSELESS_API_KEY") or ""
     if not key:
@@ -391,7 +425,7 @@ SYSTEM = """Es um agente de verificacao tecnica de seguranca. Cada resposta e UM
 
   {"thought": "...", "tool": "http",    "args": {"method": "GET", "url": "...", "headers": {}, "body": ""}}
   {"thought": "...", "tool": "browser", "args": {"url": "..."}}
-  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-..."], "payload": "...", "severity": "high", "witness": {"verifier": "body_contains", "request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}, "control": {"request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}}}}}
+  {"thought": "...", "tool": "propose", "args": {"title": "...", "endpoint": "...", "cwe": ["CWE-79"], "payload": "...", "severity": "high", "remediation": "Correcao concreta para o cliente", "witness": {"verifier": "body_contains", "request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}, "control": {"request": {"method": "GET", "url": "...", "headers": {}, "body": ""}, "expect": {"contains": "...", "status": 200}}}}}
   {"thought": "...", "tool": "done",    "args": {}}
 
 Verificadores aceites em witness.verifier (e campos obrigatorios em expect):
@@ -409,11 +443,13 @@ Verificadores aceites em witness.verifier (e campos obrigatorios em expect):
 - bool_diff: {"min_delta": 20} (exige tambem witness.compare.request)
 
 Regras:
-1. Uma accao por turno. Use primeiro as rotas reais fornecidas em url_base_ativa, rotas_api_reais e rotas_paginas_reais.
-2. O transporte HTTP NAO segue redirects automaticamente: se receber 301/302/307/308, leia o header `location` e faca o GET para a URL indicada (se estiver no host permitido).
-3. Cada proposta exige `control.request` DIFERENTE de `request`, com o MESMO `expect` que deve FALHAR no controle.
-4. Nunca invente rotas ou achados: baseie cada proposta nos status, headers, cookies e corpos reais recebidos.
-5. Quando terminar de verificar os caminhos promissores, responda com "done"."""
+1. Uma accao por turno. Use primeiro as rotas reais fornecidas em url_base_ativa, rotas_api_reais, rotas_paginas_reais e endpoints.
+2. Respeite estritamente escopo_autorizado (hosts_permitidos, methods, exclusions) e ignore assets estaticos (/_next/image, .css, imagens).
+3. O transporte HTTP NAO segue redirects automaticamente: se receber 301/302/307/308, leia o header `location` e faca o GET para a URL indicada (se estiver no host permitido).
+4. Cada proposta exige `control.request` DIFERENTE de `request`, com `control.expect` IDENTICO a `expect` (que deve FALHAR no controle).
+5. Priorize cves_e_sinais_e2, nao_testado e surface.*; nao repita itens listados em ja_achado e nunca invente rotas ou achados.
+6. Em cada proposta, classifique com o ID CWE exato (ex.: CWE-79, CWE-89, CWE-284, CWE-639, CWE-863, CWE-352, CWE-601, CWE-918, CWE-942, CWE-1021, CWE-614, CWE-1004, CWE-1275, CWE-319, CWE-693, CWE-200) e preencha `remediation` com a correcao defensiva especifica para ajudar o cliente.
+7. Quando terminar de verificar os caminhos promissores, responda com "done"."""
 
 
 def system_prompt(has_browser: bool = True) -> str:
@@ -469,15 +505,38 @@ def parse_action(reply: str) -> tuple[dict | None, str]:
     return found_obj, ""
 
 
+def _norm_cwe_id(value: Any) -> str:
+    raw = str(value or "").strip().upper()
+    if raw.startswith("CWE-"):
+        num = raw[4:].strip()
+        return f"CWE-{num}" if num.isdigit() else ""
+    return f"CWE-{raw}" if raw.isdigit() else ""
+
+
 def _proposal_from(args: dict) -> tuple[Proposal | None, str]:
     sev = str(args.get("severity") or "medium").lower()
+    raw_cwe = args.get("cwe")
+    if isinstance(raw_cwe, (str, int)):
+        cwe_items = [raw_cwe]
+    elif isinstance(raw_cwe, list):
+        cwe_items = raw_cwe
+    else:
+        cwe_items = []
+    cwes: list[str] = []
+    for item in cwe_items:
+        norm = _norm_cwe_id(item)
+        if norm and norm not in cwes:
+            cwes.append(norm)
+        if len(cwes) >= 4:
+            break
     p = Proposal(title=str(args.get("title") or ""),
                  endpoint=str(args.get("endpoint") or ""),
                  witness=args.get("witness") if isinstance(args.get("witness"), dict) else {},
-                 cwe=[str(c) for c in (args.get("cwe") or []) if isinstance(c, str)][:4],
+                 cwe=cwes,
                  payload=str(args.get("payload") or ""),
                  severity=sev if sev in SEVERITIES else "medium",
-                 note=str(args.get("thought") or args.get("note") or "")[:400])
+                 note=str(args.get("thought") or args.get("note") or "")[:400],
+                 remediation=str(args.get("remediation") or "").strip()[:600])
     ok, why = p.valid()
     return (p if ok else None), why
 

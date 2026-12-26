@@ -285,6 +285,142 @@ class OrchestratorTests(unittest.TestCase):
         node = next(n for n in graph.to_dict()["nodes"] if n.get("kind") == "candidate")
         self.assertNotIn("SEGREDO123", node["title"])
 
+    def test_run_agent_seleciona_llm_for_orchestrator(self) -> None:
+        fake = agent.ScriptedLLM([act("done", {"reason": "ok"})])
+        fake.model = "glm-5.3-flash-abliterated"
+        fake.reasoning = "max"
+        with mock.patch.object(agent, "llm_for_orchestrator", return_value=fake) as m_orch, \
+                mock.patch.object(agent, "llm_for_e3e") as m_sub:
+            res = cli.run(Asset(kind="domain", value="exemplo.pt"), "e0,e4,e5",
+                          self.tmp, remote="fixtures", orchestrator="agent")
+        m_orch.assert_called_once()
+        m_sub.assert_not_called()
+        self.assertIn("e4", res.stages)
+        self.assertIn("e5", res.stages)
+        with open(os.path.join(self.tmp, "run-graph.json"), encoding="utf-8") as fh:
+            graph = json.load(fh)
+        stop = next(n for n in graph["nodes"] if n.get("kind") == "stop")
+        self.assertEqual(stop.get("model"), "glm-5.3-flash-abliterated")
+        self.assertEqual(stop.get("reasoning_effort"), "max")
+
+    def test_contexto_do_orquestrador_inclui_escopo_sinais_e_redige_segredos(self) -> None:
+        from profanus.contract import CoverageRow, Observation
+        from profanus.orchestrator import _context, _stage_highlights
+        ctx = Context(run_id="t", asset=Asset(kind="domain", value="alvo.test"),
+                      workdir=self.tmp, limits=Limits(profile="deep"))
+        ctx.state["scope"] = {
+            "host": "alvo.test",
+            "mode": "active",
+            "methods": ["GET", "POST"],
+            "exclusions": ["/logout", "/billing"],
+            "max_rps": 5,
+        }
+        ctx.state["accounts_spec"] = {
+            "accounts": [{"name": "alice", "role": "user", "password": "SUPER_SECRET_PASSWORD"}],
+            "surface": {"idor": ["/api/orders/1"], "admin": ["/admin"]},
+        }
+        ctx.state["coverage_rows"] = [CoverageRow(cls="race", applicable=1, tested=0, failed=0, na="sem rota")]
+        e0 = StageResult(stage="e0", observations=[
+            Observation(stage="e0", tool="httpx", target="app.alvo.test", kind="host", data={"host": "app.alvo.test"}),
+            Observation(stage="e0", tool="httpx", target="app.alvo.test", kind="component", data={"name": "nginx", "version": "1.20"}),
+        ])
+        e1 = StageResult(stage="e1", observations=[
+            Observation(stage="e1", tool="katana", target="https://alvo.test/api/user?token=SEGREDO",
+                        kind="endpoint", data={"url": "https://alvo.test/api/user?token=SEGREDO", "params": ["id"], "status": 200}),
+        ])
+        e2 = StageResult(stage="e2", candidates=[
+            Candidate(stage="e2", title="Nginx issue", cve=["CVE-2021-23017"], severity="high", endpoint="https://alvo.test"),
+        ])
+        results = {"e0": e0, "e1": e1, "e2": e2}
+        text = _context(ctx, RunGraph("t", asset="alvo.test"),
+                        ["e0", "e1", "e2", "e3", "e3e", "e4", "e5"],
+                        results, ["e2: 0 obs, 1 cand"], steps_left=10, seconds_left=120.0)
+        self.assertIn("methods=GET,POST", text)
+        self.assertIn("exclusions=/logout,/billing", text)
+        self.assertIn("passos=10, segundos=120", text)
+        self.assertIn("alice(user)", text)
+        self.assertIn("surface=admin,idor", text)
+        self.assertIn("app.alvo.test", text)
+        self.assertIn("nginx 1.20", text)
+        self.assertIn("CVE-2021-23017", text)
+        self.assertIn("lacunas_cobertura: race (sem rota)", text)
+        self.assertIn("etapas_pendentes: e3, e3e", text)
+        self.assertNotIn("SUPER_SECRET_PASSWORD", text)
+        self.assertNotIn("SEGREDO", text)
+        hi1 = _stage_highlights("e1", e1)
+        self.assertIn("endpoints", hi1)
+        self.assertNotIn("SEGREDO", hi1["endpoints"][0])
+
+    def test_exemplo_de_proposta_no_system_do_orquestrador_e_valido(self) -> None:
+        from profanus.orchestrator import SYSTEM, parse_action
+        propose_line = next(ln for ln in SYSTEM.splitlines() if '"tool": "propose"' in ln)
+        action, why = parse_action(propose_line)
+        self.assertIsNotNone(action, why)
+        assert action is not None
+        args = action["args"]
+        ok, err = agent.Proposal(
+            title=args["title"], endpoint=args["endpoint"], witness=args["witness"],
+            cwe=args["cwe"], severity=args["severity"],
+        ).valid()
+        self.assertTrue(ok, err)
+
+    def test_kb_tool_retorna_guia_defensivo_para_cwe(self) -> None:
+        from profanus.orchestrator import _kb_tool
+        kb = mock.Mock()
+        kb.subgraph.return_value = {"seeds": ["CWE-79"], "nodes": [], "edges": [], "truncated": False}
+        kb.cwe.return_value = {
+            "id": "CWE-79", "name": "XSS", "top25": ["2024"], "kev_count": 34,
+            "mitigation": ["Codificar saída"], "detection_methods": ["DAST"],
+            "attack_mitigations": [], "nist": [], "capec": [], "techniques": [],
+        }
+        kb.fix.return_value = "Codificar saída conforme o contexto."
+        kb.lastro.return_value = {"cwe": "CWE-79", "cves": 50, "exploradas": 34, "nivel": "forte"}
+        out = _kb_tool(kb, {"q": "cwe-79", "depth": 1})
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["cwe"]["id"], "CWE-79")
+        self.assertEqual(out["fix"], "Codificar saída conforme o contexto.")
+        self.assertEqual(out["lastro"]["nivel"], "forte")
+        kb.subgraph.assert_called_once_with(["CWE-79"], depth=1, relations=None, max_nodes=40)
+
+    def test_kb_tool_usa_catalogo_cwe_5_1_quando_ausente_no_grafo(self) -> None:
+        from profanus.orchestrator import _kb_tool
+        kb = mock.Mock()
+        kb.subgraph.return_value = {"seeds": ["CWE-1478"], "nodes": [], "edges": [], "truncated": False}
+        kb.cwe.return_value = None
+        out = _kb_tool(kb, {"q": "CWE-1478"})
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["cwe"]["id"], "CWE-1478")
+        self.assertEqual(out["source"], "cwe_catalog-5.1")
+        self.assertTrue(out["fix"])
+
+    def test_proposta_preserva_cwe_normalizada_e_remediation_no_e4(self) -> None:
+        from profanus.orchestrator import _propose
+        ctx = Context(run_id="t", asset=Asset(kind="domain", value="x.test"),
+                      workdir=self.tmp, limits=Limits())
+        ctx.state["http_full"] = lambda url, timeout=20, origin=None: (
+            (200, {}, b"marcador") if "ok=1" in url else (200, {}, b"limpo")
+        )
+        witness = {
+            "request": {"method": "GET", "url": "http://x.test/a?ok=1"},
+            "expect": {"contains": "marcador", "status": 200},
+            "control": {"request": {"method": "GET", "url": "http://x.test/a?ok=0"},
+                        "expect": {"contains": "marcador", "status": 200}},
+        }
+        results = {"e3e": StageResult(stage="e3e")}
+        out = _propose(ctx, {
+            "title": "XSS", "endpoint": "http://x.test/a", "cwe": ["79"],
+            "severity": "high", "remediation": "Escapar HTML no campo q.",
+            "witness": witness,
+        }, results, RunGraph("t", asset="x.test"))
+        self.assertTrue(out["ok"])
+        cand = results["e3e"].candidates[0]
+        self.assertEqual(cand.cwe, ["CWE-79"])
+        self.assertEqual(cand.evidence.get("remediation"), "Escapar HTML no campo q.")
+        ctx.state["e3e"] = results["e3e"]
+        e4_confirm.run(ctx)
+        self.assertEqual(len(ctx.state["e5_findings"]), 1)
+        self.assertEqual(ctx.state["e5_findings"][0].remediation, "Escapar HTML no campo q.")
+
 
 if __name__ == "__main__":
     unittest.main()

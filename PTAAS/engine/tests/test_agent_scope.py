@@ -180,3 +180,87 @@ class FastModelTests(unittest.TestCase):
         self.assertEqual(llm.model, agent.FAST_MODEL)
         self.assertEqual(llm.reasoning, "low")
         self.assertNotIn("kimi", llm.model)
+
+    def test_orquestrador_usa_glm_flash_abliterated_no_effort_max(self) -> None:
+        env = {
+            "PROFANUS_LLM_KEY": "abl_test",
+            "PROFANUS_LLM_MODEL": "deepseek-v4.1-flash-abliterated-fast",
+            "PROFANUS_LLM_REASONING": "low",
+            "PROFANUS_ORCHESTRATOR_REASONING": "",
+            "REFUSELESS_API_KEY": "",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            llm = agent.llm_for_orchestrator()
+        self.assertIsNotNone(llm)
+        assert llm is not None
+        self.assertEqual(llm.model, "glm-5.3-flash-abliterated")
+        self.assertEqual(llm.reasoning, "max")
+        body = llm.request_body([{"role": "user", "content": "oi"}])
+        self.assertEqual(body["model"], "glm-5.3-flash-abliterated")
+        self.assertEqual(body["reasoning_effort"], "max")
+
+    def test_subagente_respeita_profanus_subagent_reasoning(self) -> None:
+        env = {
+            "PROFANUS_LLM_KEY": "abl_test",
+            "PROFANUS_LLM_REASONING": "low",
+            "PROFANUS_SUBAGENT_REASONING": "high",
+            "REFUSELESS_API_KEY": "",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            llm = agent.llm_for_e3e("quick")
+        self.assertIsNotNone(llm)
+        assert llm is not None
+        self.assertEqual(llm.model, "deepseek-v4.1-flash-abliterated-fast")
+        self.assertEqual(llm.reasoning, "high")
+
+    def test_contexto_dos_subagentes_inclui_escopo_e2_e_prioriza_api(self) -> None:
+        from profanus.contract import Candidate, CoverageRow, Observation, StageResult
+        ctx = _ctx()
+        ctx.state["scope"] = {"host": "x.test", "methods": ["GET", "POST"], "exclusions": ["/logout"], "max_rps": 3}
+        ctx.state["e0"] = StageResult(stage="e0", observations=[
+            Observation(stage="e0", tool="httpx", target="x.test", kind="component", data={"name": "next", "version": "15.1"}),
+        ])
+        ctx.state["e1"] = StageResult(stage="e1", observations=[
+            Observation(stage="e1", tool="katana", target="http://x.test/sobre", kind="endpoint",
+                        data={"url": "http://x.test/sobre", "status": 200}),
+            Observation(stage="e1", tool="katana", target="http://x.test/api/search", kind="endpoint",
+                        data={"url": "http://x.test/api/search", "params": ["q"], "status": 200}),
+            Observation(stage="e1", tool="katana", target="http://x.test/logo.png", kind="endpoint",
+                        data={"url": "http://x.test/logo.png", "status": 200}),
+        ])
+        ctx.state["e2"] = StageResult(stage="e2", candidates=[
+            Candidate(stage="e2", title="Next CVE", cve=["CVE-2025-29927"], endpoint="http://x.test"),
+        ])
+        ctx.state["e3"] = StageResult(stage="e3", candidates=[
+            Candidate(stage="e3", title="HSTS ausente", endpoint="http://x.test"),
+        ])
+        ctx.state["coverage_rows"] = [CoverageRow(cls="idor", applicable=1, tested=0, failed=0, na="sem contas")]
+        text = e3e_agent.context_of(ctx, include_target=False)
+        self.assertNotIn("alvo:", text)
+        self.assertIn("escopo_autorizado: methods=GET,POST; exclusions=/logout; max_rps=3", text)
+        self.assertIn("componentes_e_tecnologias: next 15.1", text)
+        self.assertIn("CVE-2025-29927", text)
+        self.assertIn("ja_achado (1, nao repetir): HSTS ausente", text)
+        self.assertIn("nao_testado: idor (sem contas)", text)
+        self.assertNotIn("logo.png", text)
+        self.assertLess(text.index("/api/search"), text.index("/sobre"))
+
+    def test_proposal_from_normaliza_cwe_e_preserva_remediation(self) -> None:
+        args = {
+            "title": "IDOR no pedido",
+            "endpoint": "http://x.test/api/orders/2",
+            "cwe": ["639", "cwe-284"],
+            "severity": "high",
+            "remediation": "Validar ownership no servidor antes de retornar o pedido.",
+            "witness": {
+                "request": {"method": "GET", "url": "http://x.test/api/orders/2"},
+                "expect": {"contains": "alice", "status": 200},
+                "control": {"request": {"method": "GET", "url": "http://x.test/api/orders/999"},
+                            "expect": {"contains": "alice", "status": 200}},
+            },
+        }
+        p, why = agent._proposal_from(args)
+        self.assertIsNotNone(p, why)
+        assert p is not None
+        self.assertEqual(p.cwe, ["CWE-639", "CWE-284"])
+        self.assertEqual(p.remediation, "Validar ownership no servidor antes de retornar o pedido.")
