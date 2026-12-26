@@ -195,6 +195,313 @@ export async function adminRuns(opts: {
   return toPage(res.rows[0]?.data ?? [], opts.limit, (r) => [r.startedAt, r.id]);
 }
 
+export interface AdminOrgMember {
+  id: string;
+  email: string;
+  role: string;
+  createdAt: string;
+}
+
+export interface AdminOrgAsset {
+  id: string;
+  kind: string;
+  value: string;
+  verifiedAt: string | null;
+  verifiedChannel: string | null;
+  verificationExpiresAt: string | null;
+  createdAt: string;
+  authorization: {
+    windowFrom: string;
+    windowTo: string;
+    revokedAt: string | null;
+    maxRps: number;
+  } | null;
+}
+
+export interface AdminOrgRunSummary {
+  id: string;
+  assetId: string;
+  target: string;
+  state: string;
+  profile: string;
+  mode: string;
+  startedAt: string;
+  finishedAt: string | null;
+  findingsCount: number;
+}
+
+export interface AdminOrgCreditTx {
+  id: string;
+  kind: string;
+  delta: number;
+  balanceAfter: number;
+  reference: string | null;
+  createdAt: string;
+}
+
+export interface AdminOrgAuditEntry {
+  id: string;
+  action: string;
+  actorEmail: string | null;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminOrgFindingsSummary {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  info: number;
+  total: number;
+}
+
+export interface AdminOrgDetail {
+  org: {
+    id: string;
+    name: string;
+    slug: string;
+    createdAt: string;
+  };
+  wallet: {
+    balance: number;
+    updatedAt: string | null;
+  };
+  members: AdminOrgMember[];
+  assets: AdminOrgAsset[];
+  runs: AdminOrgRunSummary[];
+  findingsSummary: AdminOrgFindingsSummary;
+  creditTransactions: AdminOrgCreditTx[];
+  auditEntries: AdminOrgAuditEntry[];
+}
+
+function toIsoString(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'string') return value;
+  return new Date(0).toISOString();
+}
+
+function toIsoOrNull(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'string') return value;
+  return null;
+}
+
+/**
+ * Ficha CRM completa de UMA organização. Usa withTenant(orgId) — mesma
+ * garantia de RLS FORCE do resto do app, zero migrations novas.
+ */
+export async function adminOrgDetail(orgId: string): Promise<AdminOrgDetail | null> {
+  return withTenant(orgId, async (tx) => {
+    const orgRes = await tx.execute(sql`
+      SELECT id, name, slug, created_at
+        FROM orgs
+       WHERE id = ${orgId}::uuid
+       LIMIT 1`);
+    const orgRow = orgRes.rows[0] as
+      | { id: string; name: string; slug: string; created_at: Date | string }
+      | undefined;
+    if (!orgRow) return null;
+
+    const [
+      walletRes,
+      membersRes,
+      assetsRes,
+      runsRes,
+      findingsRes,
+      txRes,
+      auditRes,
+    ] = await Promise.all([
+      tx.execute(sql`
+        SELECT balance, updated_at
+          FROM credit_wallets
+         WHERE org_id = ${orgId}::uuid
+         LIMIT 1`),
+      tx.execute(sql`
+        SELECT id, email::text AS email, role, created_at
+          FROM users
+         WHERE org_id = ${orgId}::uuid
+         ORDER BY created_at ASC
+         LIMIT 100`),
+      tx.execute(sql`
+        SELECT a.id, a.kind, a.value, a.verified_at, a.verified_channel,
+               a.verification_expires_at, a.created_at,
+               auth.window_from AS auth_from,
+               auth.window_to AS auth_to,
+               auth.revoked_at AS auth_revoked_at,
+               auth.max_rps AS auth_max_rps
+          FROM assets a
+          LEFT JOIN LATERAL (
+            SELECT z.window_from, z.window_to, z.revoked_at, z.max_rps
+              FROM authorizations z
+             WHERE z.asset_id = a.id AND z.org_id = a.org_id
+             ORDER BY z.created_at DESC
+             LIMIT 1
+          ) auth ON true
+         WHERE a.org_id = ${orgId}::uuid
+         ORDER BY a.created_at DESC
+         LIMIT 100`),
+      tx.execute(sql`
+        SELECT r.id, r.asset_id, a.value AS target, r.state, r.profile, r.mode,
+               r.started_at, r.finished_at,
+               (SELECT count(*)::int FROM findings f WHERE f.run_id = r.id AND f.org_id = r.org_id) AS findings_count
+          FROM runs r
+          JOIN assets a ON a.id = r.asset_id AND a.org_id = r.org_id
+         WHERE r.org_id = ${orgId}::uuid
+         ORDER BY r.started_at DESC, r.id DESC
+         LIMIT 15`),
+      tx.execute(sql`
+        SELECT lower(severity) AS sev, count(*)::int AS cnt
+          FROM findings
+         WHERE org_id = ${orgId}::uuid
+         GROUP BY lower(severity)`),
+      tx.execute(sql`
+        SELECT id, kind, delta, balance_after, reference, created_at
+          FROM credit_transactions
+         WHERE org_id = ${orgId}::uuid
+         ORDER BY created_at DESC, id DESC
+         LIMIT 20`),
+      tx.execute(sql`
+        SELECT l.id::text AS id, l.action, u.email::text AS actor_email, l.payload, l.created_at
+          FROM audit_log l
+          LEFT JOIN users u ON u.id = l.actor_id
+         WHERE l.org_id = ${orgId}::uuid
+         ORDER BY l.created_at DESC, l.id DESC
+         LIMIT 15`),
+    ]);
+
+    const walletRow = walletRes.rows[0] as
+      | { balance: number; updated_at: Date | string }
+      | undefined;
+
+    const findingsSummary: AdminOrgFindingsSummary = {
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+      info: 0,
+      total: 0,
+    };
+    for (const raw of findingsRes.rows as { sev: string; cnt: number }[]) {
+      const cnt = Number(raw.cnt) || 0;
+      findingsSummary.total += cnt;
+      if (raw.sev === 'critical') findingsSummary.critical += cnt;
+      else if (raw.sev === 'high') findingsSummary.high += cnt;
+      else if (raw.sev === 'medium') findingsSummary.medium += cnt;
+      else if (raw.sev === 'low') findingsSummary.low += cnt;
+      else findingsSummary.info += cnt;
+    }
+
+    return {
+      org: {
+        id: orgRow.id,
+        name: orgRow.name,
+        slug: orgRow.slug,
+        createdAt: toIsoString(orgRow.created_at),
+      },
+      wallet: {
+        balance: walletRow ? Number(walletRow.balance) : 0,
+        updatedAt: walletRow ? toIsoOrNull(walletRow.updated_at) : null,
+      },
+      members: (membersRes.rows as { id: string; email: string; role: string; created_at: Date | string }[]).map((m) => ({
+        id: m.id,
+        email: m.email,
+        role: m.role,
+        createdAt: toIsoString(m.created_at),
+      })),
+      assets: (
+        assetsRes.rows as {
+          id: string;
+          kind: string;
+          value: string;
+          verified_at: Date | string | null;
+          verified_channel: string | null;
+          verification_expires_at: Date | string | null;
+          created_at: Date | string;
+          auth_from: Date | string | null;
+          auth_to: Date | string | null;
+          auth_revoked_at: Date | string | null;
+          auth_max_rps: number | null;
+        }[]
+      ).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        value: a.value,
+        verifiedAt: toIsoOrNull(a.verified_at),
+        verifiedChannel: a.verified_channel,
+        verificationExpiresAt: toIsoOrNull(a.verification_expires_at),
+        createdAt: toIsoString(a.created_at),
+        authorization:
+          a.auth_from && a.auth_to
+            ? {
+                windowFrom: toIsoString(a.auth_from),
+                windowTo: toIsoString(a.auth_to),
+                revokedAt: toIsoOrNull(a.auth_revoked_at),
+                maxRps: Number(a.auth_max_rps ?? 5),
+              }
+            : null,
+      })),
+      runs: (
+        runsRes.rows as {
+          id: string;
+          asset_id: string;
+          target: string;
+          state: string;
+          profile: string;
+          mode: string;
+          started_at: Date | string;
+          finished_at: Date | string | null;
+          findings_count: number;
+        }[]
+      ).map((r) => ({
+        id: r.id,
+        assetId: r.asset_id,
+        target: r.target,
+        state: r.state,
+        profile: r.profile,
+        mode: r.mode,
+        startedAt: toIsoString(r.started_at),
+        finishedAt: toIsoOrNull(r.finished_at),
+        findingsCount: Number(r.findings_count) || 0,
+      })),
+      findingsSummary,
+      creditTransactions: (
+        txRes.rows as {
+          id: string;
+          kind: string;
+          delta: number;
+          balance_after: number;
+          reference: string | null;
+          created_at: Date | string;
+        }[]
+      ).map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        delta: Number(t.delta),
+        balanceAfter: Number(t.balance_after),
+        reference: t.reference,
+        createdAt: toIsoString(t.created_at),
+      })),
+      auditEntries: (
+        auditRes.rows as {
+          id: string;
+          action: string;
+          actor_email: string | null;
+          payload: Record<string, unknown> | null;
+          created_at: Date | string;
+        }[]
+      ).map((e) => ({
+        id: e.id,
+        action: e.action,
+        actorEmail: e.actor_email,
+        payload: e.payload && typeof e.payload === 'object' ? e.payload : {},
+        createdAt: toIsoString(e.created_at),
+      })),
+    };
+  });
+}
+
 export interface CreditAdjustment {
   readonly orgId: string;
   /** Positivo concede, negativo estorna. Zero não é ajuste. */

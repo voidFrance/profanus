@@ -7,6 +7,310 @@ export const STALE_QUEUE_THRESHOLD_SECONDS = 900;
 export const REASON_MIN_LENGTH = 3;
 export const REASON_MAX_LENGTH = 200;
 export const MAX_CREDIT_AMOUNT = 2_147_483_647;
+export const API_MAX_ADJUSTMENT = 1_000_000;
+
+export interface AdminOrgListItem {
+  id: string;
+  name: string;
+  slug: string;
+  balance: number;
+  runs30d: number;
+  lastRun: { at: string; state: string } | null;
+  createdAt: string;
+}
+
+export interface AdminOrgsPageData {
+  items: AdminOrgListItem[];
+  nextCursor: string | null;
+}
+
+export interface AdminRunListItem {
+  id: string;
+  orgId: string;
+  orgName: string;
+  assetId: string;
+  target: string;
+  state: string;
+  profile: string;
+  startedAt: string;
+  ageSeconds: number;
+  authorizationId: string | null;
+}
+
+export interface AdminRunsPageData {
+  items: AdminRunListItem[];
+  nextCursor: string | null;
+}
+
+export interface AdminOrgDetailData {
+  org: {
+    id: string;
+    name: string;
+    slug: string;
+    createdAt: string;
+  };
+  wallet: {
+    balance: number;
+    updatedAt: string | null;
+  };
+  members: {
+    id: string;
+    email: string;
+    role: string;
+    createdAt: string;
+  }[];
+  assets: {
+    id: string;
+    kind: string;
+    value: string;
+    verifiedAt: string | null;
+    verifiedChannel: string | null;
+    verificationExpiresAt: string | null;
+    createdAt: string;
+    authorization: {
+      windowFrom: string;
+      windowTo: string;
+      revokedAt: string | null;
+      maxRps: number;
+    } | null;
+  }[];
+  runs: {
+    id: string;
+    assetId: string;
+    target: string;
+    state: string;
+    profile: string;
+    mode: string;
+    startedAt: string;
+    finishedAt: string | null;
+    findingsCount: number;
+  }[];
+  findingsSummary: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    info: number;
+    total: number;
+  };
+  creditTransactions: {
+    id: string;
+    kind: string;
+    delta: number;
+    balanceAfter: number;
+    reference: string | null;
+    createdAt: string;
+  }[];
+  auditEntries: {
+    id: string;
+    action: string;
+    actorEmail: string | null;
+    payload: Record<string, unknown>;
+    createdAt: string;
+  }[];
+}
+
+export type OrgCrmSegment =
+  | "all"
+  | "running"
+  | "active"
+  | "zero_balance"
+  | "new"
+  | "dormant";
+
+export type OrgCrmSort =
+  | "newest"
+  | "oldest"
+  | "balance_desc"
+  | "balance_asc"
+  | "runs_desc"
+  | "name_asc";
+
+export type OrgHealthStatus =
+  | "running"
+  | "active"
+  | "zero_balance"
+  | "new"
+  | "dormant";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function isAdminOrgsPageData(value: unknown): value is AdminOrgsPageData {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  if (value.nextCursor !== null && typeof value.nextCursor !== "string") return false;
+  return value.items.every(
+    (item) =>
+      isPlainRecord(item) &&
+      typeof item.id === "string" &&
+      typeof item.name === "string" &&
+      typeof item.slug === "string" &&
+      isFiniteNumber(item.balance) &&
+      isFiniteNumber(item.runs30d) &&
+      typeof item.createdAt === "string",
+  );
+}
+
+export function isAdminRunsPageData(value: unknown): value is AdminRunsPageData {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  if (value.nextCursor !== null && typeof value.nextCursor !== "string") return false;
+  return value.items.every(
+    (item) =>
+      isPlainRecord(item) &&
+      typeof item.id === "string" &&
+      typeof item.orgId === "string" &&
+      typeof item.orgName === "string" &&
+      typeof item.target === "string" &&
+      typeof item.state === "string" &&
+      isFiniteNumber(item.ageSeconds),
+  );
+}
+
+export function isAdminOrgDetailData(value: unknown): value is AdminOrgDetailData {
+  if (!isPlainRecord(value)) return false;
+  return (
+    isPlainRecord(value.org) &&
+    typeof value.org.id === "string" &&
+    typeof value.org.name === "string" &&
+    isPlainRecord(value.wallet) &&
+    isFiniteNumber(value.wallet.balance) &&
+    Array.isArray(value.members) &&
+    Array.isArray(value.assets) &&
+    Array.isArray(value.runs) &&
+    isPlainRecord(value.findingsSummary) &&
+    Array.isArray(value.creditTransactions) &&
+    Array.isArray(value.auditEntries)
+  );
+}
+
+export function deriveOrgHealth(
+  org: AdminOrgListItem,
+  activeQueueOrgIds: ReadonlySet<string>,
+  nowMs: number = Date.now(),
+): OrgHealthStatus {
+  if (
+    activeQueueOrgIds.has(org.id) ||
+    org.lastRun?.state === "pending" ||
+    org.lastRun?.state === "running"
+  ) {
+    return "running";
+  }
+  if (org.runs30d > 0 && org.balance > 0) {
+    return "active";
+  }
+  if (org.balance <= 0) {
+    return "zero_balance";
+  }
+  const createdMs = Date.parse(org.createdAt);
+  if (Number.isFinite(createdMs) && nowMs - createdMs <= SEVEN_DAYS_MS && org.lastRun === null) {
+    return "new";
+  }
+  return "dormant";
+}
+
+export function matchesOrgSegment(
+  org: AdminOrgListItem,
+  segment: OrgCrmSegment,
+  activeQueueOrgIds: ReadonlySet<string>,
+  nowMs: number = Date.now(),
+): boolean {
+  if (segment === "all") return true;
+  if (segment === "zero_balance") return org.balance <= 0;
+  if (segment === "running") {
+    return (
+      activeQueueOrgIds.has(org.id) ||
+      org.lastRun?.state === "pending" ||
+      org.lastRun?.state === "running"
+    );
+  }
+  if (segment === "active") return org.runs30d > 0;
+  if (segment === "new") {
+    const createdMs = Date.parse(org.createdAt);
+    return Number.isFinite(createdMs) && nowMs - createdMs <= SEVEN_DAYS_MS;
+  }
+  return org.runs30d === 0 && deriveOrgHealth(org, activeQueueOrgIds, nowMs) === "dormant";
+}
+
+export function filterAndSortOrgs(
+  orgs: readonly AdminOrgListItem[],
+  opts: {
+    query: string;
+    segment: OrgCrmSegment;
+    sort: OrgCrmSort;
+    activeQueueOrgIds: ReadonlySet<string>;
+    nowMs?: number;
+  },
+): AdminOrgListItem[] {
+  const nowMs = opts.nowMs ?? Date.now();
+  const q = opts.query.trim().toLowerCase();
+
+  const filtered = orgs.filter((org) => {
+    if (!matchesOrgSegment(org, opts.segment, opts.activeQueueOrgIds, nowMs)) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      org.name.toLowerCase().includes(q) ||
+      org.slug.toLowerCase().includes(q) ||
+      org.id.toLowerCase().includes(q)
+    );
+  });
+
+  const sorted = [...filtered];
+  sorted.sort((a, b) => {
+    if (opts.sort === "balance_desc") return b.balance - a.balance || a.name.localeCompare(b.name, "pt-BR");
+    if (opts.sort === "balance_asc") return a.balance - b.balance || a.name.localeCompare(b.name, "pt-BR");
+    if (opts.sort === "runs_desc") return b.runs30d - a.runs30d || b.balance - a.balance;
+    if (opts.sort === "name_asc") return a.name.localeCompare(b.name, "pt-BR");
+    if (opts.sort === "oldest") return Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  });
+  return sorted;
+}
+
+export function formatShortDate(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "—";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(ms));
+}
+
+export function formatRelativeAge(iso: string, nowMs: number = Date.now()): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "—";
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  if (diffSec < 60) return "agora";
+  if (diffSec < 3600) return `há ${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `há ${Math.floor(diffSec / 3600)}h`;
+  return `há ${Math.floor(diffSec / 86400)}d`;
+}
+
+export function csvCell(value: string | number | null | undefined): string {
+  const raw = value == null ? "" : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function buildOrgsCsv(
+  orgs: readonly AdminOrgListItem[],
+  activeQueueOrgIds: ReadonlySet<string>,
+): string {
+  const header = ["id", "nome", "slug", "status", "saldo_creditos", "runs_30d", "ultimo_run_estado", "ultimo_run_em", "criado_em"];
+  const rows = orgs.map((org) => [
+    org.id,
+    org.name,
+    org.slug,
+    deriveOrgHealth(org, activeQueueOrgIds),
+    org.balance,
+    org.runs30d,
+    org.lastRun?.state ?? "",
+    org.lastRun?.at ?? "",
+    org.createdAt,
+  ]);
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+}
 
 export interface AdminOverviewData {
   generatedAt: string;

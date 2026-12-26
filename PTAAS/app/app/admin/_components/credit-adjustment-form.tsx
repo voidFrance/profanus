@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { csrfHeaders } from "@/app/(app)/assets/csrf";
 import { Frame } from "@/components/hud/frame";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import {
+  API_MAX_ADJUSTMENT,
   REASON_MAX_LENGTH,
   REASON_MIN_LENGTH,
   computeSignedDelta,
   formatInt,
   validateCreditForm,
+  type AdminOrgListItem,
   type CreditDirection,
   type CreditFormErrors,
   type CreditFormField,
@@ -19,6 +21,9 @@ import {
 
 export interface CreditAdjustmentFormProps {
   onAdjusted: () => void | Promise<void>;
+  orgs?: readonly AdminOrgListItem[] | undefined;
+  selectedOrgId?: string | undefined;
+  onSelectOrg?: ((orgId: string) => void) | undefined;
 }
 
 interface CreditAdjustmentReceipt {
@@ -47,7 +52,7 @@ const DIRECTION_OPTIONS: readonly {
 const UNCERTAIN_OUTCOME_TITLE =
   "RESPOSTA INCERTA — NÃO REENVIE SEM CONFERIR";
 const UNCERTAIN_OUTCOME_MESSAGE =
-  "A resposta do servidor não foi confirmada. Este lançamento não é idempotente e pode já ter sido gravado — a leitura acima foi atualizada; confira antes de tentar de novo.";
+  "A resposta do servidor não foi confirmada. A mesma chave de idempotência será mantida se você repetir exatamente este payload — a leitura acima foi atualizada.";
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -132,8 +137,11 @@ function formatSignedDelta(delta: number): string {
 
 export function CreditAdjustmentForm({
   onAdjusted,
+  orgs = [],
+  selectedOrgId,
+  onSelectOrg,
 }: CreditAdjustmentFormProps) {
-  const [orgId, setOrgId] = useState("");
+  const [orgId, setOrgId] = useState(selectedOrgId ?? "");
   const [direction, setDirection] = useState<CreditDirection>("grant");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -142,6 +150,21 @@ export function CreditAdjustmentForm({
   const [receipt, setReceipt] = useState<CreditAdjustmentReceipt | null>(null);
   const [submitError, setSubmitError] =
     useState<CreditAdjustmentFailure | null>(null);
+
+  useEffect(() => {
+    if (selectedOrgId !== undefined && selectedOrgId !== orgId) {
+      setOrgId(selectedOrgId);
+      setFieldErrors((prev) => {
+        if (prev.orgId === undefined) return prev;
+        const next = { ...prev };
+        delete next.orgId;
+        return next;
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOrgId]);
+
+  const selectedOrg = orgs.find((o) => o.id.toLowerCase() === orgId.trim().toLowerCase()) ?? null;
 
   const inFlightRef = useRef(false);
   const feedbackSeqRef = useRef(0);
@@ -348,11 +371,11 @@ export function CreditAdjustmentForm({
     <section aria-labelledby="admin-credits-heading">
       <Frame
         variant="flush"
-        header={<span id="admin-credits-heading">/03  AJUSTE DE CRÉDITOS</span>}
+        header={<span id="admin-credits-heading">/04  AJUSTE DE CRÉDITOS</span>}
         meta={
           <>
             <span className="sm:hidden">AUDITADO</span>
-            <span className="hidden sm:inline">AUDITADO · LIVRO-RAZÃO</span>
+            <span className="hidden sm:inline">AUDITADO · IDEMPOTENTE</span>
           </>
         }
       >
@@ -416,6 +439,36 @@ export function CreditAdjustmentForm({
             </div>
           ) : null}
 
+          {orgs.length > 0 ? (
+            <div className="flex min-w-0 flex-col gap-2">
+              <label
+                htmlFor="admin-credit-org-picker"
+                className="text-micro font-medium uppercase text-text-secondary"
+              >
+                Selecionar cliente da carteira
+              </label>
+              <select
+                id="admin-credit-org-picker"
+                disabled={isSubmitting}
+                value={selectedOrg?.id ?? ""}
+                onChange={(event) => {
+                  const nextId = event.target.value;
+                  setOrgId(nextId);
+                  onSelectOrg?.(nextId);
+                  clearFieldError("orgId");
+                }}
+                className="h-10 w-full rounded-none border border-line-ui bg-void-900 px-3 font-mono text-body text-text-primary focus-visible:border-ember-hot focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-hot disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Escolha um cliente ou cole o UUID abaixo...</option>
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} ({o.slug}) — saldo: {formatInt(o.balance)} créd.
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           <Field
             ref={orgIdRef}
             label="ID da organização (UUID)"
@@ -428,6 +481,7 @@ export function CreditAdjustmentForm({
             value={orgId}
             onChange={(event) => {
               setOrgId(event.target.value);
+              onSelectOrg?.(event.target.value);
               clearFieldError("orgId");
             }}
             error={fieldErrors.orgId}
@@ -498,7 +552,7 @@ export function CreditAdjustmentForm({
                 clearFieldError("amount");
               }}
               error={fieldErrors.amount}
-              hint="Inteiro positivo (mínimo 1). Zero é recusado."
+              hint={`Inteiro positivo (1 a ${formatInt(API_MAX_ADJUSTMENT)}).`}
             />
           </div>
 
@@ -507,15 +561,32 @@ export function CreditAdjustmentForm({
               LANÇAMENTO PREVISTO
             </span>
             {signedDelta !== null ? (
-              <span
-                className={
-                  signedDelta > 0
-                    ? "font-semibold text-alabaster-100"
-                    : "font-semibold text-ember-text"
-                }
-              >
-                {formatSignedDelta(signedDelta)} créditos
-              </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className={
+                    signedDelta > 0
+                      ? "font-semibold text-state-verified"
+                      : "font-semibold text-ember-text"
+                  }
+                >
+                  {formatSignedDelta(signedDelta)} créditos
+                </span>
+                {selectedOrg ? (
+                  <span className="text-alabaster-300">
+                    ({formatInt(selectedOrg.balance)} →{" "}
+                    <strong
+                      className={
+                        selectedOrg.balance + signedDelta < 0
+                          ? "text-ember-text"
+                          : "text-alabaster-100"
+                      }
+                    >
+                      {formatInt(selectedOrg.balance + signedDelta)}
+                    </strong>
+                    )
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <span className="text-alabaster-400">
                 informe quantidade inteira &gt;= 1

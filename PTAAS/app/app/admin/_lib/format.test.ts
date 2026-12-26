@@ -6,16 +6,22 @@ import {
   REASON_MAX_LENGTH,
   REASON_MIN_LENGTH,
   STALE_QUEUE_THRESHOLD_SECONDS,
+  buildOrgsCsv,
   computeSignedDelta,
+  csvCell,
+  deriveOrgHealth,
+  filterAndSortOrgs,
   formatInt,
   formatPendingAge,
   formatPendingNote,
+  isAdminOrgDetailData,
   isAdminOverviewData,
   isQueueStale,
   isValidUuid,
   normalizeRunsByState,
   parsePositiveInt,
   validateCreditForm,
+  type AdminOrgListItem,
   type AdminOverviewData,
 } from "./format.ts";
 
@@ -410,5 +416,114 @@ describe("isAdminOverviewData", () => {
     );
     assert.equal(isAdminOverviewData(makeOverview({ runsByState: [] })), false);
     assert.equal(isAdminOverviewData(makeOverview({ runsByState: null })), false);
+  });
+});
+
+describe("CRM helpers (orgs, filtros e CSV)", () => {
+  const NOW = Date.parse("2026-12-26T04:00:00.000Z");
+  const orgs: AdminOrgListItem[] = [
+    {
+      id: "11111111-1111-1111-1111-111111111111",
+      name: "Alfa Sec",
+      slug: "alfa-sec",
+      balance: 150,
+      runs30d: 4,
+      lastRun: { at: "2026-12-25T10:00:00.000Z", state: "done" },
+      createdAt: "2026-11-01T00:00:00.000Z",
+    },
+    {
+      id: "22222222-2222-2222-2222-222222222222",
+      name: "Beta Labs",
+      slug: "beta-labs",
+      balance: 0,
+      runs30d: 0,
+      lastRun: null,
+      createdAt: "2026-12-24T00:00:00.000Z",
+    },
+    {
+      id: "33333333-3333-3333-3333-333333333333",
+      name: "Gama Pay",
+      slug: "gama-pay",
+      balance: 300,
+      runs30d: 0,
+      lastRun: { at: "2026-10-01T00:00:00.000Z", state: "done" },
+      createdAt: "2026-09-01T00:00:00.000Z",
+    },
+    {
+      id: "44444444-4444-4444-4444-444444444444",
+      name: "Delta Cloud",
+      slug: "delta-cloud",
+      balance: 50,
+      runs30d: 1,
+      lastRun: { at: "2026-12-26T03:55:00.000Z", state: "running" },
+      createdAt: "2026-12-25T00:00:00.000Z",
+    },
+  ];
+
+  it("classifica status de saúde corretamente", () => {
+    const queue = new Set<string>([orgs[3]!.id]);
+    assert.equal(deriveOrgHealth(orgs[0]!, queue, NOW), "active");
+    assert.equal(deriveOrgHealth(orgs[1]!, queue, NOW), "zero_balance");
+    assert.equal(deriveOrgHealth(orgs[2]!, queue, NOW), "dormant");
+    assert.equal(deriveOrgHealth(orgs[3]!, queue, NOW), "running");
+  });
+
+  it("filtra por segmento, busca textual e ordena", () => {
+    const queue = new Set<string>();
+    const zero = filterAndSortOrgs(orgs, {
+      query: "",
+      segment: "zero_balance",
+      sort: "newest",
+      activeQueueOrgIds: queue,
+      nowMs: NOW,
+    });
+    assert.equal(zero.length, 1);
+    assert.equal(zero[0]!.slug, "beta-labs");
+
+    const byBalance = filterAndSortOrgs(orgs, {
+      query: "",
+      segment: "all",
+      sort: "balance_desc",
+      activeQueueOrgIds: queue,
+      nowMs: NOW,
+    });
+    assert.equal(byBalance[0]!.slug, "gama-pay");
+    assert.equal(byBalance[3]!.slug, "beta-labs");
+
+    const bySearch = filterAndSortOrgs(orgs, {
+      query: "33333333",
+      segment: "all",
+      sort: "newest",
+      activeQueueOrgIds: queue,
+      nowMs: NOW,
+    });
+    assert.equal(bySearch.length, 1);
+    assert.equal(bySearch[0]!.name, "Gama Pay");
+  });
+
+  it("neutraliza formula injection no CSV", () => {
+    assert.equal(csvCell("=CMD|' /C calc'!A0"), "\"'=CMD|' /C calc'!A0\"");
+    assert.equal(csvCell("+123"), "\"'+123\"");
+    assert.equal(csvCell('a "b"'), '"a ""b"""');
+    const csv = buildOrgsCsv([orgs[0]!], new Set());
+    assert.ok(csv.startsWith('"id","nome","slug"'));
+    assert.ok(csv.includes('"alfa-sec"'));
+  });
+
+  it("valida shape básico de ficha detalhada", () => {
+    assert.equal(isAdminOrgDetailData(null), false);
+    assert.equal(
+      isAdminOrgDetailData({
+        org: { id: "1", name: "X" },
+        wallet: { balance: 10 },
+        members: [],
+        assets: [],
+        runs: [],
+        findingsSummary: {},
+        creditTransactions: [],
+        auditEntries: [],
+      }),
+      true,
+    );
   });
 });

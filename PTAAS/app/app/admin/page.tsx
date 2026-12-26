@@ -31,7 +31,7 @@ export default async function AdminPage() {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto min-h-dvh w-full min-w-0 max-w-[1280px] border-x border-void-700 px-4 py-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-6 sm:py-8 lg:px-8"
+        className="mx-auto min-h-dvh w-full min-w-0 max-w-[1440px] border-x border-void-700 px-4 py-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-6 sm:py-8 lg:px-8"
       >
         <AdminConsole />
       </main>
