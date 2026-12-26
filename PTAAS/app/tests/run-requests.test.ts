@@ -111,8 +111,9 @@ async function openRequest(assetId: string): Promise<string> {
   const id = randomUUID();
   await withTenant(ORG, (tx) =>
     tx.execute(sql`
-      INSERT INTO run_requests (id, org_id, asset_id, kind, profile, requested_by)
-      VALUES (${id}::uuid, ${ORG}::uuid, ${assetId}::uuid, 'scan', 'standard', ${userId}::uuid)`),
+      INSERT INTO run_requests (id, org_id, asset_id, kind, profile, requested_by, intake)
+      VALUES (${id}::uuid, ${ORG}::uuid, ${assetId}::uuid, 'scan', 'standard', ${userId}::uuid,
+        ${JSON.stringify({ classes: ['public'], base: 'https://rr-' + assetId.slice(0,8) + '.example.com.br', accounts: [], surface: {} })}::jsonb)`),
   );
   return id;
 }
@@ -163,13 +164,19 @@ const authed = (url: string, body: unknown, headers: Record<string, string> = {}
     body: JSON.stringify(body),
   });
 
-test('post_api_runs_returns_202_and_creates_no_run', { skip: !HAS_DB }, async () => {
+test('post_api_runs_returns_202_and_creates_no_run', { skip: !HAS_DB }, async (t) => {
+  const previous = process.env.PROFANUS_RUN_APPROVAL;
+  process.env.PROFANUS_RUN_APPROVAL = 'operator';
+  t.after(() => {
+    if (previous === undefined) delete process.env.PROFANUS_RUN_APPROVAL;
+    else process.env.PROFANUS_RUN_APPROVAL = previous;
+  });
   const assetId = await seedAsset();
   const before = await runCount();
   const res = await runsPost(authed('/api/runs', { assetId, profile: 'standard' }));
   const body = (await res.json()) as { requestId: string; state: string };
   assert.equal(res.status, 202);
-  assert.equal(res.headers.get('deprecation'), 'true');
+  assert.match(res.headers.get('cache-control') ?? '', /no-store/);
   assert.equal(body.state, 'requested');
   assert.equal(await runCount(), before, 'POST /api/runs must not insert a runs row');
   assert.equal((await requestState(body.requestId)).state, 'requested');
@@ -198,6 +205,16 @@ test('post_run_requests_retest_creates_request_not_run', { skip: !HAS_DB }, asyn
   assert.deepEqual(rows, [{ kind: 'retest', retest_of: original }]);
 });
 
+test('formulário ausente bloqueia a reserva em live', { skip: !HAS_DB }, async () => {
+  const assetId = await seedAsset({ balance: 100 });
+  const id = await openRequest(assetId);
+  await withTenant(ORG, tx => tx.execute(sql`UPDATE run_requests SET intake = null WHERE id = ${id}::uuid`));
+  const r = await fulfill(id);
+  assert.equal(r.body.code, 'intake_required');
+  assert.equal(await balance(), 100);
+  assert.equal(await runCount(), 0);
+});
+
 test('operator_fulfills_request_reserves_credits_and_stores_scope_sha', { skip: !HAS_DB }, async () => {
   const assetId = await seedAsset({ balance: 100 });
   const requestId = await openRequest(assetId);
@@ -207,6 +224,16 @@ test('operator_fulfills_request_reserves_credits_and_stores_scope_sha', { skip: 
   assert.equal(run.state, 'pending');
   assert.equal(run.mode, 'live');
   assert.equal(run.scope_sha256, r.body.scopeSha256);
+  const [row] = await q(`SELECT r.*, a.kind, a.value,
+    encode(sha256(convert_to(r.intake::text,'UTF8')), 'hex') AS intake_digest
+    FROM runs r JOIN assets a ON a.id=r.asset_id WHERE r.id='${run.id}'`);
+  const { authorizedRun } = await import('../../worker/authorized-run.mjs');
+  assert.equal(authorizedRun(row), true);
+  for (const change of [{ intake: null }, { intake_digest: 'bad' }, { value: 'outro.example' },
+    { profile: 'deep' }, { mode: 'fixture' }, { org_id: randomUUID() }]) {
+    assert.equal(authorizedRun({ ...row, ...change }), false);
+  }
+  assert.equal(authorizedRun(row, Date.parse(JSON.parse(row.scope_canonical).window_to)), false);
   const { scopeSha256 } = (await import('../lib/scope.ts')) as typeof import('../lib/scope');
   assert.equal(scopeSha256(JSON.parse(run.scope_canonical)), run.scope_sha256);
   assert.equal(JSON.parse(run.scope_canonical).run_id, run.id);

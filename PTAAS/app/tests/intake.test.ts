@@ -27,7 +27,9 @@ function account(name: string, id: string) {
 
 test("intake vazio nao gera accounts", () => {
   assert.equal(parseIntake(null, HOST), null);
-  assert.equal(parseIntake({ classes: ["public"] }, HOST), null);
+  assert.deepEqual(parseIntake({ classes: ["public"], accounts: [account("unused", "1")] }, HOST), {
+    classes: ["public"], base: "https://" + HOST, accounts: [], surface: {},
+  });
   assert.equal(accountsFileAllowed(null, "canon", "sha"), false);
 });
 
@@ -143,4 +145,11 @@ test("o worker so leva o arquivo se o scope bater", () => {
   assert.equal(accountsFileAllowed({ base: "https://app.exemplo.com" }, canonical, sha), true);
   const wrong = createHash("sha256").update("outro", "utf8").digest("hex");
   assert.equal(accountsFileAllowed({ base: "x" }, canonical, wrong), false);
+});
+
+test("formulário vazio ou com porta alternativa não autoriza a execução", () => {
+  for (const raw of [{}, { classes: [] }, { classes: "public" },
+    { classes: ["graphql"], graphqlUrl: "https://app.exemplo.com:8443/api" }]) {
+    assert.throws(() => parseIntake(raw, HOST), IntakeError);
+  }
 });

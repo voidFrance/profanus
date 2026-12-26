@@ -151,8 +151,38 @@ test('missing_nonce_gets_401', { skip: !HAS_DB }, async () => {
   assert.equal(((await res.json()) as { reason: string }).reason, 'missing_nonce');
 });
 
+async function completeStages(runId: string, stages = ['e0','e1','e2','e3','e3e','e4','e5']) {
+  for (const stage of stages) {
+    const response = await callback({ runId, orgId: ORG, stage, state: 'done', final: false });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+  }
+}
+
+test('three of seven phases refund once and record missing stages', { skip: !HAS_DB }, async () => {
+  const runId = await seedRun('live', true);
+  await completeStages(runId, ['e3e', 'e4']);
+  const final = finalOk(runId, { stage: 'e5' });
+  assert.equal((await callback(final)).status, 200);
+  assert.equal((await runRow(runId)).state, 'error');
+  assert.equal(await reservation(runId), 'refunded');
+  assert.equal((await callback(final)).body.idempotent, true);
+  assert.equal(await balance(), 100);
+  const audit = await q(`SELECT payload FROM audit_log WHERE action='run.callback'
+    AND payload->>'runId'='${runId}' AND payload->>'final'='true'`);
+  assert.equal(audit.length, 1);
+  assert.deepEqual(audit[0].payload.missingStages, ['e0','e1','e2','e3']);
+});
+
+test('reported callback failures prevent settlement despite seven phases', { skip: !HAS_DB }, async () => {
+  const runId = await seedRun('live', true);
+  await completeStages(runId);
+  await callback(finalOk(runId, { counters: { callback_failed: 1 } }));
+  assert.equal(await reservation(runId), 'refunded');
+});
+
 test('final_ok_settles_the_reservation_and_closes_done', { skip: !HAS_DB }, async () => {
   const runId = await seedRun('live', true);
+  await completeStages(runId);
   const r = await callback(finalOk(runId));
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await runRow(runId)).state, 'done');
@@ -208,6 +238,7 @@ test('final_evidence_count_above_rows_gets_409_and_writes_nothing', { skip: !HAS
       INSERT INTO evidence (org_id, run_id, path, sha256, bytes)
       SELECT ${ORG}::uuid, ${runId}::uuid, 'e/' || g || '.json', ${SHA}, 1 FROM generate_series(1, 3) g`),
   );
+  await completeStages(runId);
   const retry = await callback(payload, { nonce: n });
   assert.equal(retry.status, 200, JSON.stringify(retry.body));
   assert.equal(retry.body.idempotent, false);
@@ -216,6 +247,7 @@ test('final_evidence_count_above_rows_gets_409_and_writes_nothing', { skip: !HAS
 
 test('live_done_before_final_still_closes_run_with_findings_and_coverage', { skip: !HAS_DB }, async () => {
   const runId = await seedRun('live', true);
+  await completeStages(runId, ['e0','e1','e2','e3','e3e','e4']);
   // pollProgress marca e5 como done (counters vazios) antes do callback final chegar.
   const live = await callback({
     runId, orgId: ORG, stage: 'e5', state: 'done', final: false,

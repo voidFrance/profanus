@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 /**
  * O que o dono do SaaS marca antes da varredura. Vira o JSON que
- * `profanus/access.py` já lê. Não entra no scope.json.
+ * `profanus/access.py` já lê. Apenas o hash do formulário normalizado entra no escopo.
  */
 
 export const INTAKE_CLASSES = [
@@ -49,6 +49,7 @@ export interface IntakeInput {
 }
 
 export interface EngineIntake {
+  classes: IntakeClass[];
   base: string;
   accounts: Array<{
     name: string;
@@ -111,7 +112,7 @@ export function urlOnHost(value: string, host: string): string | null {
   } catch {
     return null;
   }
-  if (url.username || url.password) return null;
+  if (url.username || url.password || url.port) return null;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
   if (url.hostname.toLowerCase() !== host.toLowerCase()) return null;
   return `{base}${url.pathname}${url.search}`;
@@ -152,7 +153,10 @@ function marked(accounts: IntakeAccount[], host: string): IntakeAccount[] {
 export function parseIntake(raw: unknown, host: string): EngineIntake | null {
   if (raw == null) return null;
   if (!isRecord(raw)) throw new IntakeError('intake', 'intake inválido');
-  const classes = Array.isArray(raw.classes) ? raw.classes : [];
+  if (!Array.isArray(raw.classes) || raw.classes.length === 0) {
+    throw new IntakeError('classes', 'selecione ao menos uma classe');
+  }
+  const classes = raw.classes;
   const chosen = new Set<IntakeClass>();
   for (const item of classes) {
     if (typeof item !== 'string' || !INTAKE_CLASSES.includes(item as IntakeClass)) {
@@ -160,8 +164,6 @@ export function parseIntake(raw: unknown, host: string): EngineIntake | null {
     }
     chosen.add(item as IntakeClass);
   }
-  chosen.delete('public');
-  if (chosen.size === 0) return null;
 
   const accounts = (Array.isArray(raw.accounts) ? raw.accounts : []).slice(0, 4).map(readAccount);
   const base = host.includes(':') && !host.startsWith('[') ? `http://${host}` : `https://${host}`;
@@ -250,7 +252,7 @@ export function parseIntake(raw: unknown, host: string): EngineIntake | null {
     },
   }));
 
-  const intake: EngineIntake = { base, accounts: engineAccounts, surface };
+  const intake: EngineIntake = { classes: [...chosen], base, accounts: engineAccounts, surface };
   if (chosen.has('admin')) intake.admin_marker = text(raw.adminMarker, 200);
   return intake;
 }

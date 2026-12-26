@@ -24,6 +24,7 @@ export type FulfillErrorCode =
   | AuthorizationGateError['code']
   | 'limit_active'
   | 'limit_period'
+  | 'intake_required'
   | 'request_state'
   | 'insufficient_credits'
   | 'fixture_disabled'
@@ -261,7 +262,16 @@ async function createRunRowAndReserve(
   const host = assetKind === 'ip' ? asset.value.trim() : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
   if (!host) throw new FulfillError('asset_not_found', 'Ativo com host inválido');
 
+  if (mode === 'live' && (!Array.isArray(intake?.classes) || !intake.classes.length ||
+      intake.base !== `https://${host}`)) {
+    throw new FulfillError('intake_required', 'Preencha o formulário para este ativo antes da execução.');
+  }
+  // Hash do JSONB normalizado pelo mesmo banco usado no claim, sem copiar credenciais.
+  const intakeDigest = intake == null ? null : (await tx.execute(sql`
+    SELECT encode(sha256(convert_to(${JSON.stringify(intake)}::jsonb::text, 'UTF8')), 'hex') AS digest
+  `)).rows[0]!.digest as string;
   const scope: Scope = {
+    ...(intakeDigest ? { intake_sha256: intakeDigest } : {}),
     v: 1,
     run_id: runId,
     org_id: orgId,

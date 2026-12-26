@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
  */
 export interface Scope {
   v: 1;
+  intake_sha256?: string;
   run_id: string;
   org_id: string;
   asset_id: string;

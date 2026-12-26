@@ -29,10 +29,16 @@ const coverageInputSchema = z.object({
   note: z.string().max(1000).nullable().optional(),
 });
 
+const requiredStages = ['e0', 'e1', 'e2', 'e3', 'e3e', 'e4', 'e5'] as const;
+const stageSchema = z.string().trim().refine(
+  name => name === 'worker' || requiredStages.some(stage => stage === name.toLowerCase()),
+  'Unknown phase',
+);
+
 const runCallbackSchema = z.object({
   runId: z.string().uuid(),
   orgId: z.string().uuid(),
-  stage: z.string().trim().min(1).max(32),
+  stage: stageSchema,
   state: z.enum(['pending', 'running', 'done', 'error']).optional(),
   /** true só no último callback do run; sem isto, infere-se por estágio. */
   final: z.boolean().optional(),
@@ -50,7 +56,7 @@ const runCallbackSchema = z.object({
   phases: z
     .array(
       z.object({
-        name: z.string().trim().min(1).max(32),
+        name: stageSchema,
         status: z.enum(['ok', 'degraded', 'failed']),
       }),
     )
@@ -74,18 +80,8 @@ class CallbackAbort extends Error {
 
 /** Ordinal da fase: e0→0, e1→1, e2→2, e3→3, e3e→4, e4→5, e5→6; 'worker' vai para o fim. */
 function phaseOrdinal(stage: string): number {
-  const order: Record<string, number> = {
-    e0: 0,
-    e1: 1,
-    e2: 2,
-    e3: 3,
-    e3e: 4,
-    e4: 5,
-    e5: 6,
-  };
-  if (stage in order) return order[stage]!;
-  const m = /^e(\d)$/.exec(stage);
-  return m ? Number(m[1]) : 50;
+  const ordinal = requiredStages.findIndex(name => name === stage.toLowerCase());
+  return ordinal < 0 ? 50 : ordinal;
 }
 
 function normalizeCallbackAliases(raw: unknown): unknown {
@@ -237,6 +233,11 @@ async function runCallbackTx(
       throw new CallbackAbort('state_conflict');
     }
 
+    if (['done', 'error', 'cancelled'].includes(runRow.state)) {
+      await markNonceStatus(tx, nonce, 200);
+      return { status: 'idempotent' as const };
+    }
+
     const existingCoverage = await tx
       .select({ id: coverage.id })
       .from(coverage)
@@ -264,11 +265,9 @@ async function runCallbackTx(
       existingPhaseState === 'done' &&
       Object.keys(existingPhase?.counters ?? {}).length === 0;
     const authoritative = isFinal || Object.keys(data.counters ?? {}).length > 0;
-    const runAlreadyClosed =
-      runRow.state === 'done' || runRow.state === 'error' || runRow.state === 'cancelled';
-    const overwriteLiveDone = liveDoneOnly && authoritative && !runAlreadyClosed;
-
-    if (existingCoverage.length > 0 && !isTransitionFromActive && !overwriteLiveDone) {
+    if (!isFinal && data.state !== 'error' && existingCoverage.length > 0 && !isTransitionFromActive &&
+        !(liveDoneOnly && authoritative)) {
+      await markNonceStatus(tx, nonce, 200);
       return { status: 'idempotent' as const };
     }
 
@@ -291,8 +290,9 @@ async function runCallbackTx(
         .where(eq(coverage.id, existingCoverage[0]!.id));
     }
 
+    const phaseState = existingPhaseState === 'error' ? 'error' : data.state ?? 'done';
     const phaseFinishedAt =
-      data.state === 'done' || data.state === 'error' ? new Date() : null;
+      phaseState === 'done' || phaseState === 'error' ? new Date() : null;
     // Sem hora de início explícita, deriva-a da duração que o motor mediu.
     const phaseSeconds = Number(data.counters?.[`${data.stage}.seconds`] ?? 0);
     const phaseStartedAt = new Date(Date.now() - (Number.isFinite(phaseSeconds) ? phaseSeconds : 0) * 1000);
@@ -303,7 +303,7 @@ async function runCallbackTx(
         ${data.runId}::uuid,
         ${data.stage},
         ${phaseOrdinal(data.stage)},
-        ${data.state ?? 'done'},
+        ${phaseState},
         ${phaseStartedAt},
         ${phaseFinishedAt},
         ${JSON.stringify(data.counters ?? {})}::jsonb
@@ -334,32 +334,35 @@ async function runCallbackTx(
       );
     }
 
-    // O run só termina no callback final; fases intermédias deixam-no 'running'.
-    // Regra final (A2): error se o pedido é error, alguma fase do run está em error,
-    // o motor saiu != 0 ou o scopeSha256 não é o do run; senão done.
-    let nextState: string;
-    if (runRow.state === 'done' || runRow.state === 'error' || runRow.state === 'cancelled') {
-      nextState = runRow.state;
-    } else if (!isFinal) {
-      nextState = 'running';
-    } else {
+    let nextState = 'running';
+    let missingStages: string[] = [];
+    const failures: string[] = [];
+    if (isFinal) {
       const evidenceRows = await tx.execute(sql`
         SELECT count(*)::int AS n FROM evidence WHERE run_id = ${data.runId}::uuid
       `);
       const evidenceN = Number((evidenceRows.rows[0] as { n: number }).n);
+      if (data.stage.toLowerCase() !== 'e5' && data.stage !== 'worker') failures.push('invalid_final_stage');
       if (requestedState !== 'error' && (data.evidenceCount ?? 0) > evidenceN) {
         throw new CallbackAbort('evidence_incomplete');
       }
-      const failedPhases = await tx.execute(sql`
-        SELECT 1 FROM phases WHERE run_id = ${data.runId}::uuid AND state = 'error' LIMIT 1
+      const recorded = await tx.execute(sql`
+        SELECT lower(name) AS name, state, counters FROM phases WHERE run_id = ${data.runId}::uuid
       `);
-      const failed =
-        requestedState === 'error' ||
-        failedPhases.rows.length > 0 ||
-        (data.phases ?? []).some((p) => p.status === 'failed') ||
-        (data.engineExitCode !== undefined && data.engineExitCode !== 0) ||
-        (data.scopeSha256 !== undefined && data.scopeSha256 !== runRow.scope_sha256);
-      nextState = failed ? 'error' : 'done';
+      const phases = recorded.rows as Array<{ name: string; state: string; counters: Record<string, number> | null }>;
+      if (runRow.mode === 'live') {
+        missingStages = requiredStages.filter(stage => !phases.some(p => p.name === stage && p.state === 'done'));
+        if (missingStages.length) failures.push('incomplete');
+      }
+      if (data.stage.toLowerCase() !== 'e5' && data.stage !== 'worker') failures.push('invalid_final_stage');
+      if (requestedState === 'error' || phases.some(p => p.state !== 'done') ||
+          data.phases?.some(p => p.status !== 'ok')) failures.push('phase_error');
+      if (phases.some(p => Object.entries(p.counters ?? {}).some(([key, value]) =>
+          (key === 'errors_total' || key === 'callback_failed' || key.endsWith('.errors')) && value !== 0
+      ))) failures.push('reported_errors');
+      if (data.engineExitCode !== undefined && data.engineExitCode !== 0) failures.push('engine_exit');
+      if (data.scopeSha256 !== undefined && data.scopeSha256 !== runRow.scope_sha256) failures.push('scope_mismatch');
+      nextState = failures.length ? 'error' : 'done';
     }
 
     const baseCounters =
@@ -367,6 +370,7 @@ async function runCallbackTx(
     const mergedCounters: Record<string, number> = {
       ...baseCounters,
       ...(data.counters ?? {}),
+      ...(isFinal ? { incomplete_phases: missingStages.length } : {}),
     };
     const existingFinishedAt = runRow.finished_at ? new Date(runRow.finished_at) : null;
     const nextFinishedAt =
@@ -406,6 +410,11 @@ async function runCallbackTx(
           runId: data.runId,
           stage: data.stage,
           state: nextState,
+          final: isFinal,
+          phaseState,
+          seq: data.seq ?? null,
+          failures,
+          missingStages,
           findingsCount: data.findings.length,
         },
       },

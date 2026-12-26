@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { authorizedRun } from './authorized-run.mjs';
 /**
  * Profanus worker — fila de runs (Postgres) → motor Python → callback HMAC.
  *
@@ -363,10 +364,11 @@ async function claimGlobal(pool) {
       SELECT r.id::text AS id,
              r.org_id::text AS org_id,
              r.asset_id::text AS asset_id,
-             r.profile,
+             r.profile, r.mode,
              r.scope_sha256,
              r.scope_canonical,
              r.intake,
+             encode(sha256(convert_to(r.intake::text, 'UTF8')), 'hex') AS intake_digest,
              a.kind,
              a.value
         FROM runs r
@@ -412,10 +414,11 @@ async function claimOne(pool, getOrgIds, bypassRls) {
         SELECT r.id::text AS id,
                r.org_id::text AS org_id,
                r.asset_id::text AS asset_id,
-               r.profile,
+               r.profile, r.mode,
                r.scope_sha256,
                r.scope_canonical,
                r.intake,
+               encode(sha256(convert_to(r.intake::text, 'UTF8')), 'hex') AS intake_digest,
                a.kind,
                a.value
           FROM runs r
@@ -960,14 +963,11 @@ function writeJson(file, value) {
 
 /** O intake só segue se o scope gravado for o que foi autorizado. Senha não entra no log. */
 function accountsPathFor(row, runDir, rlog) {
-  if (row.intake == null) return '';
-  const canonical = typeof row.scope_canonical === 'string' ? row.scope_canonical : '';
-  const sha = typeof row.scope_sha256 === 'string' ? row.scope_sha256 : '';
-  const got = canonical ? crypto.createHash('sha256').update(canonical, 'utf8').digest('hex') : '';
-  if (!sha || got !== sha) {
-    rlog.write('warn', 'intake.skipped', { reason: 'scope_mismatch' });
-    return '';
+  if (!authorizedRun(row)) {
+    rlog.write('error', 'intake.rejected', { reason: 'scope_mismatch' });
+    return null;
   }
+  if (row.intake == null) return '';
   const file = path.join(runDir, 'accounts.json');
   try {
     fs.writeFileSync(file, `${JSON.stringify(row.intake)}\n`, { mode: 0o600 });
@@ -1054,6 +1054,13 @@ async function processRun(config, pool, row) {
   }
 
   const accountsPath = accountsPathFor(row, runDir, rlog);
+  if (accountsPath === null || (row.intake != null && !accountsPath)) {
+    return failRun({
+      config, pool, row, rlog,
+      reason: 'Não foi possível validar ou gravar o formulário autorizado',
+      counters: { intake_failed: 1 },
+    });
+  }
   const args = [
     '-m',
     'profanus',
