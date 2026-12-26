@@ -191,12 +191,13 @@ class OpenAIChat(LLM):
     name = "openai"
 
     def __init__(self, url: str = "", key: str = "", model: str = "",
-                 timeout: int = 120, reasoning: str = "") -> None:
+                 timeout: int = 120, reasoning: str = "", max_tokens: int = 0) -> None:
         self.url = url or os.environ.get("PROFANUS_LLM_URL", "https://api.openai.com/v1/chat/completions")
         self.key = key or os.environ.get("PROFANUS_LLM_KEY", "")
         self.model = model or os.environ.get("PROFANUS_LLM_MODEL", "gpt-4o-mini")
         self.timeout = timeout
         self.reasoning = reasoning
+        self.max_tokens = max_tokens
 
     @staticmethod
     def available() -> bool:
@@ -206,6 +207,8 @@ class OpenAIChat(LLM):
         body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": 0.2}
         if self.reasoning:
             body["reasoning_effort"] = self.reasoning
+        if self.max_tokens > 0:
+            body["max_tokens"] = self.max_tokens
         return body
 
     def ask(self, messages: list[dict]) -> str:
@@ -400,8 +403,9 @@ def llm_for_orchestrator() -> LLM | None:
         url=url,
         key=key,
         model=ORCHESTRATOR_MODEL,
-        timeout=180,
+        timeout=120,
         reasoning=orchestrator_reasoning(),
+        max_tokens=4096,
     )
 
 
@@ -416,7 +420,14 @@ def llm_for_e3e(profile: str = "") -> LLM | None:
     if not key:
         return None
     url = os.environ.get("PROFANUS_LLM_URL") or FAST_URL
-    return OpenAIChat(url=url, key=key, model=FAST_MODEL, reasoning=reasoning_for_profile(profile))
+    return OpenAIChat(
+        url=url,
+        key=key,
+        model=FAST_MODEL,
+        timeout=35,
+        reasoning=reasoning_for_profile(profile),
+        max_tokens=2048,
+    )
 
 
 # --- o laco ----------------------------------------------------------------

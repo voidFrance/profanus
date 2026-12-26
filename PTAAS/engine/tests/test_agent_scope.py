@@ -198,6 +198,7 @@ class FastModelTests(unittest.TestCase):
         body = llm.request_body([{"role": "user", "content": "oi"}])
         self.assertEqual(body["model"], "glm-5.3-flash-abliterated")
         self.assertEqual(body["reasoning_effort"], "max")
+        self.assertEqual(body["max_tokens"], 4096)
 
     def test_subagente_respeita_profanus_subagent_reasoning(self) -> None:
         env = {
@@ -212,6 +213,8 @@ class FastModelTests(unittest.TestCase):
         assert llm is not None
         self.assertEqual(llm.model, "deepseek-v4.1-flash-abliterated-fast")
         self.assertEqual(llm.reasoning, "high")
+        self.assertEqual(llm.max_tokens, 2048)
+        self.assertEqual(llm.timeout, 35)
 
     def test_contexto_dos_subagentes_inclui_escopo_e2_e_prioriza_api(self) -> None:
         from profanus.contract import Candidate, CoverageRow, Observation, StageResult
