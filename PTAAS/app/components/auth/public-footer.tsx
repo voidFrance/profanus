@@ -46,6 +46,12 @@ export function PublicFooter() {
             Documentação
           </Link>
           <Link
+            href="/git-consolida"
+            className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
+          >
+            Git Consolida
+          </Link>
+          <Link
             href="/termos"
             className="hud-micro transition-colors duration-140 ease-smooth hover:text-alabaster-100"
           >
