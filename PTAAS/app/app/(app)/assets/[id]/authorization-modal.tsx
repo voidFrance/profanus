@@ -42,6 +42,23 @@ const CAT_LABEL: Record<EndpointCategory, string> = {
   page: "Página",
 };
 
+function CheckBox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mt-0.5 flex size-4 shrink-0 items-center justify-center border transition-colors duration-(--motion-dur-1) ease-smooth ${
+        checked
+          ? "border-ember bg-ember text-on-ember"
+          : "border-line-ui bg-void-950 text-transparent"
+      }`}
+    >
+      <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d="M2.2 6.3 4.8 8.9 9.8 3.2" strokeLinecap="square" strokeLinejoin="miter" />
+      </svg>
+    </span>
+  );
+}
+
 function toLocalInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -273,13 +290,14 @@ export function AuthorizationModal({
                   const excluded = parsedExclusions.includes(ep.path);
                   return (
                     <li key={ep.path} className="flex items-center justify-between gap-2 text-micro">
-                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5">
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ember">
                         <input
                           type="checkbox"
                           checked={excluded}
                           onChange={() => toggleExclusion(ep.path)}
-                          className="accent-ember"
+                          className="sr-only"
                         />
+                        <CheckBox checked={excluded} />
                         <span className="shrink-0 border border-void-700 px-1.5 py-0.5 font-mono uppercase text-alabaster-400">
                           {CAT_LABEL[ep.category]}
                         </span>
@@ -386,14 +404,15 @@ export function AuthorizationModal({
 
           {/* Etapa 3: Declaração expressa de permissão */}
           <section className="space-y-3 border-t border-void-700 pt-4">
-            <label className="flex cursor-pointer items-start gap-3 border border-void-700 bg-void-950 px-3.5 py-3">
+            <label className="flex cursor-pointer items-start gap-3 border border-void-700 bg-void-950 px-3.5 py-3 transition-colors duration-(--motion-dur-1) ease-smooth has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ember hover-fine:border-line-ui">
               <input
                 type="checkbox"
                 checked={declaredPowers}
                 onChange={(e) => setDeclaredPowers(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-ember"
+                className="sr-only"
                 required
               />
+              <CheckBox checked={declaredPowers} />
               <span className="text-micro leading-relaxed text-alabaster-200">
                 Declaro que sou proprietário ou representante legalmente autorizado deste sistema e{" "}
                 <strong className="font-semibold text-alabaster-100">
@@ -408,13 +427,14 @@ export function AuthorizationModal({
               </span>
             </label>
 
-            <label className="flex cursor-pointer items-start gap-3 px-1">
+            <label className="flex cursor-pointer items-start gap-3 px-1 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ember">
               <input
                 type="checkbox"
                 checked={notifiedProvider}
                 onChange={(e) => setNotifiedProvider(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-ember"
+                className="sr-only"
               />
+              <CheckBox checked={notifiedProvider} />
               <span className="text-micro leading-relaxed text-alabaster-400">
                 Confirmo que o provedor de hospedagem/nuvem aplicável foi notificado sobre o teste
                 (quando exigido contratualmente).
