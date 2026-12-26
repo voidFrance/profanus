@@ -385,12 +385,17 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       .slice(0, MAX_ENDPOINTS);
 
     await withTenant(orgId, async (tx) => {
-      for (const ep of endpoints.filter((e) => e.category !== 'page').slice(0, 40)) {
-        await tx.execute(sql`
-          INSERT INTO surface_discoveries (org_id, parent_asset_id, kind, value, state)
-          VALUES (${orgId}::uuid, ${assetId}::uuid, 'api_route', ${ep.path}, 'new')
-          ON CONFLICT (org_id, parent_asset_id, kind, value) DO NOTHING
-        `);
+      const reg = await tx.execute<{ oid: string | null }>(
+        sql`SELECT to_regclass('public.surface_discoveries')::text AS oid`,
+      );
+      if (reg.rows[0]?.oid) {
+        for (const ep of endpoints.filter((e) => e.category !== 'page').slice(0, 40)) {
+          await tx.execute(sql`
+            INSERT INTO surface_discoveries (org_id, parent_asset_id, kind, value, state)
+            VALUES (${orgId}::uuid, ${assetId}::uuid, 'api_route', ${ep.path}, 'new')
+            ON CONFLICT (org_id, parent_asset_id, kind, value) DO NOTHING
+          `);
+        }
       }
       await append(
         {
@@ -399,7 +404,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           action: 'asset.discover',
           payload: {
             assetId,
-            host,
+            host: liveHost,
             pagesFetched,
             jsFetched,
             endpointsCount: endpoints.length,
