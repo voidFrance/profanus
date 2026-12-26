@@ -96,12 +96,27 @@ def _wordlist_path() -> str:
     return os.path.normpath(os.path.join(here, "..", "..", "fixtures", "wordlist-dirs.txt"))
 
 
+STATIC_PREFIX = ("/_next/static/", "/_vercel/static/")
+IMAGE_OPT_PATHS = ("/_next/image", "/_vercel/image")
+
+
 def _is_static(url: str) -> bool:
     try:
         path = urlsplit(url).path.lower()
     except ValueError:
         return False
-    return path.endswith(STATIC_EXT)
+    return path.endswith(STATIC_EXT) or path.startswith(STATIC_PREFIX)
+
+
+def _image_opt_key(url: str) -> str | None:
+    """Agrupa todas as variantes w=/q= do otimizador de imagem em 1 amostra por host."""
+    try:
+        s = urlsplit(url)
+        if s.path.rstrip("/").lower() in IMAGE_OPT_PATHS:
+            return (s.hostname or "").lower() + s.path.rstrip("/").lower()
+    except ValueError:
+        return None
+    return None
 
 
 def _norm(url: str) -> str:
@@ -795,12 +810,20 @@ def _collect(ctx: Context, res: StageResult, bucket: TokenBucket) -> None:
 def _finalize(ctx: Context, res: StageResult, collected: list[Observation]) -> None:
     merged: dict[tuple[str, str], Observation] = {}
     static_seen: set[str] = set()
+    img_opt_kept: set[str] = set()
+    img_opt_skipped = 0
     for obs in collected:
         url = str(obs.data.get("url") or "")
         key = (url, str(obs.data.get("method") or "GET"))
         if _is_static(url):
             static_seen.add(url)
             continue
+        opt_key = _image_opt_key(url)
+        if opt_key is not None:
+            if opt_key in img_opt_kept:
+                img_opt_skipped += 1
+                continue
+            img_opt_kept.add(opt_key)
         cur = merged.get(key)
         if cur is None:
             merged[key] = obs
@@ -817,6 +840,9 @@ def _finalize(ctx: Context, res: StageResult, collected: list[Observation]) -> N
     if static_skipped:
         res.coverage.append(Coverage(stage=STAGE, tool="filter", skipped=static_skipped,
                                      note="estáticos filtrados"))
+    if img_opt_skipped:
+        res.coverage.append(Coverage(stage=STAGE, tool="dedup_img", skipped=img_opt_skipped,
+                                     note="variantes /_next/image deduplicadas (1 amostra/host)"))
 
     payload = "".join(json.dumps(e.data, ensure_ascii=False) + "\n" for e in endpoints)
     try:

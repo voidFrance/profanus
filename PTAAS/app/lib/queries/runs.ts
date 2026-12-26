@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { withTenant } from '@/db/client';
-import { assets, coverage, findings, phases, runs } from '@/db/schema';
+import { assets, auditLog, coverage, creditReservations, findings, phases, runs } from '@/db/schema';
 import { findingSeverityRank } from './findings';
 import {
   normalizeRunState,
@@ -58,6 +58,19 @@ export interface RunFindingItem {
   confidence: string;
 }
 
+export interface RunFailureInfo {
+  codes: string[];
+  missingStages: string[];
+  engineExitCode: number | null;
+  occurredAt: Date | null;
+}
+
+export interface RunCreditInfo {
+  amount: number;
+  state: 'reserved' | 'settled' | 'refunded';
+  settledAt: Date | null;
+}
+
 export interface RunDetail {
   run: {
     id: string;
@@ -78,6 +91,8 @@ export interface RunDetail {
   findings: RunFindingItem[];
   findingsCount: number;
   critCount: number;
+  failure: RunFailureInfo | null;
+  credit: RunCreditInfo | null;
 }
 
 const RUN_LIMIT = 100;
@@ -266,6 +281,63 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       if (severityFromRank(Number(count.rank)) === 'crit') critCount += value;
     }
 
+    let failure: RunFailureInfo | null = null;
+    if (normalizeRunState(row.state) === 'error') {
+      const [auditRow] = await tx
+        .select({
+          payload: auditLog.payload,
+          createdAt: auditLog.createdAt,
+        })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.orgId, orgId),
+            eq(auditLog.action, 'run.callback'),
+            sql`${auditLog.payload}->>'runId' = ${runId}`,
+            sql`(${auditLog.payload}->>'final')::boolean = true`,
+          ),
+        )
+        .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+        .limit(1);
+
+      const payload = auditRow?.payload ?? {};
+      const codes = Array.isArray(payload.failures)
+        ? payload.failures.filter((x): x is string => typeof x === 'string' && x.length > 0)
+        : [];
+      const missingStages = Array.isArray(payload.missingStages)
+        ? payload.missingStages.filter((x): x is string => typeof x === 'string' && x.length > 0)
+        : [];
+      const exitRaw = row.counters?.engine_exit_code;
+      failure = {
+        codes,
+        missingStages,
+        engineExitCode: typeof exitRaw === 'number' && Number.isFinite(exitRaw) ? exitRaw : null,
+        occurredAt: auditRow?.createdAt ?? row.finishedAt ?? null,
+      };
+    }
+
+    const [reservationRow] = await tx
+      .select({
+        amount: creditReservations.amount,
+        state: creditReservations.state,
+        settledAt: creditReservations.settledAt,
+      })
+      .from(creditReservations)
+      .where(and(eq(creditReservations.orgId, orgId), eq(creditReservations.runId, runId)))
+      .limit(1);
+
+    const credit: RunCreditInfo | null =
+      reservationRow &&
+      (reservationRow.state === 'reserved' ||
+        reservationRow.state === 'settled' ||
+        reservationRow.state === 'refunded')
+        ? {
+            amount: Number(reservationRow.amount),
+            state: reservationRow.state,
+            settledAt: reservationRow.settledAt,
+          }
+        : null;
+
     return {
       run: {
         id: row.id,
@@ -302,6 +374,8 @@ export async function getRunDetail(orgId: string, runId: string): Promise<RunDet
       })),
       findingsCount,
       critCount,
+      failure,
+      credit,
     };
   });
 }

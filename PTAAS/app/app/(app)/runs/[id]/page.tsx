@@ -11,6 +11,7 @@ import { DetailFx } from "@/components/fx/detail-fx";
 import { ChainStrip, type ChainStep } from "@/app/(app)/runs/_components/chain-strip";
 import { LiveCount } from "@/app/(app)/runs/_components/live-count";
 import { FindingsLive } from "@/app/(app)/runs/[id]/findings-live";
+import { FailureModalButton } from "@/app/(app)/runs/[id]/failure-modal";
 import { ReportModalButton } from "@/app/(app)/runs/[id]/report-modal";
 import { LiveRefresh } from "@/app/(app)/runs/_components/live-refresh";
 import { PhaseTimeline } from "@/app/(app)/runs/_components/phase-timeline";
@@ -42,7 +43,7 @@ export default async function RunDetailPage({
   const detail = await getRunDetail(session.orgId, id);
   if (!detail) notFound();
 
-  const { run, asset, phases, coverage, findings, findingsCount, critCount } = detail;
+  const { run, asset, phases, coverage, findings, findingsCount, critCount, failure, credit } = detail;
   const now = Date.now();
   const pipeline = fullPipelinePhases(phases);
   const donePhases = pipeline.filter((phase) => phase.state === "done").length;
@@ -137,12 +138,59 @@ export default async function RunDetailPage({
           {run.state === "done" ? (
             <ReportModalButton runId={run.id} assetLabel={asset.value} />
           ) : null}
+          {run.state === "error" ? (
+            <FailureModalButton
+              runId={run.id}
+              assetLabel={asset.value}
+              codes={failure?.codes ?? []}
+              missingStages={failure?.missingStages ?? []}
+              engineExitCode={failure?.engineExitCode ?? null}
+              occurredAt={failure?.occurredAt ? failure.occurredAt.toISOString() : null}
+              skippedUnits={Number(run.counters.coverage_skipped_total ?? 0)}
+              totalSeconds={
+                typeof run.counters.seconds_total === "number"
+                  ? run.counters.seconds_total
+                  : null
+              }
+              credit={
+                credit
+                  ? {
+                      amount: credit.amount,
+                      state: credit.state,
+                      settledAt: credit.settledAt ? credit.settledAt.toISOString() : null,
+                    }
+                  : null
+              }
+            />
+          ) : null}
           {run.state === "done" || run.state === "error" ? (
             <RerunButton assetId={run.assetId} retestOf={run.id} />
           ) : null}
           <RefreshButton label="Atualizar detalhe do run" />
         </div>
       </div>
+
+      {run.state === "error" ? (
+        <div className="flex flex-col gap-2 border border-void-700 border-t-2 border-t-sev-critical bg-void-950 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-micro font-semibold uppercase text-ember-text">
+              {failure?.codes.includes("incomplete")
+                ? "VARREDURA INCOMPLETA — PRAZO ESGOTADO"
+                : "VARREDURA ENCERRADA COM FALHA"}
+            </p>
+            <p className="mt-1 text-body text-alabaster-300">
+              {failure?.missingStages.length
+                ? `Etapas não concluídas: ${failure.missingStages.map((s) => readablePhase(s, null).label).join(", ")}.`
+                : "Consulte o diagnóstico da falha para ver os detalhes."}
+              {credit?.state === "refunded" ? (
+                <span className="ml-2 font-mono text-micro text-state-verified">
+                  +{credit.amount} créditos devolvidos automaticamente.
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <ChainStrip steps={chainSteps} stalled={stalled} />
 
@@ -155,7 +203,13 @@ export default async function RunDetailPage({
             <LiveCount value={donePhases} />/{pipeline.length}
           </span>
         </div>
-        <PhaseTimeline phases={pipeline} now={now} runStartedAt={run.startedAt} stalled={stalled} />
+        <PhaseTimeline
+          phases={pipeline}
+          now={now}
+          runStartedAt={run.startedAt}
+          stalled={stalled}
+          runFinished={run.state === "done" || run.state === "error"}
+        />
       </section>
 
       <TelemetryPanel lines={telemetry} />

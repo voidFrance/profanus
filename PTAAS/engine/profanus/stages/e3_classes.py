@@ -396,8 +396,12 @@ def run(ctx):
         reflected = dead = 0
         oast = ctx.state.get("oast")
         cut = 0
+        # Reserva tempo para e3e (subagentes IA) e e4 (confirmação) quando o run tem folga.
+        rem_total = (deadline - time.time()) if deadline else 0.0
+        reserve = 150.0 if rem_total > 260.0 else (rem_total * 0.25 if rem_total > 120.0 else 0.0)
+        loop_deadline = (deadline - reserve) if deadline else 0.0
         for idx, unit in enumerate(param_units):
-            if deadline and time.time() > deadline:
+            if loop_deadline and time.time() > loop_deadline:
                 cut = len(param_units) - idx
                 break
             try:

@@ -34,12 +34,15 @@ export function PhaseTimeline({
   now,
   runStartedAt,
   stalled = false,
+  runFinished = false,
 }: {
   phases: RunPhaseItem[];
   now: number;
   runStartedAt: Date | string | null;
   /** Run sem resposta: a fase "em curso" para de girar e diz que não há sinal. */
   stalled?: boolean;
+  /** Run já encerrado: fases ainda em `pending` foram puladas (ex.: prazo/orçamento). */
+  runFinished?: boolean;
 }) {
   const windows = phaseWindows(phases, runStartedAt, now);
   const rows = phases.map((phase) => {
@@ -100,7 +103,13 @@ export function PhaseTimeline({
                   {name}
                 </span>
                 <span key={phase.state} className={`fx-print text-body ${isRunning ? "text-state-running" : withFaults ? "text-state-error" : "text-alabaster-400"}`}>
-                  {isRunning && stalled ? "Sem resposta" : withFaults ? "Concluída com falhas" : STATE_LABEL[phase.state]}
+                  {isRunning && stalled
+                    ? "Sem resposta"
+                    : withFaults
+                      ? "Concluída com falhas"
+                      : phase.state === "pending" && runFinished
+                        ? "Pulada"
+                        : STATE_LABEL[phase.state]}
                 </span>
               </p>
               {counters.length > 0 ? (
