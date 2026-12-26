@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 
 export interface DialogProps {
@@ -116,11 +117,11 @@ export function Dialog({
     };
   }, [mounted]);
 
-  if (!mounted) return null;
+  if (!mounted || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-(--z-modal) flex items-center justify-center bg-void-950/85 p-4 ${closing ? "backdrop-out" : "backdrop-in"}`}
+      className={`fixed inset-0 z-[9999] flex items-center justify-center bg-void-950/90 p-4 ${closing ? "backdrop-out" : "backdrop-in"}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
@@ -132,7 +133,7 @@ export function Dialog({
         aria-labelledby={titleId}
         data-state={closing ? "closed" : "open"}
         tabIndex={-1}
-        className={`${panelClassName ?? "max-w-lg"} ${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full overflow-y-auto overscroll-contain chamfer border border-void-600 bg-void-900 p-5`}
+        className={`${panelClassName ?? "max-w-lg"} ${closing ? "dialog-out" : "dialog-in"} max-h-[90dvh] w-full overflow-y-auto overscroll-contain chamfer border border-void-600 bg-void-900 p-5 shadow-2xl`}
       >
         <div className="mb-4 flex items-center justify-between border-b border-void-700 pb-3">
           <h2 id={titleId} className="text-micro font-medium uppercase text-text-primary">
@@ -149,6 +150,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
