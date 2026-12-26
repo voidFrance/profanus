@@ -12,6 +12,7 @@ import { PageHeader } from "@/app/(app)/_components/page-header";
 import { EmptyState } from "@/app/(app)/_components/console-states";
 import { OwnershipBadge, SeverityBadge } from "@/app/(app)/_components/status";
 import { csrfHeaders } from "./csrf";
+import { DeleteAssetDialog } from "./[id]/delete-asset-button";
 import { KIND_LABEL, type AssetRow } from "./labels";
 import { txtRecord } from "./token";
 
@@ -88,6 +89,7 @@ export function AssetsView({
   const [creating, setCreating] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyState>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; value: string } | null>(null);
   const copyTimer = useRef<number | null>(null);
   const targetInputRef = useRef<HTMLInputElement>(null);
 
@@ -242,8 +244,8 @@ export function AssetsView({
                 <th scope="col" className={TH}>Posse</th>
                 <th scope="col" className={TH}>Último run</th>
                 <th scope="col" className={TH}>Severidade máx.</th>
-                <th scope="col" className="w-10 px-4 py-3">
-                  <span className="sr-only">Abrir</span>
+                <th scope="col" className="w-28 px-4 py-3">
+                  <span className="sr-only">Ações</span>
                 </th>
               </tr>
             </thead>
@@ -295,12 +297,22 @@ export function AssetsView({
                           <span className="text-micro text-alabaster-400">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right align-middle">
-                        <Icon
-                          name="arrow-right"
-                          aria-hidden="true"
-                          className="ml-auto size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
-                        />
+                      <td className="relative z-10 px-4 py-3.5 text-right align-middle">
+                        <div className="inline-flex items-center justify-end gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setPendingDelete({ id: asset.id, value: asset.value })}
+                            aria-label={`Remover alvo ${asset.value}`}
+                            className="inline-flex h-7 items-center border border-transparent px-2 font-mono text-micro uppercase text-alabaster-400 transition-colors duration-(--motion-dur-1) ease-smooth hover-fine:border-sev-critical/60 hover-fine:text-sev-critical focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+                          >
+                            Remover
+                          </button>
+                          <Icon
+                            name="arrow-right"
+                            aria-hidden="true"
+                            className="size-3.5 text-alabaster-400 transition-transform duration-(--motion-dur-2) ease-smooth group-hover-fine:translate-x-0.5"
+                          />
+                        </div>
                       </td>
                     </tr>
 
@@ -392,6 +404,17 @@ export function AssetsView({
           </div>
         </form>
       </Dialog>
+
+      <DeleteAssetDialog
+        asset={pendingDelete}
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        onDeleted={(removedId) => {
+          setAssets((previous) => previous.filter((item) => item.id !== removedId));
+          setPendingDelete(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { KIND_LABEL } from "../labels";
 import { AssetActions } from "./asset-actions";
 import { AuthorizationPanel } from "./authorization-panel";
+import { DeleteAssetButton } from "./delete-asset-button";
 import { getAssetDetail } from "./data";
 
 export const metadata: Metadata = { title: "Alvo" };
@@ -47,6 +48,7 @@ export default async function AssetDetailPage({
         back={{ href: "/assets", label: "Alvos" }}
         title={<span className="break-all font-mono text-h2">{asset.value}</span>}
         description={`${kindLabel} · cadastrado em ${formatDetected(asset.createdAt)}`}
+        action={<DeleteAssetButton assetId={asset.id} value={asset.value} />}
       />
 
       <dl
