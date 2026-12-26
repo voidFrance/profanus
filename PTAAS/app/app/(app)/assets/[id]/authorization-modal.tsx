@@ -247,7 +247,7 @@ export function AuthorizationModal({
           {/* Etapa 1: Varredura de endpoints */}
           <section className="border border-void-700 bg-void-950 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 className="font-mono text-micro font-semibold uppercase text-alabaster-100">
                   1. Descoberta de endpoints
                 </h3>

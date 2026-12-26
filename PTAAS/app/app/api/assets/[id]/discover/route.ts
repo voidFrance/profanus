@@ -20,7 +20,7 @@ const paramsSchema = z.object({ id: z.string().uuid() });
 
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_BODY_BYTES = 250_000;
-const MAX_JS_BUNDLES = 6;
+const MAX_JS_BUNDLES = 12;
 const MAX_ENDPOINTS = 60;
 
 type EndpointCategory = 'api' | 'auth' | 'admin' | 'graphql' | 'reset' | 'page';
@@ -86,17 +86,44 @@ async function resolvePublicTarget(host: string): Promise<{ ip: string; family: 
   }
 }
 
+interface FetchResult {
+  status: number;
+  body: string;
+  contentType: string;
+  finalUrl: string;
+  finalHost: string;
+  finalPinned: { ip: string; family: 4 | 6 };
+}
+
+function isAllowedSiblingHost(candidate: string, targetHost: string): boolean {
+  const c = candidate.toLowerCase();
+  const t = targetHost.toLowerCase();
+  if (c === t) return true;
+  if (c === `www.${t}`) return true;
+  if (t.startsWith('www.') && c === t.slice(4)) return true;
+  return false;
+}
+
 /**
- * Fetch GET com IP fixado (anti-DNS-rebinding/SSRF), limite de bytes e sem seguir
- * redirect para fora do host autorizado.
+ * Fetch GET com IP fixado (anti-DNS-rebinding/SSRF), limite de bytes e suporte
+ * a redirect para host irmão (`www.`). Compatível com Node 20/22/24/26 (`all: true`).
  */
 function fetchPinned(
   url: URL,
   pinned: { ip: string; family: 4 | 6 },
   targetHost: string,
-  redirectsLeft = 1,
-): Promise<{ status: number; body: string; contentType: string }> {
+  rootHost: string,
+  redirectsLeft = 2,
+): Promise<FetchResult> {
   return new Promise((resolve) => {
+    const empty: FetchResult = {
+      status: 0,
+      body: '',
+      contentType: '',
+      finalUrl: url.toString(),
+      finalHost: targetHost,
+      finalPinned: pinned,
+    };
     const isHttps = url.protocol === 'https:';
     const lib = isHttps ? https : http;
     const req = lib.request(
@@ -111,7 +138,17 @@ function fetchPinned(
           'User-Agent': 'Profanus-Discovery/1.0 (+https://profanus.com.br)',
           Accept: 'text/html,application/javascript,text/plain,application/xml;q=0.9,*/*;q=0.1',
         },
-        lookup: (_h, _opts, cb) => cb(null, pinned.ip, pinned.family),
+        lookup: (_h, opts, cb) => {
+          const all = typeof opts === 'object' && opts !== null && Boolean(opts.all);
+          if (all) {
+            (cb as unknown as (err: null, addresses: { address: string; family: number }[]) => void)(
+              null,
+              [{ address: pinned.ip, family: pinned.family }],
+            );
+          } else {
+            cb(null, pinned.ip, pinned.family);
+          }
+        },
         ...(isHttps ? { servername: net.isIP(targetHost) === 0 ? targetHost : undefined } : {}),
       },
       (res) => {
@@ -122,17 +159,17 @@ function fetchPinned(
           try {
             const next = new URL(location, url);
             const nextHost = next.hostname.toLowerCase();
-            if (nextHost === targetHost.toLowerCase() || nextHost === `www.${targetHost.toLowerCase()}`) {
+            if (isAllowedSiblingHost(nextHost, rootHost)) {
               void resolvePublicTarget(nextHost).then((nextPinned) => {
-                if (!nextPinned) return resolve({ status, body: '', contentType: '' });
-                void fetchPinned(next, nextPinned, nextHost, redirectsLeft - 1).then(resolve);
+                if (!nextPinned) return resolve({ ...empty, status });
+                void fetchPinned(next, nextPinned, nextHost, rootHost, redirectsLeft - 1).then(resolve);
               });
               return;
             }
           } catch {
             // Ignora redirect inválido.
           }
-          resolve({ status, body: '', contentType: '' });
+          resolve({ ...empty, status });
           return;
         }
 
@@ -150,16 +187,19 @@ function fetchPinned(
             status,
             body: Buffer.concat(chunks).toString('utf8'),
             contentType: String(res.headers['content-type'] ?? ''),
+            finalUrl: url.toString(),
+            finalHost: targetHost,
+            finalPinned: pinned,
           });
         });
-        res.on('error', () => resolve({ status: 0, body: '', contentType: '' }));
+        res.on('error', () => resolve(empty));
       },
     );
     req.on('timeout', () => {
       req.destroy();
-      resolve({ status: 0, body: '', contentType: '' });
+      resolve(empty);
     });
-    req.on('error', () => resolve({ status: 0, body: '', contentType: '' }));
+    req.on('error', () => resolve(empty));
     req.end();
   });
 }
@@ -277,22 +317,40 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     const scheme = asset.kind === 'domain' ? 'https' : 'http';
     const hostFormatted = net.isIPv6(host) ? `[${host}]` : host;
-    const baseOrigin = `${scheme}://${hostFormatted}`;
+    let liveHost = host;
+    let livePinned = pinned;
+    let liveOrigin = `${scheme}://${hostFormatted}`;
 
     const found = new Map<string, DiscoveredEndpoint>();
     const jsUrls = new Set<string>();
     let pagesFetched = 0;
 
-    for (const seedPath of ['/', '/robots.txt', '/sitemap.xml']) {
-      const res = await fetchPinned(new URL(seedPath, baseOrigin), pinned, host);
+    // 1. Busca `/` primeiro para capturar eventual redirect canônico (ex.: apex -> www).
+    const homeRes = await fetchPinned(new URL('/', liveOrigin), livePinned, liveHost, host);
+    if (homeRes.status >= 200 && homeRes.status < 400 && homeRes.body) {
+      pagesFetched += 1;
+      try {
+        const finalParsed = new URL(homeRes.finalUrl);
+        liveHost = homeRes.finalHost;
+        livePinned = homeRes.finalPinned;
+        liveOrigin = finalParsed.origin;
+      } catch {
+        // Mantém origin inicial.
+      }
+      scanText(homeRes.body, '/', liveOrigin, liveHost, found, jsUrls);
+    }
+
+    // 2. robots.txt e sitemap.xml já no host ativo (ex.: www.agendapix.dev.br).
+    for (const seedPath of ['/robots.txt', '/sitemap.xml']) {
+      const res = await fetchPinned(new URL(seedPath, liveOrigin), livePinned, liveHost, host);
       if (res.status >= 200 && res.status < 400 && res.body) {
         pagesFetched += 1;
-        scanText(res.body, seedPath, baseOrigin, host, found, jsUrls);
+        scanText(res.body, seedPath, liveOrigin, liveHost, found, jsUrls);
         if (seedPath === '/robots.txt') {
           for (const line of res.body.split(/\r?\n/)) {
             const m = /^(?:disallow|allow):\s*(\/[^\s#]+)/i.exec(line.trim());
             if (!m?.[1]) continue;
-            const p = normalizeCandidatePath(m[1], baseOrigin, host);
+            const p = normalizeCandidatePath(m[1], liveOrigin, liveHost);
             if (p && !found.has(p)) {
               found.set(p, { path: p, category: classifyPath(p), source: '/robots.txt' });
             }
@@ -304,13 +362,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     let jsFetched = 0;
     const jsList = [...jsUrls].slice(0, MAX_JS_BUNDLES);
     const jsResults = await Promise.all(
-      jsList.map((jurl) => fetchPinned(new URL(jurl), pinned, host)),
+      jsList.map((jurl) => fetchPinned(new URL(jurl), livePinned, liveHost, host)),
     );
     for (let i = 0; i < jsResults.length; i += 1) {
       const r = jsResults[i];
       if (r && r.status === 200 && r.body) {
         jsFetched += 1;
-        scanText(r.body, 'js', baseOrigin, host, found, jsUrls);
+        scanText(r.body, 'js', liveOrigin, liveHost, found, jsUrls);
       }
     }
 
@@ -353,7 +411,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     return NextResponse.json(
       {
-        host,
+        host: liveHost,
         scannedAt: new Date().toISOString(),
         stats: { pagesFetched, jsFetched },
         endpoints,
