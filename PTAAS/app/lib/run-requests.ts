@@ -115,13 +115,16 @@ export async function createRunRequest(
     }
   }
 
-  if (input.kind !== 'retest' && input.intake != null) {
-    const host = asset.kind === 'ip'
-      ? asset.value.trim()
-      : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
-    if (!host) throw new IntakeError('asset', 'ativo com host inválido');
-    const parsed = parseIntake(input.intake, host);
-    intake = parsed ? (parsed as unknown as Record<string, unknown>) : null;
+  if (input.kind !== 'retest') {
+    const rawIntake = input.intake ?? (profile === 'avulso' ? { classes: ['public'], accounts: [] } : null);
+    if (rawIntake != null) {
+      const host = asset.kind === 'ip'
+        ? asset.value.trim()
+        : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
+      if (!host) throw new IntakeError('asset', 'ativo com host inválido');
+      const parsed = parseIntake(rawIntake, host);
+      intake = parsed ? (parsed as unknown as Record<string, unknown>) : null;
+    }
   }
 
   const inserted = await tx
@@ -262,13 +265,17 @@ async function createRunRowAndReserve(
   const host = assetKind === 'ip' ? asset.value.trim() : domainToASCII(asset.value.trim().replace(/\.$/, '').toLowerCase());
   if (!host) throw new FulfillError('asset_not_found', 'Ativo com host inválido');
 
-  if (mode === 'live' && (!Array.isArray(intake?.classes) || !intake.classes.length ||
-      intake.base !== `https://${host}`)) {
+  const effectiveIntake =
+    intake == null && profile === 'avulso'
+      ? ({ classes: ['public'], base: `https://${host}`, accounts: [], surface: {} } as Record<string, unknown>)
+      : intake;
+  if (mode === 'live' && (!Array.isArray(effectiveIntake?.classes) || !effectiveIntake.classes.length ||
+      effectiveIntake.base !== `https://${host}`)) {
     throw new FulfillError('intake_required', 'Preencha o formulário para este ativo antes da execução.');
   }
   // Hash do JSONB normalizado pelo mesmo banco usado no claim, sem copiar credenciais.
-  const intakeDigest = intake == null ? null : (await tx.execute(sql`
-    SELECT encode(sha256(convert_to(${JSON.stringify(intake)}::jsonb::text, 'UTF8')), 'hex') AS digest
+  const intakeDigest = effectiveIntake == null ? null : (await tx.execute(sql`
+    SELECT encode(sha256(convert_to(${JSON.stringify(effectiveIntake)}::jsonb::text, 'UTF8')), 'hex') AS digest
   `)).rows[0]!.digest as string;
   const scope: Scope = {
     ...(intakeDigest ? { intake_sha256: intakeDigest } : {}),
@@ -308,7 +315,7 @@ async function createRunRowAndReserve(
     authorizationId,
     scopeSha256: sha,
     scopeCanonical: canonical,
-    intake,
+    intake: effectiveIntake,
   });
 
   // credit_reservations.run_id tem FK imediata para runs: a reserva vem logo após o

@@ -150,7 +150,11 @@ export function ScanIntent({
     setErrorCode("");
     setAcceptAt(null);
     const bodyPayload = mode === "avulso"
-      ? { assetId, profile: "avulso" }
+      ? {
+          assetId,
+          profile: "avulso",
+          intake: { classes: ["public"], accounts: [] },
+        }
       : {
           assetId,
           profile,
